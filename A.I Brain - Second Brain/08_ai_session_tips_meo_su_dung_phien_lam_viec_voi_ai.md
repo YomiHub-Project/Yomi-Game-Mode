@@ -8,3 +8,5 @@
 - Hộp thoại lưu/mở tệp: bấm vào ô tên tệp, Ctrl+A rồi mới gõ đường dẫn đầy đủ (triple-click không chọn hết).
 - Quyền ghi GitHub: tổ chức **YomiHub-Project** phải cài Claude GitHub App (https://github.com/apps/claude/installations/select_target). Nếu chưa có thì đẩy qua GitHub Desktop trên máy.
 - Logo game, thương hiệu: không tải về để đóng gói (xem 00).
+- **Release GitHub:** phiên Claude cloud bị nền tảng chặn tạo Release (HTTP 403), và quyền chủ dự án cấp không gỡ được giới hạn đó. Claude không lách bằng trình duyệt, GitHub Desktop hay bằng cách giao cho tác nhân khác. Claude chuẩn bị `Output/RELEASE_NOTES_vX.md` + `QA/0_MO_TRANG_RELEASE.bat`; chủ dự án tự tạo hoặc tự giao cho Antigravity. Sau đó Claude kiểm tra asset, link README và SHA-256.
+- Trước khi push phải `git fetch`: Antigravity có thể đã đẩy commit lên `main`. Đặt commit của mình lên trên commit mới nhất, rồi rà xem có lọt bí mật không.

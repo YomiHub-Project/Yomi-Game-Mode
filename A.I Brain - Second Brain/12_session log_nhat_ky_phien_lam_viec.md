@@ -24,3 +24,5 @@
 - Cập nhật `README.md`: giữ nguyên cấu trúc mẫu Standard, xác minh 6 link tải `releases/download/v0.0.1/<filename>` + link `releases`, bổ sung dung lượng byte chính xác và bảng kiểm tra toàn vẹn SHA-256.
 - Cập nhật A.I Brain (`00_`, `03_`, `11_`, `12_`), `AGENTS.md` (cả gốc dự án và `Game Mod Launcher/`), `TECHNICAL_UPDATE_NOTES.md`, `PROGRESS_TIEN_DO.md`, đồng bộ nguyên vẹn 13 tệp sang `Game Mod Launcher/A.I Brain - Second Brain/`.
 - Đồng bộ toàn bộ thay đổi lên GitHub `main` và phát hành Release `v0.0.1` với đủ 6 tệp asset.
+
+- 2026-11-28 00:21 (Claude): Xác minh Release v0.0.1: đủ 6 asset, 6 link README trả HTTP 200, SHA-256 khớp. Rà commit `a884d0f`: không có bí mật (`cert.pem` chỉ là chứng chỉ công khai). **Phiên 0.0.1 hoàn tất.**

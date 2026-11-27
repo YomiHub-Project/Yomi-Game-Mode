@@ -221,3 +221,9 @@ Mỗi lần cập nhật phải ghi đủ 6 mục:
 
 ### 6. Ngày thực hiện
 - 28/11/2026 (00:06–00:15 UTC+7).
+
+### Xác minh Release v0.0.1 (Claude, 28/11/2026 00:21 UTC+7)
+- Kiểm tra qua GitHub API: `v0.0.1` đã phát hành (không phải nháp) lúc 2026-11-27T17:08:50Z, có đủ **6 asset** ở trạng thái `uploaded`, dung lượng khớp từng byte với bản build.
+- Tải lại cả 6 link `releases/download/v0.0.1/…` trong README: tất cả trả **HTTP 200**, **SHA-256 khớp** bản build gốc và khớp bảng SHA-256 trong README.
+- Kiểm tra commit `a884d0f` của Antigravity: chỉ thêm `appx/cert/cert.pem` (**chứng chỉ công khai**, không có khoá riêng). Không có `.pfx`, mật khẩu, log cá nhân hay video bị đẩy lên. Antigravity có đưa lại thư mục test của miniz vào repo; mục này chỉ làm repo nặng hơn, không ảnh hưởng gì.
+- **Ghi chú cho các phiên Claude cloud sau:** nền tảng chặn phiên Claude Code cloud tạo/sửa/xoá Release (HTTP 403 "not permitted for this session type"). Quyền chủ dự án cấp ở `AGENTS.md` mục 7 **không gỡ được** giới hạn này. Claude vẫn đẩy code và Output bình thường. Release do chủ dự án tạo, hoặc chủ dự án tự giao cho Antigravity.
