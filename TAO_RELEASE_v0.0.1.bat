@@ -1,5 +1,5 @@
 @echo off
-rem Tao GitHub Release v0.0.1 (chu du an tu chay). Dung GitHub CLI neu co, neu khong mo trang Release moi.
+rem ==== Tao GitHub Release v0.0.1 cho Yomi-Game Mod Launcher (chu du an tu chay) ====
 cd /d "%~dp0Output"
 where gh >nul 2>&1
 if %errorlevel%==0 (
@@ -7,6 +7,7 @@ if %errorlevel%==0 (
   gh release view v0.0.1 --repo YomiHub-Project/Yomi-Game-Mode
   pause
 ) else (
+  echo Khong co GitHub CLI. Mo trang tao Release va thu muc Output de keo-tha 6 tep.
   start "" "https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/new?tag=v0.0.1&target=main&title=Yomi-Game+Mod+Launcher+0.0.1"
   start "" explorer "%CD%"
   start "" notepad "%CD%\RELEASE_NOTES_v0.0.1.md"

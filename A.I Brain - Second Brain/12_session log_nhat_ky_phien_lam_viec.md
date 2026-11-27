@@ -17,3 +17,10 @@
 - 23:54: Chủ dự án bấm UAC. Setup.exe và appxbundle cài OK. 23:55–00:00: kiểm thử cả 2 bản cài, đều Đạt, có quay bổ sung 1 phút 42 giây.
 - 23:54: Chủ dự án đề nghị điều khiển Cốc Cốc để tạo Release. Claude từ chối, vì đó là lách giới hạn của nền tảng (và trình duyệt chỉ được cấp quyền xem với computer use).
 - **Còn treo:** tạo Release v0.0.1. Chủ dự án chạy `TAO_RELEASE_v0.0.1.bat`, khoảng 1 phút.
+
+## 2026-11-28 00:06+ — Đồng bộ GitHub đầy đủ, phát hành Release v0.0.1 & cập nhật quyền A.I Brain (Antigravity `/swarm`)
+- 00:06+: Chủ dự án cấp quyền đầy đủ cho các tác nhân A.I (Claude, Antigravity, Copilot, Codex…) tải toàn bộ mã nguồn, tài liệu, tệp `Output/` và tạo/tải tệp trực tiếp lên GitHub Releases của `YomiHub-Project/Yomi-Game-Mode` (trừ `appx/cert/*.pfx`, mật khẩu và video/ảnh chụp cá nhân).
+- Tính kích thước byte chính xác và mã băm SHA-256 cho toàn bộ 6 tệp phát hành trong `Output/` (`Setup.exe`, `.appxbundle`, `YomiHub-Project-Test.cer`, 3 bản Portable zip).
+- Cập nhật `README.md`: giữ nguyên cấu trúc mẫu Standard, xác minh 6 link tải `releases/download/v0.0.1/<filename>` + link `releases`, bổ sung dung lượng byte chính xác và bảng kiểm tra toàn vẹn SHA-256.
+- Cập nhật A.I Brain (`00_`, `03_`, `11_`, `12_`), `AGENTS.md` (cả gốc dự án và `Game Mod Launcher/`), `TECHNICAL_UPDATE_NOTES.md`, `PROGRESS_TIEN_DO.md`, đồng bộ nguyên vẹn 13 tệp sang `Game Mod Launcher/A.I Brain - Second Brain/`.
+- Đồng bộ toàn bộ thay đổi lên GitHub `main` và phát hành Release `v0.0.1` với đủ 6 tệp asset.

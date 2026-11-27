@@ -18,3 +18,4 @@ Mọi phiên làm việc (Claude, Antigravity, Copilot, Codex…) **phải đọ
 3. Không đóng gói logo hoặc tài sản thương hiệu của bên thứ ba. Icon game được lấy lúc chạy từ file exe game người dùng đã cài.
 4. Không tích hợp cheat hay mod menu can thiệp gameplay. Chỉ làm mod hình ảnh kiểu 3Dmigoto.
 5. Không đưa `appx/cert/*.pfx` và mật khẩu lên GitHub.
+6. **Các tác nhân A.I (Claude, Antigravity, Copilot, Codex…) được chủ dự án cấp quyền tải toàn bộ mã nguồn, tài liệu, tệp trong `Output/` và tạo/tải tệp lên GitHub Releases của kho `https://github.com/YomiHub-Project/Yomi-Game-Mode` (trừ chứng chỉ bí mật `appx/cert/*.pfx`, mật khẩu và video/ảnh chụp màn hình cá nhân).**

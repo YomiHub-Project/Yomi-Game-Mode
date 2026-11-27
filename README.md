@@ -25,15 +25,28 @@
 
 ## ⬇️ Tải về / Download (v0.0.1)
 
-| Gói | Dành cho | Tải |
-|---|---|---|
-| **Bộ cài .exe** (x86 + x64 + ARM64 trong một file, tự chọn đúng kiến trúc) | Windows 7 SP1 → 11 | [YomiGameModLauncher-0.0.1-Setup.exe](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.1/YomiGameModLauncher-0.0.1-Setup.exe) |
-| **Gói MSIX .appxbundle** (x86 + x64 + ARM64) | Windows 10 1607+ / 11 | [YomiGameModLauncher-0.0.1.appxbundle](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.1/YomiGameModLauncher-0.0.1.appxbundle) + chứng chỉ [YomiHub-Project-Test.cer](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.1/YomiHub-Project-Test.cer) |
-| **Portable x64** (không cần cài) | Windows 7 SP1+ 64-bit | [YomiGameModLauncher-0.0.1-Portable-x64.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.1/YomiGameModLauncher-0.0.1-Portable-x64.zip) |
-| **Portable x86** | Windows 7 SP1+ 32-bit | [YomiGameModLauncher-0.0.1-Portable-x86.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.1/YomiGameModLauncher-0.0.1-Portable-x86.zip) |
-| **Portable ARM64** | Windows 10/11 ARM | [YomiGameModLauncher-0.0.1-Portable-arm64.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.1/YomiGameModLauncher-0.0.1-Portable-arm64.zip) |
+| Gói | Dành cho | Dung lượng | Tải |
+|---|---|---|---|
+| **Bộ cài .exe** (x86 + x64 + ARM64 trong một file, tự chọn đúng kiến trúc) | Windows 7 SP1 → 11 | 1.011.822 bytes (~0,96 MiB) | [YomiGameModLauncher-0.0.1-Setup.exe](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.1/YomiGameModLauncher-0.0.1-Setup.exe) |
+| **Gói MSIX .appxbundle** (x86 + x64 + ARM64) | Windows 10 1607+ / 11 | 1.933.636 bytes (~1,84 MiB) + 1.083 bytes | [YomiGameModLauncher-0.0.1.appxbundle](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.1/YomiGameModLauncher-0.0.1.appxbundle) + chứng chỉ [YomiHub-Project-Test.cer](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.1/YomiHub-Project-Test.cer) |
+| **Portable x64** (không cần cài) | Windows 7 SP1+ 64-bit | 524.485 bytes (~512 KiB) | [YomiGameModLauncher-0.0.1-Portable-x64.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.1/YomiGameModLauncher-0.0.1-Portable-x64.zip) |
+| **Portable x86** | Windows 7 SP1+ 32-bit | 556.983 bytes (~544 KiB) | [YomiGameModLauncher-0.0.1-Portable-x86.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.1/YomiGameModLauncher-0.0.1-Portable-x86.zip) |
+| **Portable ARM64** | Windows 10/11 ARM | 514.980 bytes (~503 KiB) | [YomiGameModLauncher-0.0.1-Portable-arm64.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.1/YomiGameModLauncher-0.0.1-Portable-arm64.zip) |
 
 Tất cả bản phát hành: [Releases](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases)
+
+### 🔐 Kiểm tra toàn vẹn (SHA-256)
+
+Kiểm tra bằng PowerShell (`Get-FileHash <tệp> -Algorithm SHA256`):
+
+| Tệp Release (`v0.0.1`) | Kích thước (bytes) | SHA-256 |
+|---|---|---|
+| `YomiGameModLauncher-0.0.1-Setup.exe` | 1.011.822 | `561848e0075d0589eea4ffdba89bef79456d742cfa161edf68116ccb8dfbcada` |
+| `YomiGameModLauncher-0.0.1.appxbundle` | 1.933.636 | `3817629fff51a43860e0dbde714f58b21363e1badf3f3552673b0de9d360972d` |
+| `YomiHub-Project-Test.cer` | 1.083 | `b674b186bab2f1fb6aa31e9b4c1984cfdeea683d7f1107235790a616579fc016` |
+| `YomiGameModLauncher-0.0.1-Portable-x64.zip` | 524.485 | `2957582e76b5f5a0e0ef7b0d5b9601a27174d0d9151fcd0e73ae29551a32f369` |
+| `YomiGameModLauncher-0.0.1-Portable-x86.zip` | 556.983 | `ded47d4a80339942560f048fa5042d88e49cc1d8ad828275912530c01246dd51` |
+| `YomiGameModLauncher-0.0.1-Portable-arm64.zip` | 514.980 | `6d1cb7ad8480ae5e259d34c3f0ddd260b518d410f1280b852cd3e36770f8e430` |
 
 ## 📝 Mục lục / Table of Contents
 - [About](#about)

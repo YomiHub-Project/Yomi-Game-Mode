@@ -24,6 +24,7 @@ LLVM_MINGW=/path/llvm-mingw ./build.sh all   # build/YomiGameModLauncher-{x86,x6
 - Zip có thêm `portable.txt`. Khi có file này, dữ liệu nằm trong `Data\\` cạnh exe.
 
 ## Phát hành GitHub
+- Các tác nhân A.I (Claude, Antigravity, Copilot, Codex…) được chủ dự án cấp quyền trực tiếp đẩy toàn bộ mã nguồn, tài liệu, tệp phát hành trong `Output/` và tạo/tải asset lên GitHub Releases của kho `https://github.com/YomiHub-Project/Yomi-Game-Mode` (không cần chờ thao tác thủ công từ chủ dự án).
 - Tag `vX.Y.Z`. Asset gồm: Setup.exe, .appxbundle, `YomiHub-Project-Test.cer`, 3 Portable zip.
-- README có link `releases/download/vX.Y.Z/<tệp>`. Sau khi tải lên phải kiểm tra lại số lượng và dung lượng asset.
-- **Không** commit `appx/cert/*.pfx`, `pfx_password.txt`, `build/obj-*`, `Output/QA/*/Data`.
+- README có link `releases/download/vX.Y.Z/<tệp>`, dung lượng chính xác và bảng SHA-256. Sau khi tải lên phải kiểm tra lại số lượng và dung lượng asset.
+- **Không** commit `appx/cert/*.pfx`, `pfx_password.txt`, mật khẩu, `build/obj-*`, `Output/QA/*/Data`, và video/ảnh chụp màn hình QA cá nhân.

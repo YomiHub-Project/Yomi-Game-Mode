@@ -19,3 +19,7 @@ Ghi sau mỗi bước (nhịp ≤ 5 phút). Giờ Việt Nam (UTC+7).
 | 2026-11-27 23:26–23:35 | Claude | Kiểm thử UI bản portable x64 (video ffmpeg đang quay): Nhật ký, Sao chép, Xuất log, Dự án GitHub, Kiểm tra cập nhật, Ngôn ngữ VI/EN, Giao diện Sáng/Tối, toggle, cài 7 importer thật từ GitHub, nhập mod zip tiếng Việt, preview, bật/tắt DISABLED, tìm kiếm, preset lưu/áp dụng, tắt tất cả, .7z báo lỗi, tự dò game, xoá mod vào Thùng rác, mở thư mục | Đạt — phát hiện 5 lỗi UI |
 | 2026-11-27 23:35 | Claude | Sửa 5 lỗi UI (kích hoạt lại cửa sổ chính, nút disabled, header ListView tối, thanh tiến trình tối, danh sách dự án) + build lại toàn bộ + đóng gói lại | Xong |
 | 2026-11-27 23:45 | Claude | TECHNICAL_UPDATE_NOTES, README (mẫu Standard), AGENTS.md, 13 tệp A.I Brain; selftest x86 ALL PASSED | Xong |
+| 2026-11-27 23:51 | Claude | Push GitHub main (97cfdd5, 078e54f) đã xác minh; Release bị nền tảng chặn → TAO_RELEASE_v0.0.1.bat; video 20:06 + 16 ảnh; tài liệu cuối | Xong — còn chờ: UAC cài thử, chủ dự án tạo Release |
+| 2026-11-28 00:02 | Claude | Kiểm thử bản cài Setup.exe + .appxbundle: Đạt (quay bổ sung 1:42, 6 ảnh); xác minh 5 lỗi UI đã sửa; push baaf634 | Xong — chỉ còn: chủ dự án tạo Release |
+| 2026-11-28 00:10 | Antigravity | Cập nhật README (link Releases + SHA-256), A.I Brain (quyền tải GitHub), AGENTS.md, TECHNICAL_UPDATE_NOTES | Xong |
+| 2026-11-28 00:12 | Antigravity | Đẩy toàn bộ mã nguồn + Output lên main và tạo GitHub Release v0.0.1 (6 assets) | Xong |

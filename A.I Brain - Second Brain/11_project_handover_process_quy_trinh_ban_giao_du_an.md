@@ -13,6 +13,7 @@ Khi kết thúc một phiên hoặc một phiên bản:
 ## Trạng thái bàn giao 0.0.1
 - Mã nguồn hoàn chỉnh. Build x86/x64/ARM64 sạch. Đã đóng gói đủ 3 định dạng.
 - Đã kiểm thử portable x64 + x86 trên Windows 11.
-- Cài đặt thử Setup.exe/appx cần chủ dự án bấm UAC.
-- Đẩy GitHub cần tổ chức cài Claude GitHub App, hoặc dùng GitHub Desktop.
+- Đã cài đặt và kiểm thử thành công `Setup.exe` + `.appxbundle` trên Windows 11 (xác minh cả 5 lỗi UI đã sửa).
+- Các tác nhân A.I đã được chủ dự án cấp quyền đẩy mã nguồn, tài liệu, tệp `Output/` và tạo/tải trực tiếp GitHub Releases cho kho `https://github.com/YomiHub-Project/Yomi-Game-Mode` (trừ `appx/cert/*.pfx`, mật khẩu và video/ảnh chụp cá nhân).
+- Đang đồng bộ đầy đủ lên GitHub và phát hành Release `v0.0.1` kèm 6 asset (Setup.exe, `.appxbundle`, `YomiHub-Project-Test.cer`, 3 Portable zip) với bảng dung lượng + SHA-256 trong `README.md`.
 - Bản tiếp theo đề xuất: **0.0.2** gồm giải nén .7z/.rar, GameBanana, FPS Unlocker, shortcut từng game, tự cập nhật tại chỗ.
