@@ -133,6 +133,19 @@ Mỗi lần cập nhật phải ghi đủ 6 mục:
 - Setup.exe và `.appxbundle`: build và ký thành công (`makeappx` pack ×3, bundle, `signtool sign` → *Successfully signed*).
 - Cài đặt thử cần quyền Administrator (UAC), xem mục 6.
 
+### 5b. Bằng chứng kiểm thử
+- **Video:** `Output/QA/video/yomi_qa_0.0.1_test_video.mp4`, dài 20 phút 06 giây, 1920×1080, 12 fps, quay bằng ffmpeg gdigrab, từ 23:18 đến khoảng 23:38.
+  - Video và ảnh chụp chỉ lưu cục bộ và gửi cho chủ dự án, **không đưa lên repo công khai** vì có thể lộ thông tin cá nhân trên màn hình.
+- **Ảnh chụp:** `Output/QA/screenshots/QA_01…QA_16.jpg`, trích từ video. Nội dung: dialog Dự án GitHub, Cài đặt sáng/tối, Xuất log, trang 7 game, cài importer, mod và preview, preset, hộp thoại lỗi `.7z`.
+- **Log kiểm thử:** `Output/QA/exported-log-test.txt` (do chính tính năng Xuất nhật ký tạo ra), `appx/build_appx_log.txt`.
+
+### 5c. Phát hành GitHub
+- 23:47: push commit `97cfdd5` lên `main` của `YomiHub-Project/Yomi-Game-Mode` thành công. Đã kiểm tra lại qua API: 121 mục, `Output/` có đủ 6 tệp với dung lượng khớp từng byte, 13 tệp A.I Brain.
+- **Release v0.0.1:** API trả về *"Creating, editing, or deleting releases is not permitted for this session type"* (HTTP 403). Đây là giới hạn của nền tảng, nên AI không lách bằng cách khác.
+  - Đã chuẩn bị `TAO_RELEASE_v0.0.1.bat` (dùng `gh release create` nếu máy có GitHub CLI; nếu không thì mở trang Release mới, thư mục Output và tệp ghi chú) và `Output/RELEASE_NOTES_v0.0.1.md` để chủ dự án tự tạo bằng một cú nhấp.
+  - Các link tải trong README trỏ tới `releases/download/v0.0.1/…` và chỉ hoạt động sau khi Release được tạo với đúng tên tệp.
+- **Cài thử Setup.exe và .appxbundle** (`QA/4_CAI_DAT_SETUP_VA_APPX_ADMIN.bat`): đang chờ chủ dự án bấm UAC, chưa có kết quả trong phiên này.
+
 ### 6. Ghi chú phát hành và việc cần làm tiếp
 - **Chứng chỉ:** `.appxbundle` được ký bằng chứng chỉ tự ký. Người dùng phải cài `YomiHub-Project-Test.cer` vào *Local Machine → Trusted People* trước khi cài.
   - File `.pfx` và mật khẩu chỉ lưu cục bộ ở `appx/cert/` và **không** đưa lên GitHub.

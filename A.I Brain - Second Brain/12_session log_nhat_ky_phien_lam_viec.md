@@ -12,4 +12,6 @@
 - 23:20–23:25: Đóng gói Setup.exe (NSIS), 3 portable zip. `.appxbundle` build và ký bằng Windows SDK.
 - 23:26–23:35: Kiểm thử UI toàn bộ tính năng (cài 7 importer thật). Phát hiện 5 lỗi UI và sửa.
 - 23:37: Build lại, đóng gói lại, ký lại appxbundle. Selftest x86 ALL PASSED.
-- Treo: cài Setup/appx (chờ UAC), đẩy GitHub (chờ quyền).
+- 23:47: Push `main` thành công (commit 97cfdd5). Tạo Release bị nền tảng chặn với loại phiên này. Đã chuẩn bị `TAO_RELEASE_v0.0.1.bat` để chủ dự án tự chạy.
+- 23:49: Dừng quay. Video 20 phút 06 giây, trích 16 ảnh chụp. Chỉ lưu cục bộ, không đưa lên repo.
+- **Còn treo:** cài thử Setup/appx (chờ UAC); tạo Release v0.0.1 (chủ dự án chạy `TAO_RELEASE_v0.0.1.bat`).
