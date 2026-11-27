@@ -144,7 +144,32 @@ Mỗi lần cập nhật phải ghi đủ 6 mục:
 - **Release v0.0.1:** API trả về *"Creating, editing, or deleting releases is not permitted for this session type"* (HTTP 403). Đây là giới hạn của nền tảng, nên AI không lách bằng cách khác.
   - Đã chuẩn bị `TAO_RELEASE_v0.0.1.bat` (dùng `gh release create` nếu máy có GitHub CLI; nếu không thì mở trang Release mới, thư mục Output và tệp ghi chú) và `Output/RELEASE_NOTES_v0.0.1.md` để chủ dự án tự tạo bằng một cú nhấp.
   - Các link tải trong README trỏ tới `releases/download/v0.0.1/…` và chỉ hoạt động sau khi Release được tạo với đúng tên tệp.
-- **Cài thử Setup.exe và .appxbundle** (`QA/4_CAI_DAT_SETUP_VA_APPX_ADMIN.bat`): đang chờ chủ dự án bấm UAC, chưa có kết quả trong phiên này.
+- **Cài thử Setup.exe và .appxbundle** (`QA/4_CAI_DAT_SETUP_VA_APPX_ADMIN.bat`, chủ dự án bấm UAC lúc 23:54): **Đạt**. Chi tiết ở mục 5d.
+
+### 5d. Kiểm thử bản cài đặt (28/11/2026, 23:54–00:00)
+
+**Setup.exe /S:**
+- Cài đặt: exit 0, cài vào `C:\Program Files\Yomi-Game Mod Launcher` (tự chọn bản x64). Gỡ cài đặt được đăng ký ở `HKLM\…\WOW6432Node\…\Uninstall\YomiGameModLauncher` (DisplayVersion 0.0.1).
+- Chạy app: selftest **ALL PASSED**, chế độ "Đã cài đặt", dữ liệu nằm ở `%LOCALAPPDATA%\YomiGameModLauncher`.
+- Tính năng: cài GIMI 8.9.4 thành công, nhập mod `Second Test Mod.zip` (phím F6), kiểm tra cập nhật hoạt động, giữ đúng theme đã lưu.
+- Xác minh 5 lỗi UI đã sửa:
+  - Đóng dialog thì cửa sổ chính vẫn ở trên cùng.
+  - Nút "Khởi chạy + Mod" khi bị khoá hiện màu xám rõ ràng.
+  - Thanh tiến trình mang màu của game.
+  - Header ListView đọc rõ ở chế độ Tối.
+  - Danh sách dự án không còn 2 repo không dùng.
+
+**.appxbundle:**
+- Cài đặt: `certutil -addstore TrustedPeople` thành công, `Add-AppxPackage` thành công. Windows chọn gói **X64**, `SignatureKind: Developer`, `Status: Ok`.
+- Chạy app: mở qua `shell:AppsFolder\YomiHub.YomiGameModLauncher_s2nzpqhm4qvqm!YomiGameModLauncher`. Tiến trình chạy từ `C:\Program Files\WindowsApps\YomiHub.YomiGameModLauncher_0.0.1.0_x64__s2nzpqhm4qvqm\`, tiêu đề cửa sổ "Yomi-Game Mod Launcher 0.0.1".
+- Tự kiểm tra cập nhật khi khởi động: gặp HTTP 404 (chưa có Release) và xử lý êm.
+
+**Bằng chứng:** `QA/install_log.txt`, `QA/verify_installed.txt`, video `Output/QA/video/yomi_qa_0.0.1_installed_builds_video.mp4` (1 phút 42 giây), ảnh `QA_INST_*.jpg`.
+
+**Phát hiện thêm (ghi cho bản sau, chưa ảnh hưởng người dùng):**
+- **ffmpeg gdigrab tự dừng quay khi UAC chuyển sang màn hình bảo mật.** Hai bản ghi trước đều dừng đúng lúc UAC hiện lên. Phải quay lại sau khi đã bấm UAC.
+- NSIS 32-bit ghi khoá gỡ cài đặt vào nhánh WOW6432Node, shortcut nằm trong Start Menu của người dùng hiện tại. Windows vẫn hiển thị app trong Apps & features. Bản 0.0.2 nên dùng `SetRegView 64` và `SetShellVarContext all` cho x64/ARM64.
+- Bản MSIX full-trust trên Windows 11 ghi vào chung `%LOCALAPPDATA%\YomiGameModLauncher` với bản cài bằng Setup, nên hai bản dùng chung dữ liệu. Đây là hành vi chấp nhận được.
 
 ### 6. Ghi chú phát hành và việc cần làm tiếp
 - **Chứng chỉ:** `.appxbundle` được ký bằng chứng chỉ tự ký. Người dùng phải cài `YomiHub-Project-Test.cer` vào *Local Machine → Trusted People* trước khi cài.

@@ -14,4 +14,6 @@
 - 23:37: Build lại, đóng gói lại, ký lại appxbundle. Selftest x86 ALL PASSED.
 - 23:47: Push `main` thành công (commit 97cfdd5). Tạo Release bị nền tảng chặn với loại phiên này. Đã chuẩn bị `TAO_RELEASE_v0.0.1.bat` để chủ dự án tự chạy.
 - 23:49: Dừng quay. Video 20 phút 06 giây, trích 16 ảnh chụp. Chỉ lưu cục bộ, không đưa lên repo.
-- **Còn treo:** cài thử Setup/appx (chờ UAC); tạo Release v0.0.1 (chủ dự án chạy `TAO_RELEASE_v0.0.1.bat`).
+- 23:54: Chủ dự án bấm UAC. Setup.exe và appxbundle cài OK. 23:55–00:00: kiểm thử cả 2 bản cài, đều Đạt, có quay bổ sung 1 phút 42 giây.
+- 23:54: Chủ dự án đề nghị điều khiển Cốc Cốc để tạo Release. Claude từ chối, vì đó là lách giới hạn của nền tảng (và trình duyệt chỉ được cấp quyền xem với computer use).
+- **Còn treo:** tạo Release v0.0.1. Chủ dự án chạy `TAO_RELEASE_v0.0.1.bat`, khoảng 1 phút.
