@@ -1,0 +1,772 @@
+// Yomi-Game Mod Launcher - mod & preset management (owner: Antigravity).
+#include "core.h"
+
+#include <algorithm>
+#include <cwctype>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace yomi {
+namespace {
+
+std::wstring TrimW(const std::wstring& s) {
+    size_t start = 0;
+    while (start < s.size() && (s[start] == L' ' || s[start] == L'\t' || s[start] == L'\r' || s[start] == L'\n')) {
+        ++start;
+    }
+    size_t end = s.size();
+    while (end > start && (s[end - 1] == L' ' || s[end - 1] == L'\t' || s[end - 1] == L'\r' || s[end - 1] == L'\n')) {
+        --end;
+    }
+    return s.substr(start, end - start);
+}
+
+std::wstring ToUpperW(std::wstring s) {
+    if (!s.empty()) {
+        CharUpperBuffW(&s[0], static_cast<DWORD>(s.size()));
+    }
+    return s;
+}
+
+std::wstring ToLowerW(std::wstring s) {
+    if (!s.empty()) {
+        CharLowerBuffW(&s[0], static_cast<DWORD>(s.size()));
+    }
+    return s;
+}
+
+int ICompareW(const std::wstring& a, const std::wstring& b) {
+    int cmp = CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE);
+    if (cmp == 0) {
+        std::wstring la = ToLowerW(a);
+        std::wstring lb = ToLowerW(b);
+        return (la < lb) ? -1 : (la > lb ? 1 : 0);
+    }
+    return cmp - 2;
+}
+
+bool EndsWithI(const std::wstring& s, const std::wstring& suffix) {
+    if (s.size() < suffix.size()) return false;
+    return IEquals(s.substr(s.size() - suffix.size()), suffix);
+}
+
+std::wstring StripTrailingSlashes(std::wstring p) {
+    while (p.size() > 3 && (p.back() == L'\\' || p.back() == L'/')) {
+        p.pop_back();
+    }
+    return p;
+}
+
+std::wstring FormatWin32Error(DWORD code) {
+    LPWSTR buf = nullptr;
+    DWORD len = FormatMessageW(
+        FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+        nullptr, code, 0, reinterpret_cast<LPWSTR>(&buf), 0, nullptr);
+    std::wstring msg;
+    if (len > 0 && buf != nullptr) {
+        msg.assign(buf, len);
+        LocalFree(buf);
+        msg = TrimW(msg);
+    }
+    if (msg.empty()) {
+        msg = L"Win32 error " + std::to_wstring(code);
+    }
+    return msg;
+}
+
+std::wstring StripDisabledPrefixRaw(const std::wstring& name) {
+    if (!IStartsWith(name, L"DISABLED")) {
+        return name;
+    }
+    std::wstring rest = name.substr(8);
+    if (!rest.empty() && (rest[0] == L' ' || rest[0] == L'_')) {
+        rest.erase(0, 1);
+    }
+    return rest;
+}
+
+std::wstring MakeDisplayName(const std::wstring& folderName) {
+    std::wstring stripped = StripDisabledPrefixRaw(folderName);
+    return stripped.empty() ? folderName : stripped;
+}
+
+bool EnumDirEntries(const std::wstring& dir, std::vector<WIN32_FIND_DATAW>& out, bool skipDotPrefix) {
+    out.clear();
+    std::wstring pattern = JoinPath(dir, L"*");
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW(pattern.c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) {
+        DWORD gle = GetLastError();
+        if (gle != ERROR_FILE_NOT_FOUND && gle != ERROR_NO_MORE_FILES) {
+            LOGW(L"EnumDirEntries failed for %s: %s", dir.c_str(), FormatWin32Error(gle).c_str());
+            return false;
+        }
+        return true;
+    }
+    do {
+        if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) {
+            continue;
+        }
+        if (skipDotPrefix && fd.cFileName[0] == L'.') {
+            continue;
+        }
+        out.push_back(fd);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return true;
+}
+
+bool HasDirectIni(const std::wstring& dir) {
+    std::vector<WIN32_FIND_DATAW> entries;
+    EnumDirEntries(dir, entries, true);
+    for (const auto& fd : entries) {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+            if (EndsWithI(fd.cFileName, L".ini")) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool HasIniRecursive(const std::wstring& dir, int maxSubdirDepth) {
+    std::vector<WIN32_FIND_DATAW> entries;
+    EnumDirEntries(dir, entries, true);
+    for (const auto& fd : entries) {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+            if (EndsWithI(fd.cFileName, L".ini")) {
+                return true;
+            }
+        }
+    }
+    if (maxSubdirDepth <= 0) {
+        return false;
+    }
+    for (const auto& fd : entries) {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            if (HasIniRecursive(JoinPath(dir, fd.cFileName), maxSubdirDepth - 1)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+void CollectIniFiles(const std::wstring& dir, int maxSubdirDepth, std::vector<std::wstring>& out) {
+    std::vector<WIN32_FIND_DATAW> entries;
+    EnumDirEntries(dir, entries, true);
+    for (const auto& fd : entries) {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+            if (EndsWithI(fd.cFileName, L".ini")) {
+                out.push_back(JoinPath(dir, fd.cFileName));
+            }
+        }
+    }
+    if (maxSubdirDepth <= 0) {
+        return;
+    }
+    for (const auto& fd : entries) {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            CollectIniFiles(JoinPath(dir, fd.cFileName), maxSubdirDepth - 1, out);
+        }
+    }
+}
+
+std::wstring FindPreviewImage(const std::wstring& modDir) {
+    std::vector<WIN32_FIND_DATAW> entries;
+    EnumDirEntries(modDir, entries, true);
+
+    std::vector<std::wstring> files;
+    files.reserve(entries.size());
+    for (const auto& fd : entries) {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+            files.emplace_back(fd.cFileName);
+        }
+    }
+    std::sort(files.begin(), files.end(), [](const std::wstring& a, const std::wstring& b) {
+        return ICompareW(a, b) < 0;
+    });
+
+    static const wchar_t* const kPreferred[] = {
+        L"preview.png",
+        L"preview.jpg",
+        L"preview.jpeg",
+        L"preview.bmp"
+    };
+    for (const wchar_t* pref : kPreferred) {
+        for (const auto& fn : files) {
+            if (IEquals(fn, pref)) {
+                return JoinPath(modDir, fn);
+            }
+        }
+    }
+
+    for (const auto& fn : files) {
+        if (EndsWithI(fn, L".png") || EndsWithI(fn, L".jpg") ||
+            EndsWithI(fn, L".jpeg") || EndsWithI(fn, L".bmp")) {
+            return JoinPath(modDir, fn);
+        }
+    }
+    return L"";
+}
+
+std::wstring NormalizeKeyRhs(const std::wstring& rhs) {
+    std::vector<std::wstring> tokens;
+    size_t i = 0;
+    const size_t n = rhs.size();
+    while (i < n) {
+        while (i < n && std::iswspace(rhs[i])) {
+            ++i;
+        }
+        if (i >= n) break;
+        size_t start = i;
+        while (i < n && !std::iswspace(rhs[i])) {
+            ++i;
+        }
+        std::wstring tok = ToUpperW(rhs.substr(start, i - start));
+        if (tok == L"NO_MODIFIERS" || tok == L"NO_CTRL" || tok == L"NO_SHIFT" || tok == L"NO_ALT") {
+            continue;
+        }
+        if (tok.size() > 3 && tok.compare(0, 3, L"VK_") == 0) {
+            tok.erase(0, 3);
+        }
+        if (!tok.empty()) {
+            tokens.push_back(std::move(tok));
+        }
+    }
+    std::wstring joined;
+    for (size_t k = 0; k < tokens.size(); ++k) {
+        if (k > 0) joined += L' ';
+        joined += tokens[k];
+    }
+    return joined;
+}
+
+void ParseIniKeys(const std::wstring& text, std::vector<std::wstring>& keys) {
+    if (keys.size() >= 8) return;
+
+    size_t pos = 0;
+    while (pos < text.size() && keys.size() < 8) {
+        size_t eol = text.find(L'\n', pos);
+        std::wstring line = (eol == std::wstring::npos) ? text.substr(pos) : text.substr(pos, eol - pos);
+        pos = (eol == std::wstring::npos) ? text.size() : (eol + 1);
+
+        size_t semi = line.find(L';');
+        if (semi != std::wstring::npos) {
+            line.erase(semi);
+        }
+        line = TrimW(line);
+        if (line.empty()) continue;
+
+        size_t eq = line.find(L'=');
+        if (eq == std::wstring::npos) continue;
+
+        std::wstring lhs = TrimW(line.substr(0, eq));
+        if (!IEquals(lhs, L"key")) continue;
+
+        std::wstring rhs = TrimW(line.substr(eq + 1));
+        std::wstring norm = NormalizeKeyRhs(rhs);
+        if (norm.empty()) continue;
+
+        bool dup = false;
+        for (const auto& existing : keys) {
+            if (IEquals(existing, norm)) {
+                dup = true;
+                break;
+            }
+        }
+        if (!dup) {
+            keys.push_back(std::move(norm));
+        }
+    }
+}
+
+ModInfo BuildModInfo(const std::wstring& modPath, const std::wstring& folderName, const std::wstring& category) {
+    ModInfo m;
+    m.folderName = folderName;
+    m.enabled = !IStartsWith(folderName, L"DISABLED");
+    m.displayName = m.enabled ? folderName : MakeDisplayName(folderName);
+    m.path = modPath;
+    m.category = category;
+    m.preview = FindPreviewImage(modPath);
+
+    std::vector<std::wstring> iniFiles;
+    CollectIniFiles(modPath, 3, iniFiles);
+    std::sort(iniFiles.begin(), iniFiles.end(), [](const std::wstring& a, const std::wstring& b) {
+        return ICompareW(a, b) < 0;
+    });
+
+    for (const auto& iniPath : iniFiles) {
+        ++m.iniCount;
+        std::wstring text;
+        if (!ReadTextFile(iniPath, text)) {
+            if (m.iniError.empty()) {
+                m.iniError = std::wstring(T("err.mod_load")) + L": " + FileNameOf(iniPath);
+            }
+            LOGW(L"Failed to read mod .ini: %s", iniPath.c_str());
+            continue;
+        }
+        ParseIniKeys(text, m.keys);
+    }
+
+    if (m.iniCount == 0 && m.iniError.empty()) {
+        m.iniError = T("err.mod_load");
+        LOGW(L"Mod contains no .ini files: %s", modPath.c_str());
+    }
+
+    m.size = DirSize(modPath);
+    return m;
+}
+
+std::wstring UniqueTargetPath(const std::wstring& parentDir, const std::wstring& baseName) {
+    std::wstring cleanBase = baseName.empty() ? L"Mod" : baseName;
+    std::wstring candidate = JoinPath(parentDir, cleanBase);
+    if (!PathExists(candidate)) {
+        return candidate;
+    }
+    for (int i = 2; ; ++i) {
+        candidate = JoinPath(parentDir, cleanBase + L" (" + std::to_wstring(i) + L")");
+        if (!PathExists(candidate)) {
+            return candidate;
+        }
+    }
+}
+
+bool IsValidPresetName(const std::wstring& name) {
+    if (name.empty() || TrimW(name).empty()) return false;
+    if (name == L"." || name == L"..") return false;
+    if (name.find_first_of(L"\\/:*?\"<>|") != std::wstring::npos) return false;
+    for (wchar_t ch : name) {
+        if (static_cast<unsigned int>(ch) < 32u) return false;
+    }
+    return true;
+}
+
+} // namespace
+
+std::vector<ModInfo> ScanMods(const GameDef& g) {
+    std::vector<ModInfo> result;
+    try {
+        std::wstring modsRoot = ModsDir(g);
+        if (!EnsureDir(modsRoot)) {
+            LOGE(L"ScanMods: failed to ensure ModsDir %s", modsRoot.c_str());
+            return result;
+        }
+
+        std::vector<WIN32_FIND_DATAW> d1Entries;
+        EnumDirEntries(modsRoot, d1Entries, true);
+
+        for (const auto& d1 : d1Entries) {
+            if ((d1.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+                continue;
+            }
+            std::wstring d1Name = d1.cFileName;
+            std::wstring d1Path = JoinPath(modsRoot, d1Name);
+
+            if (HasDirectIni(d1Path)) {
+                result.push_back(BuildModInfo(d1Path, d1Name, L""));
+                continue;
+            }
+
+            std::vector<WIN32_FIND_DATAW> d2Entries;
+            EnumDirEntries(d1Path, d2Entries, true);
+
+            std::vector<std::wstring> childModNames;
+            for (const auto& d2 : d2Entries) {
+                if ((d2.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+                    continue;
+                }
+                std::wstring d2Name = d2.cFileName;
+                std::wstring d2Path = JoinPath(d1Path, d2Name);
+                if (HasIniRecursive(d2Path, 2)) {
+                    childModNames.push_back(std::move(d2Name));
+                }
+            }
+
+            if (!childModNames.empty()) {
+                for (const auto& d2Name : childModNames) {
+                    result.push_back(BuildModInfo(JoinPath(d1Path, d2Name), d2Name, d1Name));
+                }
+            } else {
+                result.push_back(BuildModInfo(d1Path, d1Name, L""));
+            }
+        }
+
+        std::sort(result.begin(), result.end(), [](const ModInfo& a, const ModInfo& b) {
+            int catCmp = ICompareW(a.category, b.category);
+            if (catCmp != 0) return catCmp < 0;
+            int nameCmp = ICompareW(a.displayName, b.displayName);
+            if (nameCmp != 0) return nameCmp < 0;
+            return ICompareW(a.folderName, b.folderName) < 0;
+        });
+    } catch (...) {
+        LOGE(L"ScanMods: unexpected error while scanning mods for %s", g.id ? g.id : L"");
+    }
+    return result;
+}
+
+bool SetModEnabled(const GameDef& g, ModInfo& m, bool enable, std::wstring& err) {
+    (void)g;
+    err.clear();
+
+    std::wstring newName;
+    if (enable) {
+        if (IStartsWith(m.folderName, L"DISABLED")) {
+            newName = StripDisabledPrefixRaw(m.folderName);
+            if (newName.empty()) {
+                err = T("err.invalid_name");
+                LOGE(L"SetModEnabled: cannot strip DISABLED prefix from %s", m.folderName.c_str());
+                return false;
+            }
+        } else {
+            newName = m.folderName;
+        }
+    } else {
+        if (IStartsWith(m.folderName, L"DISABLED")) {
+            newName = m.folderName;
+        } else {
+            newName = L"DISABLED " + m.folderName;
+        }
+    }
+
+    std::wstring parent = ParentOf(m.path);
+    std::wstring newPath = JoinPath(parent, newName);
+
+    if (IEquals(m.path, newPath)) {
+        m.enabled = enable;
+        m.displayName = MakeDisplayName(m.folderName);
+        return true;
+    }
+
+    if (PathExists(newPath)) {
+        err = T("err.already_exists");
+        LOGE(L"SetModEnabled: target path already exists: %s", newPath.c_str());
+        return false;
+    }
+
+    if (!MoveFileW(m.path.c_str(), newPath.c_str())) {
+        DWORD gle = GetLastError();
+        err = std::wstring(T("err.mod_toggle")) + L": " + FormatWin32Error(gle);
+        LOGE(L"SetModEnabled: MoveFileW failed (%s -> %s): %s",
+             m.path.c_str(), newPath.c_str(), err.c_str());
+        return false;
+    }
+
+    std::wstring oldPath = m.path;
+    m.folderName = newName;
+    m.path = newPath;
+    m.enabled = enable;
+    m.displayName = MakeDisplayName(newName);
+    if (!m.preview.empty() && IStartsWith(m.preview, oldPath)) {
+        if (m.preview.size() > oldPath.size() &&
+            (m.preview[oldPath.size()] == L'\\' || m.preview[oldPath.size()] == L'/')) {
+            m.preview = newPath + m.preview.substr(oldPath.size());
+        }
+    }
+    return true;
+}
+
+bool ImportModArchive(const GameDef& g, const std::wstring& archivePath, std::wstring& err) {
+    err.clear();
+
+    if (!PathExists(archivePath) || IsDir(archivePath)) {
+        err = T("err.not_found");
+        LOGE(L"ImportModArchive: archive not found: %s", archivePath.c_str());
+        return false;
+    }
+
+    std::wstring fileName = FileNameOf(archivePath);
+    size_t dotPos = fileName.rfind(L'.');
+    std::wstring ext = (dotPos != std::wstring::npos) ? fileName.substr(dotPos) : L"";
+
+    if (IEquals(ext, L".7z") || IEquals(ext, L".rar")) {
+        err = T("err.archive_unsupported");
+        LOGE(L"ImportModArchive: unsupported archive format: %s", archivePath.c_str());
+        return false;
+    }
+    if (!IEquals(ext, L".zip")) {
+        err = T("err.extract_failed");
+        LOGE(L"ImportModArchive: expected .zip archive: %s", archivePath.c_str());
+        return false;
+    }
+
+    std::wstring tempRoot = TempDir();
+    if (!EnsureDir(tempRoot)) {
+        err = T("err.extract_failed");
+        LOGE(L"ImportModArchive: failed to create TempDir %s", tempRoot.c_str());
+        return false;
+    }
+
+    std::wstring tempExtract = JoinPath(tempRoot, L"import_" + std::to_wstring(GetTickCount64()));
+    if (!EnsureDir(tempExtract)) {
+        err = T("err.extract_failed");
+        LOGE(L"ImportModArchive: failed to create temp extract dir %s", tempExtract.c_str());
+        return false;
+    }
+
+    if (!ExtractZip(archivePath, tempExtract, err)) {
+        if (err.empty()) {
+            err = T("err.extract_failed");
+        }
+        LOGE(L"ImportModArchive: ExtractZip failed for %s: %s", archivePath.c_str(), err.c_str());
+        DeleteDirRecursive(tempExtract);
+        return false;
+    }
+
+    std::vector<WIN32_FIND_DATAW> entries;
+    EnumDirEntries(tempExtract, entries, true);
+
+    int dirCount = 0;
+    int fileCount = 0;
+    std::wstring singleDirName;
+    for (const auto& fd : entries) {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            ++dirCount;
+            if (dirCount == 1) {
+                singleDirName = fd.cFileName;
+            }
+        } else {
+            ++fileCount;
+        }
+    }
+
+    if (dirCount == 0 && fileCount == 0) {
+        DeleteDirRecursive(tempExtract);
+        err = T("err.extract_failed");
+        LOGE(L"ImportModArchive: archive extracted empty: %s", archivePath.c_str());
+        return false;
+    }
+
+    std::wstring sourceDir;
+    std::wstring baseName;
+    if (dirCount == 1 && fileCount == 0) {
+        sourceDir = JoinPath(tempExtract, singleDirName);
+        baseName = singleDirName;
+    } else {
+        sourceDir = tempExtract;
+        baseName = (dotPos != std::wstring::npos && dotPos > 0) ? fileName.substr(0, dotPos) : fileName;
+    }
+
+    std::wstring modsRoot = ModsDir(g);
+    if (!EnsureDir(modsRoot)) {
+        DeleteDirRecursive(tempExtract);
+        err = T("err.access_denied");
+        LOGE(L"ImportModArchive: failed to create ModsDir %s", modsRoot.c_str());
+        return false;
+    }
+
+    std::wstring destDir = UniqueTargetPath(modsRoot, baseName);
+    if (!MoveFileW(sourceDir.c_str(), destDir.c_str())) {
+        if (!CopyDirRecursive(sourceDir, destDir)) {
+            DeleteDirRecursive(destDir);
+            DeleteDirRecursive(tempExtract);
+            err = T("err.extract_failed");
+            LOGE(L"ImportModArchive: failed to move/copy %s -> %s", sourceDir.c_str(), destDir.c_str());
+            return false;
+        }
+    }
+
+    if (PathExists(tempExtract)) {
+        DeleteDirRecursive(tempExtract);
+    }
+    return true;
+}
+
+bool ImportModFolder(const GameDef& g, const std::wstring& folderPath, std::wstring& err) {
+    err.clear();
+
+    std::wstring cleanSrc = StripTrailingSlashes(folderPath);
+    if (!IsDir(cleanSrc)) {
+        err = T("err.not_found");
+        LOGE(L"ImportModFolder: source is not a directory: %s", folderPath.c_str());
+        return false;
+    }
+
+    std::wstring modsRoot = ModsDir(g);
+    if (!EnsureDir(modsRoot)) {
+        err = T("err.access_denied");
+        LOGE(L"ImportModFolder: failed to create ModsDir %s", modsRoot.c_str());
+        return false;
+    }
+
+    std::wstring baseName = FileNameOf(cleanSrc);
+    if (baseName.empty()) {
+        err = T("err.invalid_name");
+        LOGE(L"ImportModFolder: invalid folder name for %s", folderPath.c_str());
+        return false;
+    }
+
+    std::wstring destDir = UniqueTargetPath(modsRoot, baseName);
+    if (IStartsWith(destDir, cleanSrc + L"\\") || IEquals(destDir, cleanSrc)) {
+        err = T("err.invalid_name");
+        LOGE(L"ImportModFolder: destination cannot be inside source (%s)", cleanSrc.c_str());
+        return false;
+    }
+
+    if (!CopyDirRecursive(cleanSrc, destDir)) {
+        DeleteDirRecursive(destDir);
+        err = T("err.unknown");
+        LOGE(L"ImportModFolder: CopyDirRecursive failed (%s -> %s)", cleanSrc.c_str(), destDir.c_str());
+        return false;
+    }
+    return true;
+}
+
+bool DeleteMod(const GameDef& g, const ModInfo& m, std::wstring& err) {
+    (void)g;
+    err.clear();
+
+    if (!PathExists(m.path)) {
+        err = T("err.not_found");
+        LOGE(L"DeleteMod: path does not exist: %s", m.path.c_str());
+        return false;
+    }
+
+    if (!MoveToRecycleBin(m.path)) {
+        err = T("err.mod_delete");
+        LOGE(L"DeleteMod: MoveToRecycleBin failed for %s", m.path.c_str());
+        return false;
+    }
+    return true;
+}
+
+std::vector<std::wstring> ListPresets(const GameDef& g) {
+    std::vector<std::wstring> names;
+    std::wstring dir = PresetsDir(g);
+    if (!EnsureDir(dir)) {
+        LOGE(L"ListPresets: failed to ensure PresetsDir %s", dir.c_str());
+        return names;
+    }
+
+    std::vector<WIN32_FIND_DATAW> entries;
+    EnumDirEntries(dir, entries, true);
+    for (const auto& fd : entries) {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            continue;
+        }
+        std::wstring fn = fd.cFileName;
+        if (EndsWithI(fn, L".txt") && fn.size() > 4) {
+            names.push_back(fn.substr(0, fn.size() - 4));
+        }
+    }
+
+    std::sort(names.begin(), names.end(), [](const std::wstring& a, const std::wstring& b) {
+        return ICompareW(a, b) < 0;
+    });
+    return names;
+}
+
+bool SavePreset(const GameDef& g, const std::wstring& name, std::wstring& err) {
+    err.clear();
+
+    if (!IsValidPresetName(name)) {
+        err = T("err.invalid_name");
+        LOGE(L"SavePreset: invalid preset name '%s'", name.c_str());
+        return false;
+    }
+
+    std::wstring dir = PresetsDir(g);
+    if (!EnsureDir(dir)) {
+        err = T("err.access_denied");
+        LOGE(L"SavePreset: failed to ensure PresetsDir %s", dir.c_str());
+        return false;
+    }
+
+    std::vector<ModInfo> mods = ScanMods(g);
+    std::string utf8;
+    for (const auto& m : mods) {
+        if (m.enabled) {
+            utf8 += WToUtf8(m.displayName);
+            utf8 += '\n';
+        }
+    }
+
+    std::wstring filePath = JoinPath(dir, name + L".txt");
+    if (!WriteFileBytes(filePath, utf8)) {
+        err = T("err.access_denied");
+        LOGE(L"SavePreset: failed to write %s", filePath.c_str());
+        return false;
+    }
+    return true;
+}
+
+bool ApplyPreset(const GameDef& g, const std::wstring& name, std::wstring& err) {
+    err.clear();
+
+    if (!IsValidPresetName(name)) {
+        err = T("err.invalid_name");
+        LOGE(L"ApplyPreset: invalid preset name '%s'", name.c_str());
+        return false;
+    }
+
+    std::wstring filePath = JoinPath(PresetsDir(g), name + L".txt");
+    std::wstring content;
+    if (!ReadTextFile(filePath, content)) {
+        err = T("err.not_found");
+        LOGE(L"ApplyPreset: failed to read preset %s", filePath.c_str());
+        return false;
+    }
+
+    std::set<std::wstring> wanted;
+    size_t pos = 0;
+    while (pos < content.size()) {
+        size_t eol = content.find(L'\n', pos);
+        std::wstring line = (eol == std::wstring::npos) ? content.substr(pos) : content.substr(pos, eol - pos);
+        pos = (eol == std::wstring::npos) ? content.size() : (eol + 1);
+        line = TrimW(line);
+        if (!line.empty()) {
+            wanted.insert(ToLowerW(line));
+        }
+    }
+
+    std::vector<ModInfo> mods = ScanMods(g);
+    int attempted = 0;
+    int failed = 0;
+    std::wstring firstErr;
+
+    for (auto& m : mods) {
+        bool desired = wanted.find(ToLowerW(TrimW(m.displayName))) != wanted.end();
+        if (m.enabled != desired) {
+            ++attempted;
+            std::wstring perErr;
+            if (!SetModEnabled(g, m, desired, perErr)) {
+                ++failed;
+                if (firstErr.empty()) {
+                    firstErr = perErr;
+                }
+                LOGE(L"ApplyPreset: failed to %s '%s': %s",
+                     desired ? L"enable" : L"disable",
+                     m.displayName.c_str(),
+                     perErr.c_str());
+            }
+        }
+    }
+
+    if (attempted > 0 && failed == attempted) {
+        err = firstErr.empty() ? std::wstring(T("err.mod_toggle")) : firstErr;
+        return false;
+    }
+    return true;
+}
+
+bool DeletePreset(const GameDef& g, const std::wstring& name, std::wstring& err) {
+    err.clear();
+
+    if (!IsValidPresetName(name)) {
+        err = T("err.invalid_name");
+        LOGE(L"DeletePreset: invalid preset name '%s'", name.c_str());
+        return false;
+    }
+
+    std::wstring filePath = JoinPath(PresetsDir(g), name + L".txt");
+    if (!DeleteFileW(filePath.c_str())) {
+        DWORD gle = GetLastError();
+        err = (gle == ERROR_FILE_NOT_FOUND) ? std::wstring(T("err.not_found")) : FormatWin32Error(gle);
+        LOGE(L"DeletePreset: DeleteFileW failed for %s: %s", filePath.c_str(), err.c_str());
+        return false;
+    }
+    return true;
+}
+
+} // namespace yomi

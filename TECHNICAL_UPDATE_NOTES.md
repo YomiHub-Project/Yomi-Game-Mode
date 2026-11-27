@@ -1,0 +1,141 @@
+# Yomi-Game Mod Launcher — Ghi chú kỹ thuật cập nhật
+
+**BẮT BUỘC ĐỌC TRƯỚC MỖI LẦN CẬP NHẬT.**
+
+Chủ dự án yêu cầu tạo và duy trì tài liệu này từ ngày 25/10/2026. Quy định này cũng được ghi trong `AGENTS.md` ở gốc dự án. Mỗi người hoặc tác nhân tự động cập nhật ứng dụng phải đọc toàn bộ tài liệu này cùng thư mục `A.I Brain - Second Brain`, kiểm tra trạng thái hiện tại và bổ sung kết quả sau khi làm việc.
+
+Mỗi lần cập nhật phải ghi đủ 6 mục:
+1. Hạng mục đã sửa / thêm
+2. Lỗi phát hiện
+3. Dòng lệnh / tệp đã sửa
+4. Công cụ đã dùng
+5. Kết quả kiểm thử
+6. Ngày thực hiện
+
+---
+
+## Phiên bản 0.0.1 — 27/11/2026 (bản đầu tiên)
+
+**Người thực hiện:** Claude (Anthropic, Opus 5.5) điều phối, tích hợp, build, đóng gói và kiểm thử. Google Antigravity (Orchestrator Gemini 4 Neon High, chế độ `/swarm`) viết khoảng 70% số module được giao.
+
+**Nguồn yêu cầu:** Google Sheets "Project - Yomi-Game Mod Launcher" (các sheet Feature Check, Update, Website Update) và "Project GitHub" (mục XXV).
+
+**Thời gian:** 22:54 → khoảng 23:50 ngày 27/11/2026 (UTC+7).
+
+### 1. Hạng mục đã thực hiện
+
+| # | Hạng mục (theo sheet Update) | Trạng thái | Tệp |
+|---|---|---|---|
+| 1 | Quét và gộp các project XXV (GIMI, HIMI, SRMI, WWMI, ZZMI, EFMI, ToF, Integrated Mod Manager ×2, XXMI Launcher, Nexus Mods App, XXMI Installer, HoyoModManagerGo, 3Dmigoto) thành Yomi-Game Mod Launcher | Xong phần lõi. Phần còn lại ghi trong `docs/ROADMAP.md` | toàn bộ `src/`, `loader/` |
+| 2 | Ứng dụng native | Xong: C++17 + Win32 API, không runtime ngoài | `src/*` |
+| 3 | Các game phân biệt nhau, không lẫn lộn | Xong: mỗi game có Importer, Mods, Presets, cấu hình, màu nhấn riêng. Selftest có kiểm tra điều này | `src/games.cpp`, `src/config.cpp` |
+| 4 | Logo ứng dụng = `Yomi-Logo/Yomi-Game Mode.png` | Xong: `res/app.ico` (16→256 px), dùng cho exe, bộ cài và tile MSIX | `res/` |
+| 5 | README theo mẫu Standard (The-Documentation-Compendium) | Xong | `README.md` |
+| 6 | Cài đặt chung kiểu Aniyomi/Mangayomi/Nekoyomi + mục Giới thiệu đủ 8 chức năng | Xong | `src/ui_settings.cpp` |
+| 7 | Kiểm tra cập nhật theo các link trong sheet Website Update | Xong: GitHub API `releases/latest` của repo `YomiHub-Project/Yomi-Game-Mode`, mở trang `/releases` | `src/net.cpp` |
+| 8 | Ghi lỗi vào Nhật ký khi app treo hoặc không tải được mod | Xong: watchdog treo trên 5 s, crash + minidump, LOGE khi tải mod/cài/khởi chạy lỗi | `src/log.cpp`, `src/mods.cpp`, `src/packages.cpp` |
+| 9 | Windows 7+ x86/x64/ARM: 3 bản `.appxbundle`, `.exe` cài đặt, portable | Xong | `installer/`, `appx/`, `package.sh` |
+| 10 | Icon game | Lấy từ chính file exe game đã cài trên máy người dùng. Không đóng gói logo bên thứ ba (lý do bản quyền/thương hiệu) | `src/games.cpp` (`GameIcon`), `src/main.cpp` |
+
+### 2. Lỗi phát hiện và đã sửa trong phiên
+
+| # | Lỗi | Phát hiện bằng | Cách sửa (tệp / dòng) |
+|---|---|---|---|
+| 1 | `build.sh`: `local arch=$1 … obj="$OUT/obj-$arch"` báo *unbound variable* khi chạy `set -u` | Chạy build | Tách thành 2 lệnh `local` (`build.sh`, hàm `build_app`) |
+| 2 | Repo miniz chưa được amalgamate, thiếu `miniz_export.h` | Biên dịch | Thêm `third_party/miniz/miniz_export.h` và `miniz_all.c` (gộp 4 tệp `.c` thành một đơn vị biên dịch) |
+| 3 | Đóng dialog Dự án GitHub hoặc Nhật ký thì cửa sổ chính không được kích hoạt lại (bị Explorer che) | Kiểm thử UI (computer use) | `src/ui_settings.cpp`: thêm `SetForegroundWindow(MainWindow())` trong 2 nhánh `WM_DESTROY` |
+| 4 | Nút chính "Khởi chạy + Mod" khi bị vô hiệu hoá trông vẫn như đang bật | Kiểm thử UI | `src/ui.cpp` `DrawRow`: nền `Blend(panel, accent, 0.22)`, chữ màu `subtext` khi disabled |
+| 5 | Chữ trên header ListView gần như không đọc được ở chế độ Tối | Kiểm thử UI | `src/ui.cpp`: subclass ListView, xử lý `NM_CUSTOMDRAW` của header, `SetTextColor(Th().text)` |
+| 6 | Thanh tiến trình màu trắng ở chế độ Tối | Kiểm thử UI | `src/ui_game.cpp`: thêm hàm `StyleProgressBar()` (bỏ visual style, `PBM_SETBKCOLOR`/`PBM_SETBARCOLOR` theo theme và màu game), gọi khi tạo và khi `WM_YOMI_THEME` |
+| 7 | Danh sách "Dự án GitHub đã sử dụng" chứa 2 repo không thực sự được dùng (ZZZ mod-menu, ToF adult-enhancements) | Kiểm thử UI | `src/ui_settings.cpp`: xoá 2 dòng khỏi bảng dự án |
+| 8 | Hai bên cùng ghi `PROGRESS_TIEN_DO.md` nên mất dòng tiến độ của Antigravity | Đối chiếu tiến độ | Ghi lại thủ công. Bài học được lưu trong A.I Brain (`09_…`): mỗi tác nhân chỉ append, không ghi đè file chung |
+| 9 | Tar trên `device_bash` không ghi đè được file (không được phép xoá) | Đồng bộ | Dùng `tar --overwrite` |
+| 10 | Script cài đặt dùng `^&` trong khối `( … )` nên không tự nâng quyền | Đọc lại script | Đổi thành `&` (`QA/4_CAI_DAT_SETUP_VA_APPX_ADMIN.bat`) |
+
+### 3. Tệp và mã nguồn (0.0.1)
+
+| Tệp | Người viết | Dòng | Nội dung |
+|---|---|---|---|
+| `src/core.h`, `src/ui.h` | Claude | 190 / 90 | Hợp đồng chung giữa các module |
+| `src/main.cpp` | Claude | ~340 | Cửa sổ chính, sidebar 7 game, đơn thể (mutex), selftest, kiểm tra cập nhật khi khởi động |
+| `src/ui.cpp` | Claude | ~470 | Theme Sáng/Tối, Row control (GDI+ khử răng cưa), VStack, InputBox |
+| `src/games.cpp` | Claude | ~65 | Bảng 7 game, `GameIcon()` |
+| `src/config.cpp` | Claude | ~140 | `config.ini` UTF-8, đường dẫn dữ liệu, chế độ Portable |
+| `src/util.cpp` | Claude | ~360 | Tệp/chuỗi/shell, giải nén zip unicode-safe (miniz + HANDLE), chống zip-slip |
+| `src/log.cpp` | Claude | ~185 | Nhật ký, crash handler + minidump, watchdog treo |
+| `src/net.cpp` | Claude | ~320 | WinHTTP (ép TLS 1.2), JSON tối giản, GitHub Releases, kiểm tra cập nhật |
+| `src/i18n.cpp` | Antigravity | 262 | 169 khoá Việt/Anh |
+| `src/mods.cpp` | Antigravity | 772 | Quét mod, DISABLED, preview, phím tắt, nhập zip/thư mục, xoá, preset |
+| `src/packages.cpp` | Antigravity | 1058 | Trạng thái và cài importer, d3dx.ini, tự dò game, khởi chạy |
+| `src/ui_game.cpp` | Antigravity (+ sửa nhỏ của Claude) | ~1690 | Trang game |
+| `src/ui_settings.cpp` | Antigravity (+ sửa nhỏ của Claude) | ~1040 | Cài đặt, Giới thiệu, Nhật ký, Dự án GitHub |
+| `loader/yomiloader.cpp` | Antigravity | 537 | YomiLoader64.exe: hook / direct / cbt |
+| `build.sh`, `package.sh`, `installer/*.nsi`, `appx/*` | Claude | — | Build và đóng gói |
+
+### 4. Công cụ đã dùng
+- **Biên dịch:** mingw-w64 GCC 13.2 (x86, x64), llvm-mingw 20261117 clang (ARM64), MSVC v143 (Antigravity build kiểm tra chéo trên máy chủ dự án: 0 lỗi, 0 cảnh báo).
+- **Đóng gói:** NSIS 3.09 (Setup.exe), Python zipfile (portable), Windows SDK 10.0.26100 `makeappx.exe` + `signtool.exe` (MSIX), OpenSSL (chứng chỉ ký thử nghiệm `CN=YomiHub-Project`, RSA-3072, SHA-256, 5 năm), ImageMagick (icon, tile).
+- **Kiểm thử:** Claude computer use trên Windows 11 build 26300 (máy `kiritokmn-lap`), ffmpeg 9.0.2 gdigrab (quay video), `--selftest`, `objdump` (quét import để xác nhận tương thích Win7).
+- **Phối hợp:** Google Antigravity `/swarm`, VS Code, GitHub Desktop, File Explorer, Git.
+
+### 5. Kết quả kiểm thử
+
+**Tương thích:**
+- Bản x86/x64 chỉ import `KERNEL32, USER32, GDI32, ADVAPI32, SHELL32, COMCTL32, COMDLG32, OLE32, UxTheme, dwmapi, gdiplus, WINHTTP, msvcrt`. API mới nhất là `GetTickCount64`, `RegGetValueW`, `SleepConditionVariableCS` (đều có từ Vista), nên chạy được Windows 7 SP1.
+- Bản ARM64 dùng UCRT (có sẵn từ Windows 10).
+- API mới hơn Win7 (`IsWow64Process2`, `DwmSetWindowAttribute` 19/20) được nạp động hoặc tự bỏ qua.
+
+**Dung lượng:**
+
+| Tệp | Dung lượng |
+|---|---|
+| exe x86 | 799 KB |
+| exe x64 | 700 KB |
+| exe ARM64 | 706 KB |
+| YomiLoader64 | 388 KB |
+| Setup.exe (gộp 3 kiến trúc) | 1,01 MB |
+| Portable zip | 515–557 KB |
+| .appxbundle | 1,93 MB |
+
+**Selftest (Windows 11 build 26300):**
+- Portable x64: ALL PASSED (0 lỗi).
+- Portable x86 chạy qua WOW64: ALL PASSED, exit code 0.
+
+**Kiểm thử thủ công bản Portable x64** (có ảnh chụp và video ffmpeg trong `Output/QA/`). Tất cả các mục dưới đây đều **Đạt**:
+
+| Tính năng | Kết quả |
+|---|---|
+| Mở app, sidebar 7 game có màu nhấn riêng | Đạt |
+| Nhật ký ứng dụng: Làm mới, Sao chép (đã đọc clipboard xác nhận), Xuất file (`exported-log-test.txt`), Đóng | Đạt |
+| Dự án GitHub đã sử dụng (danh sách repo, cuộn) | Đạt |
+| Kiểm tra cập nhật: repo chưa có Release (HTTP 404) nên báo "đang dùng phiên bản mới nhất (0.0.1)" | Đạt |
+| Ngôn ngữ Việt ⇄ English đổi tức thì | Đạt |
+| Giao diện Theo hệ thống → Sáng → Tối (gồm cả thanh tiêu đề) | Đạt |
+| Toggle Xác nhận xoá, Chia sẻ nhật ký (menu 3 lựa chọn) | Đạt |
+| Cài importer **thật** từ GitHub: XXMI-Libs v1.3.3, GIMI v8.9.4, SRMI v2.4.3, HIMI v1.0.2, WWMI v1.2.2, ZZMI v1.5.2, EFMI v1.5.1, 3Dmigoto v1.3.16 (ToF, dùng thư mục `x64`). Mỗi game một thư mục riêng | Đạt |
+| `d3dx.ini [Loader]`: `target=<game exe>`, `loader=YomiLoader64.exe` | Đạt |
+| Nhập mod `.zip` tên tiếng Việt, đọc phím `F5, UP`, 1 INI, 27 KB, ảnh preview GDI+ | Đạt |
+| Bỏ tick thì thư mục đổi thành `DISABLED …` trên đĩa, tick lại thì khôi phục | Đạt |
+| Lưu preset, Tắt tất cả, Áp dụng preset (mod được bật lại) | Đạt |
+| Nhập `.7z` hiện thông báo lỗi rõ ràng và ghi `LOGE` vào Nhật ký | Đạt |
+| Tự dò game: máy chưa cài Genshin nên báo "không tìm thấy". Hộp chọn file game mở và huỷ được | Đạt |
+| Ô tìm kiếm lọc theo tên/phím | Đạt |
+| Xoá mod bằng phím Delete: có hộp xác nhận, mod vào Thùng rác | Đạt |
+| Mở thư mục Mods / Importer | Đạt |
+| Tách biệt game: trang HSR trống mod/preset, trạng thái SRMI riêng | Đạt |
+
+**Chưa kiểm thử trên máy thật:**
+- Khởi chạy game kèm mod: chủ dự án yêu cầu chưa cần test game, máy cũng chưa cài game.
+- Bản ARM64: không có thiết bị ARM.
+- Windows 7 thật: chỉ xác nhận qua phân tích import.
+
+**Bộ cài:**
+- Setup.exe và `.appxbundle`: build và ký thành công (`makeappx` pack ×3, bundle, `signtool sign` → *Successfully signed*).
+- Cài đặt thử cần quyền Administrator (UAC), xem mục 6.
+
+### 6. Ghi chú phát hành và việc cần làm tiếp
+- **Chứng chỉ:** `.appxbundle` được ký bằng chứng chỉ tự ký. Người dùng phải cài `YomiHub-Project-Test.cer` vào *Local Machine → Trusted People* trước khi cài.
+  - File `.pfx` và mật khẩu chỉ lưu cục bộ ở `appx/cert/` và **không** đưa lên GitHub.
+  - Muốn cài không cần bước này thì phải dùng chứng chỉ code-signing thương mại hoặc Microsoft Store.
+- **Windows 7:** cần KB3140245 (TLS 1.2 cho WinHTTP) để tải gói từ GitHub.
+- **Lộ trình:** các tính năng chưa làm được ghi trong `docs/ROADMAP.md` (.7z/.rar, GameBanana, FPS Unlocker, overlay, loadout kiểu Nexus, app đồng hành Android, …).

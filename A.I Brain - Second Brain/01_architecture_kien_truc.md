@@ -1,0 +1,39 @@
+# 01 — Kiến trúc
+
+## Tổng quan
+```
+YomiGameModLauncher.exe (asInvoker, x86/x64/ARM64)
+ ├─ main.cpp      cửa sổ chính, sidebar game (vẽ tay), đơn thể (mutex Local\\YomiGameModLauncher.SingleInstance), --selftest
+ ├─ ui.cpp        Theme (Sáng/Tối/Hệ thống), Row control owner-draw (GDI+), VStack cuộn, InputBox
+ ├─ ui_game.cpp   trang game: header, nút, ListView mod (checkbox), preset, preview GDI+, tiến trình (luồng phụ)
+ ├─ ui_settings.cpp  Cài đặt (Chung + Giới thiệu 8 mục), cửa sổ Nhật ký, dialog Dự án GitHub
+ ├─ games.cpp     BẢNG GAME — thêm game mới = thêm 1 dòng GameDef
+ ├─ config.cpp    config.ini UTF-8 key=value; DataDir (Portable: Data\\ cạnh exe | Cài đặt: %LOCALAPPDATA%\\YomiGameModLauncher)
+ ├─ mods.cpp      quét mod, DISABLED, preview, phím tắt ini, nhập zip/thư mục, preset
+ ├─ packages.cpp  GitHub Releases → XXMI-Libs + gói importer; d3dx.ini [Loader]; tự dò game; LaunchGame
+ ├─ net.cpp       WinHTTP (ép TLS1.2), JSON tối giản, kiểm tra cập nhật
+ ├─ log.cpp       nhật ký ngày, crash filter + minidump, watchdog treo > 5 s
+ └─ util.cpp      tệp/chuỗi, ExtractZip (miniz + HANDLE, chống zip-slip)
+YomiLoader64.exe (requireAdministrator, x64) — nạp 3Dmigoto: --mode hook|direct|cbt
+```
+
+## Thư mục dữ liệu (mỗi game tách biệt)
+```
+DataDir/
+  config.ini
+  Packages/XXMI/        3dmloader.dll, d3d11.dll, d3dcompiler_47.dll (dùng chung, giống XXMI Launcher)
+  Importers/<GIMI|HIMI|SRMI|WWMI|ZZMI|EFMI|3DMIGOTO>/  Core/, Mods/, ShaderFixes/, d3dx.ini, d3d11.dll…
+  Presets/<gi|hi3|hsr|wuwa|zzz|ef|tof>/*.txt
+  Logs/yomi-YYYYMMDD.log, loader.log, crash-*.dmp
+  Temp/
+```
+
+## Cơ chế nạp mod (học từ XXMI Launcher)
+- **Hook** (GI, HI3, HSR, ZZZ): gọi `HookLibrary(d3d11.dll)` của `3dmloader.dll`, khởi chạy game, `WaitForInjection(dll, process, 60)`, rồi `UnhookLibrary`.
+- **Direct** (WuWa, Endfield): khởi chạy game, dò process bằng Toolhelp32, gọi `Inject(pid, dll, timeout)`.
+- **CBT** (ToF, 3Dmigoto gốc của bo3b): `SetWindowsHookExW(WH_CBT, CBTProc của d3d11.dll)`.
+- `d3dx.ini [Loader]`: `target = <processExe>`, `loader = YomiLoader64.exe`.
+- YomiLoader64 cần quyền admin (game chạy với quyền admin, UIPI chặn hook từ tiến trình quyền thấp).
+
+## Thông điệp riêng
+`WM_YOMI_THEME` (áp lại theme/ngôn ngữ), `WM_YOMI_PROGRESS`/`WM_YOMI_DONE` (luồng phụ báo tiến trình; lParam là `std::wstring*` cấp trên heap, bên nhận phải delete), `WM_YOMI_UPDATE` (kết quả kiểm tra cập nhật).

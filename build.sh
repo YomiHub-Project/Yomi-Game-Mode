@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Yomi-Game Mod Launcher - cross build script (owner: Claude)
+# Builds x86 + x64 (mingw-w64 GCC) and ARM64 (llvm-mingw clang) + YomiLoader64.exe (x64).
+# Usage: ./build.sh [all|x86|x64|arm64|loader]   env: LLVM_MINGW=/path/to/llvm-mingw
+set -euo pipefail
+cd "$(dirname "$0")"
+LLVM_MINGW="${LLVM_MINGW:-/home/claude/deps/llvm-mingw}"
+OUT=build
+mkdir -p "$OUT"
+
+SRC="src/main.cpp src/ui.cpp src/games.cpp src/config.cpp src/util.cpp src/log.cpp src/net.cpp
+     src/i18n.cpp src/mods.cpp src/packages.cpp src/ui_game.cpp src/ui_settings.cpp"
+CXXFLAGS="-std=c++17 -Os -DNDEBUG -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -finput-charset=UTF-8
+          -ffunction-sections -fdata-sections -fno-ident -Wall -Wno-unused-function -Wno-missing-field-initializers -Wno-cast-function-type"
+CFLAGS="-Os -DNDEBUG -DMINIZ_NO_STDIO -DMINIZ_NO_TIME -DMINIZ_NO_ZLIB_COMPATIBLE_NAMES -ffunction-sections -fdata-sections"
+LDFLAGS="-municode -mwindows -static -s -Wl,--gc-sections"
+LIBS="-lcomctl32 -lgdiplus -lwinhttp -luxtheme -ldwmapi -lshlwapi -lole32 -loleaut32 -lcomdlg32 -lshell32 -lgdi32 -luser32 -ladvapi32 -lkernel32"
+
+build_app() {  # $1=arch $2=cxx $3=cc $4=windres $5=extra-ldflags
+  local arch=$1 cxx=$2 cc=$3 rc=$4 extra=$5
+  local obj="$OUT/obj-$arch"
+  mkdir -p "$obj"
+  echo "== [$arch] compiling"
+  $cc $CFLAGS -c third_party/miniz/miniz_all.c -o "$obj/miniz.o"
+  for f in $SRC; do $cxx $CXXFLAGS -c "$f" -o "$obj/$(basename "${f%.cpp}").o" & done; wait
+  (cd res && $rc -O coff -i app.rc -o "../$obj/app.res.o")
+  $cxx -o "$OUT/YomiGameModLauncher-$arch.exe" "$obj"/*.o $LDFLAGS $extra $LIBS
+  ls -la "$OUT/YomiGameModLauncher-$arch.exe"
+}
+
+build_loader() {
+  local obj="$OUT/obj-loader"; mkdir -p "$obj"
+  echo "== [loader x64] compiling"
+  x86_64-w64-mingw32-g++ $CXXFLAGS -c loader/yomiloader.cpp -o "$obj/yomiloader.o"
+  (cd res && x86_64-w64-mingw32-windres -O coff -i loader.rc -o "../$obj/loader.res.o")
+  x86_64-w64-mingw32-g++ -o "$OUT/YomiLoader64.exe" "$obj"/*.o -municode -mwindows -static -s -Wl,--gc-sections -lshell32 -luser32 -ladvapi32 -lkernel32
+  ls -la "$OUT/YomiLoader64.exe"
+}
+
+what="${1:-all}"
+case "$what" in
+  x86)    build_app x86   i686-w64-mingw32-g++   i686-w64-mingw32-gcc   i686-w64-mingw32-windres "-static-libgcc -static-libstdc++" ;;
+  x64)    build_app x64   x86_64-w64-mingw32-g++ x86_64-w64-mingw32-gcc x86_64-w64-mingw32-windres "-static-libgcc -static-libstdc++" ;;
+  arm64)  PATH="$LLVM_MINGW/bin:$PATH" build_app arm64 aarch64-w64-mingw32-clang++ aarch64-w64-mingw32-clang aarch64-w64-mingw32-windres "" ;;
+  loader) build_loader ;;
+  all)
+    "$0" x86; "$0" x64; "$0" arm64; "$0" loader ;;
+esac

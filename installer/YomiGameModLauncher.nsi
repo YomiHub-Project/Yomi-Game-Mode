@@ -1,0 +1,139 @@
+; Yomi-Game Mod Launcher 0.0.1 - NSIS installer (owner: Claude)
+; One setup.exe for x86 / x64 / ARM64: picks the native build at install time. Works on Windows 7 SP1+.
+Unicode true
+SetCompressor /SOLID lzma
+ManifestDPIAware true
+ManifestSupportedOS all
+
+!define APPNAME   "Yomi-Game Mod Launcher"
+!define APPEXE    "YomiGameModLauncher.exe"
+!define VERSION   "0.0.1"
+!define PUBLISHER "YomiHub-Project"
+!define URL       "https://github.com/YomiHub-Project/Yomi-Game-Mode"
+!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\YomiGameModLauncher"
+!ifndef BUILD
+  !define BUILD "..\build"
+!endif
+!ifndef OUTFILE
+  !define OUTFILE "..\Output\YomiGameModLauncher-${VERSION}-Setup.exe"
+!endif
+
+Name "${APPNAME} ${VERSION}"
+OutFile "${OUTFILE}"
+InstallDir "$PROGRAMFILES\${APPNAME}"
+InstallDirRegKey HKLM "${UNINSTKEY}" "InstallLocation"
+RequestExecutionLevel admin
+BrandingText "${APPNAME} ${VERSION} - ${PUBLISHER}"
+VIProductVersion "0.0.1.0"
+VIAddVersionKey "ProductName" "${APPNAME}"
+VIAddVersionKey "FileDescription" "${APPNAME} Setup"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "CompanyName" "${PUBLISHER}"
+VIAddVersionKey "LegalCopyright" "GPL-3.0"
+
+!include "MUI2.nsh"
+!include "x64.nsh"
+!include "LogicLib.nsh"
+!include "WinVer.nsh"
+
+!define MUI_ICON "..\res\app.ico"
+!define MUI_UNICON "..\res\app.ico"
+!define MUI_ABORTWARNING
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${APPEXE}"
+!define MUI_FINISHPAGE_LINK "GitHub: YomiHub-Project/Yomi-Game-Mode"
+!define MUI_FINISHPAGE_LINK_LOCATION "${URL}"
+
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_LICENSE "..\LICENSE"
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_COMPONENTS
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_COMPONENTS
+!insertmacro MUI_UNPAGE_INSTFILES
+
+!insertmacro MUI_LANGUAGE "Vietnamese"
+!insertmacro MUI_LANGUAGE "English"
+
+LangString SecApp ${LANG_VIETNAMESE} "Yomi-Game Mod Launcher (bắt buộc)"
+LangString SecApp ${LANG_ENGLISH}    "Yomi-Game Mod Launcher (required)"
+LangString SecDesk ${LANG_VIETNAMESE} "Lối tắt trên Desktop"
+LangString SecDesk ${LANG_ENGLISH}    "Desktop shortcut"
+LangString SecData ${LANG_VIETNAMESE} "Xoá cả dữ liệu người dùng (mod, preset, nhật ký)"
+LangString SecData ${LANG_ENGLISH}    "Also delete user data (mods, presets, logs)"
+LangString NeedWin7 ${LANG_VIETNAMESE} "Cần Windows 7 SP1 trở lên."
+LangString NeedWin7 ${LANG_ENGLISH}    "Windows 7 SP1 or newer is required."
+
+Function .onInit
+  !insertmacro MUI_LANGDLL_DISPLAY
+  ${IfNot} ${AtLeastWin7}
+    MessageBox MB_ICONSTOP "$(NeedWin7)"
+    Abort
+  ${EndIf}
+  ${If} ${IsNativeARM64}
+    StrCpy $INSTDIR "$PROGRAMFILES64\${APPNAME}"
+  ${ElseIf} ${RunningX64}
+    StrCpy $INSTDIR "$PROGRAMFILES64\${APPNAME}"
+  ${EndIf}
+FunctionEnd
+
+Section "!$(SecApp)" SEC_APP
+  SectionIn RO
+  SetOutPath "$INSTDIR"
+  ; Close a running instance (single-instance app) before overwriting files.
+  nsExec::Exec 'taskkill /IM "${APPEXE}" /F'
+  ${If} ${IsNativeARM64}
+    File "/oname=${APPEXE}" "${BUILD}\YomiGameModLauncher-arm64.exe"
+    StrCpy $0 "ARM64"
+  ${ElseIf} ${RunningX64}
+    File "/oname=${APPEXE}" "${BUILD}\YomiGameModLauncher-x64.exe"
+    StrCpy $0 "x64"
+  ${Else}
+    File "/oname=${APPEXE}" "${BUILD}\YomiGameModLauncher-x86.exe"
+    StrCpy $0 "x86"
+  ${EndIf}
+  File "${BUILD}\YomiLoader64.exe"
+  File "..\LICENSE"
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+  CreateDirectory "$SMPROGRAMS\${APPNAME}"
+  CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${APPEXE}"
+  CreateShortCut "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\Uninstall.exe"
+  WriteRegStr HKLM "${UNINSTKEY}" "DisplayName" "${APPNAME}"
+  WriteRegStr HKLM "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKLM "${UNINSTKEY}" "Publisher" "${PUBLISHER}"
+  WriteRegStr HKLM "${UNINSTKEY}" "URLInfoAbout" "${URL}"
+  WriteRegStr HKLM "${UNINSTKEY}" "HelpLink" "${URL}/issues"
+  WriteRegStr HKLM "${UNINSTKEY}" "DisplayIcon" "$INSTDIR\${APPEXE}"
+  WriteRegStr HKLM "${UNINSTKEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKLM "${UNINSTKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegStr HKLM "${UNINSTKEY}" "Architecture" "$0"
+  WriteRegDWORD HKLM "${UNINSTKEY}" "NoModify" 1
+  WriteRegDWORD HKLM "${UNINSTKEY}" "NoRepair" 1
+  WriteRegDWORD HKLM "${UNINSTKEY}" "EstimatedSize" 1500
+SectionEnd
+
+Section "$(SecDesk)" SEC_DESK
+  CreateShortCut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${APPEXE}"
+SectionEnd
+
+Section "un.!$(SecApp)" UNSEC_APP
+  SectionIn RO
+  nsExec::Exec 'taskkill /IM "${APPEXE}" /F'
+  Delete "$INSTDIR\${APPEXE}"
+  Delete "$INSTDIR\YomiLoader64.exe"
+  Delete "$INSTDIR\LICENSE"
+  Delete "$INSTDIR\Uninstall.exe"
+  RMDir "$INSTDIR"
+  Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
+  Delete "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
+  RMDir "$SMPROGRAMS\${APPNAME}"
+  Delete "$DESKTOP\${APPNAME}.lnk"
+  DeleteRegKey HKLM "${UNINSTKEY}"
+SectionEnd
+
+Section /o "un.$(SecData)" UNSEC_DATA
+  SetShellVarContext current
+  RMDir /r "$LOCALAPPDATA\YomiGameModLauncher"
+SectionEnd

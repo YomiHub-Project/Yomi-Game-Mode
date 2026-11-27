@@ -1,0 +1,29 @@
+# 03 — Build & phát hành
+
+## Build (Linux / container)
+```bash
+apt-get install -y mingw-w64 nsis osslsigncode imagemagick
+# llvm-mingw cho ARM64: https://github.com/mstorsjo/llvm-mingw/releases (ucrt-ubuntu-22.04-x86_64)
+LLVM_MINGW=/path/llvm-mingw ./build.sh all   # build/YomiGameModLauncher-{x86,x64,arm64}.exe + YomiLoader64.exe
+./package.sh                                 # Output/: Setup.exe, 3 Portable zip; cập nhật appx/stage/*
+```
+- Cờ quan trọng: `-D_WIN32_WINNT=0x0601 -static -s -Os -ffunction-sections -Wl,--gc-sections -municode -mwindows -finput-charset=UTF-8`.
+- miniz: `third_party/miniz/miniz_all.c`, kèm `-DMINIZ_NO_STDIO -DMINIZ_NO_TIME`. Dùng callback HANDLE nên đọc được đường dẫn Unicode.
+
+## MSIX (.appxbundle) — trên Windows
+- Nhấp đúp `appx\\BUILD_APPXBUNDLE.bat`. Script dùng Windows SDK `10.0.26100.0\\x64\\makeappx.exe` (pack ×3, rồi bundle) và `signtool sign /fd SHA256 /f appx\\cert\\YomiHub-Project-Test.pfx`.
+- `Publisher` trong `AppxManifest.xml` **phải trùng** với subject của chứng chỉ (`CN=YomiHub-Project`).
+- `signtool verify` báo "root not trusted" là bình thường với chứng chỉ tự ký.
+- Log nằm ở `appx/build_appx_log.txt`.
+
+## Bộ cài .exe (NSIS)
+- `installer/YomiGameModLauncher.nsi`: một Setup duy nhất chứa cả 3 exe, tự chọn theo `${IsNativeARM64}` / `${RunningX64}`. Hỗ trợ Win7 SP1+, cài im lặng bằng `/S`.
+- Gỡ cài đặt: tuỳ chọn xoá dữ liệu người dùng (mặc định giữ lại).
+
+## Portable
+- Zip có thêm `portable.txt`. Khi có file này, dữ liệu nằm trong `Data\\` cạnh exe.
+
+## Phát hành GitHub
+- Tag `vX.Y.Z`. Asset gồm: Setup.exe, .appxbundle, `YomiHub-Project-Test.cer`, 3 Portable zip.
+- README có link `releases/download/vX.Y.Z/<tệp>`. Sau khi tải lên phải kiểm tra lại số lượng và dung lượng asset.
+- **Không** commit `appx/cert/*.pfx`, `pfx_password.txt`, `build/obj-*`, `Output/QA/*/Data`.

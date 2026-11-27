@@ -1,0 +1,20 @@
+# 00 — ĐỌC TRƯỚC (BẮT BUỘC cho mọi phiên AI)
+
+Mọi phiên làm việc (Claude, Antigravity, Copilot, Codex…) **phải đọc toàn bộ 13 tệp trong thư mục này** cùng `TECHNICAL_UPDATE_NOTES.md` trước khi sửa bất cứ thứ gì. Sau phiên làm việc thì cập nhật lại các tệp liên quan.
+
+## Dự án
+- **Yomi-Game Mod Launcher**: launcher và trình quản lý mod native (C++17/Win32) cho 7 game dùng 3Dmigoto (GI, HI3, HSR, WuWa, ZZZ, Endfield, ToF).
+- Repo: https://github.com/YomiHub-Project/Yomi-Game-Mode (bản phát hành nằm ở Releases).
+- Thư mục trên máy chủ dự án: `D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\`
+- Yêu cầu lấy từ Google Sheets "Project - Yomi-Game Mod Launcher" (Feature Check → Update → Website Update) và "Project GitHub" (mục XXV).
+- Phiên bản hiện tại: **0.0.1** (27/11/2026).
+
+## Thứ tự đọc nhanh
+01 kiến trúc → 02 quy trình → 03 build/phát hành → 04 bài học → 05 kiểm thử → 06 công cụ → 07 quy tắc hiệu năng → 08 mẹo phiên AI → 09 điều phối tác nhân → 10 cấu trúc thư mục → 11 bàn giao → 12 nhật ký phiên.
+
+## Quy tắc vàng
+1. Mọi cập nhật phải ghi vào `TECHNICAL_UPDATE_NOTES.md` đủ 6 mục: hạng mục sửa, lỗi phát hiện, dòng lệnh đã sửa, công cụ, kết quả kiểm thử, ngày.
+2. Không đổi chữ ký hàm trong `src/core.h` / `src/ui.h` khi chưa cập nhật `docs/SPEC_*.md`.
+3. Không đóng gói logo hoặc tài sản thương hiệu của bên thứ ba. Icon game được lấy lúc chạy từ file exe game người dùng đã cài.
+4. Không tích hợp cheat hay mod menu can thiệp gameplay. Chỉ làm mod hình ảnh kiểu 3Dmigoto.
+5. Không đưa `appx/cert/*.pfx` và mật khẩu lên GitHub.

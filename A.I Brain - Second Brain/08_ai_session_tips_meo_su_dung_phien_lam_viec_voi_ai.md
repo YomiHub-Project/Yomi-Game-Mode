@@ -1,0 +1,10 @@
+# 08 — Mẹo làm việc với phiên AI
+
+- Phiên cloud của Claude có 2 môi trường: **container** (có toolchain, mạng GitHub) và **device_bash** (VM Linux mount các thư mục D:\\ của chủ dự án; không chạy được .exe Windows).
+- Đồng bộ: dùng `tar czf` trong container, đưa sang máy bằng `device_commit_files` vào `_sync/`, rồi `tar --overwrite -xzf` trên device. Chiều ngược lại: `device_stage_files`.
+- device_bash **không xoá được tệp** (cần xin quyền xoá). Vì vậy git commit trên D:\\ sẽ kẹt lock file. Hãy làm git trong container, hoặc dùng GitHub Desktop.
+- Chạy chương trình Windows: viết `.bat` vào `QA/` rồi nhấp đúp trong File Explorer bằng computer use.
+- Cửa sổ chưa được cấp quyền sẽ hiện thành ô đen. Xin quyền theo tên Start Menu, hoặc theo tên process (`xxx.exe`) khi app đang chạy.
+- Hộp thoại lưu/mở tệp: bấm vào ô tên tệp, Ctrl+A rồi mới gõ đường dẫn đầy đủ (triple-click không chọn hết).
+- Quyền ghi GitHub: tổ chức **YomiHub-Project** phải cài Claude GitHub App (https://github.com/apps/claude/installations/select_target). Nếu chưa có thì đẩy qua GitHub Desktop trên máy.
+- Logo game, thương hiệu: không tải về để đóng gói (xem 00).
