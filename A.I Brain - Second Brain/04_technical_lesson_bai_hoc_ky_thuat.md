@@ -67,3 +67,6 @@
 55. **Đóng gói phải theo kịp cấu trúc thư mục mới** (`7z\`, `docs\`): script Linux `cp -f` không `-r` dừng giữa chừng → kiểm tra nội dung từng gói (`tar tzf`, `--appimage-extract`, `cmp` exe).
 56. **7-Zip 26.06 build bằng MSVC `/MT` vẫn chạy Windows 7** khi ép `MY_SUB_SYS_VER=6.01`; kiểm bảng import chỉ còn KERNEL32/USER32/ADVAPI32/OLEAUT32.
 57. **FPS phải nằm trong Cài đặt ứng dụng** (sheet dòng 31): khi rà soát, kiểm cả việc *xoá* UI cũ ở trang game, không chỉ thêm UI mới ở Cài đặt.
+58. **Antigravity: tác vụ nền có thể treo** (0.0.5: "Locate gh.exe" >12 phút) → tin nhắn mới bị xếp hàng "Queued Messages"; bấm mũi tên → bên phải tin nhắn xếp hàng để gửi ngay. Release v0.0.5 tạo qua GitHub REST API (06:30), 8/8 asset, SHA-256 khớp.
+59. **Hộp UAC làm ffmpeg gdigrab dừng** (video 1 giây): bắt đầu quay SAU khi chủ dự án đã bấm UAC, hoặc chạy script cài trước rồi mới quay phần kiểm thử bản cài. Kiểm tra tệp video lớn dần (`ls -l` 2 lần) trước khi thao tác.
+60. **Selftest bản cài mở chuỗi hộp thoại** (Quản lý Extension → Dự án GitHub → Nhật ký); khi "Shellhost" chiếm tiền cảnh, nhấp bị chặn — đóng app bằng `QA\8_DONG_APP.bat`, đừng nhấp mò vào nút phía sau.

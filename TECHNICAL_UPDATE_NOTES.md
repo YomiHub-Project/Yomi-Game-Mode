@@ -519,3 +519,10 @@ Visual Studio 2022 Build Tools (MSVC 14.44 `/MT /O1 /Os /GL`, nmake cho 7-Zip), 
 
 ### 6. Ngày thực hiện
 - 28/11/2026 22:20 → 29/11/2026 03:30 UTC+7 (nghỉ 00:20 → 03:10 theo hẹn giờ của chủ dự án).
+
+### 5b. Bổ sung kiểm thử bản cài 0.0.5 (29/11/2026 06:30–06:45, chủ dự án bấm UAC)
+- **Release v0.0.5** (Antigravity tạo 06:30 qua GitHub REST API): Claude xác minh 8/8 asset `uploaded`, digest SHA-256 khớp bảng README, là Latest, trỏ commit `1d5e6bc`; 8 link tải trong README khớp tên asset.
+- `QA\4_CAI_DAT_SETUP_VA_APPX_ADMIN.bat` (đổi sang 0.0.5): Setup `/S` exit 0; chứng chỉ Yomi-Project trong Root/TrustedPublisher/TrustedPeople; `C:\Program Files\Yomi-Game Mod Launcher\` có exe, YomiLoader64, Uninstall, `7z\7zz.exe`, `7z\License.txt`, `docs\EXTENSION_GUIDE.html`; MSIX `YomiHub.YomiGameModLauncher 0.0.5.0 X64`, Publisher `CN=Yomi-Project`, Status Ok.
+- `QA\6_…` (thêm `--ext-dir`): bản Setup đã cài **SELFTEST RESULT: ALL PASSED (0 failures)** lúc 06:36:05; tiêu đề "Yomi-Game Mod Launcher 0.0.5"; dữ liệu nâng cấp từ 0.0.4, 12 logo hiển thị ở theme tối.
+- `QA\7_…` + `7b_…` (thêm kiểm tra `7z\`, `docs\`, `--version`, dòng selftest): bản MSIX chạy từ `WindowsApps\YomiHub.YomiGameModLauncher_0.0.5.0_x64__wga08xepayj4j`; Authenticode Valid (Yomi-Project + DigiCert timestamp) cho exe/loader/Uninstall/Setup; Uninstall (WOW6432Node) DisplayVersion 0.0.5, Publisher Yomi-Project; Start menu 2 lối tắt; kiểm tra cập nhật "latest = v0.0.5 (8 assets), newer=0"; "Extension icons backfilled: 12"; Giới thiệu → Công cụ giải nén = `…\WindowsApps\…\7z\7zz.exe` (7-Zip đi kèm).
+- Lỗi phát hiện: (19) **video ffmpeg gdigrab chỉ 1 giây** — hộp UAC (secure desktop) làm gdigrab dừng → quay lại sau UAC (`yomi_qa_30954.mkv`, máy chủ dự án mất kết nối 06:44 trước khi dừng quay). (20) Khi selftest mở chuỗi hộp thoại, cửa sổ "Shellhost" chiếm tiền cảnh → nhấp của Claude bị chặn; một nhấp rơi vào *Cài tất cả chính thức* (vô hại, đã cài sẵn).
