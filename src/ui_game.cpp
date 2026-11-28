@@ -58,6 +58,7 @@ enum ControlId {
     ID_LBL_SUBTITLE = 1001,
     ID_BTN_LAUNCH_MODS,
     ID_BTN_LAUNCH_VANILLA,
+    ID_BTN_LAUNCH_GAME,
     ID_BTN_INSTALL_IMPORTER,
     ID_BTN_INTEGRITY,
     ID_BTN_RELOAD_MODS,
@@ -67,6 +68,8 @@ enum ControlId {
     ID_BTN_OPEN_IMPORTER,
     ID_BTN_SEARCH_MODS,
     ID_BTN_SHORTCUT,
+    ID_BTN_CHANGE_ICON,
+    ID_BTN_RESET_ICON,
     ID_BTN_OPEN_PAK,
 
     ID_TGL_FPS,
@@ -75,6 +78,12 @@ enum ControlId {
     ID_LBL_FPS_STATUS,
     ID_BTN_FPS_INSTALL,
     ID_LBL_FPS_NOTE,
+
+    ID_LBL_MIMI_HEADER,
+    ID_CMB_HUNTING,
+    ID_BTN_OPEN_FA,
+    ID_BTN_MIMI_DOCS,
+    ID_LBL_MIMI_NOTE,
 
     ID_BTN_TAB_3DMIGOTO_ACTIVE,
     ID_BTN_TAB_3DMIGOTO_INACTIVE,
@@ -103,6 +112,15 @@ enum ControlId {
     ID_BTN_PAK_OPEN_DIR,
     ID_LV_PAK_MODS,
 
+    ID_LBL_ASSET_INFO,
+    ID_BTN_ASSET_IMPORT,
+    ID_BTN_ASSET_REAPPLY,
+    ID_BTN_ASSET_RESTORE,
+    ID_BTN_ASSET_OPEN_DIR,
+    ID_BTN_ASSET_DELETE,
+    ID_BTN_ASSET_REFRESH,
+    ID_LV_ASSET_MODS,
+
     ID_PROGRESS,
     ID_LBL_STATUS
 };
@@ -115,13 +133,14 @@ enum ContextMenuId : UINT {
 };
 
 enum PrivateMsg : UINT {
-    WM_GAME_SCAN_DONE      = WM_APP + 10,
-    WM_GAME_DETECT_DONE    = WM_APP + 11,
-    WM_GAME_OP_DONE        = WM_APP + 12,
-    WM_GAME_PAK_SCAN_DONE  = WM_APP + 13,
-    WM_GAME_RELOAD_DONE    = WM_APP + 14,
-    WM_GAME_INTEGRITY_DONE = WM_APP + 15,
-    WM_GAME_CONFLICTS_DONE = WM_APP + 16
+    WM_GAME_SCAN_DONE       = WM_APP + 10,
+    WM_GAME_DETECT_DONE     = WM_APP + 11,
+    WM_GAME_OP_DONE         = WM_APP + 12,
+    WM_GAME_PAK_SCAN_DONE   = WM_APP + 13,
+    WM_GAME_RELOAD_DONE     = WM_APP + 14,
+    WM_GAME_INTEGRITY_DONE  = WM_APP + 15,
+    WM_GAME_CONFLICTS_DONE  = WM_APP + 16,
+    WM_GAME_ASSET_SCAN_DONE = WM_APP + 17
 };
 
 enum class OpKind {
@@ -132,13 +151,24 @@ enum class OpKind {
     ToggleAll,
     ApplyPreset,
     DeleteMods,
-    DeletePakMods
+    DeletePakMods,
+    ToggleAsset,
+    ReapplyAsset,
+    RestoreAsset,
+    DeleteAssetMods
 };
 
 struct ScanResult {
     int gameIndex = -1;
     uint64_t gen = 0;
     std::vector<ModInfo> mods;
+    std::vector<ModConflict> conflicts;
+};
+
+struct AssetScanResult {
+    int gameIndex = -1;
+    uint64_t gen = 0;
+    std::vector<AssetMod> mods;
     std::vector<ModConflict> conflicts;
 };
 
@@ -166,9 +196,13 @@ struct OpResult {
     bool ok = false;
     bool rescan = false;
     bool rescanPak = false;
+    bool rescanAsset = false;
     bool refreshHeader = false;
     bool isRepair = false;
     bool integrityFailed = false;
+    int assetIdx = -1;
+    uint64_t assetGen = 0;
+    AssetMod assetMod{};
     IntegrityReport integrityRep;
     std::wstring message;
 };
@@ -180,10 +214,13 @@ struct GamePageState {
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
     uint64_t scanGen = 0;
     uint64_t pakScanGen = 0;
+    uint64_t assetScanGen = 0;
     bool busy = false;
     bool populating = false;
     bool populatingPak = false;
+    bool populatingAsset = false;
     bool updatingFps = false;
+    bool updatingHunting = false;
     bool hasPresets = false;
     bool gameRunning = false;
     int activeTab = 0; // 0 = 3Dmigoto, 1 = .pak
@@ -196,6 +233,10 @@ struct GamePageState {
 
     std::vector<PakMod> pakMods;
     std::wstring pakDir;
+
+    std::vector<AssetMod> assetMods;
+    std::vector<ModConflict> assetConflicts;
+    int selectedAssetIdx = -1;
 
     ImporterStatus impStatus;
     FpsUnlockerStatus fpsStatus;
@@ -211,6 +252,7 @@ struct GamePageState {
     HWND lblSubtitle = nullptr;
     HWND btnLaunchMods = nullptr;
     HWND btnLaunchVanilla = nullptr;
+    HWND btnLaunchGame = nullptr;
     HWND btnInstallImporter = nullptr;
     HWND btnIntegrity = nullptr;
     HWND btnReloadMods = nullptr;
@@ -220,6 +262,8 @@ struct GamePageState {
     HWND btnOpenImporter = nullptr;
     HWND btnSearchMods = nullptr;
     HWND btnShortcut = nullptr;
+    HWND btnChangeIcon = nullptr;
+    HWND btnResetIcon = nullptr;
     HWND btnOpenPak = nullptr;
 
     HWND tglFps = nullptr;
@@ -228,6 +272,12 @@ struct GamePageState {
     HWND lblFpsStatus = nullptr;
     HWND btnFpsInstall = nullptr;
     HWND lblFpsNote = nullptr;
+
+    HWND lblMimiHeader = nullptr;
+    HWND cmbHunting = nullptr;
+    HWND btnOpenFA = nullptr;
+    HWND btnMimiDocs = nullptr;
+    HWND lblMimiNote = nullptr;
 
     HWND btnTab3dActive = nullptr;
     HWND btnTab3dInactive = nullptr;
@@ -258,12 +308,32 @@ struct GamePageState {
     HWND btnPakOpenDir = nullptr;
     HWND lvPakMods = nullptr;
 
+    HWND lblAssetInfo = nullptr;
+    HWND btnAssetImport = nullptr;
+    HWND btnAssetReapply = nullptr;
+    HWND btnAssetRestore = nullptr;
+    HWND btnAssetOpenDir = nullptr;
+    HWND btnAssetDelete = nullptr;
+    HWND btnAssetRefresh = nullptr;
+    HWND lvAssetMods = nullptr;
+
     HWND progressBar = nullptr;
     HWND lblStatus = nullptr;
 };
 
 bool HasPakSupport(const GameDef& g) {
-    return g.pakSubdir && g.pakSubdir[0] != L'\0';
+    return g.modType != ModType::Asset && g.pakSubdir && g.pakSubdir[0] != L'\0';
+}
+
+bool IsAssetGame(const GameDef* gp) {
+    return gp && gp->modType == ModType::Asset;
+}
+
+const GameDef* CurrentGamePtr(const GamePageState* st) {
+    if (!st) return nullptr;
+    const auto& games = Games();
+    if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return nullptr;
+    return &games[st->gameIndex];
 }
 
 std::wstring ToLowerW(const std::wstring& s) {
@@ -295,8 +365,7 @@ std::wstring JoinKeys(const std::vector<std::wstring>& keys) {
     return out;
 }
 
-std::wstring FormatSafe1(const char* key, const std::wstring& arg) {
-    std::wstring tmpl = T(key);
+std::wstring FormatSafe1Template(std::wstring tmpl, const std::wstring& arg) {
     size_t pos = tmpl.find(L"%s");
     if (pos != std::wstring::npos) {
         tmpl.replace(pos, 2, arg);
@@ -315,8 +384,15 @@ std::wstring FormatSafe1(const char* key, const std::wstring& arg) {
     return tmpl + L" " + arg;
 }
 
-std::wstring FormatWithInt(const char* key, int val) {
-    std::wstring tmpl = T(key);
+std::wstring FormatSafe1(const char* key, const std::wstring& arg) {
+    return FormatSafe1Template(T(key), arg);
+}
+
+std::wstring FormatSafe1TT(const char* key, const wchar_t* vi, const wchar_t* en, const std::wstring& arg) {
+    return FormatSafe1Template(TT(key, vi, en), arg);
+}
+
+std::wstring FormatWithIntTemplate(std::wstring tmpl, int val) {
     std::wstring sVal = std::to_wstring(val);
     size_t pos = tmpl.find(L"%d");
     if (pos != std::wstring::npos) {
@@ -330,6 +406,14 @@ std::wstring FormatWithInt(const char* key, int val) {
     }
     if (tmpl.empty()) return sVal;
     return sVal + L" " + tmpl;
+}
+
+std::wstring FormatWithInt(const char* key, int val) {
+    return FormatWithIntTemplate(T(key), val);
+}
+
+std::wstring FormatWithIntTT(const char* key, const wchar_t* vi, const wchar_t* en, int val) {
+    return FormatWithIntTemplate(TT(key, vi, en), val);
 }
 
 std::wstring TrimW(const std::wstring& s) {
@@ -492,7 +576,7 @@ void DrawConflictsButton(LPDRAWITEMSTRUCT dis) {
     if (mem) DeleteDC(mem);
 }
 
-void ShowConflictsDialog(HWND owner, const std::vector<ModConflict>& conflicts);
+void ShowConflictsDialog(HWND owner, const std::vector<ModConflict>& conflicts, bool isAsset = false);
 void ShowModMenuDialog(HWND owner, const GameDef& g, const ModInfo& m);
 
 std::wstring FormatSummary(int enabledCount, size_t totalCount) {
@@ -616,7 +700,12 @@ Gdiplus::Image* LoadImageNoLock(const std::wstring& path) {
 
 void UpdatePreviewForSelection(GamePageState* st) {
     std::wstring desiredPath;
-    if (st->selectedAllIdx >= 0 && st->selectedAllIdx < (int)st->allMods.size()) {
+    const GameDef* gp = CurrentGamePtr(st);
+    if (IsAssetGame(gp)) {
+        if (st->selectedAssetIdx >= 0 && st->selectedAssetIdx < (int)st->assetMods.size()) {
+            desiredPath = st->assetMods[st->selectedAssetIdx].preview;
+        }
+    } else if (st->selectedAllIdx >= 0 && st->selectedAllIdx < (int)st->allMods.size()) {
         desiredPath = st->allMods[st->selectedAllIdx].preview;
     }
     if (desiredPath != st->previewPath) {
@@ -641,7 +730,7 @@ void SetStatus(GamePageState* st, const std::wstring& msg, int pct = -1) {
 }
 
 void UpdateFpsControls(GamePageState* st, const GameDef* gp) {
-    bool showFps = (gp && gp->fpsUnlock);
+    bool showFps = (gp && gp->modType != ModType::Asset && gp->fpsUnlock);
     int sw = showFps ? SW_SHOW : SW_HIDE;
     ShowWindow(st->tglFps, sw);
     ShowWindow(st->lblFpsTarget, sw);
@@ -678,54 +767,121 @@ void UpdateFpsControls(GamePageState* st, const GameDef* gp) {
     SetRowEnabled(st->btnFpsInstall, !st->busy);
 }
 
+void UpdateMimiToolsControls(GamePageState* st, const GameDef* gp) {
+    bool showMimi = (gp && gp->modType != ModType::Asset);
+    int sw = showMimi ? SW_SHOW : SW_HIDE;
+    ShowWindow(st->lblMimiHeader, sw);
+    ShowWindow(st->cmbHunting, sw);
+    ShowWindow(st->btnOpenFA, sw);
+    ShowWindow(st->btnMimiDocs, sw);
+    ShowWindow(st->lblMimiNote, sw);
+    if (!showMimi) return;
+
+    int mode = GetHuntingMode(*gp);
+    st->updatingHunting = true;
+    SendMessageW(st->cmbHunting, CB_RESETCONTENT, 0, 0);
+    if (mode < 0 || mode > 2) {
+        SendMessageW(st->cmbHunting, CB_ADDSTRING, 0, (LPARAM)TT("mimitools.hunting_missing", L"Chưa có d3dx.ini", L"No d3dx.ini"));
+        SendMessageW(st->cmbHunting, CB_SETCURSEL, 0, 0);
+        EnableWindow(st->cmbHunting, FALSE);
+    } else {
+        SendMessageW(st->cmbHunting, CB_ADDSTRING, 0, (LPARAM)TT("mimitools.hunting_0", L"Hunting: Tắt (0)", L"Hunting: Off (0)"));
+        SendMessageW(st->cmbHunting, CB_ADDSTRING, 0, (LPARAM)TT("mimitools.hunting_1", L"Hunting: Bật (1)", L"Hunting: On (1)"));
+        SendMessageW(st->cmbHunting, CB_ADDSTRING, 0, (LPARAM)TT("mimitools.hunting_2", L"Hunting: Bật-ẩn (2)", L"Hunting: On-hidden (2)"));
+        SendMessageW(st->cmbHunting, CB_SETCURSEL, (WPARAM)mode, 0);
+        EnableWindow(st->cmbHunting, !st->busy);
+    }
+    st->updatingHunting = false;
+
+    SetRowEnabled(st->btnOpenFA, !st->busy);
+    SetRowEnabled(st->btnMimiDocs, !st->busy);
+}
+
 void UpdateConflictsBanner(GamePageState* st) {
     if (!st || !st->btnConflicts) return;
-    if (!st->conflicts.empty()) {
+    const GameDef* gp = CurrentGamePtr(st);
+    bool isAsset = IsAssetGame(gp);
+    bool showConf = false;
+    if (gp && isAsset) {
+        if (!st->assetConflicts.empty()) {
+            std::wstring txt = FormatWithIntTT(
+                "asset.conflicts_banner",
+                L"⚠ %d xung đột tệp giữa các mod asset",
+                L"⚠ %d file conflicts between asset mods",
+                (int)st->assetConflicts.size());
+            SetWindowTextW(st->btnConflicts, txt.c_str());
+            InvalidateRect(st->btnConflicts, nullptr, FALSE);
+            showConf = true;
+        }
+    } else if (gp && st->activeTab == 0 && !st->conflicts.empty()) {
         std::wstring txt = FormatWithInt("game.conflicts", (int)st->conflicts.size());
         SetWindowTextW(st->btnConflicts, txt.c_str());
         InvalidateRect(st->btnConflicts, nullptr, FALSE);
+        showConf = true;
     }
-    const auto& games = Games();
-    bool validGame = (st->gameIndex >= 0 && st->gameIndex < (int)games.size());
-    bool showConf = (validGame && st->activeTab == 0 && !st->conflicts.empty());
     ShowWindow(st->btnConflicts, showConf ? SW_SHOW : SW_HIDE);
 }
 
 void UpdateModSelectionButtons(GamePageState* st) {
-    if (!st || !st->btnModMenu) return;
-    bool hasSel = (st->selectedAllIdx >= 0 && st->selectedAllIdx < (int)st->allMods.size());
-    SetRowEnabled(st->btnModMenu, !st->busy && hasSel);
+    if (!st) return;
+    if (st->btnModMenu) {
+        bool hasSel = (st->selectedAllIdx >= 0 && st->selectedAllIdx < (int)st->allMods.size());
+        SetRowEnabled(st->btnModMenu, !st->busy && hasSel);
+    }
+    if (st->btnAssetDelete) {
+        bool hasAssetSel = (st->selectedAssetIdx >= 0 && st->selectedAssetIdx < (int)st->assetMods.size());
+        SetRowEnabled(st->btnAssetDelete, !st->busy && hasAssetSel);
+    }
 }
 
 void RefreshGameRunningState(GamePageState* st) {
     if (!st) return;
     const auto& games = Games();
     bool validGame = (st->gameIndex >= 0 && st->gameIndex < (int)games.size());
+    bool isAsset = (validGame && games[st->gameIndex].modType == ModType::Asset);
     st->gameRunning = validGame ? IsGameRunning(games[st->gameIndex]) : false;
     if (st->btnReloadMods) {
-        SetRowEnabled(st->btnReloadMods, !st->busy && validGame && st->gameRunning);
+        SetRowEnabled(st->btnReloadMods, !st->busy && validGame && !isAsset && st->gameRunning);
     }
 }
 
 void UpdateTabVisibility(GamePageState* st, const GameDef* gp) {
     bool validGame = (gp != nullptr);
-    bool hasPak = (gp && HasPakSupport(*gp));
+    bool isAsset = (validGame && gp->modType == ModType::Asset);
+    bool isMigoto = (validGame && !isAsset);
+    bool hasPak = (isMigoto && HasPakSupport(*gp));
     if (!hasPak) {
         st->activeTab = 0;
     }
 
-    ShowWindow(st->btnOpenPak, hasPak ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnTab3dActive, (hasPak && st->activeTab == 0) ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnTab3dInactive, (hasPak && st->activeTab != 0) ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnTabPakActive, (hasPak && st->activeTab == 1) ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnTabPakInactive, (hasPak && st->activeTab != 1) ? SW_SHOW : SW_HIDE);
+    bool showShortcut = validGame && !IsWine();
+    ShowWindow(st->btnLaunchGame,      isAsset ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->btnLaunchMods,      isMigoto ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->btnLaunchVanilla,   isMigoto ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->btnInstallImporter, isMigoto ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->btnIntegrity,       isMigoto ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->btnReloadMods,      isMigoto ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->btnPickExe,         validGame ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->btnAutoDetect,      validGame ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->btnOpenMods,        isMigoto ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->btnOpenImporter,    isMigoto ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->btnSearchMods,      validGame ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->btnShortcut,        showShortcut ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->btnChangeIcon,      validGame ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->btnResetIcon,       validGame ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->btnOpenPak,         hasPak ? SW_SHOW : SW_HIDE);
+
+    ShowWindow(st->btnTab3dActive,     (hasPak && st->activeTab == 0) ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->btnTab3dInactive,   (hasPak && st->activeTab != 0) ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->btnTabPakActive,    (hasPak && st->activeTab == 1) ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->btnTabPakInactive,  (hasPak && st->activeTab != 1) ? SW_SHOW : SW_HIDE);
 
     if (gp) {
         SetRowAccent(st->btnTab3dActive, gp->accent);
         SetRowAccent(st->btnTabPakActive, gp->accent);
     }
 
-    int sw3d = (validGame && st->activeTab == 0) ? SW_SHOW : SW_HIDE;
+    int sw3d = (isMigoto && st->activeTab == 0) ? SW_SHOW : SW_HIDE;
     ShowWindow(st->editSearch, sw3d);
     ShowWindow(st->btnImportZip, sw3d);
     ShowWindow(st->btnImportFolder, sw3d);
@@ -738,7 +894,6 @@ void UpdateTabVisibility(GamePageState* st, const GameDef* gp) {
     ShowWindow(st->btnPresetSave, sw3d);
     ShowWindow(st->btnPresetApply, sw3d);
     ShowWindow(st->btnPresetDelete, sw3d);
-    ShowWindow(st->btnConflicts, (validGame && st->activeTab == 0 && !st->conflicts.empty()) ? SW_SHOW : SW_HIDE);
     ShowWindow(st->lvMods, sw3d);
 
     int swPak = (hasPak && st->activeTab == 1) ? SW_SHOW : SW_HIDE;
@@ -748,6 +903,20 @@ void UpdateTabVisibility(GamePageState* st, const GameDef* gp) {
     ShowWindow(st->btnPakDelete, swPak);
     ShowWindow(st->btnPakOpenDir, swPak);
     ShowWindow(st->lvPakMods, swPak);
+
+    int swAsset = isAsset ? SW_SHOW : SW_HIDE;
+    ShowWindow(st->lblAssetInfo, swAsset);
+    ShowWindow(st->btnAssetImport, swAsset);
+    ShowWindow(st->btnAssetReapply, swAsset);
+    ShowWindow(st->btnAssetRestore, swAsset);
+    ShowWindow(st->btnAssetOpenDir, swAsset);
+    ShowWindow(st->btnAssetDelete, swAsset);
+    ShowWindow(st->btnAssetRefresh, swAsset);
+    ShowWindow(st->lvAssetMods, swAsset);
+
+    bool showConf = isAsset ? !st->assetConflicts.empty()
+                            : (isMigoto && st->activeTab == 0 && !st->conflicts.empty());
+    ShowWindow(st->btnConflicts, showConf ? SW_SHOW : SW_HIDE);
 }
 
 void UpdateHeaderAndButtons(GamePageState* st) {
@@ -755,6 +924,7 @@ void UpdateHeaderAndButtons(GamePageState* st) {
     if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) {
         st->gameRunning = false;
         SetWindowTextW(st->lblSubtitle, T("err.not_found"));
+        SetRowEnabled(st->btnLaunchGame, false);
         SetRowEnabled(st->btnLaunchMods, false);
         SetRowEnabled(st->btnLaunchVanilla, false);
         SetRowEnabled(st->btnInstallImporter, false);
@@ -766,9 +936,18 @@ void UpdateHeaderAndButtons(GamePageState* st) {
         SetRowEnabled(st->btnOpenImporter, false);
         SetRowEnabled(st->btnSearchMods, false);
         SetRowEnabled(st->btnShortcut, false);
+        SetRowEnabled(st->btnChangeIcon, false);
+        SetRowEnabled(st->btnResetIcon, false);
         SetRowEnabled(st->btnOpenPak, false);
         SetRowEnabled(st->btnModMenu, false);
+        SetRowEnabled(st->btnAssetImport, false);
+        SetRowEnabled(st->btnAssetReapply, false);
+        SetRowEnabled(st->btnAssetRestore, false);
+        SetRowEnabled(st->btnAssetOpenDir, false);
+        SetRowEnabled(st->btnAssetDelete, false);
+        SetRowEnabled(st->btnAssetRefresh, false);
         UpdateFpsControls(st, nullptr);
+        UpdateMimiToolsControls(st, nullptr);
         UpdateTabVisibility(st, nullptr);
         StyleProgressBar(st->progressBar, Th().accent);
         InvalidateRect(st->hwnd, nullptr, FALSE);
@@ -777,9 +956,50 @@ void UpdateHeaderAndButtons(GamePageState* st) {
 
     const GameDef& g = games[st->gameIndex];
     const GameState& gs = StateOf(g);
+    bool isAsset = (g.modType == ModType::Asset);
+    bool exeOk = !gs.exePath.empty() && PathExists(gs.exePath);
+
+    if (isAsset) {
+        std::wstring sub = exeOk ? gs.exePath : T("game.exe_not_set");
+        if (exeOk && g.assetRoot && *g.assetRoot) {
+            std::wstring targetDir = AssetTargetDir(g);
+            if (!targetDir.empty()) {
+                sub += L"  |  " + targetDir;
+            }
+        }
+        SetWindowTextW(st->lblSubtitle, sub.c_str());
+
+        StyleProgressBar(st->progressBar, g.accent);
+        SetRowAccent(st->btnLaunchGame, g.accent);
+        SetRowEnabled(st->btnLaunchGame, !st->busy && exeOk);
+        SetRowEnabled(st->btnPickExe, !st->busy);
+        SetRowEnabled(st->btnAutoDetect, !st->busy);
+        SetRowEnabled(st->btnSearchMods, !st->busy);
+        SetRowEnabled(st->btnShortcut, !st->busy && exeOk && !IsWine());
+        SetRowEnabled(st->btnChangeIcon, !st->busy);
+        SetRowEnabled(st->btnResetIcon, !st->busy && !gs.customIcon.empty());
+
+        bool anyAssetEnabled = false;
+        for (const auto& am : st->assetMods) {
+            if (am.enabled) { anyAssetEnabled = true; break; }
+        }
+        SetRowEnabled(st->btnAssetImport, !st->busy);
+        SetRowEnabled(st->btnAssetRefresh, !st->busy);
+        SetRowEnabled(st->btnAssetReapply, !st->busy && anyAssetEnabled);
+        SetRowEnabled(st->btnAssetRestore, !st->busy && anyAssetEnabled);
+        SetRowEnabled(st->btnAssetOpenDir, !st->busy);
+        UpdateModSelectionButtons(st);
+
+        UpdateFpsControls(st, &g);
+        UpdateMimiToolsControls(st, &g);
+        UpdateConflictsBanner(st);
+        UpdateTabVisibility(st, &g);
+
+        InvalidateRect(st->hwnd, &st->headerRect, FALSE);
+        return;
+    }
 
     st->impStatus = GetImporterStatus(g);
-    bool exeOk = !gs.exePath.empty() && PathExists(gs.exePath);
 
     std::wstring sub = g.importer;
     sub += L": ";
@@ -820,7 +1040,9 @@ void UpdateHeaderAndButtons(GamePageState* st) {
     SetRowEnabled(st->btnOpenMods, !st->busy);
     SetRowEnabled(st->btnOpenImporter, !st->busy);
     SetRowEnabled(st->btnSearchMods, !st->busy);
-    SetRowEnabled(st->btnShortcut, !st->busy && exeOk);
+    SetRowEnabled(st->btnShortcut, !st->busy && exeOk && !IsWine());
+    SetRowEnabled(st->btnChangeIcon, !st->busy);
+    SetRowEnabled(st->btnResetIcon, !st->busy && !gs.customIcon.empty());
     SetRowEnabled(st->btnOpenPak, !st->busy && HasPakSupport(g));
 
     SetRowEnabled(st->btnImportZip, !st->busy);
@@ -842,6 +1064,7 @@ void UpdateHeaderAndButtons(GamePageState* st) {
     SetRowEnabled(st->btnPakOpenDir, !st->busy && HasPakSupport(g));
 
     UpdateFpsControls(st, &g);
+    UpdateMimiToolsControls(st, &g);
     UpdateConflictsBanner(st);
     UpdateTabVisibility(st, &g);
 
@@ -1004,6 +1227,78 @@ void PopulatePakListView(GamePageState* st) {
     st->populatingPak = false;
 }
 
+std::wstring AssetStatusText(const AssetMod& m) {
+    if (m.outdated) {
+        return TT("asset.status_outdated", L"Cần áp dụng lại", L"Re-apply needed");
+    }
+    return m.enabled
+        ? TT("asset.status_on", L"Đang bật", L"Enabled")
+        : TT("asset.status_off", L"Đã tắt", L"Disabled");
+}
+
+std::wstring FormatAssetSummary(const std::vector<AssetMod>& mods) {
+    int enabledCount = 0;
+    int outdatedCount = 0;
+    for (const auto& m : mods) {
+        if (m.enabled) ++enabledCount;
+        if (m.outdated) ++outdatedCount;
+    }
+    std::wstring summary = FormatSummary(enabledCount, mods.size());
+    if (outdatedCount > 0) {
+        summary += L"  (" + std::to_wstring(outdatedCount) + L" " +
+                   TT("asset.status_outdated", L"Cần áp dụng lại", L"Re-apply needed") + L")";
+    }
+    return summary;
+}
+
+void PopulateAssetListView(GamePageState* st) {
+    int prevSelected = st->selectedAssetIdx;
+    int newSelRow = -1;
+
+    st->populatingAsset = true;
+    SendMessageW(st->lvAssetMods, WM_SETREDRAW, FALSE, 0);
+    ListView_DeleteAllItems(st->lvAssetMods);
+
+    for (int i = 0; i < (int)st->assetMods.size(); ++i) {
+        const AssetMod& m = st->assetMods[i];
+        std::wstring sizeCol = FormatSize(m.size);
+        std::wstring filesCol = std::to_wstring(m.files.size());
+        std::wstring statusCol = AssetStatusText(m);
+
+        LVITEMW item{};
+        item.mask = LVIF_TEXT | LVIF_PARAM;
+        item.iItem = i;
+        item.iSubItem = 0;
+        item.pszText = const_cast<wchar_t*>(m.name.c_str());
+        item.lParam = (LPARAM)i;
+
+        int inserted = ListView_InsertItem(st->lvAssetMods, &item);
+        if (inserted >= 0) {
+            ListView_SetItemText(st->lvAssetMods, inserted, 1, const_cast<wchar_t*>(sizeCol.c_str()));
+            ListView_SetItemText(st->lvAssetMods, inserted, 2, const_cast<wchar_t*>(filesCol.c_str()));
+            ListView_SetItemText(st->lvAssetMods, inserted, 3, const_cast<wchar_t*>(statusCol.c_str()));
+            ListView_SetCheckState(st->lvAssetMods, inserted, m.enabled ? TRUE : FALSE);
+            if (i == prevSelected) {
+                newSelRow = inserted;
+            }
+        }
+    }
+
+    if (newSelRow >= 0) {
+        ListView_SetItemState(st->lvAssetMods, newSelRow, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+        st->selectedAssetIdx = prevSelected;
+    } else {
+        st->selectedAssetIdx = -1;
+    }
+
+    SendMessageW(st->lvAssetMods, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(st->lvAssetMods, nullptr, TRUE);
+    st->populatingAsset = false;
+
+    UpdatePreviewForSelection(st);
+    UpdateModSelectionButtons(st);
+}
+
 void StartScanMods(GamePageState* st) {
     const auto& games = Games();
     if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
@@ -1087,6 +1382,42 @@ void StartScanPakMods(GamePageState* st) {
     }).detach();
 }
 
+void StartScanAssetMods(GamePageState* st) {
+    const auto& games = Games();
+    if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
+    const GameDef& cur = games[st->gameIndex];
+    if (cur.modType != ModType::Asset) {
+        st->assetMods.clear();
+        st->assetConflicts.clear();
+        st->selectedAssetIdx = -1;
+        PopulateAssetListView(st);
+        return;
+    }
+
+    int idx = st->gameIndex;
+    GameDef g = cur;
+    uint64_t gen = ++st->assetScanGen;
+
+    SetStatus(st, T("game.scanning"));
+    auto alive = st->alive;
+    HWND hwnd = st->hwnd;
+
+    std::thread([alive, hwnd, idx, gen, g]() {
+        std::vector<AssetMod> mods = ScanAssetMods(g);
+        if (!*alive) return;
+        std::vector<ModConflict> conflicts = FindAssetConflicts(g);
+        if (!*alive) return;
+        auto* res = new AssetScanResult();
+        res->gameIndex = idx;
+        res->gen = gen;
+        res->mods = std::move(mods);
+        res->conflicts = std::move(conflicts);
+        if (!PostMessageW(hwnd, WM_GAME_ASSET_SCAN_DONE, (WPARAM)gen, (LPARAM)res)) {
+            delete res;
+        }
+    }).detach();
+}
+
 void SetupListViewColumns(HWND lv) {
     const char* keys[6] = {
         "game.col_name",
@@ -1144,6 +1475,33 @@ void SetupPakListViewColumns(HWND lv) {
     }
 }
 
+void SetupAssetListViewColumns(HWND lv) {
+    const std::wstring titles[4] = {
+        TT("asset.col_name",   L"Tên mod",    L"Mod Name"),
+        TT("asset.col_size",   L"Dung lượng", L"Size"),
+        TT("asset.col_files",  L"Số tệp",     L"Files"),
+        TT("asset.col_status", L"Trạng thái", L"Status")
+    };
+    int widths[4] = { S(240), S(86), S(68), S(130) };
+
+    HWND hdr = ListView_GetHeader(lv);
+    int existing = hdr ? Header_GetItemCount(hdr) : 0;
+
+    for (int i = 0; i < 4; ++i) {
+        LVCOLUMNW col{};
+        col.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+        col.cx = widths[i];
+        col.iSubItem = i;
+        col.pszText = const_cast<wchar_t*>(titles[i].c_str());
+        if (i < existing) {
+            col.mask = LVCF_TEXT;
+            ListView_SetColumn(lv, i, &col);
+        } else {
+            ListView_InsertColumn(lv, i, &col);
+        }
+    }
+}
+
 int MeasureButtonWidth(HDC hdc, HFONT font, const std::wstring& text, int minW, int padX) {
     HFONT old = (HFONT)SelectObject(hdc, font);
     SIZE sz{};
@@ -1161,15 +1519,16 @@ void LayoutPage(GamePageState* st) {
 
     const auto& games = Games();
     const GameDef* gp = (st->gameIndex >= 0 && st->gameIndex < (int)games.size()) ? &games[st->gameIndex] : nullptr;
-    bool hasPak = (gp && HasPakSupport(*gp));
-    bool hasFps = (gp && gp->fpsUnlock);
+    bool isAsset = IsAssetGame(gp);
+    bool hasPak = (!isAsset && gp && HasPakSupport(*gp));
+    bool hasFps = (!isAsset && gp && gp->fpsUnlock);
 
     int pad = S(16);
     int gap = S(8);
     int y = pad;
 
     // 1. Header
-    int titleH = S(28);
+    int titleH = S(30);
     st->headerRect = { pad, y, w - pad, y + titleH };
     y += titleH + S(2);
 
@@ -1199,19 +1558,35 @@ void LayoutPage(GamePageState* st) {
     };
 
     // 2. Action button row
-    std::vector<std::pair<HWND, std::wstring>> actionBtns = {
-        { st->btnLaunchMods,      T("game.btn_launch_mods") },
-        { st->btnLaunchVanilla,   T("game.btn_launch_vanilla") },
-        { st->btnInstallImporter, T("game.btn_install_importer") },
-        { st->btnIntegrity,       T("game.integrity") },
-        { st->btnReloadMods,      T("game.reload_mods") },
-        { st->btnPickExe,         T("game.btn_pick_exe") },
-        { st->btnAutoDetect,      T("game.btn_autodetect") },
-        { st->btnOpenMods,        T("game.btn_open_mods") },
-        { st->btnOpenImporter,    T("game.btn_open_importer") },
-        { st->btnSearchMods,      T("game.btn_search_mods") },
-        { st->btnShortcut,        T("game.btn_shortcut") }
-    };
+    std::vector<std::pair<HWND, std::wstring>> actionBtns;
+    if (isAsset) {
+        actionBtns = {
+            { st->btnLaunchGame, TT("game.btn_launch_game", L"Chạy game", L"Launch game") },
+            { st->btnPickExe,    T("game.btn_pick_exe") },
+            { st->btnAutoDetect, T("game.btn_autodetect") },
+            { st->btnSearchMods, T("game.btn_search_mods") }
+        };
+    } else {
+        actionBtns = {
+            { st->btnLaunchMods,      T("game.btn_launch_mods") },
+            { st->btnLaunchVanilla,   T("game.btn_launch_vanilla") },
+            { st->btnInstallImporter, T("game.btn_install_importer") },
+            { st->btnIntegrity,       T("game.integrity") },
+            { st->btnReloadMods,      T("game.reload_mods") },
+            { st->btnPickExe,         T("game.btn_pick_exe") },
+            { st->btnAutoDetect,      T("game.btn_autodetect") },
+            { st->btnOpenMods,        T("game.btn_open_mods") },
+            { st->btnOpenImporter,    T("game.btn_open_importer") },
+            { st->btnSearchMods,      T("game.btn_search_mods") }
+        };
+    }
+    if (!IsWine()) {
+        actionBtns.push_back({ st->btnShortcut, T("game.btn_shortcut") });
+    }
+    if (gp) {
+        actionBtns.push_back({ st->btnChangeIcon, TT("game.btn_change_icon", L"Đổi icon…", L"Change Icon…") });
+        actionBtns.push_back({ st->btnResetIcon,  TT("game.btn_reset_icon",  L"Icon mặc định", L"Default Icon") });
+    }
     if (hasPak) {
         actionBtns.push_back({ st->btnOpenPak, T("game.btn_open_pak") });
     }
@@ -1261,6 +1636,57 @@ void LayoutPage(GamePageState* st) {
         y += noteH + S(8);
     }
 
+    // 2b2. MIMITools / Hunting strip (Migoto games only)
+    if (gp && !isAsset) {
+        std::wstring mimiHdrTxt = TT("mimitools.header", L"Công cụ tạo mod (MIMITools)", L"Mod Creator Tools (MIMITools)");
+        int mimiHdrW = MeasureButtonWidth(hdc, btnFont, mimiHdrTxt, S(140), S(8));
+        int huntW = S(162);
+        int huntH = S(26);
+        int faW = MeasureButtonWidth(hdc, btnFont, TT("mimitools.open_fa", L"Mở FrameAnalysis", L"Open FrameAnalysis"), S(120), S(24));
+        int docsW = MeasureButtonWidth(hdc, btnFont, TT("mimitools.docs", L"Tài liệu MMT/MIMIBlender", L"MMT/MIMIBlender Docs"), S(140), S(24));
+
+        int mx = pad;
+        int rowBottom = y + btnH;
+        MoveWindow(st->lblMimiHeader, mx, y + (btnH - S(18)) / 2, mimiHdrW, S(18), TRUE);
+        mx += mimiHdrW + S(8);
+
+        if (mx > pad && mx + huntW > w - pad) {
+            mx = pad;
+            y += btnH + S(6);
+            rowBottom = y + btnH;
+        }
+        MoveWindow(st->cmbHunting, mx, y + (btnH - huntH) / 2, huntW, S(180), TRUE);
+        mx += huntW + S(8);
+
+        if (mx > pad && mx + faW > w - pad) {
+            mx = pad;
+            y += btnH + S(6);
+            rowBottom = y + btnH;
+        }
+        MoveWindow(st->btnOpenFA, mx, y, faW, btnH, TRUE);
+        mx += faW + S(6);
+
+        if (mx > pad && mx + docsW > w - pad) {
+            mx = pad;
+            y += btnH + S(6);
+            rowBottom = y + btnH;
+        }
+        MoveWindow(st->btnMimiDocs, mx, y, docsW, btnH, TRUE);
+        y = rowBottom + S(4);
+
+        const wchar_t* mimiNoteTxt = TT(
+            "mimitools.note",
+            L"Dành cho người tạo mod: F8 trích khung hình để MMT/MIMIBlender xuất model. Tắt khi chơi bình thường.",
+            L"For mod creators: F8 dumps frame data for MMT/MIMIBlender model export. Turn off for normal play.");
+        RECT mimiNoteRc = { pad, y, w - pad, y + S(40) };
+        HFONT oldF = (HFONT)SelectObject(hdc, Th().fontSmall);
+        int mimiNoteH = DrawTextW(hdc, mimiNoteTxt, -1, &mimiNoteRc, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+        SelectObject(hdc, oldF);
+        mimiNoteH = std::max(S(16), mimiNoteH + S(2));
+        MoveWindow(st->lblMimiNote, pad, y, std::max(S(100), w - 2 * pad), mimiNoteH, TRUE);
+        y += mimiNoteH + S(8);
+    }
+
     // 2c. Tab bar (only when g.pakSubdir)
     if (hasPak) {
         int tab0W = MeasureButtonWidth(hdc, btnFont, T("game.tab_3dmigoto"), S(110), S(28));
@@ -1274,13 +1700,56 @@ void LayoutPage(GamePageState* st) {
 
     // 6. Bottom Status/Progress Bar (compute botY early so ListView uses remaining height)
     int botH = S(22);
-    int botY = std::max(y + S(140), h - pad - botH);
+    int botY = std::max(y + S(170), h - pad - botH);
     int progW = std::min(S(200), std::max(S(110), w / 4));
     int progH = S(14);
     MoveWindow(st->lblStatus, pad, botY + S(2), std::max(S(80), w - 2 * pad - progW - gap), S(18), TRUE);
     MoveWindow(st->progressBar, w - pad - progW, botY + (botH - progH) / 2, progW, progH, TRUE);
 
-    if (!hasPak || st->activeTab == 0) {
+    if (isAsset) {
+        const wchar_t* infoTxt = TT(
+            "asset.info",
+            L"Mod asset thay tệp của game (có sao lưu). Chỉ mod hình ảnh. Mod có thể vi phạm điều khoản game — dùng tài khoản của bạn với rủi ro tự chịu.",
+            L"Asset mods replace game files (with backup). Visual mods only. Mods may violate game terms — use your account at your own risk.");
+        RECT infoRc = { pad, y, w - pad, y + S(70) };
+        HFONT oldF = (HFONT)SelectObject(hdc, uiFont);
+        int infoH = DrawTextW(hdc, infoTxt, -1, &infoRc, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+        SelectObject(hdc, oldF);
+        infoH = std::max(S(18), infoH + S(4));
+        MoveWindow(st->lblAssetInfo, pad, y, std::max(S(100), w - 2 * pad), infoH, TRUE);
+        y += infoH + S(8);
+
+        std::vector<std::pair<HWND, std::wstring>> assetBtns = {
+            { st->btnAssetImport,  TT("asset.btn_import",   L"Nhập mod",            L"Import Mod") },
+            { st->btnAssetReapply, TT("asset.btn_reapply",  L"Áp dụng lại tất cả",  L"Re-apply All") },
+            { st->btnAssetRestore, TT("asset.btn_restore",  L"Khôi phục game gốc",  L"Restore Original") },
+            { st->btnAssetOpenDir, TT("asset.btn_open_dir", L"Mở thư mục mod",      L"Open Mods Folder") },
+            { st->btnAssetDelete,  TT("asset.btn_delete",   L"Xoá mod",             L"Delete Mod") },
+            { st->btnAssetRefresh, T("game.btn_refresh") }
+        };
+        layoutButtonRow(assetBtns, pad, w - pad);
+        y += S(10);
+
+        ReleaseDC(st->hwnd, hdc);
+
+        int previewW = (w >= S(680)) ? S(260) : std::max(S(180), w / 3);
+        int lvW = std::max(S(160), w - 2 * pad - previewW - gap);
+        int fullMidH = std::max(S(80), botY - S(8) - y);
+        st->previewRect = { pad + lvW + gap, y, w - pad, y + fullMidH };
+
+        if (!st->assetConflicts.empty()) {
+            int confH = S(30);
+            MoveWindow(st->btnConflicts, pad, y, lvW, confH, TRUE);
+            y += confH + S(6);
+        }
+
+        int midH = std::max(S(80), botY - S(8) - y);
+        MoveWindow(st->lvAssetMods, pad, y, lvW, midH, TRUE);
+
+        int fixedCols = S(86) + S(68) + S(130) + S(24);
+        int col0 = std::max(S(150), lvW - fixedCols);
+        ListView_SetColumnWidth(st->lvAssetMods, 0, col0);
+    } else if (!hasPak || st->activeTab == 0) {
         // 3. Mod toolbar: Search + Mod buttons
         int editH = std::max(S(26), btnH - S(2));
         int searchW = std::min(S(230), std::max(S(140), (w - 2 * pad) / 4));
@@ -1387,17 +1856,19 @@ void RunImportPathsAsync(GamePageState* st, std::vector<std::wstring> paths) {
 
     int idx = st->gameIndex;
     GameDef g = games[idx];
+    bool isAsset = (g.modType == ModType::Asset);
     bool hasPak = HasPakSupport(g);
     int curTab = st->activeTab;
-    SetBusy(st, true, curTab == 1 ? T("pak.importing") : T("game.importing"));
+    SetBusy(st, true, (!isAsset && curTab == 1) ? T("pak.importing") : T("game.importing"));
 
     auto alive = st->alive;
     HWND hwnd = st->hwnd;
 
-    std::thread([alive, hwnd, idx, g, hasPak, curTab, paths = std::move(paths)]() {
+    std::thread([alive, hwnd, idx, g, isAsset, hasPak, curTab, paths = std::move(paths)]() {
         int okCount = 0;
         bool anyMods = false;
         bool anyPak = false;
+        bool anyAsset = false;
         std::wstring firstErr;
         int total = (int)paths.size();
 
@@ -1412,7 +1883,10 @@ void RunImportPathsAsync(GamePageState* st, std::vector<std::wstring> paths) {
             bool isDir = IsDir(p);
             bool isPakExt = EndsWithInsensitive(p, L".pak");
 
-            if (!isDir && (isPakExt || (hasPak && curTab == 1))) {
+            if (isAsset) {
+                ok = ImportAssetMod(g, p, err);
+                if (ok) anyAsset = true;
+            } else if (!isDir && (isPakExt || (hasPak && curTab == 1))) {
                 ok = ImportPakMod(g, p, err);
                 if (ok) anyPak = true;
             } else if (isDir) {
@@ -1437,8 +1911,13 @@ void RunImportPathsAsync(GamePageState* st, std::vector<std::wstring> paths) {
         res->ok = (okCount > 0 && firstErr.empty()) || (okCount == total);
         res->rescan = anyMods;
         res->rescanPak = anyPak;
+        res->rescanAsset = anyAsset;
         if (res->ok) {
-            res->message = (anyPak && !anyMods) ? T("pak.import_ok") : T("game.import_done");
+            if (isAsset) {
+                res->message = TT("asset.import_ok", L"Nhập mod asset hoàn tất.", L"Asset mod imported.");
+            } else {
+                res->message = (anyPak && !anyMods) ? T("pak.import_ok") : T("game.import_done");
+            }
         } else {
             res->message = firstErr.empty() ? T("err.unknown") : firstErr;
         }
@@ -1593,15 +2072,23 @@ void OnInstallFpsUnlocker(GamePageState* st) {
 void OnPickExe(GamePageState* st) {
     const auto& games = Games();
     if (st->busy || st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
+    bool useAnyExeFilter = games[st->gameIndex].exeAny;
+    const wchar_t* filter = useAnyExeFilter
+        ? L"Game (*.exe)\0*.exe\0All (*.*)\0*.*\0"
+        : L"Executable (*.exe)\0*.exe\0All Files (*.*)\0*.*\0";
     std::wstring picked;
-    if (PickFile(st->hwnd, L"Executable (*.exe)\0*.exe\0All Files (*.*)\0*.*\0", picked)) {
-        const GameDef& g = games[st->gameIndex];
+    if (PickFile(st->hwnd, filter, picked)) {
+        const auto& latestGames = Games();
+        if (st->gameIndex < 0 || st->gameIndex >= (int)latestGames.size()) return;
+        const GameDef& g = latestGames[st->gameIndex];
         StateOf(g).exePath = picked;
         RefreshSidebar();  // show the game's own icon (Claude integration)
         SaveConfig();
         UpdateHeaderAndButtons(st);
         SetStatus(st, picked);
-        if (HasPakSupport(g)) {
+        if (g.modType == ModType::Asset) {
+            StartScanAssetMods(st);
+        } else if (HasPakSupport(g)) {
             StartScanPakMods(st);
         }
     }
@@ -1639,7 +2126,7 @@ void OnCreateShortcut(GamePageState* st) {
     if (st->busy || st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
     const GameDef& g = games[st->gameIndex];
     std::wstring err;
-    if (CreateGameShortcut(g, true, err)) {
+    if (CreateGameShortcut(g, g.modType != ModType::Asset, err)) {
         SetStatus(st, T("shortcut.done"));
         Msg(st->hwnd, T("shortcut.done"), MB_OK | MB_ICONINFORMATION);
     } else {
@@ -1841,6 +2328,248 @@ void OnDeleteSelectedPakMods(GamePageState* st) {
     }).detach();
 }
 
+void SyncAssetCheckState(GamePageState* st, int assetIdx, bool checked) {
+    if (!st || !st->lvAssetMods) return;
+    int count = ListView_GetItemCount(st->lvAssetMods);
+    for (int row = 0; row < count; ++row) {
+        LVITEMW it{};
+        it.mask = LVIF_PARAM;
+        it.iItem = row;
+        if (ListView_GetItem(st->lvAssetMods, &it) && (int)it.lParam == assetIdx) {
+            st->populatingAsset = true;
+            ListView_SetCheckState(st->lvAssetMods, row, checked ? TRUE : FALSE);
+            st->populatingAsset = false;
+            break;
+        }
+    }
+}
+
+bool ConfirmIfAssetGameRunning(HWND hwnd, const GameDef& g) {
+    if (!IsGameRunning(g)) return true;
+    const wchar_t* warn = TT(
+        "asset.game_running_warn",
+        L"Game đang chạy. Thay đổi tệp mod lúc này có thể thất bại hoặc gây lỗi. Tiếp tục?",
+        L"The game is running. Modifying mod files now may fail or cause issues. Continue?");
+    return Msg(hwnd, warn, MB_YESNO | MB_ICONWARNING) == IDYES;
+}
+
+void StartToggleAssetMod(GamePageState* st, int assetIdx, bool wantEnable) {
+    const auto& games = Games();
+    if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
+    if (assetIdx < 0 || assetIdx >= (int)st->assetMods.size()) return;
+
+    int idx = st->gameIndex;
+    GameDef g = games[idx];
+    if (st->busy) {
+        SyncAssetCheckState(st, assetIdx, st->assetMods[assetIdx].enabled);
+        SetStatus(st, T("err.busy"));
+        return;
+    }
+
+    if (!ConfirmIfAssetGameRunning(st->hwnd, g)) {
+        if (st->gameIndex == idx && assetIdx < (int)st->assetMods.size()) {
+            SyncAssetCheckState(st, assetIdx, st->assetMods[assetIdx].enabled);
+        }
+        return;
+    }
+
+    const auto& latestGames = Games();
+    if (st->busy || st->gameIndex != idx || idx >= (int)latestGames.size() || assetIdx >= (int)st->assetMods.size()) {
+        return;
+    }
+
+    uint64_t gen = st->assetScanGen;
+    AssetMod modCopy = st->assetMods[assetIdx];
+    SetBusy(st, true, TT("asset.applying", L"Đang áp dụng mod asset…", L"Applying asset mods…"));
+
+    auto alive = st->alive;
+    HWND hwnd = st->hwnd;
+
+    std::thread([alive, hwnd, idx, gen, assetIdx, g, modCopy, wantEnable]() mutable {
+        PostProgressMsg(alive, hwnd, 35, TT("asset.applying", L"Đang áp dụng mod asset…", L"Applying asset mods…"));
+        std::wstring err;
+        bool ok = SetAssetModEnabled(g, modCopy, wantEnable, err);
+        if (!*alive) return;
+
+        auto* res = new OpResult();
+        res->kind = OpKind::ToggleAsset;
+        res->gameIndex = idx;
+        res->ok = ok;
+        res->rescanAsset = ok;
+        res->assetIdx = assetIdx;
+        res->assetGen = gen;
+        res->assetMod = std::move(modCopy);
+        res->message = ok ? T("app.ready") : (err.empty() ? T("err.mod_toggle") : err);
+        if (!PostMessageW(hwnd, WM_GAME_OP_DONE, (WPARAM)(ok ? 1 : 0), (LPARAM)res)) {
+            delete res;
+        }
+    }).detach();
+}
+
+void OnReapplyAssetMods(GamePageState* st) {
+    const auto& games = Games();
+    if (st->busy || st->gameIndex < 0 || st->gameIndex >= (int)games.size()) {
+        SetStatus(st, T("err.busy"));
+        return;
+    }
+    int idx = st->gameIndex;
+    GameDef g = games[idx];
+    if (!ConfirmIfAssetGameRunning(st->hwnd, g)) return;
+    if (st->busy || st->gameIndex != idx) return;
+
+    SetBusy(st, true, TT("asset.applying", L"Đang áp dụng mod asset…", L"Applying asset mods…"));
+    auto alive = st->alive;
+    HWND hwnd = st->hwnd;
+
+    std::thread([alive, hwnd, idx, g]() {
+        PostProgressMsg(alive, hwnd, 40, TT("asset.applying", L"Đang áp dụng mod asset…", L"Applying asset mods…"));
+        std::wstring err;
+        bool ok = ReapplyAssetMods(g, err);
+        if (!*alive) return;
+
+        auto* res = new OpResult();
+        res->kind = OpKind::ReapplyAsset;
+        res->gameIndex = idx;
+        res->ok = ok;
+        res->rescanAsset = true;
+        res->message = ok
+            ? TT("asset.reapply_ok", L"Đã áp dụng lại tất cả mod asset.", L"All asset mods re-applied.")
+            : (err.empty() ? T("err.unknown") : err);
+        if (!PostMessageW(hwnd, WM_GAME_OP_DONE, (WPARAM)(ok ? 1 : 0), (LPARAM)res)) {
+            delete res;
+        }
+    }).detach();
+}
+
+void OnRestoreAllAssetMods(GamePageState* st) {
+    const auto& games = Games();
+    if (st->busy || st->gameIndex < 0 || st->gameIndex >= (int)games.size()) {
+        SetStatus(st, T("err.busy"));
+        return;
+    }
+    const wchar_t* confirmTxt = TT(
+        "asset.restore_confirm",
+        L"Khôi phục toàn bộ tệp game gốc và tắt tất cả mod asset?",
+        L"Restore all original game files and disable all asset mods?");
+    if (Msg(st->hwnd, confirmTxt, MB_YESNO | MB_ICONQUESTION) != IDYES) {
+        return;
+    }
+
+    int idx = st->gameIndex;
+    const auto& latestGames = Games();
+    if (st->busy || idx >= (int)latestGames.size()) return;
+    GameDef g = latestGames[idx];
+    if (!ConfirmIfAssetGameRunning(st->hwnd, g)) return;
+    if (st->busy || st->gameIndex != idx) return;
+
+    SetBusy(st, true, TT("asset.applying", L"Đang áp dụng mod asset…", L"Applying asset mods…"));
+    auto alive = st->alive;
+    HWND hwnd = st->hwnd;
+
+    std::thread([alive, hwnd, idx, g]() {
+        PostProgressMsg(alive, hwnd, 40, TT("asset.applying", L"Đang áp dụng mod asset…", L"Applying asset mods…"));
+        std::wstring err;
+        bool ok = RestoreAllAssetMods(g, err);
+        if (!*alive) return;
+
+        auto* res = new OpResult();
+        res->kind = OpKind::RestoreAsset;
+        res->gameIndex = idx;
+        res->ok = ok;
+        res->rescanAsset = true;
+        res->message = ok
+            ? TT("asset.restore_ok", L"Đã khôi phục toàn bộ tệp game gốc.", L"All original game files restored.")
+            : (err.empty() ? T("err.unknown") : err);
+        if (!PostMessageW(hwnd, WM_GAME_OP_DONE, (WPARAM)(ok ? 1 : 0), (LPARAM)res)) {
+            delete res;
+        }
+    }).detach();
+}
+
+void OnDeleteSelectedAssetMods(GamePageState* st) {
+    const auto& games = Games();
+    if (st->busy || st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
+
+    std::vector<AssetMod> targets;
+    int pos = -1;
+    while ((pos = ListView_GetNextItem(st->lvAssetMods, pos, LVNI_SELECTED)) != -1) {
+        LVITEMW it{};
+        it.mask = LVIF_PARAM;
+        it.iItem = pos;
+        if (ListView_GetItem(st->lvAssetMods, &it)) {
+            int aIdx = (int)it.lParam;
+            if (aIdx >= 0 && aIdx < (int)st->assetMods.size()) {
+                targets.push_back(st->assetMods[aIdx]);
+            }
+        }
+    }
+    if (targets.empty()) return;
+
+    if (Cfg().confirmDelete) {
+        std::wstring label = (targets.size() == 1)
+            ? targets[0].name
+            : std::to_wstring(targets.size()) + L" mods";
+        std::wstring prompt = FormatSafe1TT(
+            "asset.delete_confirm",
+            L"Chuyển mod asset đã chọn vào Thùng rác?",
+            L"Move selected asset mod to Recycle Bin?",
+            label);
+        if (Msg(st->hwnd, prompt, MB_YESNO | MB_ICONQUESTION) != IDYES) {
+            return;
+        }
+    }
+
+    int idx = st->gameIndex;
+    const auto& latestGames = Games();
+    if (st->busy || idx >= (int)latestGames.size()) return;
+    GameDef g = latestGames[idx];
+
+    bool anyEnabled = false;
+    for (const auto& t : targets) {
+        if (t.enabled) { anyEnabled = true; break; }
+    }
+    if (anyEnabled && !ConfirmIfAssetGameRunning(st->hwnd, g)) {
+        return;
+    }
+    if (st->busy || st->gameIndex != idx) return;
+
+    // Release preview image before deleting so no file handle is ever open.
+    FreePreviewImage(st);
+    st->selectedAssetIdx = -1;
+    InvalidateRect(st->hwnd, &st->previewRect, FALSE);
+
+    SetBusy(st, true, T("app.working"));
+    auto alive = st->alive;
+    HWND hwnd = st->hwnd;
+
+    std::thread([alive, hwnd, idx, g, targets = std::move(targets)]() {
+        std::wstring firstErr;
+        int okCount = 0;
+        int total = (int)targets.size();
+        for (int i = 0; i < total; ++i) {
+            if (!*alive) return;
+            std::wstring err;
+            if (DeleteAssetMod(g, targets[i], err)) {
+                ++okCount;
+            } else if (firstErr.empty()) {
+                firstErr = err;
+            }
+            PostProgressMsg(alive, hwnd, ((i + 1) * 100) / std::max(1, total), T("app.working"));
+        }
+        if (!*alive) return;
+
+        auto* res = new OpResult();
+        res->kind = OpKind::DeleteAssetMods;
+        res->gameIndex = idx;
+        res->ok = (okCount == total);
+        res->rescanAsset = true;
+        res->message = res->ok ? T("app.ready") : (firstErr.empty() ? T("err.mod_delete") : firstErr);
+        if (!PostMessageW(hwnd, WM_GAME_OP_DONE, (WPARAM)(res->ok ? 1 : 0), (LPARAM)res)) {
+            delete res;
+        }
+    }).detach();
+}
+
 void OnPresetSave(GamePageState* st) {
     const auto& games = Games();
     if (st->busy || st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
@@ -1959,12 +2688,17 @@ void ApplyThemeAndTexts(GamePageState* st) {
     SetFont(st->editFpsTarget, Th().font);
     SetFont(st->lblFpsStatus, Th().fontSmall);
     SetFont(st->lblFpsNote, Th().fontSmall);
+    SetFont(st->lblMimiHeader, Th().fontBold ? Th().fontBold : Th().font);
+    SetFont(st->cmbHunting, Th().font);
+    SetFont(st->lblMimiNote, Th().fontSmall);
     SetFont(st->editSearch, Th().font);
     SetFont(st->lblPreset, Th().fontSmall);
     SetFont(st->cmbPresets, Th().font);
     SetFont(st->lblPakWarning, Th().fontHeader ? Th().fontHeader : Th().fontBold);
+    SetFont(st->lblAssetInfo, Th().font);
     SetFont(st->lblStatus, Th().fontSmall);
 
+    SetRowTitle(st->btnLaunchGame,      TT("game.btn_launch_game", L"Chạy game", L"Launch game"));
     SetRowTitle(st->btnLaunchMods,      T("game.btn_launch_mods"));
     SetRowTitle(st->btnLaunchVanilla,   T("game.btn_launch_vanilla"));
     SetRowTitle(st->btnInstallImporter, T("game.btn_install_importer"));
@@ -1976,12 +2710,19 @@ void ApplyThemeAndTexts(GamePageState* st) {
     SetRowTitle(st->btnOpenImporter,    T("game.btn_open_importer"));
     SetRowTitle(st->btnSearchMods,      T("game.btn_search_mods"));
     SetRowTitle(st->btnShortcut,        T("game.btn_shortcut"));
+    SetRowTitle(st->btnChangeIcon,      TT("game.btn_change_icon", L"Đổi icon…", L"Change Icon…"));
+    SetRowTitle(st->btnResetIcon,       TT("game.btn_reset_icon",  L"Icon mặc định", L"Default Icon"));
     SetRowTitle(st->btnOpenPak,         T("game.btn_open_pak"));
 
     SetRowTitle(st->tglFps,             T("fps.toggle"));
     SetWindowTextW(st->lblFpsTarget,    T("fps.target"));
     SetRowTitle(st->btnFpsInstall,      T("fps.install_btn"));
     SetWindowTextW(st->lblFpsNote,      T("fps.note"));
+
+    SetWindowTextW(st->lblMimiHeader,   TT("mimitools.header", L"Công cụ tạo mod (MIMITools)", L"Mod Creator Tools (MIMITools)"));
+    SetRowTitle(st->btnOpenFA,          TT("mimitools.open_fa", L"Mở FrameAnalysis", L"Open FrameAnalysis"));
+    SetRowTitle(st->btnMimiDocs,        TT("mimitools.docs", L"Tài liệu MMT/MIMIBlender", L"MMT/MIMIBlender Docs"));
+    SetWindowTextW(st->lblMimiNote,     TT("mimitools.note", L"Dành cho người tạo mod: F8 trích khung hình để MMT/MIMIBlender xuất model. Tắt khi chơi bình thường.", L"For mod creators: F8 dumps frame data for MMT/MIMIBlender model export. Turn off for normal play."));
 
     SetRowTitle(st->btnTab3dActive,     T("game.tab_3dmigoto"));
     SetRowTitle(st->btnTab3dInactive,   T("game.tab_3dmigoto"));
@@ -2007,6 +2748,14 @@ void ApplyThemeAndTexts(GamePageState* st) {
     SetRowTitle(st->btnPakDelete,       T("pak.btn_delete"));
     SetRowTitle(st->btnPakOpenDir,      T("pak.btn_open_dir"));
 
+    SetWindowTextW(st->lblAssetInfo,    TT("asset.info", L"Mod asset thay tệp của game (có sao lưu). Chỉ mod hình ảnh. Mod có thể vi phạm điều khoản game — dùng tài khoản của bạn với rủi ro tự chịu.", L"Asset mods replace game files (with backup). Visual mods only. Mods may violate game terms — use your account at your own risk."));
+    SetRowTitle(st->btnAssetImport,     TT("asset.btn_import",   L"Nhập mod",            L"Import Mod"));
+    SetRowTitle(st->btnAssetReapply,    TT("asset.btn_reapply",  L"Áp dụng lại tất cả",  L"Re-apply All"));
+    SetRowTitle(st->btnAssetRestore,    TT("asset.btn_restore",  L"Khôi phục game gốc",  L"Restore Original"));
+    SetRowTitle(st->btnAssetOpenDir,    TT("asset.btn_open_dir", L"Mở thư mục mod",      L"Open Mods Folder"));
+    SetRowTitle(st->btnAssetDelete,     TT("asset.btn_delete",   L"Xoá mod",             L"Delete Mod"));
+    SetRowTitle(st->btnAssetRefresh,    T("game.btn_refresh"));
+
     SendMessageW(st->editSearch, EM_SETCUEBANNER, FALSE, (LPARAM)T("game.search_placeholder"));
 
     ThemeListView(st->lvMods);
@@ -2016,6 +2765,10 @@ void ApplyThemeAndTexts(GamePageState* st) {
     ThemeListView(st->lvPakMods);
     SetupPakListViewColumns(st->lvPakMods);
     PopulatePakListView(st);
+
+    ThemeListView(st->lvAssetMods);
+    SetupAssetListViewColumns(st->lvAssetMods);
+    PopulateAssetListView(st);
 
     UpdateHeaderAndButtons(st);
     LayoutPage(st);
@@ -2039,21 +2792,55 @@ void PaintPage(GamePageState* st, HDC hdc, const RECT& rc) {
         gfx.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
         gfx.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
 
-        // 1. Header accent dot + game title
+        // 1. Header game icon / letter badge + game title
         const auto& games = Games();
         if (st->gameIndex >= 0 && st->gameIndex < (int)games.size()) {
             const GameDef& g = games[st->gameIndex];
-            int dotSz = S(12);
+            int iconSz = S(28);
             int hdrH = st->headerRect.bottom - st->headerRect.top;
-            int dotY = st->headerRect.top + (hdrH - dotSz) / 2;
+            int iconX = st->headerRect.left;
+            int iconY = st->headerRect.top + (hdrH - iconSz) / 2;
 
-            Gdiplus::Color accColor(255, GetRValue(g.accent), GetGValue(g.accent), GetBValue(g.accent));
-            Gdiplus::SolidBrush accBrush(accColor);
-            gfx.FillEllipse(&accBrush, (Gdiplus::REAL)st->headerRect.left, (Gdiplus::REAL)dotY,
-                            (Gdiplus::REAL)dotSz, (Gdiplus::REAL)dotSz);
+            HICON hIcon = GameIcon(g, iconSz);
+            if (hIcon) {
+                DrawIconEx(drawDC, iconX, iconY, hIcon, iconSz, iconSz, 0, nullptr, DI_NORMAL);
+            } else {
+                Gdiplus::GraphicsPath badgePath;
+                float r = (float)S(6);
+                float d = r * 2.0f;
+                float bw = (float)iconSz;
+                float bh = (float)iconSz;
+                if (d > bw) d = bw;
+                if (d > bh) d = bh;
+                badgePath.AddArc((float)iconX, (float)iconY, d, d, 180.0f, 90.0f);
+                badgePath.AddArc((float)iconX + bw - d, (float)iconY, d, d, 270.0f, 90.0f);
+                badgePath.AddArc((float)iconX + bw - d, (float)iconY + bh - d, d, d, 0.0f, 90.0f);
+                badgePath.AddArc((float)iconX, (float)iconY + bh - d, d, d, 90.0f, 90.0f);
+                badgePath.CloseFigure();
+
+                Gdiplus::Color accColor(255, GetRValue(g.accent), GetGValue(g.accent), GetBValue(g.accent));
+                Gdiplus::SolidBrush accBrush(accColor);
+                gfx.FillPath(&accBrush, &badgePath);
+
+                std::wstring initials = GameInitials(g);
+                int fontPt10 = (initials.size() >= 3) ? 80 : 100;
+                HFONT badgeFont = CreateFontW(
+                    -MulDiv(fontPt10, Th().dpi, 720), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
+                    DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                    DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+                RECT badgeRc = { iconX, iconY, iconX + iconSz, iconY + iconSz };
+                SetBkMode(drawDC, TRANSPARENT);
+                SetTextColor(drawDC, RGB(255, 255, 255));
+                HFONT oldBF = badgeFont ? (HFONT)SelectObject(drawDC, badgeFont) : nullptr;
+                DrawTextW(drawDC, initials.c_str(), -1, &badgeRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+                if (badgeFont) {
+                    SelectObject(drawDC, oldBF);
+                    DeleteObject(badgeFont);
+                }
+            }
 
             RECT titleRc = st->headerRect;
-            titleRc.left += dotSz + S(8);
+            titleRc.left += iconSz + S(10);
             const wchar_t* title = (Cfg().lang == 0) ? g.nameVi : g.nameEn;
             SetBkMode(drawDC, TRANSPARENT);
             SetTextColor(drawDC, Th().text);
@@ -2062,10 +2849,12 @@ void PaintPage(GamePageState* st, HDC hdc, const RECT& rc) {
             SelectObject(drawDC, oldF);
         }
 
-        // 5. Right Preview Panel (only on 3Dmigoto tab)
+        // 5. Right Preview Panel (3Dmigoto tab or Asset mode)
+        const GameDef* gpPaint = (st->gameIndex >= 0 && st->gameIndex < (int)games.size()) ? &games[st->gameIndex] : nullptr;
+        bool isAssetPaint = IsAssetGame(gpPaint);
         int pw = st->previewRect.right - st->previewRect.left;
         int ph = st->previewRect.bottom - st->previewRect.top;
-        if (st->activeTab == 0 && pw > S(40) && ph > S(40)) {
+        if ((isAssetPaint || st->activeTab == 0) && pw > S(40) && ph > S(40)) {
             Gdiplus::Color panelCol(255, GetRValue(Th().panel), GetGValue(Th().panel), GetBValue(Th().panel));
             Gdiplus::Color borderCol(255, GetRValue(Th().border), GetGValue(Th().border), GetBValue(Th().border));
             Gdiplus::Color bgCol(255, GetRValue(Th().bg), GetGValue(Th().bg), GetBValue(Th().bg));
@@ -2094,8 +2883,11 @@ void PaintPage(GamePageState* st, HDC hdc, const RECT& rc) {
 
             SetBkMode(drawDC, TRANSPARENT);
 
-            if (st->selectedAllIdx >= 0 && st->selectedAllIdx < (int)st->allMods.size()) {
-                const ModInfo& m = st->allMods[st->selectedAllIdx];
+            bool hasSelItem = isAssetPaint
+                ? (st->selectedAssetIdx >= 0 && st->selectedAssetIdx < (int)st->assetMods.size())
+                : (st->selectedAllIdx >= 0 && st->selectedAllIdx < (int)st->allMods.size());
+
+            if (hasSelItem) {
                 if (st->previewImg) {
                     UINT iw = st->previewImg->GetWidth();
                     UINT ih = st->previewImg->GetHeight();
@@ -2133,26 +2925,38 @@ void PaintPage(GamePageState* st, HDC hdc, const RECT& rc) {
                     return used;
                 };
 
-                drawWrapped(m.displayName, Th().fontBold, Th().text, S(38));
-                if (!m.category.empty()) {
-                    drawWrapped(m.category, Th().fontSmall, Th().subtext, S(20));
-                }
-
-                std::wstring keysStr;
-                if (m.keys.empty()) {
-                    keysStr = T("game.preview_no_keys");
+                if (isAssetPaint) {
+                    const AssetMod& am = st->assetMods[st->selectedAssetIdx];
+                    drawWrapped(am.name, Th().fontBold, Th().text, S(38));
+                    std::wstring meta = FormatSize(am.size) + L"  |  " + std::to_wstring(am.files.size()) + L" " +
+                                        TT("asset.col_files", L"Số tệp", L"Files");
+                    drawWrapped(meta, Th().fontSmall, Th().subtext, S(22));
+                    std::wstring stTxt = AssetStatusText(am);
+                    COLORREF stCol = am.outdated ? Th().danger : (am.enabled ? Th().success : Th().subtext);
+                    drawWrapped(stTxt, Th().fontSmall, stCol, std::max(S(20), infoBottom - infoTop));
                 } else {
-                    keysStr = T("game.preview_keys");
-                    if (!keysStr.empty() && keysStr.back() != L':') keysStr += L":";
-                    keysStr += L" " + JoinKeys(m.keys);
-                }
-                drawWrapped(keysStr, Th().fontSmall, Th().text, S(48));
+                    const ModInfo& m = st->allMods[st->selectedAllIdx];
+                    drawWrapped(m.displayName, Th().fontBold, Th().text, S(38));
+                    if (!m.category.empty()) {
+                        drawWrapped(m.category, Th().fontSmall, Th().subtext, S(20));
+                    }
 
-                std::wstring meta = FormatSize(m.size) + L"  |  " + std::to_wstring(m.iniCount) + L" INI";
-                drawWrapped(meta, Th().fontSmall, Th().subtext, S(20));
+                    std::wstring keysStr;
+                    if (m.keys.empty()) {
+                        keysStr = T("game.preview_no_keys");
+                    } else {
+                        keysStr = T("game.preview_keys");
+                        if (!keysStr.empty() && keysStr.back() != L':') keysStr += L":";
+                        keysStr += L" " + JoinKeys(m.keys);
+                    }
+                    drawWrapped(keysStr, Th().fontSmall, Th().text, S(48));
 
-                if (!m.iniError.empty()) {
-                    drawWrapped(m.iniError, Th().fontSmall, Th().danger, std::max(S(20), infoBottom - infoTop));
+                    std::wstring meta = FormatSize(m.size) + L"  |  " + std::to_wstring(m.iniCount) + L" INI";
+                    drawWrapped(meta, Th().fontSmall, Th().subtext, S(20));
+
+                    if (!m.iniError.empty()) {
+                        drawWrapped(m.iniError, Th().fontSmall, Th().danger, std::max(S(20), infoBottom - infoTop));
+                    }
                 }
             } else {
                 SetTextColor(drawDC, Th().subtext);
@@ -2196,6 +3000,7 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         st->lblSubtitle        = CreateLabel(hwnd, ID_LBL_SUBTITLE, L"", Th().fontSmall);
         st->btnLaunchMods      = CreateRow(hwnd, ID_BTN_LAUNCH_MODS,      RowKind::Button, T("game.btn_launch_mods"), L"", true);
         st->btnLaunchVanilla   = CreateRow(hwnd, ID_BTN_LAUNCH_VANILLA,   RowKind::Button, T("game.btn_launch_vanilla"));
+        st->btnLaunchGame      = CreateRow(hwnd, ID_BTN_LAUNCH_GAME,      RowKind::Button, TT("game.btn_launch_game", L"Chạy game", L"Launch game"), L"", true);
         st->btnInstallImporter = CreateRow(hwnd, ID_BTN_INSTALL_IMPORTER, RowKind::Button, T("game.btn_install_importer"));
         st->btnIntegrity       = CreateRow(hwnd, ID_BTN_INTEGRITY,        RowKind::Button, T("game.integrity"));
         st->btnReloadMods      = CreateRow(hwnd, ID_BTN_RELOAD_MODS,      RowKind::Button, T("game.reload_mods"));
@@ -2205,6 +3010,8 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         st->btnOpenImporter    = CreateRow(hwnd, ID_BTN_OPEN_IMPORTER,    RowKind::Button, T("game.btn_open_importer"));
         st->btnSearchMods      = CreateRow(hwnd, ID_BTN_SEARCH_MODS,      RowKind::Button, T("game.btn_search_mods"));
         st->btnShortcut        = CreateRow(hwnd, ID_BTN_SHORTCUT,         RowKind::Button, T("game.btn_shortcut"));
+        st->btnChangeIcon      = CreateRow(hwnd, ID_BTN_CHANGE_ICON,      RowKind::Button, TT("game.btn_change_icon", L"Đổi icon…", L"Change Icon…"));
+        st->btnResetIcon       = CreateRow(hwnd, ID_BTN_RESET_ICON,       RowKind::Button, TT("game.btn_reset_icon",  L"Icon mặc định", L"Default Icon"));
         st->btnOpenPak         = CreateRow(hwnd, ID_BTN_OPEN_PAK,         RowKind::Button, T("game.btn_open_pak"));
 
         st->tglFps             = CreateRow(hwnd, ID_TGL_FPS,              RowKind::Toggle, T("fps.toggle"));
@@ -2219,6 +3026,25 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         st->lblFpsStatus       = CreateLabel(hwnd, ID_LBL_FPS_STATUS, T("fps.missing"), Th().fontSmall);
         st->btnFpsInstall      = CreateRow(hwnd, ID_BTN_FPS_INSTALL,      RowKind::Button, T("fps.install_btn"));
         st->lblFpsNote         = CreateLabel(hwnd, ID_LBL_FPS_NOTE, T("fps.note"), Th().fontSmall);
+
+        st->lblMimiHeader      = CreateLabel(hwnd, ID_LBL_MIMI_HEADER, TT("mimitools.header", L"Công cụ tạo mod (MIMITools)", L"Mod Creator Tools (MIMITools)"), Th().fontBold ? Th().fontBold : Th().font);
+        st->cmbHunting         = CreateWindowExW(
+            0, L"COMBOBOX", L"",
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
+            0, 0, 160, 180, hwnd, (HMENU)(INT_PTR)ID_CMB_HUNTING,
+            GetModuleHandleW(nullptr), nullptr);
+        SetFont(st->cmbHunting, Th().font);
+        st->btnOpenFA          = CreateRow(hwnd, ID_BTN_OPEN_FA,          RowKind::Button, TT("mimitools.open_fa", L"Mở FrameAnalysis", L"Open FrameAnalysis"));
+        st->btnMimiDocs        = CreateRow(hwnd, ID_BTN_MIMI_DOCS,        RowKind::Button, TT("mimitools.docs", L"Tài liệu MMT/MIMIBlender", L"MMT/MIMIBlender Docs"));
+        st->lblMimiNote        = CreateWindowExW(
+            0, L"STATIC",
+            TT("mimitools.note",
+               L"Dành cho người tạo mod: F8 trích khung hình để MMT/MIMIBlender xuất model. Tắt khi chơi bình thường.",
+               L"For mod creators: F8 dumps frame data for MMT/MIMIBlender model export. Turn off for normal play."),
+            WS_CHILD | SS_LEFT | SS_NOPREFIX,
+            0, 0, 10, 10, hwnd, (HMENU)(INT_PTR)ID_LBL_MIMI_NOTE,
+            GetModuleHandleW(nullptr), nullptr);
+        SetFont(st->lblMimiNote, Th().fontSmall);
 
         st->btnTab3dActive     = CreateRow(hwnd, ID_BTN_TAB_3DMIGOTO_ACTIVE,   RowKind::Button, T("game.tab_3dmigoto"), L"", true);
         st->btnTab3dInactive   = CreateRow(hwnd, ID_BTN_TAB_3DMIGOTO_INACTIVE, RowKind::Button, T("game.tab_3dmigoto"));
@@ -2264,6 +3090,28 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         st->btnPakOpenDir   = CreateRow(hwnd, ID_BTN_PAK_OPEN_DIR, RowKind::Button, T("pak.btn_open_dir"));
         st->lvPakMods       = CreateListView(hwnd, ID_LV_PAK_MODS, true);
         SetupPakListViewColumns(st->lvPakMods);
+
+        st->lblAssetInfo    = CreateWindowExW(
+            0, L"STATIC",
+            TT("asset.info",
+               L"Mod asset thay tệp của game (có sao lưu). Chỉ mod hình ảnh. Mod có thể vi phạm điều khoản game — dùng tài khoản của bạn với rủi ro tự chịu.",
+               L"Asset mods replace game files (with backup). Visual mods only. Mods may violate game terms — use your account at your own risk."),
+            WS_CHILD | SS_LEFT | SS_NOPREFIX,
+            0, 0, 10, 10, hwnd, (HMENU)(INT_PTR)ID_LBL_ASSET_INFO,
+            GetModuleHandleW(nullptr), nullptr);
+        SetFont(st->lblAssetInfo, Th().font);
+        st->btnAssetImport  = CreateRow(hwnd, ID_BTN_ASSET_IMPORT,   RowKind::Button, TT("asset.btn_import",   L"Nhập mod",            L"Import Mod"));
+        st->btnAssetReapply = CreateRow(hwnd, ID_BTN_ASSET_REAPPLY,  RowKind::Button, TT("asset.btn_reapply",  L"Áp dụng lại tất cả",  L"Re-apply All"));
+        st->btnAssetRestore = CreateRow(hwnd, ID_BTN_ASSET_RESTORE,  RowKind::Button, TT("asset.btn_restore",  L"Khôi phục game gốc",  L"Restore Original"));
+        st->btnAssetOpenDir = CreateRow(hwnd, ID_BTN_ASSET_OPEN_DIR, RowKind::Button, TT("asset.btn_open_dir", L"Mở thư mục mod",      L"Open Mods Folder"));
+        st->btnAssetDelete  = CreateRow(hwnd, ID_BTN_ASSET_DELETE,   RowKind::Button, TT("asset.btn_delete",   L"Xoá mod",             L"Delete Mod"));
+        st->btnAssetRefresh = CreateRow(hwnd, ID_BTN_ASSET_REFRESH,  RowKind::Button, T("game.btn_refresh"));
+        st->lvAssetMods     = CreateListView(hwnd, ID_LV_ASSET_MODS, true);
+        SetupAssetListViewColumns(st->lvAssetMods);
+
+        if (IsWine()) {
+            LOGI(L"Wine detected: hiding Desktop shortcut button");
+        }
 
         st->progressBar = CreateWindowExW(
             0, PROGRESS_CLASSW, nullptr,
@@ -2323,7 +3171,8 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 bool running = validGame ? IsGameRunning(games[st->gameIndex]) : false;
                 if (running != prev) {
                     st->gameRunning = running;
-                    SetRowEnabled(st->btnReloadMods, !st->busy && validGame && st->gameRunning);
+                    bool isAsset = (validGame && games[st->gameIndex].modType == ModType::Asset);
+                    SetRowEnabled(st->btnReloadMods, !st->busy && validGame && !isAsset && st->gameRunning);
                 }
             }
             return 0;
@@ -2341,7 +3190,7 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     }
 
     case WM_CTLCOLORSTATIC:
-        if (st && (HWND)lParam == st->lblFpsNote) {
+        if (st && ((HWND)lParam == st->lblFpsNote || (HWND)lParam == st->lblMimiNote)) {
             SetTextColor((HDC)wParam, Th().subtext);
             SetBkColor((HDC)wParam, Th().bg);
             SetBkMode((HDC)wParam, TRANSPARENT);
@@ -2349,6 +3198,12 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         }
         if (st && (HWND)lParam == st->lblPakWarning) {
             SetTextColor((HDC)wParam, Th().danger);
+            SetBkColor((HDC)wParam, Th().bg);
+            SetBkMode((HDC)wParam, TRANSPARENT);
+            return (LRESULT)Th().bgBrush;
+        }
+        if (st && (HWND)lParam == st->lblAssetInfo) {
+            SetTextColor((HDC)wParam, Th().dark ? RGB(0xF0, 0xC6, 0x64) : RGB(0x8A, 0x53, 0x00));
             SetBkColor((HDC)wParam, Th().bg);
             SetBkMode((HDC)wParam, TRANSPARENT);
             return (LRESULT)Th().bgBrush;
@@ -2379,10 +3234,14 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 st->conflicts.clear();
                 st->pakMods.clear();
                 st->pakDir.clear();
+                st->assetMods.clear();
+                st->assetConflicts.clear();
                 st->selectedAllIdx = -1;
+                st->selectedAssetIdx = -1;
                 FreePreviewImage(st);
                 PopulateModsListView(st);
                 PopulatePakListView(st);
+                PopulateAssetListView(st);
                 ReloadPresets(st);
                 UpdateHeaderAndButtons(st);
                 LayoutPage(st);
@@ -2400,11 +3259,17 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             }
             if (foundIdx >= 0) {
                 st->gameIndex = foundIdx;
-                ReloadPresets(st);
-                UpdateHeaderAndButtons(st);
-                LayoutPage(st);
-                StartScanMods(st);
-                if (HasPakSupport(games[foundIdx])) StartScanPakMods(st);
+                if (games[foundIdx].modType == ModType::Asset) {
+                    UpdateHeaderAndButtons(st);
+                    LayoutPage(st);
+                    StartScanAssetMods(st);
+                } else {
+                    ReloadPresets(st);
+                    UpdateHeaderAndButtons(st);
+                    LayoutPage(st);
+                    StartScanMods(st);
+                    if (HasPakSupport(games[foundIdx])) StartScanPakMods(st);
+                }
                 InvalidateRect(hwnd, nullptr, TRUE);
             } else {
                 int clamped = std::max(0, std::min(st->gameIndex, (int)games.size() - 1));
@@ -2452,6 +3317,22 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 std::wstring summary = FormatSummary(enabledCount, st->allMods.size());
                 SetStatus(st, summary, st->busy ? -1 : 0);
             }
+        }
+        return 0;
+    }
+
+    case WM_GAME_ASSET_SCAN_DONE: {
+        std::unique_ptr<AssetScanResult> res(reinterpret_cast<AssetScanResult*>(lParam));
+        if (st && res && res->gameIndex == st->gameIndex && res->gen == st->assetScanGen) {
+            bool prevConfEmpty = st->assetConflicts.empty();
+            st->assetMods = std::move(res->mods);
+            st->assetConflicts = std::move(res->conflicts);
+            PopulateAssetListView(st);
+            UpdateHeaderAndButtons(st);
+            if (prevConfEmpty != st->assetConflicts.empty()) {
+                LayoutPage(st);
+            }
+            SetStatus(st, FormatAssetSummary(st->assetMods), st->busy ? -1 : 0);
         }
         return 0;
     }
@@ -2545,7 +3426,9 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                     SaveConfig();
                     UpdateHeaderAndButtons(st);
                     SetStatus(st, res->paths[0]);
-                    if (HasPakSupport(g)) {
+                    if (g.modType == ModType::Asset) {
+                        StartScanAssetMods(st);
+                    } else if (HasPakSupport(g)) {
                         StartScanPakMods(st);
                     }
                     if (res->paths.size() > 1) {
@@ -2570,6 +3453,7 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 if (res->refreshHeader) UpdateHeaderAndButtons(st);
                 if (res->rescan) StartScanMods(st);
                 if (res->rescanPak) StartScanPakMods(st);
+                if (res->rescanAsset) StartScanAssetMods(st);
             }
             if (res->ok) {
                 if (res->kind == OpKind::InstallImporter && res->isRepair) {
@@ -2577,6 +3461,12 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                     Msg(hwnd, T("game.integrity_ok"), MB_OK | MB_ICONINFORMATION);
                 }
             } else {
+                if (res->kind == OpKind::ToggleAsset &&
+                    res->gameIndex == st->gameIndex &&
+                    res->assetGen == st->assetScanGen &&
+                    res->assetIdx >= 0 && res->assetIdx < (int)st->assetMods.size()) {
+                    SyncAssetCheckState(st, res->assetIdx, st->assetMods[res->assetIdx].enabled);
+                }
                 if (res->kind == OpKind::Launch && res->integrityFailed) {
                     std::wstring list;
                     for (size_t i = 0; i < res->integrityRep.missing.size(); ++i) {
@@ -2598,6 +3488,7 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     case WM_DROPFILES: {
         HDROP hDrop = (HDROP)wParam;
         UINT count = DragQueryFileW(hDrop, 0xFFFFFFFF, nullptr, 0);
+        bool isAssetDrop = IsAssetGame(CurrentGamePtr(st));
         std::vector<std::wstring> paths;
         paths.reserve(count);
         for (UINT i = 0; i < count; ++i) {
@@ -2606,7 +3497,10 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 std::wstring buf(len + 1, L'\0');
                 if (DragQueryFileW(hDrop, i, &buf[0], len + 1) > 0) {
                     buf.resize(len);
-                    if (IsDir(buf) || IsArchiveFile(buf) || EndsWithInsensitive(buf, L".pak")) {
+                    bool accept = isAssetDrop
+                        ? (IsDir(buf) || IsArchiveFile(buf))
+                        : (IsDir(buf) || IsArchiveFile(buf) || EndsWithInsensitive(buf, L".pak"));
+                    if (accept) {
                         paths.push_back(std::move(buf));
                     }
                 }
@@ -2647,6 +3541,28 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             }
         }
 
+        if (id == ID_CMB_HUNTING && code == CBN_SELCHANGE) {
+            if (st->updatingHunting) return 0;
+            const auto& games = Games();
+            if (!st->busy && st->gameIndex >= 0 && st->gameIndex < (int)games.size()) {
+                const GameDef& g = games[st->gameIndex];
+                if (g.modType != ModType::Asset && GetHuntingMode(g) >= 0) {
+                    LRESULT sel = SendMessageW(st->cmbHunting, CB_GETCURSEL, 0, 0);
+                    if (sel >= 0 && sel <= 2) {
+                        std::wstring err;
+                        if (SetHuntingMode(g, (int)sel, err)) {
+                            UpdateMimiToolsControls(st, &g);
+                            SetStatus(st, TT("mimitools.hunting_saved", L"Đã cập nhật chế độ Hunting.", L"Hunting mode updated."));
+                        } else {
+                            UpdateMimiToolsControls(st, &g);
+                            Msg(hwnd, err.empty() ? T("err.unknown") : err, MB_OK | MB_ICONERROR);
+                        }
+                    }
+                }
+            }
+            return 0;
+        }
+
         if (code != BN_CLICKED) break;
 
         switch (id) {
@@ -2654,6 +3570,7 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             OnLaunch(st, true);
             return 0;
         case ID_BTN_LAUNCH_VANILLA:
+        case ID_BTN_LAUNCH_GAME:
             OnLaunch(st, false);
             return 0;
         case ID_BTN_INSTALL_IMPORTER:
@@ -2692,6 +3609,47 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             return 0;
         case ID_BTN_SHORTCUT:
             OnCreateShortcut(st);
+            return 0;
+        case ID_BTN_CHANGE_ICON: {
+            if (st->busy || st->gameIndex < 0 || st->gameIndex >= (int)Games().size()) return 0;
+            std::wstring path;
+            if (PickFile(hwnd, L"Images (*.ico;*.png;*.jpg;*.jpeg;*.bmp)\0*.ico;*.png;*.jpg;*.jpeg;*.bmp\0All (*.*)\0*.*\0", path)) {
+                const auto& latest = Games();
+                if (st->gameIndex < 0 || st->gameIndex >= (int)latest.size()) return 0;
+                const GameDef& g = latest[st->gameIndex];
+                std::wstring err;
+                if (SetCustomGameIcon(g, path, err)) {
+                    UpdateHeaderAndButtons(st);
+                    InvalidateRect(hwnd, &st->headerRect, FALSE);
+                    RefreshSidebar();
+                    SetStatus(st, TT("icon.changed", L"Đã cập nhật icon game.", L"Game icon updated."));
+                } else {
+                    Msg(hwnd, err.empty() ? T("err.unknown") : err, MB_OK | MB_ICONERROR);
+                }
+            }
+            return 0;
+        }
+        case ID_BTN_RESET_ICON: {
+            if (st->busy || st->gameIndex < 0 || st->gameIndex >= (int)Games().size()) return 0;
+            const GameDef& g = Games()[st->gameIndex];
+            std::wstring err;
+            if (SetCustomGameIcon(g, L"", err)) {
+                UpdateHeaderAndButtons(st);
+                InvalidateRect(hwnd, &st->headerRect, FALSE);
+                RefreshSidebar();
+                SetStatus(st, TT("icon.reset", L"Đã khôi phục icon mặc định.", L"Default icon restored."));
+            } else {
+                Msg(hwnd, err.empty() ? T("err.unknown") : err, MB_OK | MB_ICONERROR);
+            }
+            return 0;
+        }
+        case ID_BTN_OPEN_FA:
+            if (!st->busy && st->gameIndex >= 0 && st->gameIndex < (int)Games().size()) {
+                OpenInExplorer(FrameAnalysisDir(Games()[st->gameIndex]));
+            }
+            return 0;
+        case ID_BTN_MIMI_DOCS:
+            OpenUrl(L"https://starbobis.github.io/MIMITools/");
             return 0;
         case ID_BTN_OPEN_PAK:
         case ID_BTN_PAK_OPEN_DIR:
@@ -2774,8 +3732,12 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             return 0;
         }
         case ID_BTN_CONFLICTS:
-            if (!st->conflicts.empty()) {
-                ShowConflictsDialog(hwnd, st->conflicts);
+            if (IsAssetGame(CurrentGamePtr(st))) {
+                if (!st->assetConflicts.empty()) {
+                    ShowConflictsDialog(hwnd, st->assetConflicts, true);
+                }
+            } else if (!st->conflicts.empty()) {
+                ShowConflictsDialog(hwnd, st->conflicts, false);
             }
             return 0;
         case ID_BTN_PRESET_SAVE:
@@ -2803,6 +3765,57 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             return 0;
         case ID_BTN_PAK_DELETE:
             OnDeleteSelectedPakMods(st);
+            return 0;
+
+        case ID_BTN_ASSET_IMPORT: {
+            if (st->busy) {
+                SetStatus(st, T("err.busy"));
+                return 0;
+            }
+            HMENU menu = CreatePopupMenu();
+            if (menu) {
+                AppendMenuW(menu, MF_STRING, 1, T("game.btn_import_archive"));
+                AppendMenuW(menu, MF_STRING, 2, T("game.btn_import_folder"));
+                RECT r{};
+                GetWindowRect(st->btnAssetImport, &r);
+                UINT cmd = TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD | TPM_NONOTIFY,
+                                          r.left, r.bottom, 0, hwnd, nullptr);
+                DestroyMenu(menu);
+                if (cmd == 1) {
+                    std::wstring arc;
+                    if (PickFile(hwnd, L"Archive (*.zip;*.7z;*.rar)\0*.zip;*.7z;*.rar\0All Files (*.*)\0*.*\0", arc)) {
+                        RunImportPathsAsync(st, { arc });
+                    }
+                } else if (cmd == 2) {
+                    std::wstring folder;
+                    if (PickFolder(hwnd, T("game.pick_folder_title"), folder)) {
+                        RunImportPathsAsync(st, { folder });
+                    }
+                }
+            }
+            return 0;
+        }
+        case ID_BTN_ASSET_REAPPLY:
+            OnReapplyAssetMods(st);
+            return 0;
+        case ID_BTN_ASSET_RESTORE:
+            OnRestoreAllAssetMods(st);
+            return 0;
+        case ID_BTN_ASSET_OPEN_DIR:
+            if (st->gameIndex >= 0 && st->gameIndex < (int)Games().size()) {
+                std::wstring dir = AssetModsDir(Games()[st->gameIndex]);
+                EnsureDir(dir);
+                OpenInExplorer(dir);
+            }
+            return 0;
+        case ID_BTN_ASSET_DELETE:
+            OnDeleteSelectedAssetMods(st);
+            return 0;
+        case ID_BTN_ASSET_REFRESH:
+            if (!st->busy) {
+                UpdateHeaderAndButtons(st);
+                StartScanAssetMods(st);
+            }
             return 0;
         }
         break;
@@ -3044,6 +4057,107 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 }
                 return 0;
             }
+        } else if (hdr->idFrom == ID_LV_ASSET_MODS) {
+            if (hdr->code == LVN_ITEMCHANGED) {
+                if (st->populatingAsset) return 0;
+                NMLISTVIEW* nm = reinterpret_cast<NMLISTVIEW*>(lParam);
+                if (!(nm->uChanged & LVIF_STATE)) return 0;
+
+                UINT diff = nm->uNewState ^ nm->uOldState;
+                if (diff & LVIS_SELECTED) {
+                    if (nm->uNewState & LVIS_SELECTED) {
+                        st->selectedAssetIdx = (int)nm->lParam;
+                    } else if (ListView_GetNextItem(st->lvAssetMods, -1, LVNI_SELECTED) == -1) {
+                        st->selectedAssetIdx = -1;
+                    }
+                    UpdatePreviewForSelection(st);
+                    UpdateModSelectionButtons(st);
+                }
+
+                if (diff & LVIS_STATEIMAGEMASK) {
+                    UINT oldImg = nm->uOldState & LVIS_STATEIMAGEMASK;
+                    UINT newImg = nm->uNewState & LVIS_STATEIMAGEMASK;
+                    if (oldImg != 0 && newImg != 0) {
+                        int aIdx = (int)nm->lParam;
+                        if (aIdx >= 0 && aIdx < (int)st->assetMods.size() &&
+                            st->gameIndex >= 0 && st->gameIndex < (int)Games().size()) {
+                            bool wantEnable = (newImg == INDEXTOSTATEIMAGEMASK(2));
+                            if (st->assetMods[aIdx].enabled != wantEnable) {
+                                StartToggleAssetMod(st, aIdx, wantEnable);
+                            }
+                        }
+                    }
+                }
+                return 0;
+            }
+
+            if (hdr->code == NM_RCLICK) {
+                NMITEMACTIVATE* pia = reinterpret_cast<NMITEMACTIVATE*>(lParam);
+                int hitRow = pia->iItem;
+                if (hitRow < 0) {
+                    hitRow = ListView_GetNextItem(st->lvAssetMods, -1, LVNI_SELECTED);
+                }
+                if (hitRow >= 0) {
+                    LVITEMW it{};
+                    it.mask = LVIF_PARAM;
+                    it.iItem = hitRow;
+                    if (ListView_GetItem(st->lvAssetMods, &it)) {
+                        int aIdx = (int)it.lParam;
+                        if (aIdx >= 0 && aIdx < (int)st->assetMods.size()) {
+                            ListView_SetItemState(st->lvAssetMods, hitRow, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+                            st->selectedAssetIdx = aIdx;
+                            UpdatePreviewForSelection(st);
+                            UpdateModSelectionButtons(st);
+
+                            HMENU menu = CreatePopupMenu();
+                            if (menu) {
+                                AppendMenuW(menu, MF_STRING | (st->busy ? MF_GRAYED : 0), ID_CTX_TOGGLE, T("ext.btn_toggle"));
+                                AppendMenuW(menu, MF_STRING, ID_CTX_OPEN_FOLDER, T("log.open_folder"));
+                                AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+                                AppendMenuW(menu, MF_STRING | (st->busy ? MF_GRAYED : 0), ID_CTX_DELETE, T("app.delete"));
+
+                                POINT pt{};
+                                GetCursorPos(&pt);
+                                UINT cmd = TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY, pt.x, pt.y, 0, hwnd, nullptr);
+                                DestroyMenu(menu);
+
+                                if (cmd == ID_CTX_TOGGLE && !st->busy) {
+                                    StartToggleAssetMod(st, aIdx, !st->assetMods[aIdx].enabled);
+                                } else if (cmd == ID_CTX_OPEN_FOLDER) {
+                                    OpenInExplorer(st->assetMods[aIdx].path);
+                                } else if (cmd == ID_CTX_DELETE && !st->busy) {
+                                    OnDeleteSelectedAssetMods(st);
+                                }
+                            }
+                        }
+                    }
+                }
+                return 0;
+            }
+
+            if (hdr->code == NM_DBLCLK) {
+                NMITEMACTIVATE* pia = reinterpret_cast<NMITEMACTIVATE*>(lParam);
+                if (pia->iItem >= 0) {
+                    LVITEMW it{};
+                    it.mask = LVIF_PARAM;
+                    it.iItem = pia->iItem;
+                    if (ListView_GetItem(st->lvAssetMods, &it)) {
+                        int aIdx = (int)it.lParam;
+                        if (aIdx >= 0 && aIdx < (int)st->assetMods.size()) {
+                            OpenInExplorer(st->assetMods[aIdx].path);
+                        }
+                    }
+                }
+                return 0;
+            }
+
+            if (hdr->code == LVN_KEYDOWN) {
+                NMLVKEYDOWN* pkd = reinterpret_cast<NMLVKEYDOWN*>(lParam);
+                if (pkd->wVKey == VK_DELETE) {
+                    OnDeleteSelectedAssetMods(st);
+                }
+                return 0;
+            }
         }
         break;
     }
@@ -3071,16 +4185,36 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 
 struct ConflictsState {
     std::vector<ModConflict> conflicts;
+    bool isAsset = false;
     HWND edit = nullptr;
     HWND btnClose = nullptr;
 };
 
-std::wstring FormatConflictsText(const std::vector<ModConflict>& conflicts) {
+struct ConflictsInit {
+    std::vector<ModConflict> conflicts;
+    bool isAsset = false;
+};
+
+std::wstring FormatConflictsTitle(const ConflictsState* st) {
+    int count = st ? (int)st->conflicts.size() : 0;
+    if (st && st->isAsset) {
+        return FormatWithIntTT(
+            "asset.conflicts_banner",
+            L"⚠ %d xung đột tệp giữa các mod asset",
+            L"⚠ %d file conflicts between asset mods",
+            count);
+    }
+    return FormatWithInt("game.conflicts", count);
+}
+
+std::wstring FormatConflictsText(const std::vector<ModConflict>& conflicts, bool isAsset) {
     std::wstring text;
     for (size_t i = 0; i < conflicts.size(); ++i) {
         const auto& c = conflicts[i];
         if (i > 0) text += L"\r\n";
-        text += FormatSafe1("game.conflict_detail", c.hash);
+        text += isAsset
+            ? FormatSafe1TT("asset.conflict_detail", L"Các mod sau cùng cung cấp tệp %s:", L"These mods provide the same file %s:", c.hash)
+            : FormatSafe1("game.conflict_detail", c.hash);
         text += L"\r\n";
         for (const auto& modName : c.mods) {
             text += L"  • " + modName + L"\r\n";
@@ -3106,11 +4240,11 @@ void LayoutConflictsDialog(HWND hwnd, ConflictsState* st) {
 
 void RefreshConflictsDialog(HWND hwnd, ConflictsState* st) {
     if (!st) return;
-    std::wstring title = FormatWithInt("game.conflicts", (int)st->conflicts.size());
+    std::wstring title = FormatConflictsTitle(st);
     SetWindowTextW(hwnd, title.c_str());
     SetFont(st->edit, Th().font);
     SetWindowTheme(st->edit, Th().dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
-    SetWindowTextW(st->edit, FormatConflictsText(st->conflicts).c_str());
+    SetWindowTextW(st->edit, FormatConflictsText(st->conflicts, st->isAsset).c_str());
     SetRowTitle(st->btnClose, T("app.close"));
     LayoutConflictsDialog(hwnd, st);
     InvalidateRect(hwnd, nullptr, TRUE);
@@ -3121,12 +4255,15 @@ LRESULT CALLBACK ConflictsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
     switch (msg) {
     case WM_CREATE: {
         auto* cs = reinterpret_cast<CREATESTRUCTW*>(lParam);
-        auto* initList = reinterpret_cast<std::vector<ModConflict>*>(cs->lpCreateParams);
+        auto* init = reinterpret_cast<ConflictsInit*>(cs->lpCreateParams);
         st = new ConflictsState();
-        if (initList) st->conflicts = *initList;
+        if (init) {
+            st->conflicts = init->conflicts;
+            st->isAsset = init->isAsset;
+        }
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
 
-        st->edit = CreateEdit(hwnd, 1001, FormatConflictsText(st->conflicts), true, true);
+        st->edit = CreateEdit(hwnd, 1001, FormatConflictsText(st->conflicts, st->isAsset), true, true);
         st->btnClose = CreateRow(hwnd, 1002, RowKind::Button, T("app.close"), L"", true);
         RefreshConflictsDialog(hwnd, st);
         return 0;
@@ -3186,11 +4323,12 @@ LRESULT CALLBACK ConflictsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-void ShowConflictsDialog(HWND owner, const std::vector<ModConflict>& conflicts) {
+void ShowConflictsDialog(HWND owner, const std::vector<ModConflict>& conflicts, bool isAsset) {
     if (g_conflictsWnd && IsWindow(g_conflictsWnd)) {
         auto* st = reinterpret_cast<ConflictsState*>(GetWindowLongPtrW(g_conflictsWnd, GWLP_USERDATA));
         if (st) {
             st->conflicts = conflicts;
+            st->isAsset = isAsset;
             RefreshConflictsDialog(g_conflictsWnd, st);
         }
         if (IsIconic(g_conflictsWnd)) ShowWindow(g_conflictsWnd, SW_RESTORE);
@@ -3199,14 +4337,16 @@ void ShowConflictsDialog(HWND owner, const std::vector<ModConflict>& conflicts) 
         return;
     }
 
-    std::vector<ModConflict> copy = conflicts;
+    ConflictsInit init{ conflicts, isAsset };
     HINSTANCE hi = g_hInst ? g_hInst : GetModuleHandleW(nullptr);
-    std::wstring title = FormatWithInt("game.conflicts", (int)conflicts.size());
+    std::wstring title = isAsset
+        ? FormatWithIntTT("asset.conflicts_banner", L"⚠ %d xung đột tệp giữa các mod asset", L"⚠ %d file conflicts between asset mods", (int)conflicts.size())
+        : FormatWithInt("game.conflicts", (int)conflicts.size());
     g_conflictsWnd = CreateWindowExW(
         0, kConflictsDialogClass, title.c_str(),
         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
         CW_USEDEFAULT, CW_USEDEFAULT, S(560), S(420),
-        owner, nullptr, hi, &copy);
+        owner, nullptr, hi, &init);
     if (g_conflictsWnd) {
         CenterOverOwner(g_conflictsWnd, owner);
         ShowWindow(g_conflictsWnd, SW_SHOW);
@@ -4043,9 +5183,14 @@ void NotifyGamePageRefresh() {
     if (!g_gamePageHwnd || !IsWindow(g_gamePageHwnd)) return;
     GamePageState* st = GetState(g_gamePageHwnd);
     if (!st || st->gameIndex < 0 || st->gameIndex >= (int)Games().size()) return;
-    StartScanMods(st);
-    if (HasPakSupport(Games()[st->gameIndex])) {
-        StartScanPakMods(st);
+    const GameDef& g = Games()[st->gameIndex];
+    if (g.modType == ModType::Asset) {
+        StartScanAssetMods(st);
+    } else {
+        StartScanMods(st);
+        if (HasPakSupport(g)) {
+            StartScanPakMods(st);
+        }
     }
 }
 
@@ -4103,15 +5248,22 @@ void GamePage_SetGame(HWND page, int gameIndex) {
         st->gameId.clear();
         st->activeTab = 0;
         st->gameRunning = false;
+        ++st->scanGen;
+        ++st->pakScanGen;
+        ++st->assetScanGen;
         st->allMods.clear();
         st->filteredIdx.clear();
         st->conflicts.clear();
         st->pakMods.clear();
         st->pakDir.clear();
+        st->assetMods.clear();
+        st->assetConflicts.clear();
         st->selectedAllIdx = -1;
+        st->selectedAssetIdx = -1;
         FreePreviewImage(st);
         PopulateModsListView(st);
         PopulatePakListView(st);
+        PopulateAssetListView(st);
         ReloadPresets(st);
         UpdateHeaderAndButtons(st);
         LayoutPage(st);
@@ -4129,26 +5281,40 @@ void GamePage_SetGame(HWND page, int gameIndex) {
         st->activeTab = 0;
     }
 
+    ++st->scanGen;
+    ++st->pakScanGen;
+    ++st->assetScanGen;
     st->allMods.clear();
     st->filteredIdx.clear();
     st->conflicts.clear();
     st->pakMods.clear();
     st->pakDir.clear();
+    st->assetMods.clear();
+    st->assetConflicts.clear();
     st->selectedAllIdx = -1;
+    st->selectedAssetIdx = -1;
     FreePreviewImage(st);
 
     st->searchQuery.clear();
     SetWindowTextW(st->editSearch, L"");
     PopulateModsListView(st);
     PopulatePakListView(st);
+    PopulateAssetListView(st);
 
     RefreshGameRunningState(st);
-    ReloadPresets(st);
-    UpdateHeaderAndButtons(st);
-    LayoutPage(st);
-    StartScanMods(st);
-    if (HasPakSupport(g)) {
-        StartScanPakMods(st);
+    if (g.modType == ModType::Asset) {
+        st->hasPresets = false;
+        UpdateHeaderAndButtons(st);
+        LayoutPage(st);
+        StartScanAssetMods(st);
+    } else {
+        ReloadPresets(st);
+        UpdateHeaderAndButtons(st);
+        LayoutPage(st);
+        StartScanMods(st);
+        if (HasPakSupport(g)) {
+            StartScanPakMods(st);
+        }
     }
     InvalidateRect(page, nullptr, TRUE);
 }

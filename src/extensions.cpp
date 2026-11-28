@@ -1,6 +1,6 @@
 // extensions.cpp - game extensions (owner: Claude). 0.0.2
 // Model borrowed from Aniyomi / Mangayomi / Nekoyomi: every game is an installable "extension" described by a
-// small JSON manifest (extension.json) published in its own GitHub repo. The 7 official extensions are compiled
+// small JSON manifest (extension.json) published in its own GitHub repo. The 11 official extensions (0.0.4) are compiled
 // in (builtin_ext.inc) so the app works offline; newer versions can be installed from GitHub at any time.
 #include "core.h"
 #include "json.h"
@@ -24,8 +24,10 @@ static const wchar_t* InternOrNull(const std::wstring& s) { return s.empty() ? n
 // ---------------------------------------------------------------- manifest parsing
 struct Manifest {
     std::wstring id, nameVi, nameEn, descVi, descEn, version, minApp, repo, importer, pkgOwner, pkgRepo, asset,
-                 exeNames, process, folderHints, pakSubdir, nexus;
+                 exeNames, process, folderHints, pakSubdir, nexus, assetRoot;
     InjectMode inject = InjectMode::Hook;
+    ModType modType = ModType::Migoto;   // 0.0.4
+    bool exeAny = false;                 // 0.0.4
     COLORREF accent = RGB(0x4F, 0x7C, 0xF0);
     bool xxmi = false, fps = false;
     int gb = 0, cf = 0;
@@ -92,7 +94,13 @@ static bool ParseManifest(const std::string& text, Manifest& m, std::wstring& er
     m.folderHints = JoinArr(root.get("folderHints"), ok);
     m.process = root.wstr("process");
     std::wstring inj = root.wstr("inject");
-    m.inject = inj == L"direct" ? InjectMode::Direct : inj == L"cbt" ? InjectMode::CbtLoader : InjectMode::Hook;
+    m.inject = inj == L"direct" ? InjectMode::Direct : inj == L"cbt" ? InjectMode::CbtLoader
+             : inj == L"none" ? InjectMode::None : InjectMode::Hook;
+    // 0.0.4: asset-mod games (no 3Dmigoto): "modType": "asset", optional "assetRoot", "exeAny"
+    if (IEquals(root.wstr("modType"), L"asset")) { m.modType = ModType::Asset; m.inject = InjectMode::None; }
+    m.assetRoot = root.wstr("assetRoot");
+    if (auto x = root.get("exeAny"); x && x->type == JVal::Bool) m.exeAny = x->b;
+    if (m.importer.empty() && m.modType == ModType::Asset) m.importer = L"NONE";
     m.accent = ParseColor(root.wstr("accent"), m.accent);
     m.pakSubdir = root.wstr("pakSubdir");
     if (auto s = root.get("search"); s && s->type == JVal::Obj) {
@@ -108,6 +116,9 @@ static bool ParseManifest(const std::string& text, Manifest& m, std::wstring& er
     if (!ok)                                   { err = L"extension.json: invalid exe/folder name"; return false; }
     if (!m.pakSubdir.empty() && (m.pakSubdir.find(L"..") != std::wstring::npos || m.pakSubdir.find(L':') != std::wstring::npos ||
                                  m.pakSubdir[0] == L'\\' || m.pakSubdir[0] == L'/')) { err = L"extension.json: invalid pakSubdir"; return false; }
+    if (!m.assetRoot.empty() && (m.assetRoot.find(L"..") != std::wstring::npos || m.assetRoot.find(L':') != std::wstring::npos ||
+                                 m.assetRoot[0] == L'\\' || m.assetRoot[0] == L'/')) { err = L"extension.json: invalid assetRoot"; return false; }
+    if (m.modType == ModType::Migoto && m.inject == InjectMode::None) { err = L"extension.json: inject \"none\" needs modType \"asset\""; return false; }
     if (!m.minApp.empty() && CompareVersions(m.minApp, YOMI_VERSION) > 0) {
         err = L"Extension " + m.id + L" " + m.version + L" requires app " + m.minApp; return false;
     }
@@ -136,6 +147,9 @@ static GameDef ToGameDef(const Manifest& m) {
     g.fpsUnlock = m.fps;
     g.extRepo = InternOrNull(m.repo);
     g.extVersion = Intern(m.version);
+    g.modType = m.modType;                     // 0.0.4
+    g.assetRoot = InternOrNull(m.assetRoot);
+    g.exeAny = m.exeAny;
     return g;
 }
 
@@ -153,7 +167,7 @@ static std::map<std::wstring, std::string>& LatestJson() { static std::map<std::
 static bool g_loaded = false;
 
 static const std::vector<std::wstring>& OfficialOrder() {
-    static const std::vector<std::wstring> o = { L"gi", L"hi3", L"hsr", L"wuwa", L"zzz", L"ef", L"tof" };
+    static const std::vector<std::wstring> o = { L"gi", L"hi3", L"hsr", L"wuwa", L"zzz", L"ef", L"tof", L"ba", L"pgr", L"ag", L"sds" };
     return o;
 }
 static std::vector<Manifest>& Builtins() {

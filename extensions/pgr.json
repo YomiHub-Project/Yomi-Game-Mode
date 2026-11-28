@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "id": "pgr",
+  "version": "1.0.1",
+  "name": {
+    "vi": "Punishing: Gray Raven",
+    "en": "Punishing: Gray Raven"
+  },
+  "description": {
+    "vi": "Quản lý mod skin/asset (thay tệp, có sao lưu/khôi phục) cho Punishing: Gray Raven (PC)",
+    "en": "Skin/asset mod manager (file replacement with backup/restore) for Punishing: Gray Raven (PC)"
+  },
+  "minAppVersion": "0.0.4",
+  "repo": "YomiHub-Project/Punishing-Gray-Raven-Mod-Tool-Yomi",
+  "modType": "asset",
+  "importer": "NONE",
+  "package": {
+    "owner": "",
+    "repo": "",
+    "asset": ""
+  },
+  "xxmiLibs": false,
+  "exe": [
+    "PGR.exe"
+  ],
+  "exeAny": true,
+  "process": "PGR.exe",
+  "folderHints": [
+    "Punishing Gray Raven",
+    "PunishingGrayRaven",
+    "PGR",
+    "Punishing Gray Raven Game"
+  ],
+  "inject": "none",
+  "accent": "#D63A3A",
+  "fpsUnlock": false,
+  "search": {
+    "gamebanana": 19942,
+    "nexus": "",
+    "curseforge": 0
+  },
+  "steamAppIds": [],
+  "epicAppNames": [],
+  "source": "exe/folder data: TwintailTeam/game-manifests (GPL-3.0)"
+}

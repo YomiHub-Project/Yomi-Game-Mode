@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Yomi-Game Mod Launcher
+GenericName=Game Mod Manager
+Comment=3Dmigoto and skin mod launcher (Wine/Proton)
+Comment[vi]=Trình khởi chạy và quản lý mod skin (Wine/Proton)
+Exec=@EXEC@ %U
+Icon=yomi-game-mod-launcher
+Terminal=false
+Categories=Game;Utility;
+Keywords=mod;3dmigoto;gimi;skin;
+StartupWMClass=yomigamemodlauncher.exe

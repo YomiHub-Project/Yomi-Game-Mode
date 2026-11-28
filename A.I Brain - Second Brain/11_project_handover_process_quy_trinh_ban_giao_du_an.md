@@ -17,3 +17,8 @@ Khi kết thúc một phiên hoặc một phiên bản:
 - Các tác nhân A.I đã được chủ dự án cấp quyền đẩy mã nguồn, tài liệu, tệp `Output/` và tạo/tải trực tiếp GitHub Releases cho kho `https://github.com/YomiHub-Project/Yomi-Game-Mode` (trừ `appx/cert/*.pfx`, mật khẩu và video/ảnh chụp cá nhân).
 - Đang đồng bộ đầy đủ lên GitHub và phát hành Release `v0.0.1` kèm 6 asset (Setup.exe, `.appxbundle`, `YomiHub-Project-Test.cer`, 3 Portable zip) với bảng dung lượng + SHA-256 trong `README.md`.
 - Bản tiếp theo đề xuất: **0.0.2** gồm giải nén .7z/.rar, GameBanana, FPS Unlocker, shortcut từng game, tự cập nhật tại chỗ.
+
+## Trạng thái bàn giao 0.0.4
+- Mã nguồn + 11 extension (4 mới, 1.0.1). Build MSVC 3 kiến trúc sạch, ký Yomi-Project; selftest ALL PASSED (33 mục); Linux AppImage + tar.gz.
+- Kiểm thử UI Portable (27:30 video) + Setup + MSIX (chủ dự án bấm UAC) đạt; 3 lỗi UI tìm thấy (2 đã sửa, 1 nhỏ vào ROADMAP #19).
+- Còn treo: chạy thử Wine thật (cần distro WSL/ máy Linux), ARM64/Win7 thật, FPS HSR/HI3 + mod asset với game thật, nhánh AyakaMods khi bật NSFW (chủ dự án tự thử).

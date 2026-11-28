@@ -8,3 +8,9 @@ Output/QA/portable-*/Data/
 tools/
 *.part
 Glacier/
+
+# 0.0.4: personal QA logs (paths, PIDs) and old helper
+QA/*log*.txt
+QA/verify_installed.txt
+TAO_RELEASE_v*.bat
+build/*.exe

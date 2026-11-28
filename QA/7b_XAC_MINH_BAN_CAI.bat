@@ -4,7 +4,7 @@ set OUT=%~dp0verify_installed.txt
 echo === %date% %time% > "%OUT%"
 powershell -NoProfile -Command "Get-Process YomiGameModLauncher -ErrorAction SilentlyContinue | Format-List Id,Path,MainWindowTitle,StartTime; Get-AppxPackage YomiHub.YomiGameModLauncher | Format-List Name,Publisher,PublisherId,Version,Architecture,SignatureKind,Status,InstallLocation" >> "%OUT%" 2>&1
 echo --- Authenticode --- >> "%OUT%"
-powershell -NoProfile -Command "$f=@(Get-ChildItem 'C:\Program Files\Yomi-Game Mod Launcher\*.exe' -ErrorAction SilentlyContinue) + @(Get-Item '%~dp0..\Output\YomiGameModLauncher-0.0.3-Setup.exe'); foreach($x in $f){ $s=Get-AuthenticodeSignature $x.FullName; '{0} | Status={1} | Signer={2} | TimeStamper={3}' -f $x.Name,$s.Status,$s.SignerCertificate.Subject,$s.TimeStamperCertificate.Subject }" >> "%OUT%" 2>&1
+powershell -NoProfile -Command "$f=@(Get-ChildItem 'C:\Program Files\Yomi-Game Mod Launcher\*.exe' -ErrorAction SilentlyContinue) + @(Get-Item '%~dp0..\Output\YomiGameModLauncher-0.0.4-Setup.exe'); foreach($x in $f){ $s=Get-AuthenticodeSignature $x.FullName; '{0} | Status={1} | Signer={2} | TimeStamper={3}' -f $x.Name,$s.Status,$s.SignerCertificate.Subject,$s.TimeStamperCertificate.Subject }" >> "%OUT%" 2>&1
 echo --- MSIX log --- >> "%OUT%"
 powershell -NoProfile -Command "Get-ChildItem \"$env:LOCALAPPDATA\Packages\YomiHub.YomiGameModLauncher_*\LocalCache\Local\YomiGameModLauncher\Logs\*.log\" -ErrorAction SilentlyContinue | ForEach-Object { '## ' + $_.FullName; Get-Content $_.FullName -Tail 40 }" >> "%OUT%" 2>&1
 echo --- Installed (Setup.exe) log --- >> "%OUT%"

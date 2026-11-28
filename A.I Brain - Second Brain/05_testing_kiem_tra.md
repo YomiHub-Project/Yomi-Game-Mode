@@ -43,3 +43,11 @@
 - **UAC tự huỷ sau ~2 phút** nếu chủ dự án không bấm: hỏi chủ dự án "sẵn sàng" (AskUserQuestion) rồi mới mở script cần UAC.
 - Video 0.0.3: `Output/QA/video/0.0.3_1_portable_x64_tat_ca_tinh_nang.mkv`, `0.0.3_2_cai_setup_msix_chung_chi.mkv`, `0.0.3_3_cai_lai_setup_cuoi.mkv`; ảnh trích (ffmpeg `fps=1/30`) ở `Output/QA/0.0.3_screenshots/` (118 ảnh). Video có cả cửa sổ chat của chủ dự án → **không** đưa lên GitHub.
 - Thiết bị ngoài: kiểm tra Explorer (thanh bên) + `adb devices`. 28/11/2026 chỉ có điện thoại Android Xiaomi 15T (MTP) → không chạy được app Windows, ghi rõ trong báo cáo.
+
+## Danh sách kiểm thử 0.0.4 (bổ sung)
+- Game asset giả lập: `QA\12_GIA_LAP_GAME_BA.bat` (charmap → `Output\QA\fakegame\BlueArchive\BlueArchive.exe`, tệp gốc `BlueArchive_Data\StreamingAssets\{a,b}.bundle`), xem tệp: `QA\13_XEM_TEP_GAME_BA.bat` hoặc device bash `cat`.
+- Mod mẫu `Output/QA/testmods_004/`: `Skin Shiroko Hè - BA.zip` (R + N + preview + readme), `Xung đột BA.zip` (thư mục gốc là thư mục game), `Gói lồng thư mục BA.zip` (thư mục bọc), `Mod độc hại zip-slip.zip` (`../../evil.dll`). Ảnh icon thử: `Output/QA/icons_004/`.
+- Thứ tự: nhập → bật (kiểm `_applied`, `_backup`, nội dung tệp) → mod lồng → zip-slip → xoá → giả lập game cập nhật (ghi đè tệp) → *Cần áp dụng lại* → *Áp dụng lại* → *Khôi phục game gốc* → *Chạy game* (không UAC) → Tìm mod → Cài đặt (AyakaMods/NSFW/Extension cập nhật + bật/tắt/Hướng dẫn) → đợt 2: thanh bên ở kích thước mặc định, huy hiệu, Đổi icon/Icon mặc định (`config.ini game.<id>.icon`), Hunting (`diff` d3dx.ini), FPS HSR (nhánh lỗi), xung đột asset.
+- Bản cài: hỏi chủ dự án "sẵn sàng UAC" → `QA\4_…` → **bắt đầu quay lại video sau UAC và kiểm tra tệp .mkv mới đã được tạo** (0.0.4: lần nhấp đầu không tạo tệp) → `6_` → `7_` → `7b_`.
+- Video 0.0.4: `0.0.4_1_portable_x64_tat_ca_tinh_nang.mkv` (27:30), `0.0.4_2_ban_cai_setup_msix.mkv` (1:58); 95 ảnh `Output/QA/0.0.4_screenshots/`. Không đưa lên GitHub.
+- Linux: `linux/yomi-game-mod-launcher.sh` với HOME giả + wine giả (8 tình huống), `install.sh`/`--uninstall`, chạy AppImage thật với wine giả và `cmp` exe bên trong với exe x64 đã ký.

@@ -36,3 +36,16 @@
 29. **NSIS cài per-machine phải `SetShellVarContext all`** trước khi tạo shortcut, nếu không shortcut chỉ nằm trong Start Menu của tài khoản chạy bộ cài.
 30. **Thử F10 / phím nóng không cần game thật:** chép `charmap.exe` **kèm `en-US\charmap.exe.mui`** thành `GenshinImpact.exe` (`QA\10_GIA_LAP_GAME_GI.bat`) — thiếu tệp MUI thì bản sao tự thoát ngay.
 31. **Hết credit Antigravity giữa chừng** ("AI credits balance is too low"): chủ dự án đổi model (Gemini 4 Hydrogen High) rồi gửi `/swarm tiếp tục đi`; Claude kiểm tra tệp trên đĩa (cert, Output, log build) để biết việc đã làm tới đâu thay vì giả định.
+
+## Bài học 0.0.4 (28/11/2026)
+32. **"Có tên trong danh sách dự án" ≠ đã tích hợp.** Chủ dự án hỏi Twintail/MIMITools: chỉ có trong `kProjects[]`. Khi rà soát, grep cả tính năng (manifest, FPS, Hunting), không chỉ tên repo.
+33. **Lấy dữ liệu game từ nguồn có cấu trúc** (TwintailTeam/game-manifests: `paths.exe_filename`) thay vì đoán; đoán `7DS.exe` sai, đúng là `7dsgc.exe`.
+34. **FPS kiểu KeqingUnlock** cho HSR/HI3 là chỉnh cài đặt của chính game (JSON REG_BINARY trong HKCU, tên value có hậu tố `_h<hash>` → dò theo tiền tố), an toàn hơn ghi bộ nhớ; GI vẫn dùng gói SpectrumQT.
+35. **Zip "một thư mục gốc"** không phải lúc nào cũng là thư mục bọc: với mod asset, nếu thư mục đó tồn tại trong thư mục game (`BlueArchive_Data`) thì phải giữ.
+36. **Quy tắc thư mục dành riêng phải hẹp** (chỉ `_backup`, `_applied`…), không chặn mọi tên bắt đầu bằng `_` — selftest đặt tên `__selftest_*` đã lộ lỗi.
+37. **Icon game = icon của exe người dùng chọn**; exe giả lập QA (bản sao YomiLoader cũ / charmap) làm chủ dự án tưởng lỗi logo → luôn có huy hiệu chữ + cho người dùng tự đổi icon; không bao giờ đóng gói logo bên thứ ba.
+38. **Container Claude: chạy Wine tải về bị hệ thống an toàn chặn** ("Undermining Oversight"); appimagetool (`--appimage-extract-and-run`) thì được. Kiểm thử script Linux bằng "wine giả" (script in tham số) + cây thư mục Steam giả (thư viện phụ, Proton tên có dấu cách).
+39. **Không xác nhận hộ chủ dự án các hộp "đủ 18 tuổi"** — hệ thống an toàn chặn; kiểm thử nhánh "No" và để chủ dự án tự thử nhánh "Yes".
+40. **Lệnh `rm -rf` dùng biến `$HOME`** bị chặn (nguy cơ xoá /root) → dùng thư mục mới với đường dẫn cố định, không xoá.
+41. NSIS 32-bit ghi khoá gỡ cài đặt vào `HKLM\Software\WOW6432Node\…`; script QA phải truy vấn cả hai nhánh.
+42. Antigravity có thể báo số mục selftest khác log (39/45 vs 33) → luôn đếm lại trong `build/BUILD_LOG_*.txt` trước khi ghi báo cáo.

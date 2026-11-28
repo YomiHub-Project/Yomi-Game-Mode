@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "ag",
+  "version": "1.0.1",
+  "name": {
+    "vi": "Aether Gazer",
+    "en": "Aether Gazer"
+  },
+  "description": {
+    "vi": "Quản lý mod skin/asset (thay tệp, có sao lưu/khôi phục) cho Aether Gazer (bản PC)",
+    "en": "Skin/asset mod manager (file replacement with backup/restore) for Aether Gazer (PC client)"
+  },
+  "minAppVersion": "0.0.4",
+  "repo": "YomiHub-Project/Aether-Gazer-Mod-Tool-Yomi",
+  "modType": "asset",
+  "importer": "NONE",
+  "package": {
+    "owner": "",
+    "repo": "",
+    "asset": ""
+  },
+  "xxmiLibs": false,
+  "exe": [
+    "AetherGazer.exe"
+  ],
+  "exeAny": true,
+  "process": "AetherGazer.exe",
+  "folderHints": [
+    "Aether Gazer",
+    "AetherGazer"
+  ],
+  "inject": "none",
+  "accent": "#7B4FD6",
+  "fpsUnlock": false,
+  "search": {
+    "gamebanana": 21772,
+    "nexus": "",
+    "curseforge": 0
+  },
+  "steamAppIds": [],
+  "epicAppNames": [],
+  "source": "exe/folder data: TwintailTeam/game-manifests (GPL-3.0)"
+}

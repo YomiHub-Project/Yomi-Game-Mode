@@ -23,7 +23,7 @@
 #include <map>
 #include <functional>
 
-#define YOMI_VERSION      L"0.0.3"
+#define YOMI_VERSION      L"0.0.4"
 #define YOMI_APP_NAME     L"Yomi-Game Mod Launcher"
 #define YOMI_REPO_OWNER   L"YomiHub-Project"
 #define YOMI_REPO_NAME    L"Yomi-Game-Mode"
@@ -43,7 +43,8 @@
 namespace yomi {
 
 // ---------------------------------------------------------------- games (games.cpp, owner: Claude)
-enum class InjectMode { Hook, Direct, CbtLoader };
+enum class InjectMode { Hook, Direct, CbtLoader, None /* 0.0.4: no 3Dmigoto (asset-mod games) - the exe is started directly */ };
+enum class ModType { Migoto = 0 /* 3Dmigoto importer + Mods folder */, Asset = 1 /* 0.0.4: file-replacement mods (Unity/UE games) */ };
 
 struct GameDef {
     const wchar_t* id;            // short id, used for folders/config: "gi","hi3","hsr","wuwa","zzz","ef","tof"
@@ -68,6 +69,10 @@ struct GameDef {
     bool           fpsUnlock = false;      // supports SpectrumQT/GI-FPS-Unlocker-Package (Genshin only)
     const wchar_t* extRepo = nullptr;      // extension repo "owner/name" this game came from
     const wchar_t* extVersion = nullptr;   // installed extension version, e.g. L"1.0.0"
+    // ---- 0.0.4 (extension.json "modType", "assetRoot", "exeAny")
+    ModType        modType = ModType::Migoto;  // Asset: no importer, no YomiLoader; mods = files copied over the game (assetmods.cpp)
+    const wchar_t* assetRoot = nullptr;        // Asset games: folder (relative to the game exe folder) the mod files mirror. nullptr = exe folder
+    bool           exeAny = false;             // true: the user may pick any .exe for this game (exe names not stable / not known)
 };
 // Games() now returns the games of all ENABLED, INSTALLED extensions (extensions.cpp keeps the storage alive).
 // The 7 official extensions are built in and installed on first run, so the app works offline.
@@ -76,6 +81,13 @@ const std::vector<GameDef>& Games();
 const GameDef* FindGame(const std::wstring& id);
 // Icon of the user's own installed game exe (extracted at runtime, never bundled). nullptr if exe unknown. Cached; do not destroy.
 HICON GameIcon(const GameDef& g, int size);
+// 0.0.4 (games.cpp, Claude). GameIcon order: StateOf(g).customIcon -> icon of the user's game exe -> nullptr.
+// When GameIcon returns nullptr the UI draws a letter badge: GameInitials(g) on g.accent (never a bundled logo).
+std::wstring GameInitials(const GameDef& g);   // "GI", "HI3", "HSR", "WW", "ZZZ", "AE", "ToF", "BA", "PGR", "AG", "7DS"; others: first letters
+// Copies an image the user picked (.ico .png .jpg .jpeg .bmp, <= 5 MB) to DataDir()\Icons\<id>.<ext>, sets StateOf(g).customIcon,
+// SaveConfig(), clears the icon cache. imagePath "" = remove the custom icon (back to the exe icon / badge).
+bool SetCustomGameIcon(const GameDef& g, const std::wstring& imagePath, std::wstring& err);
+void ClearGameIconCache();
 
 // ---------------------------------------------------------------- config & paths (config.cpp, owner: Claude)
 struct GameState {
@@ -84,6 +96,7 @@ struct GameState {
     std::wstring lastPreset;
     bool fpsUnlock = false;     // 0.0.2: launch through GI FPS Unlocker (only if GameDef::fpsUnlock)
     int  fpsTarget = 120;       // 0.0.2: FPS target written to fps_config.json (30..360)
+    std::wstring customIcon;    // 0.0.4: user-chosen icon copied to DataDir()\Icons\<id>.<ext> ("" = icon of the game exe)
 };
 struct AppConfig {
     int  lang = 0;                  // 0 = Tieng Viet, 1 = English
@@ -125,8 +138,9 @@ bool MoveStorage(const std::wstring& newDir, std::function<void(int, const std::
 std::wstring LogsDir();             // DataDir()\Logs
 std::wstring TempDir();             // DataDir()\Temp
 
-// 0.0.3: mod sources on/off (config.cpp, Claude)
-const wchar_t* ModSourceKey(int src);          // 0..3 -> L"gamebanana", L"nexus", L"moddb", L"curseforge"
+// 0.0.3: mod sources on/off (config.cpp, Claude). 0.0.4: 5 sources (AyakaMods = 4)
+const wchar_t* ModSourceKey(int src);          // 0..4 -> L"gamebanana", L"nexus", L"moddb", L"curseforge", L"ayakamods"
+int  ModSourceCount();                         // 0.0.4: 5
 bool IsSourceEnabled(int src);                 // !in Cfg().srcDisabled
 void SetSourceEnabled(int src, bool on);       // edits Cfg().srcDisabled (caller saves)
 
@@ -214,7 +228,26 @@ FpsUnlockerStatus GetFpsUnlockerStatus();
 bool InstallFpsUnlocker(std::function<void(int, const std::wstring&)> progress, std::wstring& err);
 // Writes fps_config.json (GamePath, FPSTarget, AdditionalCommandLine) and returns the exe to start instead of the game.
 bool PrepareFpsUnlocker(const GameDef& g, std::wstring& unlockerExe, std::wstring& err);
-std::wstring OsDescription();      // e.g. "Windows 10.0.19045 x64"
+// ---- 0.0.4 settings-level FPS (fps.cpp, Claude; from TwintailTeam/KeqingUnlock). HSR + HI3 store their frame-rate cap in their own
+// graphics settings (JSON in HKCU REG_BINARY). We change only those numbers (backup in DataDir()\Backups). No game memory access.
+// UI (Settings > FPS Unlocker, Antigravity): one row per supported installed game: combobox GameFpsOptions(g) + "Apply", current value
+// from ReadGameFpsSetting; "Apply on launch" = StateOf(g).fpsUnlock + StateOf(g).fpsTarget -> LaunchGame calls ApplyGameFpsSetting first.
+bool SupportsGameFpsSetting(const GameDef& g);            // hsr, hi3
+std::vector<int> GameFpsOptions(const GameDef& g);       // hsr {30,60,120}; hi3 {30,60,90,120}
+bool ReadGameFpsSetting(const GameDef& g, int& fps, std::wstring& err);
+bool ApplyGameFpsSetting(const GameDef& g, int fps, std::wstring& err);
+// ---- 0.0.4 mod creator tools (fps.cpp, Claude) for MIMITools (MMT) / MIMIBlender users: 3Dmigoto [Hunting] in ImporterDir(g)\d3dx.ini
+int  GetHuntingMode(const GameDef& g);                    // 0 off, 1 on, 2 on-but-hidden, -1 unknown (no d3dx.ini)
+bool SetHuntingMode(const GameDef& g, int mode, std::wstring& err);   // edits only the "hunting =" line (d3dx.ini.yomi.bak once)
+std::wstring FrameAnalysisDir(const GameDef& g);          // newest FrameAnalysis-* (F8 dump) or ImporterDir(g)
+std::wstring OsDescription();      // e.g. "Windows 10.0.19045 x64"; 0.0.4 under Wine: "Windows 10.0.19045 x64 (Wine 10.0 / Linux)"
+// ---- 0.0.4 Linux (Wine / Proton) support (util.cpp, Claude). The Windows build is the Linux build: it runs inside the game's
+// Wine/Proton prefix (so 3Dmigoto can hook the game exactly like on Windows). See linux/ and docs/LINUX.md.
+bool IsWine();                     // ntdll exports wine_get_version
+std::wstring WineVersion();        // "10.0" or ""
+std::wstring WineHostSystem();     // "Linux" / "Darwin" (wine_get_host_version) or ""
+std::wstring WineHomeDir();        // Unix home as a Windows path ("Z:\home\user"), from WINEHOMEDIR / HOME; "" when not Wine
+std::wstring UnixToWinePath(const std::wstring& unixPath); // "/home/u/x" -> "Z:\home\u\x" (Z: = "/" in every Wine prefix)
 std::wstring NowStamp();           // "2026-11-27 23:05:01"
 
 // ---------------------------------------------------------------- network & update (net.cpp, owner: Claude)
@@ -290,7 +323,9 @@ bool ImportPakMod(const GameDef& g, const std::wstring& pathOrArchive, std::wstr
 bool DeletePakMod(const GameDef& g, const PakMod& m, std::wstring& err);               // to Recycle Bin
 
 // ---------------------------------------------------------------- online mod search (search.cpp, owner: Antigravity) — 0.0.2
-enum class ModSource { GameBanana = 0, Nexus = 1, ModDB = 2, CurseForge = 3 };
+enum class ModSource { GameBanana = 0, Nexus = 1, ModDB = 2, CurseForge = 3,
+                       AyakaMods = 4 /* 0.0.4: XenForo site, no API -> web search only (like ModDB). Mostly uncensored content:
+                                        offered ONLY when Cfg().showNsfw is on */ };
 struct ModSearchItem {
     ModSource src = ModSource::GameBanana;
     std::wstring id, name, author, url /* web page */, thumbUrl, summary, category;
@@ -299,7 +334,8 @@ struct ModSearchItem {
 };
 struct ModFileItem { std::wstring name, url; ULONGLONG size = 0; };
 // GameBanana: public API apiv11. Nexus: GraphQL v2 (+ API key for downloads). CurseForge: needs Cfg().curseforgeApiKey.
-// ModDB: no API -> returns false with err empty and callers open ModSearchWebUrl(). Runs on worker threads only.
+// ModDB / AyakaMods: no API -> returns false with err empty and callers open ModSearchWebUrl(). Runs on worker threads only.
+// 0.0.4: when g.gameBananaId == 0 GameBanana falls back to a site-wide search "<game name> <query>".
 bool SearchMods(ModSource src, const GameDef& g, const std::wstring& query, int page, std::vector<ModSearchItem>& out, std::wstring& err);
 bool GetModFiles(const ModSearchItem& item, std::vector<ModFileItem>& out, std::wstring& err);
 std::wstring ModSearchWebUrl(ModSource src, const GameDef& g, const std::wstring& query);
@@ -339,5 +375,31 @@ IntegrityReport CheckImporterIntegrity(const GameDef& g);
 // Preset cycling for the global hotkeys: applies the next (dir=+1) / previous (dir=-1) preset of g in alphabetical order,
 // stores it in StateOf(g).lastPreset, then SendReloadKey(g) when Cfg().modAutoReload. outName = applied preset.
 bool CyclePreset(const GameDef& g, int dir, std::wstring& outName, std::wstring& err);
+
+
+// ---------------------------------------------------------------- 0.0.4 asset mods (assetmods.cpp, owner: Antigravity)
+// For games with GameDef::modType == ModType::Asset (Blue Archive, Punishing: Gray Raven, Aether Gazer, The Seven Deadly Sins).
+// A mod is a folder stored in AssetModsDir(g)\<name>\ whose files mirror AssetTargetDir(g) (e.g. "BlueArchive_Data\...\x.bundle").
+// Enabling = back up every original file it replaces into AssetModsDir(g)\_backup\<name>\ (and remember files it adds) in
+// AssetModsDir(g)\_applied\<name>.txt, then copy the mod files over the game. Disabling = restore originals + delete added files.
+// Never touches files outside AssetTargetDir(g); rejects "..", ":" and absolute paths (zip-slip). Visual/skin mods only.
+struct AssetMod {
+    std::wstring name;                 // folder name in AssetModsDir(g)
+    std::wstring path;                 // full path of the stored copy
+    std::wstring preview;              // preview.png/jpg in the mod root or ""
+    std::vector<std::wstring> files;   // relative paths the mod provides (relative to AssetTargetDir(g))
+    ULONGLONG size = 0;
+    bool enabled = false;              // currently applied to the game folder (_applied\<name>.txt exists)
+    bool outdated = false;             // applied, but a game file no longer matches the mod copy (game update) -> Re-apply
+};
+std::wstring AssetModsDir(const GameDef& g);    // StorageDir()\AssetMods\<id>
+std::wstring AssetTargetDir(const GameDef& g);  // ParentOf(StateOf(g).exePath) + g.assetRoot ("" if the exe is unknown)
+std::vector<AssetMod> ScanAssetMods(const GameDef& g);
+bool ImportAssetMod(const GameDef& g, const std::wstring& pathOrArchive, std::wstring& err); // archive or folder -> stored (not applied)
+bool SetAssetModEnabled(const GameDef& g, AssetMod& m, bool enable, std::wstring& err);      // apply / restore (rolls back on error)
+bool ReapplyAssetMods(const GameDef& g, std::wstring& err);     // re-copies every enabled mod (after a game update)
+bool RestoreAllAssetMods(const GameDef& g, std::wstring& err);  // disables every applied mod -> game files back to original
+bool DeleteAssetMod(const GameDef& g, const AssetMod& m, std::wstring& err);                 // disables first, then Recycle Bin
+std::vector<ModConflict> FindAssetConflicts(const GameDef& g);  // stored mods that provide the same relative file (hash = that path)
 
 } // namespace yomi

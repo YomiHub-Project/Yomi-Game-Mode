@@ -1,5 +1,6 @@
 // main.cpp - entry point, main window, game sidebar, page switching, startup tasks (owner: Claude).
 #include "ui.h"
+#include "../third_party/miniz/miniz.h"
 #include <dwmapi.h>
 #include <shellapi.h>
 #include <windowsx.h>
@@ -18,6 +19,7 @@ static int  g_game = 0;             // last selected game (search page works on 
 static int  g_kind = 0;             // 0 = game page, 1 = search, 2 = settings
 static std::wstring g_gameId;       // id of g_game, survives Games() rebuilds
 static int  g_hover = -1;
+static int  g_scroll = 0;           // 0.0.4: sidebar game list scroll offset (px)
 static bool g_tracking = false;
 static HICON g_iconLarge = nullptr, g_iconSmall = nullptr;
 static std::atomic<bool> g_mainAlive{true};
@@ -54,13 +56,26 @@ static int HeaderHeight() { return S(84); }
 static int ItemCount()    { return (int)Games().size() + 2; }
 static int SearchIndex()  { return (int)Games().size(); }
 static int SettingsIndex(){ return (int)Games().size() + 1; }
+static int SidebarListTop() { return HeaderHeight() + S(26); }
+static int SidebarListBottom(int clientH) { return std::max(SidebarListTop(), clientH - 2 * ItemHeight() - S(24)); }
+static int SidebarMaxScroll(int clientH) {
+    int totalH = (int)Games().size() * (ItemHeight() + S(4));
+    int viewH  = std::max(0, SidebarListBottom(clientH) - SidebarListTop());
+    return std::max(0, totalH - viewH);
+}
+static void ClampSidebarScroll() {
+    if (!g_main) return;
+    RECT rc{}; GetClientRect(g_main, &rc);
+    int maxScroll = SidebarMaxScroll(rc.bottom);
+    g_scroll = std::max(0, std::min(g_scroll, maxScroll));
+}
 
 static RECT ItemRect(int i) {
     RECT rc; GetClientRect(g_main, &rc);
     RECT r;
     r.left = S(10); r.right = SidebarWidth() - S(10);
     if (i < (int)Games().size()) {
-        r.top = HeaderHeight() + S(26) + i * (ItemHeight() + S(4));
+        r.top = SidebarListTop() + i * (ItemHeight() + S(4)) - g_scroll;
     } else if (i == SearchIndex()) {
         r.top = rc.bottom - 2 * ItemHeight() - S(18);
     } else {
@@ -71,7 +86,13 @@ static RECT ItemRect(int i) {
 }
 
 static int HitItem(POINT pt) {
-    for (int i = 0; i < ItemCount(); ++i) { RECT r = ItemRect(i); if (PtInRect(&r, pt)) return i; }
+    RECT rc{}; GetClientRect(g_main, &rc);
+    int listTop = SidebarListTop(), listBottom = SidebarListBottom(rc.bottom);
+    for (int i = 0; i < ItemCount(); ++i) {
+        if (i < (int)Games().size() && (pt.y < listTop || pt.y >= listBottom)) continue;
+        RECT r = ItemRect(i);
+        if (PtInRect(&r, pt)) return i;
+    }
     return -1;
 }
 
@@ -97,6 +118,13 @@ static void Select(int i) {
         g_game = i;
         g_gameId = Games()[i].id;
         Cfg().lastGame = i;
+        RECT rc{}; GetClientRect(g_main, &rc);
+        int listTop = SidebarListTop(), listBottom = SidebarListBottom(rc.bottom);
+        int rawTop = listTop + i * (ItemHeight() + S(4));
+        int rawBottom = rawTop + ItemHeight();
+        if (rawTop - g_scroll < listTop) g_scroll = rawTop - listTop;
+        else if (rawBottom - g_scroll > listBottom) g_scroll = rawBottom - listBottom;
+        ClampSidebarScroll();
         GamePage_SetGame(g_gamePage, i);
         LOGI(L"Switched to game %ls", Games()[i].nameEn);
     } else if (search) {
@@ -125,6 +153,7 @@ static void OnGamesChanged() {
     int keep = 0;
     for (int i = 0; i < (int)Games().size(); ++i) if (g_gameId == Games()[i].id) keep = i;
     g_game = keep;
+    ClampSidebarScroll();
     if (g_gamePage) SendMessageW(g_gamePage, WM_YOMI_GAMES, 0, 0);
     if (g_searchPage) SendMessageW(g_searchPage, WM_YOMI_GAMES, 0, 0);
     if (g_settingsPage) SendMessageW(g_settingsPage, WM_YOMI_GAMES, 0, 0);
@@ -189,9 +218,39 @@ static void PaintSidebar(HDC dc) {
                   -1, &er, DT_LEFT | DT_WORDBREAK);
     }
 
+    const int listTop = SidebarListTop();
+    const int listBottom = SidebarListBottom(rc.bottom);
+    const int gameCount = (int)Games().size();
+    const int maxScroll = SidebarMaxScroll(rc.bottom);
+    int savedClip = 0;
+
     for (int i = 0; i < ItemCount(); ++i) {
+        if (i == 0 && gameCount > 0) {
+            savedClip = SaveDC(mem);
+            IntersectClipRect(mem, 0, listTop, SidebarWidth(), listBottom);
+        }
+        if (i == gameCount && gameCount > 0) {
+            RestoreDC(mem, savedClip);
+            if (maxScroll > 0) {
+                int totalH = gameCount * (ItemHeight() + S(4));
+                int viewH = std::max(0, listBottom - listTop);
+                if (viewH > S(16) && totalH > viewH) {
+                    int thumbH = std::max(S(24), MulDiv(viewH, viewH, totalH));
+                    int trackH = viewH - thumbH;
+                    int thumbY = listTop + MulDiv(g_scroll, trackH, maxScroll);
+                    HBRUSH sbBr = CreateSolidBrush(Blend(Th().subtext, Th().bg, 0.45));
+                    HPEN np = (HPEN)GetStockObject(NULL_PEN);
+                    HGDIOBJ op = SelectObject(mem, np), obr = SelectObject(mem, sbBr);
+                    int sx = SidebarWidth() - S(6);
+                    RoundRect(mem, sx, thumbY, sx + S(4), thumbY + thumbH, S(4), S(4));
+                    SelectObject(mem, op); SelectObject(mem, obr);
+                    DeleteObject(sbBr);
+                }
+            }
+        }
+
         RECT r = ItemRect(i);
-        bool isGame = i < (int)Games().size();
+        bool isGame = i < gameCount;
         bool isSearch = i == SearchIndex();
         COLORREF accent = isGame ? Games()[i].accent : Th().accent;
         bool sel = i == g_sel, hov = i == g_hover;
@@ -209,7 +268,7 @@ static void PaintSidebar(HDC dc) {
                 DeleteObject(ab);
             }
         }
-        // accent dot (games) or gear glyph (settings)
+        // accent letter badge / custom/exe icon (games) or glyph (search / settings)
         int cx = r.left + S(22), cy = (r.top + r.bottom) / 2;
         HICON gicon = isGame ? GameIcon(Games()[i], S(24)) : nullptr;
         if (gicon) {
@@ -218,9 +277,20 @@ static void PaintSidebar(HDC dc) {
             HBRUSH db = CreateSolidBrush(accent);
             HPEN np = (HPEN)GetStockObject(NULL_PEN);
             HGDIOBJ op = SelectObject(mem, np), obr = SelectObject(mem, db);
-            Ellipse(mem, cx - S(7), cy - S(7), cx + S(7), cy + S(7));
+            RoundRect(mem, cx - S(12), cy - S(12), cx + S(12), cy + S(12), S(6), S(6));
             SelectObject(mem, op); SelectObject(mem, obr);
             DeleteObject(db);
+            std::wstring init = GameInitials(Games()[i]);
+            int ptH = (init.size() >= 3) ? S(10) : S(12);
+            HFONT bf = CreateFontW(-ptH, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
+                                   DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                   CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+            HGDIOBJ of = bf ? SelectObject(mem, bf) : nullptr;
+            SetTextColor(mem, RGB(255, 255, 255));
+            RECT ir = { cx - S(12), cy - S(12), cx + S(12), cy + S(12) };
+            DrawTextW(mem, init.c_str(), -1, &ir, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+            if (of) SelectObject(mem, of);
+            if (bf) DeleteObject(bf);
         } else if (isSearch) {
             // magnifier glyph drawn with GDI (no emoji font dependency on Windows 7)
             HPEN pen = CreatePen(PS_SOLID, std::max(1, S(2)), Th().subtext);
@@ -265,6 +335,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_SIZE:
+        ClampSidebarScroll();
         LayoutPages();
         InvalidateRect(h, nullptr, FALSE);
         return 0;
@@ -293,6 +364,25 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         g_tracking = false;
         if (g_hover != -1) { g_hover = -1; RefreshSidebar(); }
         return 0;
+    case WM_MOUSEWHEEL: {
+        POINT pt = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
+        ScreenToClient(h, &pt);
+        if (pt.x >= 0 && pt.x < SidebarWidth()) {
+            RECT rc{}; GetClientRect(h, &rc);
+            int maxScroll = SidebarMaxScroll(rc.bottom);
+            if (maxScroll > 0) {
+                int delta = GET_WHEEL_DELTA_WPARAM(wp);
+                int next = std::max(0, std::min(maxScroll, g_scroll - MulDiv(delta, S(40), WHEEL_DELTA)));
+                if (next != g_scroll) {
+                    g_scroll = next;
+                    g_hover = HitItem(pt);
+                    RefreshSidebar();
+                }
+            }
+            return 0;
+        }
+        break;
+    }
     case WM_LBUTTONDOWN: {
         POINT pt = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
         int hit = HitItem(pt);
@@ -386,9 +476,9 @@ static int RunSelfTest() {
     auto check = [&](bool c, const wchar_t* what) { LOGI(L"SELFTEST %ls: %ls", c ? L"PASS" : L"FAIL", what); if (!c) ++fails; };
     check(CompareVersions(L"v0.0.2", L"0.0.1") > 0, L"CompareVersions newer");
     check(CompareVersions(L"0.0.1", L"v0.0.1") == 0, L"CompareVersions equal");
-    check(Games().size() == 7, L"7 games defined");
+    check(Games().size() == 11, L"11 games defined");
     std::vector<std::wstring> dirs;
-    for (auto& g : Games()) dirs.push_back(ImporterDir(g));
+    for (auto& g : Games()) if (g.modType == ModType::Migoto) dirs.push_back(ImporterDir(g));
     std::sort(dirs.begin(), dirs.end());
     check(std::unique(dirs.begin(), dirs.end()) == dirs.end(), L"importer folders are separated per game");
     check(EnsureDir(TempDir()), L"TempDir writable");
@@ -397,15 +487,16 @@ static int RunSelfTest() {
     DeleteFileW(t.c_str());
     check(wcslen(T("nav.settings")) > 0, L"i18n lookup");
     // ---- 0.0.2
-    check(ListExtensions().size() >= 7, L"extensions listed (7 official)");
+    check(ListExtensions().size() >= 11, L"extensions listed (11 official)");
     {
         std::wstring err;
+        const size_t totalGames = Games().size();
         check(SetExtensionEnabled(L"tof", false, err), L"extension disable");
         ReloadGames();
-        check(Games().size() == 6 && !FindGame(L"tof"), L"disabled extension hidden");
+        check(Games().size() == totalGames - 1 && !FindGame(L"tof"), L"disabled extension hidden");
         check(SetExtensionEnabled(L"tof", true, err), L"extension enable");
         ReloadGames();
-        check(Games().size() == 7 && FindGame(L"tof"), L"extension back");
+        check(Games().size() == totalGames && FindGame(L"tof"), L"extension back");
         const GameDef* gi = FindGame(L"gi"); const GameDef* tof = FindGame(L"tof");
         check(gi && gi->fpsUnlock && gi->gameBananaId == 8552, L"gi manifest fields");
         check(tof && tof->pakSubdir && wcsstr(tof->pakSubdir, L"~mods"), L"tof pakSubdir");
@@ -423,7 +514,7 @@ static int RunSelfTest() {
         DeleteFileW(a.c_str()); DeleteDirRecursive(d);
     }
     check(!StorageDir().empty() && IsDir(StorageDir()), L"StorageDir available");
-    check(!CompareVersions(YOMI_VERSION, L"0.0.3"), L"version 0.0.3");
+    check(std::wstring(YOMI_VERSION) == L"0.0.4", L"version 0.0.4");
     // ---- 0.0.3 selftests (SPEC §4.3)
     {
         std::wstring modDir = JoinPath(TempDir(), L"selftest_modmenu");
@@ -523,6 +614,189 @@ static int RunSelfTest() {
         DeleteFileW(bad7z.c_str());
         DeleteDirRecursive(badOut);
         Cfg().lang = prevLang;
+    }
+    // ---- 0.0.4 selftests (SPEC §6)
+    {
+        check(ModSourceCount() == 5, L"ModSourceCount == 5");
+        check(std::wstring(ModSourceKey(4)) == L"ayakamods", L"ModSourceKey(4) == ayakamods");
+        const GameDef* gWeb = gi ? gi : (Games().empty() ? nullptr : &Games()[0]);
+        check(gWeb && ModSearchWebUrl(ModSource::AyakaMods, *gWeb, L"skin").find(L"ayakamods.com/search") != std::wstring::npos,
+              L"ModSearchWebUrl AyakaMods contains ayakamods.com/search");
+
+        const GameDef* ba  = FindGame(L"ba");
+        const GameDef* pgr = FindGame(L"pgr");
+        const GameDef* ag  = FindGame(L"ag");
+        const GameDef* sds = FindGame(L"sds");
+        check(ba && ba->modType == ModType::Asset && ba->inject == InjectMode::None && ba->exeAny,
+              L"ba asset game fields");
+        check(pgr && ag && sds, L"pgr, ag, sds asset games defined");
+
+        if (ba) {
+            std::wstring baseTemp = JoinPath(TempDir(), L"selftest_asset");
+            DeleteDirRecursive(baseTemp);
+            std::wstring gameDir = JoinPath(baseTemp, L"game");
+            std::wstring gameExe = JoinPath(gameDir, L"game.exe");
+            std::wstring origBundle = JoinPath(gameDir, L"Data\\a.bundle");
+            std::wstring newBundle  = JoinPath(gameDir, L"Data\\new.bundle");
+            EnsureDir(ParentOf(origBundle));
+            WriteFileBytes(gameExe, "exe");
+            WriteFileBytes(origBundle, "orig");
+
+            std::wstring prevExe = StateOf(*ba).exePath;
+            StateOf(*ba).exePath = gameExe;
+
+            std::wstring modDir = JoinPath(AssetModsDir(*ba), L"__selftest_asset_mod");
+            DeleteDirRecursive(modDir);
+            EnsureDir(JoinPath(modDir, L"Data"));
+            WriteFileBytes(JoinPath(modDir, L"Data\\a.bundle"), "mod");
+            WriteFileBytes(JoinPath(modDir, L"Data\\new.bundle"), "new");
+
+            auto mods = ScanAssetMods(*ba);
+            AssetMod foundMod;
+            bool hasMod = false;
+            for (const auto& m : mods) {
+                if (m.name == L"__selftest_asset_mod") { foundMod = m; hasMod = true; break; }
+            }
+            std::wstring err;
+            bool enOk = hasMod && SetAssetModEnabled(*ba, foundMod, true, err);
+            std::string curA;
+            bool appliedExists = PathExists(JoinPath(JoinPath(AssetModsDir(*ba), L"_applied"), L"__selftest_asset_mod.txt"));
+            check(enOk && ReadFileBytes(origBundle, curA) && curA == "mod" && PathExists(newBundle) && appliedExists,
+                  L"Asset mod enable replaces/adds files and writes _applied");
+
+            bool disOk = enOk && SetAssetModEnabled(*ba, foundMod, false, err);
+            std::string restA;
+            bool backupClean = !PathExists(JoinPath(JoinPath(AssetModsDir(*ba), L"_backup"), L"__selftest_asset_mod"));
+            bool appliedClean = !PathExists(JoinPath(JoinPath(AssetModsDir(*ba), L"_applied"), L"__selftest_asset_mod.txt"));
+            check(disOk && ReadFileBytes(origBundle, restA) && restA == "orig" && !PathExists(newBundle) && backupClean && appliedClean,
+                  L"Asset mod disable restores originals and cleans backup/_applied");
+            DeleteDirRecursive(modDir);
+
+            // Zip-slip rejection test
+            std::wstring evilZip = JoinPath(baseTemp, L"evil_zipslip.zip");
+            mz_zip_archive zw{};
+            if (mz_zip_writer_init_heap(&zw, 0, 1024)) {
+                const char evilData[] = "evil";
+                mz_zip_writer_add_mem(&zw, "../evil.dll", evilData, sizeof(evilData) - 1, 0);
+                void* zbuf = nullptr;
+                size_t zlen = 0;
+                if (mz_zip_writer_finalize_heap_archive(&zw, &zbuf, &zlen) && zbuf && zlen > 0) {
+                    WriteFileBytes(evilZip, std::string(static_cast<const char*>(zbuf), zlen));
+                    mz_free(zbuf);
+                }
+                mz_zip_writer_end(&zw);
+            }
+            std::wstring zipErr;
+            bool impEvil = ImportAssetMod(*ba, evilZip, zipErr);
+            bool evilExists = PathExists(JoinPath(baseTemp, L"evil.dll")) ||
+                              PathExists(JoinPath(AssetModsDir(*ba), L"evil.dll")) ||
+                              PathExists(JoinPath(ParentOf(AssetModsDir(*ba)), L"evil.dll"));
+            check(!impEvil && !evilExists, L"ImportAssetMod blocks zip-slip entry");
+
+            // Asset conflict test
+            std::wstring cm1 = JoinPath(AssetModsDir(*ba), L"__selftest_asset_c1");
+            std::wstring cm2 = JoinPath(AssetModsDir(*ba), L"__selftest_asset_c2");
+            DeleteDirRecursive(cm1); DeleteDirRecursive(cm2);
+            EnsureDir(JoinPath(cm1, L"Data")); EnsureDir(JoinPath(cm2, L"Data"));
+            WriteFileBytes(JoinPath(cm1, L"Data\\a.bundle"), "c1");
+            WriteFileBytes(JoinPath(cm2, L"Data\\a.bundle"), "c2");
+            auto cmods = ScanAssetMods(*ba);
+            AssetMod am1, am2;
+            bool h1 = false, h2 = false;
+            for (const auto& m : cmods) {
+                if (m.name == L"__selftest_asset_c1") { am1 = m; h1 = true; }
+                else if (m.name == L"__selftest_asset_c2") { am2 = m; h2 = true; }
+            }
+            bool c1Ok = h1 && SetAssetModEnabled(*ba, am1, true, err);
+            bool c2Fail = h2 && !SetAssetModEnabled(*ba, am2, true, err);
+            auto aConflicts = FindAssetConflicts(*ba);
+            bool foundAConflict = false;
+            for (const auto& cf : aConflicts) {
+                if (IEquals(cf.hash, L"Data\\a.bundle") && cf.mods.size() >= 2) {
+                    foundAConflict = true;
+                    break;
+                }
+            }
+            if (c1Ok) SetAssetModEnabled(*ba, am1, false, err);
+            DeleteDirRecursive(cm1); DeleteDirRecursive(cm2);
+            check(c1Ok && c2Fail && foundAConflict, L"Asset mod conflict blocks second enable & FindAssetConflicts detects");
+
+            StateOf(*ba).exePath = prevExe;
+            DeleteDirRecursive(baseTemp);
+        }
+
+        check(UnixToWinePath(L"/home/u/x") == L"Z:\\home\\u\\x", L"UnixToWinePath converts /home/u/x");
+        check(!IsWine() || !WineVersion().empty(), L"IsWine() safe and consistent");
+
+        // 0.0.4 Wave 2 selftests
+        check(gi && GameInitials(*gi) == L"GI" && sds && GameInitials(*sds) == L"7DS",
+              L"GameInitials GI and 7DS");
+        check(sds && sds->exeNames && wcsstr(sds->exeNames, L"7dsgc.exe") != nullptr,
+              L"sds exeNames contains 7dsgc.exe");
+        const GameDef* hsr = FindGame(L"hsr");
+        check(hsr && SupportsGameFpsSetting(*hsr) && gi && !SupportsGameFpsSetting(*gi),
+              L"SupportsGameFpsSetting hsr=true gi=false");
+
+        if (gi) {
+            std::wstring prevIcon = StateOf(*gi).customIcon;
+            std::wstring iconDir = JoinPath(TempDir(), L"selftest_icon");
+            DeleteDirRecursive(iconDir);
+            EnsureDir(iconDir);
+            std::wstring bmpPath = JoinPath(iconDir, L"test.bmp");
+            BITMAPFILEHEADER bfh{};
+            BITMAPINFOHEADER bih{};
+            bfh.bfType = 0x4D42;
+            bfh.bfOffBits = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER);
+            bfh.bfSize = bfh.bfOffBits + 16 * 16 * 3;
+            bih.biSize = sizeof(BITMAPINFOHEADER);
+            bih.biWidth = 16;
+            bih.biHeight = 16;
+            bih.biPlanes = 1;
+            bih.biBitCount = 24;
+            bih.biCompression = BI_RGB;
+            bih.biSizeImage = 16 * 16 * 3;
+            std::string bmpBytes(bfh.bfSize, '\0');
+            memcpy(&bmpBytes[0], &bfh, sizeof(bfh));
+            memcpy(&bmpBytes[sizeof(bfh)], &bih, sizeof(bih));
+            for (size_t k = bfh.bfOffBits; k + 2 < bmpBytes.size(); k += 3) {
+                bmpBytes[k] = (char)0xFA; bmpBytes[k + 1] = (char)0x8A; bmpBytes[k + 2] = (char)0x12;
+            }
+            WriteFileBytes(bmpPath, bmpBytes);
+
+            std::wstring iconErr;
+            bool iconSet = SetCustomGameIcon(*gi, bmpPath, iconErr);
+            std::wstring iconsDir = JoinPath(DataDir(), L"Icons");
+            bool iconInData = IStartsWith(StateOf(*gi).customIcon, iconsDir);
+            HICON loadedIcon = GameIcon(*gi, 24);
+            bool iconReset = SetCustomGameIcon(*gi, L"", iconErr);
+            check(iconSet && iconInData && loadedIcon != nullptr && iconReset && StateOf(*gi).customIcon.empty(),
+                  L"SetCustomGameIcon sets and resets custom game icon");
+            if (!prevIcon.empty() && PathExists(prevIcon)) SetCustomGameIcon(*gi, prevIcon, iconErr);
+            DeleteDirRecursive(iconDir);
+
+            // SetHuntingMode round-trip on temporary d3dx.ini
+            std::wstring impDir = ImporterDir(*gi);
+            bool hadImpDir = IsDir(impDir);
+            std::wstring d3dxPath = JoinPath(impDir, L"d3dx.ini");
+            std::wstring bakPath  = d3dxPath + L".yomi.bak";
+            std::string origD3dx, origBak;
+            bool hadD3dx = ReadFileBytes(d3dxPath, origD3dx);
+            bool hadBak  = ReadFileBytes(bakPath, origBak);
+            EnsureDir(impDir);
+            WriteFileBytes(d3dxPath, "[Hunting]\r\nhunting = 0\r\nother = 42\r\n");
+            std::wstring hmErr;
+            bool hmSet = SetHuntingMode(*gi, 1, hmErr);
+            std::string hmAfter;
+            bool hmRead = ReadFileBytes(d3dxPath, hmAfter);
+            int hmMode = GetHuntingMode(*gi);
+            check(hmSet && hmRead && hmMode == 1 && hmAfter.find("other = 42") != std::string::npos,
+                  L"SetHuntingMode edits hunting line while preserving other settings");
+            if (hadD3dx) WriteFileBytes(d3dxPath, origD3dx);
+            else DeleteFileW(d3dxPath.c_str());
+            if (hadBak) WriteFileBytes(bakPath, origBak);
+            else DeleteFileW(bakPath.c_str());
+            if (!hadImpDir) DeleteDirRecursive(impDir);
+        }
     }
     for (int i = 0; i < (int)Games().size(); ++i) Select(i);
     Select(SearchIndex());

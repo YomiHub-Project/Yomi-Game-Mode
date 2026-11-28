@@ -43,3 +43,11 @@ DataDir/
 - `src/modmenu.cpp` (Antigravity): Mod Menu skin (`ReadModKeyBinds`/`WriteModKeyBind`/`RestoreModIniBackup`), `IsGameRunning`/`SendReloadKey` (F10 qua SendInput), `FindModConflicts`, `CheckImporterIntegrity`, `CyclePreset` (phím nóng toàn cục Ctrl+Alt+PageDown/PageUp đăng ký trong `main.cpp` khối `// 0.0.3 hotkeys`).
 - `config.cpp`: `showNsfw`, `srcDisabled`, `modAutoReload`, `presetHotkeys` + `IsSourceEnabled/SetSourceEnabled/ModSourceKey`. `search.cpp` gắn `ModSearchItem::nsfw` và lọc khi `!showNsfw`.
 - Hợp đồng: `src/core.h` (mục "0.0.3"), đặc tả `docs/SPEC_0.0.3.md`.
+
+## Bổ sung 0.0.4
+- `GameDef::modType` (`ModType::Migoto` | `ModType::Asset`), `InjectMode::None`, `assetRoot`, `exeAny`. Game asset: không importer, không YomiLoader; `LaunchGame` chạy exe trực tiếp.
+- `src/assetmods.cpp` (Antigravity): `StorageDir()\AssetMods\<id>\<mod>\` (cấu trúc soi gương thư mục game), `_backup\<mod>\` (bản gốc), `_applied\<mod>.txt` (dòng `R\t<rel>` = thay, `N\t<rel>` = thêm). Thư mục dành riêng: `_backup`, `_applied`, `DISABLED*`, `.*`.
+- `games.cpp`: `GameIcon` = icon tuỳ chọn (`Data\Icons\<id>.<ext>`) → icon exe → nullptr ⇒ UI vẽ huy hiệu `GameInitials` trên màu accent.
+- `fps.cpp`: FPS HSR/HI3 (JSON trong HKCU REG_BINARY, thay số tại chỗ), Hunting 3Dmigoto (`[Hunting] hunting =`).
+- `util.cpp`/`platforms.cpp`: Wine (`wine_get_version`), `UnixToWinePath` (Z: = /), Steam Linux qua `WineHomeDir()`.
+- Nguồn mod: 5 (`ModSourceCount()`), AyakaMods web-only + chỉ khi NSFW.

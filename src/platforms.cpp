@@ -46,12 +46,11 @@ static void FindExe(const std::wstring& dir, const std::vector<std::wstring>& na
     for (auto& s : subdirs) FindExe(JoinPath(dir, s), names, depth - 1, deadline, out);
 }
 
-static std::vector<std::wstring> SteamLibraries() {
-    std::vector<std::wstring> libs;
-    std::wstring steam = RegStr(HKEY_CURRENT_USER, L"Software\\Valve\\Steam", L"SteamPath");
-    if (steam.empty()) steam = RegStr(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Valve\\Steam", L"InstallPath", KEY_WOW64_32KEY);
-    if (steam.empty()) steam = RegStr(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Valve\\Steam", L"InstallPath", KEY_WOW64_64KEY);
-    if (steam.empty() || !IsDir(steam)) return libs;
+// Reads <steamRoot>\\steamapps\\libraryfolders.vdf and appends every library (deduplicated). 0.0.4: Linux paths ("/mnt/x")
+// written by the native Linux Steam client are converted to Wine paths (Z:\\mnt\\x).
+static void AddSteamRoot(const std::wstring& steam, std::vector<std::wstring>& libs) {
+    if (steam.empty() || !IsDir(steam)) return;
+    for (auto& l : libs) if (IEquals(l, steam)) return;
     libs.push_back(steam);
     std::wstring vdf;
     if (ReadTextFile(JoinPath(steam, L"steamapps\\libraryfolders.vdf"), vdf)) {
@@ -66,11 +65,30 @@ static std::vector<std::wstring> SteamLibraries() {
                 if (p[i] == L'\\' && i + 1 < p.size() && p[i + 1] == L'\\') ++i;
                 clean += p[i];
             }
+            clean = UnixToWinePath(clean);   // no-op for Windows paths
             bool dup = false;
             for (auto& l : libs) if (IEquals(l, clean)) dup = true;
             if (!dup && IsDir(clean)) libs.push_back(clean);
             pos = b + 1;
         }
+    }
+}
+
+static std::vector<std::wstring> SteamLibraries() {
+    std::vector<std::wstring> libs;
+    std::wstring steam = RegStr(HKEY_CURRENT_USER, L"Software\\Valve\\Steam", L"SteamPath");
+    if (steam.empty()) steam = RegStr(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Valve\\Steam", L"InstallPath", KEY_WOW64_32KEY);
+    if (steam.empty()) steam = RegStr(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Valve\\Steam", L"InstallPath", KEY_WOW64_64KEY);
+    AddSteamRoot(steam, libs);
+    // 0.0.4 Linux: the launcher runs inside a Wine/Proton prefix; the native Steam client lives in the Unix home.
+    std::wstring home = WineHomeDir();
+    if (!home.empty()) {
+        static const wchar_t* const kLinuxSteam[] = {
+            L".local\\share\\Steam", L".steam\\steam", L".steam\\root",
+            L".var\\app\\com.valvesoftware.Steam\\.local\\share\\Steam",   // Flatpak
+            L"snap\\steam\\common\\.local\\share\\Steam" };              // Snap
+        for (auto rel : kLinuxSteam) AddSteamRoot(JoinPath(home, rel), libs);
+        LOGI(L"Wine %ls (%ls): %zu Steam libraries from %ls", WineVersion().c_str(), WineHostSystem().c_str(), libs.size(), home.c_str());
     }
     return libs;
 }

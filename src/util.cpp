@@ -344,10 +344,66 @@ std::wstring OsDescription() {
 #else
     const wchar_t* build = L"x86";
 #endif
-    wchar_t buf[160];
-    swprintf(buf, 160, L"Windows %lu.%lu.%lu %ls (app %ls)", vi.dwMajorVersion, vi.dwMinorVersion, vi.dwBuildNumber,
+    wchar_t buf[200];
+    swprintf(buf, 200, L"Windows %lu.%lu.%lu %ls (app %ls)", vi.dwMajorVersion, vi.dwMinorVersion, vi.dwBuildNumber,
              arch.c_str(), build);
-    return buf;
+    std::wstring out = buf;
+    if (IsWine()) {   // 0.0.4: Linux / macOS through Wine or Proton
+        std::wstring host = WineHostSystem();
+        out += L" (Wine " + WineVersion() + (host.empty() ? L"" : L" / " + host) + L")";
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------- 0.0.4 Wine / Proton (Linux) detection
+// Wine's ntdll exports wine_get_version / wine_get_host_version; real Windows never does. Loaded dynamically (Win7-safe).
+bool IsWine() {
+    static int cached = -1;
+    if (cached < 0) {
+        HMODULE nt = GetModuleHandleW(L"ntdll.dll");
+        cached = (nt && GetProcAddress(nt, "wine_get_version")) ? 1 : 0;
+    }
+    return cached == 1;
+}
+std::wstring WineVersion() {
+    typedef const char*(__cdecl * WineGetVersionFn)();
+    HMODULE nt = GetModuleHandleW(L"ntdll.dll");
+    auto fn = nt ? (WineGetVersionFn)(void*)GetProcAddress(nt, "wine_get_version") : nullptr;
+    const char* v = fn ? fn() : nullptr;
+    return v ? Utf8ToW(v) : std::wstring();
+}
+std::wstring WineHostSystem() {
+    typedef void(__cdecl * WineGetHostVersionFn)(const char** sysname, const char** release);
+    HMODULE nt = GetModuleHandleW(L"ntdll.dll");
+    auto fn = nt ? (WineGetHostVersionFn)(void*)GetProcAddress(nt, "wine_get_host_version") : nullptr;
+    if (!fn) return L"";
+    const char* sys = nullptr; const char* rel = nullptr;
+    fn(&sys, &rel);
+    return sys ? Utf8ToW(sys) : std::wstring();
+}
+std::wstring UnixToWinePath(const std::wstring& unixPath) {
+    if (unixPath.empty() || unixPath[0] != L'/') return unixPath;   // already a Windows path
+    std::wstring w = L"Z:" + unixPath;                               // Wine maps drive Z: to "/" in every prefix
+    for (auto& c : w) if (c == L'/') c = L'\\';
+    while (w.size() > 3 && w.back() == L'\\') w.pop_back();
+    return w;
+}
+std::wstring WineHomeDir() {
+    if (!IsWine()) return L"";
+    wchar_t buf[1024];
+    // Wine sets WINEHOMEDIR="\??\Z:\home\user"; HOME (Unix form) is passed through from the Linux environment.
+    DWORD n = GetEnvironmentVariableW(L"WINEHOMEDIR", buf, 1024);
+    if (n > 0 && n < 1024) {
+        std::wstring h = buf;
+        if (h.rfind(L"\\??\\", 0) == 0) h = h.substr(4);
+        if (IsDir(h)) return h;
+    }
+    n = GetEnvironmentVariableW(L"HOME", buf, 1024);
+    if (n > 0 && n < 1024 && buf[0] == L'/') {
+        std::wstring h = UnixToWinePath(buf);
+        if (IsDir(h)) return h;
+    }
+    return L"";
 }
 
 std::wstring NowStamp() {

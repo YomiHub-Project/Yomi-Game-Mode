@@ -20,3 +20,21 @@
 - #8 (một phần): **phát hiện xung đột hash** giữa các mod. Skin-fix tự động → 0.0.4.
 - Mới: Mod Menu (skin), bật/tắt nguồn mod, NSFW 18+, ảnh Nexus (WIC/WebP), Publisher Yomi-Project + ký Authenticode.
 - Đề xuất tiếp: chứng chỉ ký mã thương mại / Azure Trusted Signing; kiểm thử trên Windows ARM64 và Windows 7 thật.
+
+## Đã làm ở 0.0.4 (28/11/2026)
+- **4 game mới** (extension `ba`, `pgr`, `ag`, `sds`) với **mod asset** (thay tệp có sao lưu/khôi phục, phát hiện xung đột, áp dụng lại sau khi game cập nhật). Không tích hợp bot/AHK/datamining/Il2CppDumper từ các repo trong sheet.
+- **Nguồn AyakaMods** (sheet *Website Game Mod*): tìm trên web, chỉ hiện khi bật NSFW 18+.
+- **Linux qua Wine/Proton**: `linux/` (script chọn Wine/Proton/umu, `--steam-appid` dùng prefix game), AppImage + tar.gz, dò thư viện Steam Linux.
+- **Hướng dẫn tạo Extension** `docs/EXTENSION_GUIDE.md` (sheet dòng 15).
+
+## Còn lại / đề xuất
+| # | Hạng mục | Nguồn | Dự kiến |
+|---|---|---|---|
+| 13 | Tối ưu INI mod tự động (optimize_mods) | XXMI Launcher | 0.0.5 |
+| 14 | Skin-fix tự động | HoyoModManagerGo | 0.0.5 |
+| 15 | Bản native Linux (GTK) không cần Wine cho phần quản lý mod | — | 0.1.x |
+| 16 | Steam AppID chính xác cho 4 game asset (tự dò qua appmanifest) | XXMI platforms | 0.0.5 |
+| 17 | Kiểm thử trên Windows ARM64 thật, Windows 7 thật, Linux thật (Wine/Proton) | — | khi có thiết bị |
+| 18 | Chứng chỉ ký mã OV/EV hoặc Azure Trusted Signing | — | chủ dự án |
+| 19 | Quản lý Extension: extension đang tắt nhưng có bản mới phải hiện "Đã tắt (có bản mới)" | QA 0.0.4 | 0.0.5 |
+| 20 | Cài game Linux bằng distro WSL để kiểm thử Wine thật trên máy chủ dự án | QA 0.0.4 | khi chủ dự án cho phép |

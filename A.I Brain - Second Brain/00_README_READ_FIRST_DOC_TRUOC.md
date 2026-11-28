@@ -3,11 +3,11 @@
 Mọi phiên làm việc (Claude, Antigravity, Copilot, Codex…) **phải đọc toàn bộ 13 tệp trong thư mục này** cùng `TECHNICAL_UPDATE_NOTES.md` trước khi sửa bất cứ thứ gì. Sau phiên làm việc thì cập nhật lại các tệp liên quan.
 
 ## Dự án
-- **Yomi-Game Mod Launcher**: launcher và trình quản lý mod native (C++17/Win32) cho 7 game dùng 3Dmigoto (GI, HI3, HSR, WuWa, ZZZ, Endfield, ToF).
+- **Yomi-Game Mod Launcher**: launcher và trình quản lý mod native (C++17/Win32) cho 11 game: 7 game 3Dmigoto (GI, HI3, HSR, WuWa, ZZZ, Endfield, ToF) + 4 game mod asset (Blue Archive, PGR, Aether Gazer, Seven Deadly Sins). Linux: chạy bản Windows qua Wine/Proton (`linux/`).
 - Repo: https://github.com/YomiHub-Project/Yomi-Game-Mode (bản phát hành nằm ở Releases).
 - Thư mục trên máy chủ dự án: `D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\`
 - Yêu cầu lấy từ Google Sheets "Project - Yomi-Game Mod Launcher" (Feature Check → Update → Website Update) và "Project GitHub" (mục XXV).
-- Phiên bản hiện tại: **0.0.3** (28/11/2026). Mỗi game là 1 extension, nằm ở 7 repo `YomiHub-Project/*-Mod-Tool-Yomi`.
+- Phiên bản hiện tại: **0.0.4** (28/11/2026). Mỗi game là 1 extension, nằm ở 11 repo `YomiHub-Project/*-Mod-Tool-Yomi`. Hướng dẫn: `docs/EXTENSION_GUIDE.md`.
 - Nhà phát hành (Publisher): **Yomi-Project** — mọi exe/Setup/MSIX ký số bằng chứng chỉ `CN=Yomi-Project` (xem 03). Tổ chức GitHub vẫn là `YomiHub-Project` (không đổi URL).
 
 ## Thứ tự đọc nhanh
@@ -21,3 +21,5 @@ Mọi phiên làm việc (Claude, Antigravity, Copilot, Codex…) **phải đọ
 5. Không đưa `appx/cert/*.pfx`, `pfx_password*.txt` và mật khẩu lên GitHub.
 6. **Các tác nhân A.I (Claude, Antigravity, Copilot, Codex…) được chủ dự án cấp quyền tải toàn bộ mã nguồn, tài liệu, tệp trong `Output/` và tạo/tải tệp lên GitHub Releases của kho `https://github.com/YomiHub-Project/Yomi-Game-Mode` (trừ chứng chỉ bí mật `appx/cert/*.pfx`, mật khẩu và video/ảnh chụp màn hình cá nhân).**
 7. **Mọi lệnh/yêu cầu gửi cho Antigravity phải bắt đầu bằng `/swarm`.**
+
+8. **Mỗi phiên phải đối chiếu từng dòng sheet với mã nguồn thật bằng grep** (0.0.3 thiếu NSFW, 0.0.4 thiếu ayakamods + hướng dẫn Extension + tích hợp Twintail/MIMITools dù đã "có tên" trong danh sách dự án). Có tên trong *Dự án GitHub đã sử dụng* ≠ đã tích hợp tính năng.

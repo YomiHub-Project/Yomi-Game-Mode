@@ -580,6 +580,9 @@ void AppendQuotedArg(std::wstring& cmd, const std::wstring& flag, const std::wst
 
 ImporterStatus GetImporterStatus(const GameDef& g) {
     ImporterStatus st;
+    if (g.modType == ModType::Asset || g.inject == InjectMode::None) {
+        return st;
+    }
     std::wstring impDir = ImporterDir(g);
     std::wstring impName = g.importer ? g.importer : L"";
     std::wstring d3d11Path = JoinPath(impDir, L"d3d11.dll");
@@ -627,6 +630,10 @@ bool InstallOrUpdateImporter(const GameDef& g,
             progress(pct, text);
         }
     };
+    if (g.modType == ModType::Asset || g.inject == InjectMode::None) {
+        report(100, L"");
+        return true;
+    }
 
     std::wstring gid = g.id ? g.id : L"game";
     std::wstring impName = g.importer ? g.importer : L"";
@@ -941,6 +948,13 @@ bool LaunchGame(const GameDef& g, bool withMods, std::wstring& err) {
         return false;
     }
 
+    if (SupportsGameFpsSetting(g) && st.fpsUnlock) {
+        std::wstring fpsErr;
+        if (!ApplyGameFpsSetting(g, st.fpsTarget, fpsErr)) {
+            LOGW(L"ApplyGameFpsSetting(%ls) failed: %ls", g.id ? g.id : L"?", fpsErr.c_str());
+        }
+    }
+
     std::wstring launchExe = exePath;
     bool usedFps = false;
     if (g.fpsUnlock && st.fpsUnlock) {
@@ -952,27 +966,49 @@ bool LaunchGame(const GameDef& g, bool withMods, std::wstring& err) {
         usedFps = true;
     }
 
-    if (!withMods) {
+    if (g.inject == InjectMode::None || !withMods) {
         std::wstring workDir = ParentOf(launchExe);
-        std::wstring vanillaArgs = usedFps ? std::wstring() : st.launchArgs;
-        SHELLEXECUTEINFOW sei = {};
-        sei.cbSize = sizeof(sei);
-        sei.fMask = SEE_MASK_FLAG_NO_UI;
-        sei.lpVerb = nullptr;
-        sei.lpFile = launchExe.c_str();
-        sei.lpParameters = vanillaArgs.empty() ? nullptr : vanillaArgs.c_str();
-        sei.lpDirectory = workDir.empty() ? nullptr : workDir.c_str();
-        sei.nShow = SW_SHOWNORMAL;
+        std::wstring launchArgs = usedFps ? std::wstring() : TrimW(st.launchArgs);
+        std::wstring cmdLine = L"\"" + launchExe + L"\"";
+        if (!launchArgs.empty()) {
+            cmdLine += L" " + launchArgs;
+        }
+        std::vector<wchar_t> cmdBuf(cmdLine.begin(), cmdLine.end());
+        cmdBuf.push_back(L'\0');
 
-        if (!ShellExecuteExW(&sei)) {
-            DWORD gle = GetLastError();
-            err = std::wstring(T("err.launch_failed")) + L": " + FormatWin32Error(gle);
-            LOGE(L"LaunchGame (vanilla) failed for %ls: %ls", launchExe.c_str(), err.c_str());
-            return false;
+        STARTUPINFOW si = {};
+        si.cb = sizeof(si);
+        PROCESS_INFORMATION pi = {};
+
+        if (CreateProcessW(launchExe.c_str(), cmdBuf.data(), nullptr, nullptr, FALSE,
+                           0, nullptr, workDir.empty() ? nullptr : workDir.c_str(), &si, &pi)) {
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+            LOGI(L"Launched game directly: %ls", launchExe.c_str());
+            return true;
         }
 
-        LOGI(L"Launched game without mods: %ls", launchExe.c_str());
-        return true;
+        DWORD gle = GetLastError();
+        if (gle == ERROR_ELEVATION_REQUIRED) {
+            SHELLEXECUTEINFOW sei = {};
+            sei.cbSize = sizeof(sei);
+            sei.fMask = SEE_MASK_FLAG_NO_UI;
+            sei.lpVerb = nullptr;
+            sei.lpFile = launchExe.c_str();
+            sei.lpParameters = launchArgs.empty() ? nullptr : launchArgs.c_str();
+            sei.lpDirectory = workDir.empty() ? nullptr : workDir.c_str();
+            sei.nShow = SW_SHOWNORMAL;
+
+            if (ShellExecuteExW(&sei)) {
+                LOGI(L"Launched game directly (ShellExecuteExW): %ls", launchExe.c_str());
+                return true;
+            }
+            gle = GetLastError();
+        }
+
+        err = std::wstring(T("err.launch_failed")) + L": " + FormatWin32Error(gle);
+        LOGE(L"LaunchGame (direct) failed for %ls: %ls", launchExe.c_str(), err.c_str());
+        return false;
     }
 
     if (!GetImporterStatus(g).installed) {
@@ -1006,6 +1042,7 @@ bool LaunchGame(const GameDef& g, bool withMods, std::wstring& err) {
         case InjectMode::Hook:      modeStr = L"hook"; break;
         case InjectMode::Direct:    modeStr = L"direct"; break;
         case InjectMode::CbtLoader: modeStr = L"cbt"; break;
+        case InjectMode::None:      break;
     }
 
     EnsureDir(LogsDir());

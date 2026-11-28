@@ -366,24 +366,27 @@ void PopulateSourcesCombo(SearchPageState* st, ModSource preferred) {
     }
     const GameDef& g = games[st->gameIndex];
 
-    auto addSrc = [&](ModSource src, const char* key) {
-        int pos = (int)SendMessageW(st->cmbSource, CB_ADDSTRING, 0, (LPARAM)T(key));
+    auto addSrcText = [&](ModSource src, const wchar_t* label) {
+        int pos = (int)SendMessageW(st->cmbSource, CB_ADDSTRING, 0, (LPARAM)label);
         if (pos >= 0) {
             SendMessageW(st->cmbSource, CB_SETITEMDATA, (WPARAM)pos, (LPARAM)src);
         }
     };
 
-    if (g.gameBananaId > 0 && IsSourceEnabled(static_cast<int>(ModSource::GameBanana))) {
-        addSrc(ModSource::GameBanana, "search.src_gamebanana");
+    if (IsSourceEnabled(static_cast<int>(ModSource::GameBanana))) {
+        addSrcText(ModSource::GameBanana, T("search.src_gamebanana"));
     }
     if (g.nexusDomain && g.nexusDomain[0] && IsSourceEnabled(static_cast<int>(ModSource::Nexus))) {
-        addSrc(ModSource::Nexus, "search.src_nexus");
+        addSrcText(ModSource::Nexus, T("search.src_nexus"));
     }
     if (g.curseforgeId > 0 && IsSourceEnabled(static_cast<int>(ModSource::CurseForge))) {
-        addSrc(ModSource::CurseForge, "search.src_curseforge");
+        addSrcText(ModSource::CurseForge, T("search.src_curseforge"));
     }
     if (IsSourceEnabled(static_cast<int>(ModSource::ModDB))) {
-        addSrc(ModSource::ModDB, "search.src_moddb");
+        addSrcText(ModSource::ModDB, T("search.src_moddb"));
+    }
+    if (Cfg().showNsfw && IsSourceEnabled(static_cast<int>(ModSource::AyakaMods))) {
+        addSrcText(ModSource::AyakaMods, TT("search.src_ayakamods", L"AyakaMods (18+)", L"AyakaMods (18+)"));
     }
 
     int count = (int)SendMessageW(st->cmbSource, CB_GETCOUNT, 0, 0);
@@ -663,7 +666,7 @@ void LayoutPage(SearchPageState* st) {
     int cmbH = S(26);
 
     int lblSrcW = MeasureWidth(hdc, uiFont, T("search.source"), S(44), S(6));
-    int cmbSrcW = S(130);
+    int cmbSrcW = S(150);
     int wSearch = MeasureWidth(hdc, btnFont, T("search.btn_search"), S(78), S(24));
     int wOpenWeb = MeasureWidth(hdc, btnFont, T("search.btn_open_web"), S(96), S(24));
     int wBack = MeasureWidth(hdc, btnFont, T("search.btn_back"), S(76), S(24));
@@ -969,6 +972,17 @@ void StartSearch(SearchPageState* st, int targetPage) {
         std::wstring webUrl = ModSearchWebUrl(src, g, query);
         if (!webUrl.empty()) OpenUrl(webUrl);
         SetStatus(st, T("search.moddb_web_only"));
+        return;
+    }
+    if (src == ModSource::AyakaMods) {
+        const wchar_t* prompt = TT("search.ayakamods_web_only",
+            L"AyakaMods không có API công khai. Mở trang tìm kiếm AyakaMods trong trình duyệt?",
+            L"AyakaMods has no public API. Open AyakaMods search in your browser?");
+        SetStatus(st, prompt);
+        if (Msg(st->hwnd, prompt, MB_YESNO | MB_ICONQUESTION) == IDYES) {
+            std::wstring webUrl = ModSearchWebUrl(src, g, query);
+            if (!webUrl.empty()) OpenUrl(webUrl);
+        }
         return;
     }
 
@@ -1528,7 +1542,15 @@ void NotifySearchPageRefresh() {
     ModSource prevSrc = GetSelectedSource(st);
     PopulateSourcesCombo(st, prevSrc);
 
-    if (!Cfg().showNsfw && !st->items.empty()) {
+    if (st->hasEnabledSource && (st->currentSrc != prevSrc || !IsSourceEnabled(static_cast<int>(prevSrc)))) {
+        ++st->searchGen;
+        st->page = 1;
+        st->items.clear();
+        st->selectedIdx = -1;
+        FreeThumbImage(st);
+        PopulateResultsListView(st);
+        SetStatus(st, T("app.ready"), 0);
+    } else if (!Cfg().showNsfw && !st->items.empty()) {
         size_t before = st->items.size();
         st->items.erase(std::remove_if(st->items.begin(), st->items.end(),
                                        [](const ModSearchItem& m) { return m.nsfw; }),

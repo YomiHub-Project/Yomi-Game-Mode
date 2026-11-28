@@ -34,3 +34,8 @@ LLVM_MINGW=/path/llvm-mingw ./build.sh all   # build/YomiGameModLauncher-{x86,x6
 - Chứng chỉ ký mã tự ký: `appx\cert\Yomi-Project.pfx` + `pfx_password_yomi.txt` (**không commit**, đã có trong `.gitignore`), công khai `Yomi-Project.cer` (thumbprint SHA1 `E330883B1EC6CEB57078EC2AC444E044D2E3081E`, hạn 28/11/2036).
 - `build_win_impl.ps1` ký 4 exe ngay sau build (`tools_src\sign_file.ps1`, signtool `/fd SHA256 /tr http://timestamp.digicert.com /td SHA256`); NSIS ký Setup (`!finalize`) + Uninstall (`!uninstfinalize`); `BUILD_APPXBUNDLE.bat` ký MSIX. Chế độ `BUILD_WIN_0.0.3.bat package` chỉ đóng gói lại (dùng exe đã ký trong `build\`).
 - Muốn Windows mọi máy hiện "Verified publisher" không cần cài `.cer`: thay `.pfx` bằng chứng chỉ OV/EV thương mại hoặc dùng Azure Trusted Signing (việc của chủ dự án).
+
+## Linux (từ 0.0.4)
+- `tools_src/package_linux.sh 0.0.4` (chạy trong container Claude, cần `unzip`; AppImage cần `APPIMAGETOOL=/path/appimagetool` + `APPIMAGE_EXTRACT_AND_RUN=1`): lấy `Output/…-Portable-x64.zip` → `Output/YomiGameModLauncher-<v>-Linux-x86_64.tar.gz` + `…-x86_64.AppImage`.
+- Tệp từ NTFS có quyền 0700 → script `chmod -R u=rwX,go=rX` (appimagetool từ chối nếu không).
+- Asset Release 0.0.4: 8 tệp (Setup, appxbundle, cer, 3 Portable, AppImage, tar.gz).

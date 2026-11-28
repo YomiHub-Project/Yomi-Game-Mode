@@ -7,7 +7,7 @@ if ([string]::IsNullOrEmpty($Root)) {
 }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
-$V = '0.0.3'
+$V = '0.0.4'
 $readme = @"
 Yomi-Game Mod Launcher $V - Ban portable / Portable edition (Publisher: Yomi-Project)
 - Giai nen ra mot thu muc bat ky roi chay YomiGameModLauncher.exe (khong can cai dat).

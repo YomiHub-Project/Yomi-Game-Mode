@@ -10,3 +10,5 @@
 - YomiLoader64: 0.0.3 bỏ STL + icon riêng `res/loader.ico` (16/32/48 px) → 121 856 B (129 656 B khi đã ký). Phần còn lại chủ yếu là CRT `/MT` (~112 KB); muốn nhỏ hơn nữa phải bỏ CRT (`/NODEFAULTLIB` + entry tự viết).
 - Trước khi tối ưu code, xem tài nguyên nhúng (`.rsrc`) — icon nhiều kích cỡ có thể chiếm hơn nửa exe nhỏ.
 - Mục tiêu 0.0.3 (đã đạt): exe < 1,2 MB/kiến trúc (x64 đã ký 1 225 336 B), Setup < 2 MB (1 364 032 B).
+
+- 0.0.4: exe x64 1 405 048 B, x86 1 109 624 B, ARM64 1 397 368 B, Setup 1 516 080 B, appxbundle 2 440 502 B, AppImage 1 686 008 B. Mục tiêu mới: exe < 1,5 MB, Setup < 2 MB (tính năng mới + 11 manifest nhúng + 428 khoá dịch).

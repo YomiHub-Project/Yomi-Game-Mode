@@ -27,6 +27,7 @@ HWND      g_projWnd = nullptr;
 HWND      g_extWnd = nullptr;
 
 constexpr wchar_t kSettingsClass[]   = L"YomiSettingsPage";
+constexpr wchar_t kFpsCardClass[]    = L"YomiFpsCard";
 constexpr wchar_t kLogViewerClass[]  = L"YomiLogViewer";
 constexpr wchar_t kProjectsClass[]   = L"YomiProjectsDialog";
 constexpr wchar_t kExtensionsClass[] = L"YomiExtensionsDialog";
@@ -43,11 +44,13 @@ enum SettingsControlId {
     ID_EXT_MANAGE,
     ID_EXT_ADD_REPO,
     ID_EXT_CHECK,
+    ID_EXT_GUIDE,
     ID_HDR_SOURCES,
     ID_SRC_GAMEBANANA,
     ID_SRC_NEXUS,
     ID_SRC_MODDB,
     ID_SRC_CURSEFORGE,
+    ID_SRC_AYAKAMODS,
     ID_SET_SHOW_NSFW,
 
     ID_HDR_STORAGE,
@@ -63,6 +66,9 @@ enum SettingsControlId {
     ID_HDR_MODMENU,
     ID_MOD_AUTORELOAD,
     ID_MOD_PRESET_HOTKEYS,
+
+    ID_HDR_FPS,
+    ID_FPS_SOURCE,
 
     ID_HDR_ABOUT,
     ID_ABOUT_VERSION,
@@ -82,7 +88,11 @@ enum SettingsControlId {
     ID_SHARE_FOLDER,
 
     ID_KEYGUIDE_NEXUS = 1110,
-    ID_KEYGUIDE_CF
+    ID_KEYGUIDE_CF,
+
+    ID_FPS_CARD_COMBO = 1201,
+    ID_FPS_CARD_APPLY = 1202,
+    ID_FPS_TOGGLE_BASE = 1300
 };
 
 enum SettingsPrivateMsg : UINT {
@@ -261,11 +271,13 @@ struct SettingsState {
     HWND rExtManage     = nullptr;
     HWND rExtAddRepo    = nullptr;
     HWND rExtCheck      = nullptr;
+    HWND rExtGuide      = nullptr;
     HWND hdrSources     = nullptr;
     HWND rSrcGameBanana = nullptr;
     HWND rSrcNexus      = nullptr;
     HWND rSrcModDB      = nullptr;
     HWND rSrcCurseForge = nullptr;
+    HWND rSrcAyakaMods  = nullptr;
     HWND rShowNsfw      = nullptr;
 
     HWND hdrStorage     = nullptr;
@@ -282,6 +294,15 @@ struct SettingsState {
     HWND rModAutoReload = nullptr;
     HWND rPresetHotkeys = nullptr;
 
+    HWND hdrFps         = nullptr;
+    HWND lblFpsSource   = nullptr;
+    struct FpsGameRow {
+        std::wstring gameId;
+        HWND card    = nullptr;
+        HWND rToggle = nullptr;
+    };
+    std::vector<FpsGameRow> fpsRows;
+
     HWND hdrAbout       = nullptr;
     HWND rVersion       = nullptr;
     HWND rCheckStart    = nullptr;
@@ -295,6 +316,261 @@ struct SettingsState {
     HWND rRepo          = nullptr;
     HWND rLicense       = nullptr;
 };
+
+static std::wstring FormatCurrentFps(int fps) {
+    std::wstring tmpl = T("fpsreg.current_fmt");
+    size_t pos = tmpl.find(L"%d");
+    if (pos != std::wstring::npos) {
+        tmpl.replace(pos, 2, std::to_wstring(fps));
+    } else {
+        tmpl += L" " + std::to_wstring(fps);
+    }
+    return tmpl;
+}
+
+static std::wstring FormatFpsApplyOk(int fps, const std::wstring& gameName) {
+    std::wstring tmpl = T("fpsreg.apply_ok");
+    size_t pD = tmpl.find(L"%d");
+    if (pD != std::wstring::npos) tmpl.replace(pD, 2, std::to_wstring(fps));
+    size_t pS = tmpl.find(L"%s");
+    if (pS != std::wstring::npos) tmpl.replace(pS, 2, gameName);
+    return tmpl;
+}
+
+struct FpsCardState {
+    std::wstring gameId;
+    HWND combo    = nullptr;
+    HWND btnApply = nullptr;
+    std::vector<int> options;
+    std::wstring titleText;
+    std::wstring statusText;
+    COLORREF accent = RGB(0x7C, 0x5C, 0xFF);
+};
+
+static int SelectedCardFps(FpsCardState* cs) {
+    if (!cs || !cs->combo || cs->options.empty()) return 60;
+    int sel = static_cast<int>(SendMessageW(cs->combo, CB_GETCURSEL, 0, 0));
+    if (sel >= 0 && sel < static_cast<int>(cs->options.size())) return cs->options[sel];
+    return cs->options[0];
+}
+
+static void RefreshFpsCardData(HWND card, FpsCardState* cs) {
+    if (!cs) return;
+    const GameDef* g = FindGame(cs->gameId);
+    if (!g) return;
+
+    cs->titleText = (Cfg().lang == 0 && g->nameVi && *g->nameVi) ? g->nameVi
+                  : (g->nameEn && *g->nameEn ? g->nameEn : cs->gameId);
+    cs->accent = g->accent;
+
+    int curFps = 0;
+    std::wstring readErr;
+    bool hasCur = ReadGameFpsSetting(*g, curFps, readErr);
+    cs->statusText = hasCur ? FormatCurrentFps(curFps) : T("fpsreg.current_unknown");
+
+    cs->options = GameFpsOptions(*g);
+    int desired = StateOf(*g).fpsTarget;
+    bool matchesDesired = false;
+    for (int opt : cs->options) if (opt == desired) { matchesDesired = true; break; }
+    if (!matchesDesired && hasCur) desired = curFps;
+
+    if (cs->combo) {
+        SendMessageW(cs->combo, CB_RESETCONTENT, 0, 0);
+        int selIdx = 0;
+        for (int i = 0; i < static_cast<int>(cs->options.size()); ++i) {
+            std::wstring label = std::to_wstring(cs->options[i]) + L" FPS";
+            SendMessageW(cs->combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
+            if (cs->options[i] == desired) selIdx = i;
+        }
+        if (!cs->options.empty()) {
+            SendMessageW(cs->combo, CB_SETCURSEL, static_cast<WPARAM>(selIdx), 0);
+        }
+        SetFont(cs->combo, Th().font);
+        SetWindowTheme(cs->combo, Th().dark ? L"DarkMode_CFD" : L"Explorer", nullptr);
+        SendMessageW(cs->combo, CB_SETITEMHEIGHT, static_cast<WPARAM>(-1), S(24));
+    }
+    if (cs->btnApply) {
+        SetRowTitle(cs->btnApply, T("app.apply"));
+        SetRowAccent(cs->btnApply, cs->accent);
+    }
+    if (card) InvalidateRect(card, nullptr, FALSE);
+}
+
+static void LayoutFpsCard(HWND card, FpsCardState* cs) {
+    if (!cs) return;
+    RECT rc{}; GetClientRect(card, &rc);
+    int w = static_cast<int>(rc.right - rc.left);
+    int h = static_cast<int>(rc.bottom - rc.top);
+    int padR = S(16);
+    int gap = S(8);
+    int btnW = MeasureButtonWidth(card, T("app.apply"), S(84));
+    int btnH = S(32);
+    int cmbW = S(96);
+    int cmbH = S(28);
+
+    int btnX = (std::max)(S(16), w - padR - btnW);
+    int cmbX = (std::max)(S(16), btnX - gap - cmbW);
+    if (cs->btnApply) MoveWindow(cs->btnApply, btnX, (h - btnH) / 2, btnW, btnH, TRUE);
+    if (cs->combo) {
+        SendMessageW(cs->combo, CB_SETITEMHEIGHT, static_cast<WPARAM>(-1), S(24));
+        MoveWindow(cs->combo, cmbX, (h - cmbH) / 2, cmbW, S(180), TRUE);
+    }
+}
+
+static LRESULT CALLBACK FpsCardWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    auto* cs = reinterpret_cast<FpsCardState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    switch (msg) {
+        case WM_CREATE: {
+            auto* csInit = reinterpret_cast<FpsCardState*>(reinterpret_cast<CREATESTRUCTW*>(lParam)->lpCreateParams);
+            cs = csInit;
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(cs));
+            cs->combo = CreateWindowExW(
+                0, L"COMBOBOX", L"",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST,
+                0, 0, S(96), S(180), hwnd,
+                reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_FPS_CARD_COMBO)),
+                AppInstance(), nullptr);
+            cs->btnApply = CreateRow(hwnd, ID_FPS_CARD_APPLY, RowKind::Button, L"", L"", true);
+            RefreshFpsCardData(hwnd, cs);
+            LayoutFpsCard(hwnd, cs);
+            return 0;
+        }
+        case WM_SIZE:
+            LayoutFpsCard(hwnd, cs);
+            return 0;
+        case WM_YOMI_THEME:
+            RefreshFpsCardData(hwnd, cs);
+            LayoutFpsCard(hwnd, cs);
+            return 0;
+        case WM_MOUSEWHEEL:
+            return SendMessageW(GetParent(hwnd), msg, wParam, lParam);
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_PAINT: {
+            PAINTSTRUCT ps{};
+            HDC dc = BeginPaint(hwnd, &ps);
+            RECT rc{}; GetClientRect(hwnd, &rc);
+            int w = rc.right - rc.left, h = rc.bottom - rc.top;
+            HDC mem = CreateCompatibleDC(dc);
+            HBITMAP bmp = CreateCompatibleBitmap(dc, (std::max)(1, w), (std::max)(1, h));
+            HGDIOBJ ob = SelectObject(mem, bmp);
+            FillRect(mem, &rc, Th().bgBrush);
+
+            HPEN pen = CreatePen(PS_SOLID, 1, Th().border);
+            HGDIOBJ op = SelectObject(mem, pen);
+            HGDIOBJ obr = SelectObject(mem, Th().panelBrush);
+            RoundRect(mem, 0, 0, w, h, S(14), S(14));
+            SelectObject(mem, op);
+            SelectObject(mem, obr);
+            DeleteObject(pen);
+
+            if (cs) {
+                int rightLim = w - S(220);
+                if (cs->combo) {
+                    RECT cr{}; GetWindowRect(cs->combo, &cr);
+                    POINT tl{ cr.left, cr.top };
+                    ScreenToClient(hwnd, &tl);
+                    rightLim = tl.x - S(12);
+                }
+                SetBkMode(mem, TRANSPARENT);
+                int left = S(16);
+                if (rightLim > left + S(20)) {
+                    SelectObject(mem, Th().font);
+                    SetTextColor(mem, Th().text);
+                    RECT tr = { left, S(9), rightLim, h / 2 + S(2) };
+                    DrawTextW(mem, cs->titleText.c_str(), -1, &tr, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+
+                    SelectObject(mem, Th().fontSmall);
+                    SetTextColor(mem, Th().subtext);
+                    RECT sr = { left, h / 2 + S(2), rightLim, h - S(4) };
+                    DrawTextW(mem, cs->statusText.c_str(), -1, &sr, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+                }
+            }
+            BitBlt(dc, 0, 0, w, h, mem, 0, 0, SRCCOPY);
+            SelectObject(mem, ob);
+            DeleteObject(bmp);
+            DeleteDC(mem);
+            EndPaint(hwnd, &ps);
+            return 0;
+        }
+        case WM_DRAWITEM:
+            if (HandleDrawItem(reinterpret_cast<LPDRAWITEMSTRUCT>(lParam))) return TRUE;
+            break;
+        case WM_CTLCOLORSTATIC:
+        case WM_CTLCOLOREDIT:
+        case WM_CTLCOLORLISTBOX:
+        case WM_CTLCOLORBTN:
+            return HandleCtlColor(msg, wParam, lParam);
+        case WM_COMMAND: {
+            if (!cs) break;
+            int id = LOWORD(wParam);
+            int code = HIWORD(wParam);
+            if (id == ID_FPS_CARD_COMBO && code == CBN_SELCHANGE) {
+                if (const GameDef* g = FindGame(cs->gameId)) {
+                    StateOf(*g).fpsTarget = SelectedCardFps(cs);
+                    SaveConfig();
+                }
+                return 0;
+            }
+            if (id == ID_FPS_CARD_APPLY && (code == BN_CLICKED || code == 0)) {
+                const GameDef* g = FindGame(cs->gameId);
+                if (!g) return 0;
+                int fps = SelectedCardFps(cs);
+                StateOf(*g).fpsTarget = fps;
+                SaveConfig();
+                std::wstring err;
+                HWND mainWnd = MainWindow() ? MainWindow() : hwnd;
+                if (ApplyGameFpsSetting(*g, fps, err)) {
+                    RefreshFpsCardData(hwnd, cs);
+                    Msg(mainWnd, FormatFpsApplyOk(fps, cs->titleText));
+                } else {
+                    LOGW(L"ApplyGameFpsSetting(%ls, %d) failed: %ls", g->id, fps, err.c_str());
+                    Msg(mainWnd, err.empty() ? T("err.unknown") : err, MB_OK | MB_ICONERROR);
+                }
+                return 0;
+            }
+            break;
+        }
+        case WM_DESTROY:
+            if (cs) {
+                SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+                delete cs;
+            }
+            return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+static void RebuildFpsSection(HWND hwnd, SettingsState* st) {
+    if (!st) return;
+    for (auto& r : st->fpsRows) {
+        if (r.card) DestroyWindow(r.card);
+        if (r.rToggle) DestroyWindow(r.rToggle);
+    }
+    st->fpsRows.clear();
+
+    int idx = 0;
+    for (const auto& g : Games()) {
+        if (!SupportsGameFpsSetting(g)) continue;
+        SettingsState::FpsGameRow row;
+        row.gameId = g.id;
+        auto* cs = new FpsCardState();
+        cs->gameId = g.id;
+        row.card = CreateWindowExW(
+            0, kFpsCardClass, L"",
+            WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
+            0, 0, 100, RowPreferredHeight(RowKind::Value),
+            hwnd, nullptr, AppInstance(), cs);
+        row.rToggle = CreateRow(hwnd, ID_FPS_TOGGLE_BASE + idx, RowKind::Toggle, L"");
+        SetRowAccent(row.rToggle, g.accent);
+        st->fpsRows.push_back(std::move(row));
+        ++idx;
+    }
+
+    bool hasAny = !st->fpsRows.empty();
+    ShowWindow(st->hdrFps, hasAny ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->lblFpsSource, hasAny ? SW_SHOW : SW_HIDE);
+}
 
 static const wchar_t* ThemeValueText() {
     switch (Cfg().theme) {
@@ -349,6 +625,9 @@ static void RefreshSettingsRows(SettingsState* st) {
     SetRowTitle(st->rExtCheck, T("ext.check_updates"));
     SetRowSubtitle(st->rExtCheck, T("ext.check_updates_sub"));
 
+    SetRowTitle(st->rExtGuide, T("ext.guide"));
+    SetRowSubtitle(st->rExtGuide, T("ext.guide_sub"));
+
     SetRowTitle(st->hdrSources, T("settings.sources"));
 
     SetRowTitle(st->rSrcGameBanana, T("settings.src_gamebanana"));
@@ -363,9 +642,15 @@ static void RefreshSettingsRows(SettingsState* st) {
     SetRowTitle(st->rSrcCurseForge, T("settings.src_curseforge"));
     SetRowToggle(st->rSrcCurseForge, IsSourceEnabled(static_cast<int>(ModSource::CurseForge)));
 
+    const bool nsfwOn = Cfg().showNsfw;
+    SetRowTitle(st->rSrcAyakaMods, T("settings.src_ayakamods"));
+    SetRowSubtitle(st->rSrcAyakaMods, T("settings.src_ayakamods_sub"));
+    SetRowToggle(st->rSrcAyakaMods, nsfwOn && IsSourceEnabled(static_cast<int>(ModSource::AyakaMods)));
+    SetRowEnabled(st->rSrcAyakaMods, nsfwOn);
+
     SetRowTitle(st->rShowNsfw, T("settings.show_nsfw"));
     SetRowSubtitle(st->rShowNsfw, T("settings.show_nsfw_sub"));
-    SetRowToggle(st->rShowNsfw, Cfg().showNsfw);
+    SetRowToggle(st->rShowNsfw, nsfwOn);
 
     SetRowTitle(st->hdrStorage, T("storage.header"));
 
@@ -399,6 +684,25 @@ static void RefreshSettingsRows(SettingsState* st) {
     SetRowTitle(st->rPresetHotkeys, T("settings.preset_hotkeys"));
     SetRowToggle(st->rPresetHotkeys, Cfg().presetHotkeys);
 
+    SetRowTitle(st->hdrFps, T("fpsreg.header"));
+    if (st->lblFpsSource) {
+        SetFont(st->lblFpsSource, Th().fontSmall);
+        SetWindowTextW(st->lblFpsSource, T("fpsreg.source"));
+    }
+    for (auto& r : st->fpsRows) {
+        if (r.card) SendMessageW(r.card, WM_YOMI_THEME, 0, 0);
+        if (r.rToggle) {
+            const GameDef* g = FindGame(r.gameId);
+            std::wstring gName = g ? ((Cfg().lang == 0 && g->nameVi && *g->nameVi) ? g->nameVi : g->nameEn) : r.gameId;
+            SetRowTitle(r.rToggle, std::wstring(T("fpsreg.auto_apply")) + L" (" + gName + L")");
+            SetRowSubtitle(r.rToggle, T("fpsreg.auto_apply_sub"));
+            if (g) {
+                SetRowAccent(r.rToggle, g->accent);
+                SetRowToggle(r.rToggle, StateOf(*g).fpsUnlock);
+            }
+        }
+    }
+
     SetRowTitle(st->hdrAbout, T("about.header"));
 
     SetRowTitle(st->rVersion, T("about.version"));
@@ -410,7 +714,7 @@ static void RefreshSettingsRows(SettingsState* st) {
     SetRowToggle(st->rCheckStart, Cfg().checkUpdateOnStart);
 
     SetRowTitle(st->rAutoUpdate, T("settings.auto_update"));
-    SetRowSubtitle(st->rAutoUpdate, T("settings.auto_update_sub"));
+    SetRowSubtitle(st->rAutoUpdate, IsWine() ? T("about.os_wine") : T("settings.auto_update_sub"));
     SetRowToggle(st->rAutoUpdate, Cfg().autoUpdate);
 
     SetRowTitle(st->rCheckNow, T("about.check_now"));
@@ -464,13 +768,15 @@ static void LayoutSettingsPage(HWND hwnd, SettingsState* st) {
     st->stack.Add(st->hdrExt,         hHeader, gap);
     st->stack.Add(st->rExtManage,     hAction, gap);
     st->stack.Add(st->rExtAddRepo,    hAction, gap);
-    st->stack.Add(st->rExtCheck,      hAction, S(12));
+    st->stack.Add(st->rExtCheck,      hAction, gap);
+    st->stack.Add(st->rExtGuide,      hAction, S(12));
 
     st->stack.Add(st->hdrSources,     hHeader, gap);
     st->stack.Add(st->rSrcGameBanana, hToggle, gap);
     st->stack.Add(st->rSrcNexus,      hToggle, gap);
     st->stack.Add(st->rSrcModDB,      hToggle, gap);
     st->stack.Add(st->rSrcCurseForge, hToggle, gap);
+    st->stack.Add(st->rSrcAyakaMods,  hToggle, gap);
     st->stack.Add(st->rShowNsfw,      hToggle, S(16));
 
     st->stack.Add(st->hdrStorage,     hHeader, gap);
@@ -486,6 +792,16 @@ static void LayoutSettingsPage(HWND hwnd, SettingsState* st) {
     st->stack.Add(st->hdrModMenu,     hHeader, gap);
     st->stack.Add(st->rModAutoReload, hToggle, gap);
     st->stack.Add(st->rPresetHotkeys, hToggle, S(16));
+
+    if (!st->fpsRows.empty()) {
+        st->stack.Add(st->hdrFps,       hHeader, S(2));
+        st->stack.Add(st->lblFpsSource, S(20),   S(6));
+        for (size_t i = 0; i < st->fpsRows.size(); ++i) {
+            bool last = (i + 1 == st->fpsRows.size());
+            st->stack.Add(st->fpsRows[i].card,    hValue,  gap);
+            st->stack.Add(st->fpsRows[i].rToggle, hToggle, last ? S(16) : S(8));
+        }
+    }
 
     st->stack.Add(st->hdrAbout,       hHeader, gap);
     st->stack.Add(st->rVersion,       hValue,  gap);
@@ -629,11 +945,13 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             st->rExtManage     = CreateRow(hwnd, ID_EXT_MANAGE,         RowKind::Action, L"");
             st->rExtAddRepo    = CreateRow(hwnd, ID_EXT_ADD_REPO,       RowKind::Action, L"");
             st->rExtCheck      = CreateRow(hwnd, ID_EXT_CHECK,          RowKind::Action, L"");
+            st->rExtGuide      = CreateRow(hwnd, ID_EXT_GUIDE,          RowKind::Action, L"");
             st->hdrSources     = CreateRow(hwnd, ID_HDR_SOURCES,        RowKind::Header, L"");
             st->rSrcGameBanana = CreateRow(hwnd, ID_SRC_GAMEBANANA,     RowKind::Toggle, L"");
             st->rSrcNexus      = CreateRow(hwnd, ID_SRC_NEXUS,          RowKind::Toggle, L"");
             st->rSrcModDB      = CreateRow(hwnd, ID_SRC_MODDB,          RowKind::Toggle, L"");
             st->rSrcCurseForge = CreateRow(hwnd, ID_SRC_CURSEFORGE,     RowKind::Toggle, L"");
+            st->rSrcAyakaMods  = CreateRow(hwnd, ID_SRC_AYAKAMODS,      RowKind::Toggle, L"");
             st->rShowNsfw      = CreateRow(hwnd, ID_SET_SHOW_NSFW,      RowKind::Toggle, L"");
 
             st->hdrStorage     = CreateRow(hwnd, ID_HDR_STORAGE,        RowKind::Header, L"");
@@ -649,6 +967,10 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             st->hdrModMenu     = CreateRow(hwnd, ID_HDR_MODMENU,        RowKind::Header, L"");
             st->rModAutoReload = CreateRow(hwnd, ID_MOD_AUTORELOAD,     RowKind::Toggle, L"");
             st->rPresetHotkeys = CreateRow(hwnd, ID_MOD_PRESET_HOTKEYS, RowKind::Toggle, L"");
+
+            st->hdrFps         = CreateRow(hwnd, ID_HDR_FPS,            RowKind::Header, L"");
+            st->lblFpsSource   = CreateLabel(hwnd, ID_FPS_SOURCE, L"", Th().fontSmall);
+            RebuildFpsSection(hwnd, st);
 
             st->hdrAbout       = CreateRow(hwnd, ID_HDR_ABOUT,          RowKind::Header, L"");
             st->rVersion       = CreateRow(hwnd, ID_ABOUT_VERSION,      RowKind::Value,  L"");
@@ -671,6 +993,12 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             LayoutSettingsPage(hwnd, st);
             return 0;
         case WM_YOMI_THEME:
+            RefreshSettingsRows(st);
+            LayoutSettingsPage(hwnd, st);
+            InvalidateRect(hwnd, nullptr, TRUE);
+            return 0;
+        case WM_YOMI_GAMES:
+            RebuildFpsSection(hwnd, st);
             RefreshSettingsRows(st);
             LayoutSettingsPage(hwnd, st);
             InvalidateRect(hwnd, nullptr, TRUE);
@@ -833,16 +1161,25 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
                     }).detach();
                     return 0;
                 }
+                case ID_EXT_GUIDE:
+                    OpenUrl(YOMI_REPO_URL L"/blob/main/docs/EXTENSION_GUIDE.md");
+                    return 0;
                 case ID_SRC_GAMEBANANA:
                 case ID_SRC_NEXUS:
                 case ID_SRC_MODDB:
-                case ID_SRC_CURSEFORGE: {
+                case ID_SRC_CURSEFORGE:
+                case ID_SRC_AYAKAMODS: {
+                    if (id == ID_SRC_AYAKAMODS && !Cfg().showNsfw) {
+                        SetRowToggle(st->rSrcAyakaMods, false);
+                        return 0;
+                    }
                     struct SrcMap { int id; ModSource src; HWND row; };
                     const SrcMap map[] = {
                         { ID_SRC_GAMEBANANA, ModSource::GameBanana, st->rSrcGameBanana },
                         { ID_SRC_NEXUS,      ModSource::Nexus,      st->rSrcNexus      },
                         { ID_SRC_MODDB,      ModSource::ModDB,      st->rSrcModDB      },
                         { ID_SRC_CURSEFORGE, ModSource::CurseForge, st->rSrcCurseForge },
+                        { ID_SRC_AYAKAMODS,  ModSource::AyakaMods,  st->rSrcAyakaMods  },
                     };
                     for (const auto& entry : map) {
                         if (entry.id == id) {
@@ -865,6 +1202,8 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
                     }
                     Cfg().showNsfw = want;
                     SaveConfig();
+                    SetRowEnabled(st->rSrcAyakaMods, want);
+                    SetRowToggle(st->rSrcAyakaMods, want && IsSourceEnabled(static_cast<int>(ModSource::AyakaMods)));
                     NotifySearchPageRefresh();
                     return 0;
                 }
@@ -973,6 +1312,18 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
                     OpenUrl(YOMI_REPO_URL);
                     return 0;
                 default:
+                    if (id >= ID_FPS_TOGGLE_BASE && id < ID_FPS_TOGGLE_BASE + static_cast<int>(st->fpsRows.size())) {
+                        auto& row = st->fpsRows[id - ID_FPS_TOGGLE_BASE];
+                        if (const GameDef* g = FindGame(row.gameId)) {
+                            StateOf(*g).fpsUnlock = GetRowToggle(row.rToggle);
+                            if (row.card) {
+                                auto* cs = reinterpret_cast<FpsCardState*>(GetWindowLongPtrW(row.card, GWLP_USERDATA));
+                                if (cs) StateOf(*g).fpsTarget = SelectedCardFps(cs);
+                            }
+                            SaveConfig();
+                        }
+                        return 0;
+                    }
                     break;
             }
             break;
@@ -1242,7 +1593,10 @@ static const ProjectEntry kProjects[] = {
     // Tower of Fantasy (2)
     { L"Tower of Fantasy", L"tadeoabbruzzese/TowerOfFantasy-Project" },
     { L"Tower of Fantasy", L"Julienraptor01/OLD-ToF-Input-Patcher" },
-    // Launcher & Mod Managers (8)
+    // Blue Archive (2)
+    { L"Blue Archive", L"dungdinhmanh/Blue-Archive-Linux" },
+    { L"Blue Archive", L"Agent-0808/BA-Modding-Toolkit" },
+    // Launcher & Mod Managers (11)
     { L"Launcher & Mod Managers", L"uyujkk/Integrated_Mod_Manager" },
     { L"Launcher & Mod Managers", L"jpbhatt21/integrated-mod-manager" },
     { L"Launcher & Mod Managers", L"SpectrumQT/XXMI-Launcher" },
@@ -1251,9 +1605,14 @@ static const ProjectEntry kProjects[] = {
     { L"Launcher & Mod Managers", L"Nexus-Mods/NexusMods.App" },
     { L"Launcher & Mod Managers", L"SilvVF/HoyoModManagerGo" },
     { L"Launcher & Mod Managers", L"bo3b/3Dmigoto" },
+    { L"Launcher & Mod Managers", L"TwintailTeam/TwintailLauncher" },
+    { L"Launcher & Mod Managers", L"TwintailTeam/game-manifests" },
+    { L"Launcher & Mod Managers", L"TwintailTeam/KeqingUnlock" },
+    { L"Launcher & Mod Managers", L"StarBobis/MIMITools" },
+    { L"Launcher & Mod Managers", L"StarBobis/MIMIBlender" },
     // Archives & Compression (1)
     { L"Archives & Compression", L"ip7z/7zip" },
-    // Mod Websites & APIs (7)
+    // Mod Websites & APIs (8)
     { L"Mod Websites & APIs", L"banana-org/Modboy" },
     { L"Mod Websites & APIs", L"banana-org/GB.Net" },
     { L"Mod Websites & APIs", L"Nexus-Mods/node-nexus-api" },
@@ -1261,7 +1620,8 @@ static const ProjectEntry kProjects[] = {
     { L"Mod Websites & APIs", L"dartraiden/curseforge-launcher" },
     { L"Mod Websites & APIs", L"ClementJ18/moddb" },
     { L"Mod Websites & APIs", L"EpicMorg/modDB_downloader" },
-    // YomiHub Extensions (7)
+    { L"Mod Websites & APIs", L"https://ayakamods.com/" },
+    // YomiHub Extensions (11)
     { L"YomiHub Extensions", L"YomiHub-Project/Genshin-Impact-Mod-Tool-Yomi" },
     { L"YomiHub Extensions", L"YomiHub-Project/Honkai-Impact-Mod-Tool-Yomi" },
     { L"YomiHub Extensions", L"YomiHub-Project/Honkai-Star-Rail-Mod-Tool-Yomi" },
@@ -1269,6 +1629,10 @@ static const ProjectEntry kProjects[] = {
     { L"YomiHub Extensions", L"YomiHub-Project/Zenless-Zone-Zero-Mod-Tool-Yomi" },
     { L"YomiHub Extensions", L"YomiHub-Project/Arknight-Endfield-Mod-Tool-Yomi" },
     { L"YomiHub Extensions", L"YomiHub-Project/Tower-Of-Fantasy-Mod-Tool-Yomi" },
+    { L"YomiHub Extensions", L"YomiHub-Project/Blue-Archive-Mod-Tool-Yomi" },
+    { L"YomiHub Extensions", L"YomiHub-Project/Punishing-Gray-Raven-Mod-Tool-Yomi" },
+    { L"YomiHub Extensions", L"YomiHub-Project/Aether-Gazer-Mod-Tool-Yomi" },
+    { L"YomiHub Extensions", L"YomiHub-Project/The-Seven-Deadly-Sins-Mod-Tool-Yomi" },
     // Settings UX & Libraries (4)
     { L"Settings UX & Libraries", L"aniyomiorg/aniyomi" },
     { L"Settings UX & Libraries", L"kodjodevf/mangayomi" },
@@ -1283,6 +1647,9 @@ struct ProjectsState {
 };
 
 static std::wstring ProjectUrl(size_t index) {
+    if (wcsncmp(kProjects[index].slug, L"https://", 8) == 0) {
+        return kProjects[index].slug;
+    }
     return std::wstring(L"https://github.com/") + kProjects[index].slug;
 }
 
@@ -2029,6 +2396,10 @@ void RegisterPageClasses(HINSTANCE hi) {
 
     wc.lpfnWndProc = SettingsWndProc;
     wc.lpszClassName = kSettingsClass;
+    RegisterClassExW(&wc);
+
+    wc.lpfnWndProc = FpsCardWndProc;
+    wc.lpszClassName = kFpsCardClass;
     RegisterClassExW(&wc);
 
     wc.hIcon = appIcon;

@@ -177,6 +177,7 @@ void LoadConfig() {
             else if (f == L"args") st.launchArgs = v;
             else if (f == L"preset") st.lastPreset = v;
             else if (f == L"fps") st.fpsUnlock = v == L"1";
+            else if (f == L"icon") st.customIcon = v;   // 0.0.4
             else if (f == L"fpsTarget") { int t = _wtoi(v.c_str()); st.fpsTarget = (t >= 30 && t <= 360) ? t : 120; }
         }
     }
@@ -184,14 +185,17 @@ void LoadConfig() {
 }
 
 // ---------------------------------------------------------------- 0.0.3 mod sources on/off
+// 0.0.4: + AyakaMods (index 4). Keep this order: it is the ModSource enum and the config.ini key list.
+static const wchar_t* const kSrcKeys[] = { L"gamebanana", L"nexus", L"moddb", L"curseforge", L"ayakamods" };
+int ModSourceCount() { return (int)(sizeof(kSrcKeys) / sizeof(kSrcKeys[0])); }
 const wchar_t* ModSourceKey(int src) {
-    static const wchar_t* k[] = { L"gamebanana", L"nexus", L"moddb", L"curseforge" };
-    return (src >= 0 && src < 4) ? k[src] : L"";
+    return (src >= 0 && src < ModSourceCount()) ? kSrcKeys[src] : L"";
 }
 bool IsSourceEnabled(int src) {
+    if (src < 0 || src >= ModSourceCount()) return false;
     const wchar_t* k = ModSourceKey(src);
     for (const auto& d : g_cfg.srcDisabled) if (IEquals(d, k)) return false;
-    return src >= 0 && src < 4;
+    return true;
 }
 void SetSourceEnabled(int src, bool on) {
     const wchar_t* k = ModSourceKey(src);
@@ -227,6 +231,7 @@ void SaveConfig() {
         o += L"game." + kv.first + L".preset=" + Escape(kv.second.lastPreset) + L"\n";
         o += L"game." + kv.first + L".fps=" + std::wstring(kv.second.fpsUnlock ? L"1" : L"0") + L"\n";
         o += L"game." + kv.first + L".fpsTarget=" + std::to_wstring(kv.second.fpsTarget) + L"\n";
+        if (!kv.second.customIcon.empty()) o += L"game." + kv.first + L".icon=" + Escape(kv.second.customIcon) + L"\n";
     }
     std::wstring tmp = ConfigPath() + L".tmp";
     if (WriteFileBytes(tmp, WToUtf8(o))) {

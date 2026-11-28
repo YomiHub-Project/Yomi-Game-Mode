@@ -275,27 +275,40 @@ bool JBool(const JVal* obj, const char* key, bool defVal = false) {
     return defVal;
 }
 
+std::wstring GameSearchName(const GameDef& g) {
+    if (g.nameEn && g.nameEn[0]) return g.nameEn;
+    if (g.nameVi && g.nameVi[0]) return g.nameVi;
+    return L"";
+}
+
 bool SearchGameBanana(const GameDef& g, const std::wstring& query, int page,
                       std::vector<ModSearchItem>& out, std::wstring& err) {
-    if (g.gameBananaId <= 0) {
-        err = T("err.not_found");
-        LOGE(L"SearchMods(GameBanana): gameBananaId is 0 for %ls", g.id ? g.id : L"?");
-        return false;
-    }
-
     std::wstring trimmed = TrimW(query);
-    std::wstring gidStr = std::to_wstring(g.gameBananaId);
     std::wstring pageStr = std::to_wstring(page);
     std::wstring url;
-    if (!trimmed.empty()) {
-        url = L"https://gamebanana.com/apiv11/Util/Search/Results?_sModelName=Mod&_sOrder=best_match"
-              L"&_idGameRow=" + gidStr +
-              L"&_sSearchString=" + UrlEncodeW(trimmed) +
-              L"&_nPage=" + pageStr + L"&_nPerpage=20";
+    if (g.gameBananaId > 0) {
+        std::wstring gidStr = std::to_wstring(g.gameBananaId);
+        if (!trimmed.empty()) {
+            url = L"https://gamebanana.com/apiv11/Util/Search/Results?_sModelName=Mod&_sOrder=best_match"
+                  L"&_idGameRow=" + gidStr +
+                  L"&_sSearchString=" + UrlEncodeW(trimmed) +
+                  L"&_nPage=" + pageStr + L"&_nPerpage=20";
+        } else {
+            url = L"https://gamebanana.com/apiv11/Mod/Index?_nPage=" + pageStr +
+                  L"&_nPerpage=20&_aFilters[Generic_Game]=" + gidStr +
+                  L"&_sSort=Generic_Newest";
+        }
     } else {
-        url = L"https://gamebanana.com/apiv11/Mod/Index?_nPage=" + pageStr +
-              L"&_nPerpage=20&_aFilters[Generic_Game]=" + gidStr +
-              L"&_sSort=Generic_Newest";
+        std::wstring gName = GameSearchName(g);
+        std::wstring qFull = TrimW(gName.empty() ? trimmed : (trimmed.empty() ? gName : (gName + L" " + trimmed)));
+        if (!qFull.empty()) {
+            url = L"https://gamebanana.com/apiv11/Util/Search/Results?_sModelName=Mod&_sOrder=best_match"
+                  L"&_sSearchString=" + UrlEncodeW(qFull) +
+                  L"&_nPage=" + pageStr + L"&_nPerpage=20";
+        } else {
+            url = L"https://gamebanana.com/apiv11/Mod/Index?_nPage=" + pageStr +
+                  L"&_nPerpage=20&_sSort=Generic_Newest";
+        }
     }
 
     std::string body;
@@ -943,6 +956,7 @@ bool SearchMods(ModSource src, const GameDef& g, const std::wstring& query, int 
         ok = SearchCurseForge(g, query, page, out, err);
         break;
     case ModSource::ModDB:
+    case ModSource::AyakaMods:
         return false;
     default:
         err = T("err.unknown");
@@ -972,6 +986,9 @@ bool GetModFiles(const ModSearchItem& item, std::vector<ModFileItem>& out, std::
     case ModSource::ModDB:
         err = T("search.moddb_web_only");
         return false;
+    case ModSource::AyakaMods:
+        err.clear();
+        return false;
     }
     err = T("err.unknown");
     LOGE(L"GetModFiles: unknown ModSource %d", static_cast<int>(item.src));
@@ -991,8 +1008,11 @@ std::wstring ModSearchWebUrl(ModSource src, const GameDef& g, const std::wstring
                        L"&_sSearchString=" + encQ;
             }
             return L"https://gamebanana.com/mods/games/" + gid;
+        } else {
+            std::wstring gName = GameSearchName(g);
+            std::wstring qFull = TrimW(gName.empty() ? q : (q.empty() ? gName : (gName + L" " + q)));
+            return L"https://gamebanana.com/search?_sModelName=Mod&_sSearchString=" + UrlEncodeW(qFull);
         }
-        return L"https://gamebanana.com/search?_sModelName=Mod&_sSearchString=" + encQ;
 
     case ModSource::Nexus:
         if (g.nexusDomain && g.nexusDomain[0]) {
@@ -1005,7 +1025,7 @@ std::wstring ModSearchWebUrl(ModSource src, const GameDef& g, const std::wstring
         return L"https://www.nexusmods.com/search/?gsearch=" + encQ;
 
     case ModSource::ModDB: {
-        std::wstring kw = g.nameEn ? g.nameEn : L"";
+        std::wstring kw = GameSearchName(g);
         if (!q.empty()) {
             if (!kw.empty()) kw += L" ";
             kw += q;
@@ -1019,6 +1039,15 @@ std::wstring ModSearchWebUrl(ModSource src, const GameDef& g, const std::wstring
                    UrlEncodeW(g.nameEn);
         }
         return L"https://www.curseforge.com/search?page=1&pageSize=20&sortBy=relevancy&class=mods&search=" + encQ;
+
+    case ModSource::AyakaMods: {
+        if (q.empty()) {
+            return L"https://ayakamods.com/mods/";
+        }
+        std::wstring gName = GameSearchName(g);
+        std::wstring qFull = TrimW(gName.empty() ? q : (gName + L" " + q));
+        return L"https://ayakamods.com/search/?q=" + UrlEncodeW(qFull) + L"&t=resource&o=relevance";
+    }
     }
     return L"https://gamebanana.com/";
 }
@@ -1072,7 +1101,9 @@ bool DownloadAndInstallMod(const GameDef& g, const ModFileItem& f,
 
     report(85, T("search.installing"));
     bool ok = false;
-    if (EndsWithI(tmpPath, L".pak")) {
+    if (g.modType == ModType::Asset) {
+        ok = ImportAssetMod(g, tmpPath, err);
+    } else if (EndsWithI(tmpPath, L".pak")) {
         ok = ImportPakMod(g, tmpPath, err);
     } else {
         ok = ImportModArchive(g, tmpPath, err);

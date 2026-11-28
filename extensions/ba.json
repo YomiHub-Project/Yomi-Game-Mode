@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "id": "ba",
+  "version": "1.0.1",
+  "name": {
+    "vi": "Blue Archive",
+    "en": "Blue Archive"
+  },
+  "description": {
+    "vi": "Quản lý mod skin/asset (thay tệp AssetBundle, có sao lưu/khôi phục) cho Blue Archive (PC/Steam)",
+    "en": "Skin/asset mod manager (AssetBundle replacement with backup/restore) for Blue Archive (PC/Steam)"
+  },
+  "minAppVersion": "0.0.4",
+  "repo": "YomiHub-Project/Blue-Archive-Mod-Tool-Yomi",
+  "modType": "asset",
+  "importer": "NONE",
+  "package": {
+    "owner": "",
+    "repo": "",
+    "asset": ""
+  },
+  "xxmiLibs": false,
+  "exe": [
+    "BlueArchive.exe"
+  ],
+  "exeAny": true,
+  "process": "BlueArchive.exe",
+  "folderHints": [
+    "BlueArchive",
+    "Blue Archive",
+    "Blue Archive (PC)"
+  ],
+  "inject": "none",
+  "accent": "#128AFA",
+  "fpsUnlock": false,
+  "search": {
+    "gamebanana": 22951,
+    "nexus": "",
+    "curseforge": 0
+  },
+  "steamAppIds": [],
+  "epicAppNames": [],
+  "source": "exe/folder data: Blue Archive Steam/Nexon PC client"
+}

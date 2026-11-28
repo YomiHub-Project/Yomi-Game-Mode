@@ -10,3 +10,7 @@
 - Logo game, thương hiệu: không tải về để đóng gói (xem 00).
 - **Release GitHub:** phiên Claude cloud bị nền tảng chặn tạo Release (HTTP 403), và quyền chủ dự án cấp không gỡ được giới hạn đó. Claude không lách bằng trình duyệt, GitHub Desktop hay bằng cách giao cho tác nhân khác. Claude chuẩn bị `Output/RELEASE_NOTES_vX.md` + `QA/0_MO_TRANG_RELEASE.bat`; chủ dự án tự tạo hoặc tự giao cho Antigravity. Sau đó Claude kiểm tra asset, link README và SHA-256.
 - Trước khi push phải `git fetch`: Antigravity có thể đã đẩy commit lên `main`. Đặt commit của mình lên trên commit mới nhất, rồi rà xem có lọt bí mật không.
+
+- 0.0.4: chủ dự án hay gửi yêu cầu bổ sung giữa chừng (About repo, logo, Twintail/MIMITools, chia việc) → ghi ngay vào PROGRESS + danh sách việc, trả lời ngắn rồi làm; giao Antigravity theo "đợt" (đợt 2) thay vì chen vào lúc nó đang build.
+- `device_bash` dùng giờ UTC: ghi PROGRESS bằng `TZ=Asia/Ho_Chi_Minh date`.
+- Proxy của máy chủ dự án chặn ayakamods/gamebanana/steam qua curl; container chặn site ngoài GitHub → dùng WebSearch hoặc trình duyệt tích hợp.

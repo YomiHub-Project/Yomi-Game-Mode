@@ -27,3 +27,8 @@ A.I Project - Game Mode/
 - `appx/cert/Yomi-Project.cer` (công khai), `Yomi-Project.pfx` + `pfx_password_yomi.txt` (bí mật, gitignore).
 - `QA/10_GIA_LAP_GAME_GI.bat`, `QA/11_CAI_CHUNG_CHI_YOMI_ADMIN.bat`; `Output/QA/testmods_003/`, `Output/QA/0.0.3_screenshots/`, `Output/QA/video/0.0.3_*.mkv` (cục bộ).
 - `Output/old_0.0.1/`, `Output/old_0.0.2/`: bản cũ (script build tự chuyển, không commit).
+
+## Bổ sung 0.0.4
+- `src/assetmods.cpp`, `linux/` (script, install.sh, AppRun, .desktop, icon), `tools_src/package_linux.sh`, `docs/SPEC_0.0.4.md`, `docs/EXTENSION_GUIDE.md`, `docs/LINUX.md`, `docs/GITHUB_ABOUT_0.0.4.md`, `extensions/{ba,pgr,ag,sds}.json`.
+- Dữ liệu người dùng mới: `Data\AssetMods\<id>\`, `Data\Icons\`, `Data\Backups\` (FPS HSR/HI3).
+- QA: `QA/12_GIA_LAP_GAME_BA.bat`, `QA/13_XEM_TEP_GAME_BA.bat`, `Output/QA/testmods_004/`, `Output/QA/icons_004/`, `Output/QA/fakegame/BlueArchive/`, `Output/QA/0.0.4_screenshots/`, `Output/old_0.0.3/`.

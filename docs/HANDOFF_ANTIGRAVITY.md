@@ -340,3 +340,95 @@ ANTIGRAVITY 0.0.3 FINAL PACKAGE DONE
 - **About (`description`):** đã cập nhật thành `Yomi-Game Mod Launcher — launcher & trình quản lý mod native (C++/Win32) cho Genshin Impact, Honkai Impact 3rd, Honkai: Star Rail, Wuthering Waves, Zenless Zone Zero, Arknights: Endfield, Tower of Fantasy. Windows 7–11 x86/x64/ARM64. Publisher: Yomi-Project.` (`homepageUrl`: `https://github.com/YomiHub-Project/Yomi-Game-Mode/releases`).
 
 ANTIGRAVITY RELEASE 0.0.3 DONE
+
+
+
+---
+
+## Hoàn tất 0.0.4 — Antigravity (`/swarm`, 28/11/2026 15:57–16:12)
+
+### 1. Danh sách tệp đã tạo / sửa (đúng phạm vi SPEC §8)
+1. `src/assetmods.cpp` *(tạo mới)* — Cài đặt đầy đủ hệ thống **Asset Mods** cho game `ModType::Asset` (Blue Archive, Punishing: Gray Raven, Aether Gazer, The Seven Deadly Sins): `AssetModsDir`, `AssetTargetDir`, `ScanAssetMods` (tính `outdated` theo kích thước tệp, bỏ qua `preview.*`/`readme*`/`*.txt`/`*.md` khi áp dụng), `ImportAssetMod` (unwrap thư mục bọc 1 cấp cho archive, pre-scan zip-slip `../evil.dll` qua miniz, chặn đường dẫn tuyệt đối/ADS), `SetAssetModEnabled` (sao lưu gốc vào `_backup\<mod>\`, ghi manifest UTF-8 `_applied\<mod>.txt` dạng `R`/`N`, kiểm tra xung đột trước khi bật, rollback đầy đủ khi lỗi giữa chừng), `ReapplyAssetMods`, `RestoreAllAssetMods`, `DeleteAssetMod`, `FindAssetConflicts`.
+   - *Sửa lỗi tích hợp sau lần chạy `--selftest` đầu tiên:* `IsReservedModFolderName` ban đầu bỏ qua mọi thư mục bắt đầu bằng `_`, làm bỏ qua thư mục test `__selftest_asset_*` (3 lỗi selftest); đã thu gọn chỉ giữ `_backup`, `_applied`, `.` và `DISABLED*` là thư mục nội bộ.
+2. `src/mods.cpp` — `ScanMods(g)`: trả rỗng ngay đầu hàm khi `g.modType == ModType::Asset` (không tạo `Importers\NONE`).
+3. `src/packages.cpp` — `GetImporterStatus(g)` và `InstallOrUpdateImporter(g, ...)` no-op sạch cho `ModType::Asset` / `InjectMode::None`; `LaunchGame(g, withMods, err)` khởi chạy trực tiếp `exePath` qua `CreateProcessW` (thư mục làm việc = `ParentOf(exePath)`, kèm `launchArgs`, fallback `ShellExecuteExW` nếu cần nâng quyền) bỏ qua `YomiLoader64.exe` và `CheckImporterIntegrity`.
+4. `src/search.cpp` — Thêm `ModSource::AyakaMods` (web-only giống ModDB: `SearchMods` kiểm tra `IsSourceEnabled`, trả `false` với `err` rỗng; `GetModFiles` trả `false`; `ModSearchWebUrl` trả `https://ayakamods.com/mods/` hoặc `https://ayakamods.com/search/?q=<urlencode(game + " " + q)>&t=resource&o=relevance`), `SearchGameBanana` hỗ trợ tìm toàn site khi `gameBananaId == 0`, và `DownloadAndInstallMod` gọi `ImportAssetMod` khi `g.modType == ModType::Asset`.
+5. `src/ui_search.cpp` — Combobox nguồn chỉ hiển thị `AyakaMods (18+)` khi cả `Cfg().showNsfw` và `IsSourceEnabled(AyakaMods)` bật; mở web xác nhận với `search.ayakamods_web_only`; hiển thị GameBanana kể cả khi `gameBananaId == 0`; `NotifySearchPageRefresh()` cập nhật lại combobox & lọc item NSFW.
+6. `src/ui_game.cpp` — Giao diện riêng cho game `ModType::Asset` (ẩn UI 3Dmigoto/Importer/Mod Menu/Preset/F10/FPS/Tab, nút chính `game.btn_launch_game`, dải `asset.info`, ListView 4 cột + checkbox + preview GDI+ + cảnh báo xung đột `FindAssetConflicts`, các nút Nhập mod / Áp dụng lại tất cả / Khôi phục game gốc / Mở thư mục mod / Xoá mod / Tìm mod, kéo thả, cảnh báo khi game đang chạy); hỗ trợ `g.exeAny` (chọn `*.exe` bất kỳ); ẩn nút "Tạo shortcut Desktop" khi `IsWine()`.
+7. `src/ui_settings.cpp` — Thêm công tắc thứ 5 `AyakaMods (18+)` (`ID_SRC_AYAKAMODS`, tự mờ/tắt khi NSFW tắt và gọi `NotifySearchPageRefresh()`), dòng `Hướng dẫn tạo Extension` (`ID_EXT_GUIDE` → `docs/EXTENSION_GUIDE.md`), ghi chú `about.os_wine` khi `IsWine()`, và bổ sung các repo tham chiếu 0.0.4 vào `kProjects[]` (`dungdinhmanh/Blue-Archive-Linux`, `Agent-0808/BA-Modding-Toolkit`, `TwintailTeam/TwintailLauncher`, `TwintailTeam/KeqingUnlock`, `StarBobis/MIMITools`, `https://ayakamods.com/`, 4 repo `YomiHub-Project/*-Mod-Tool-Yomi`).
+8. `src/i18n.cpp` — Bổ sung 35 khóa `0.0.4` song ngữ Việt/Anh (`settings.src_ayakamods*`, `search.src_ayakamods`, `search.ayakamods_web_only`, `ext.guide*`, `about.os_wine`, `game.shortcut_wine_note`, `game.btn_launch_game`, 26 khóa `asset.*`); tổng 394 khóa, 0 trùng lặp.
+9. `src/main.cpp` — Mở rộng `RunSelfTest()` theo SPEC §6 (AyakaMods/5 nguồn, 11 game + `ba`/`pgr`/`ag`/`sds`, asset mod round-trip bật/tắt + `_applied`/`_backup`, chặn zip-slip `../evil.dll`, xung đột asset + `FindAssetConflicts`, `UnixToWinePath` + `IsWine()`, phiên bản `0.0.4`).
+10. Nâng phiên bản `0.0.4` & build: `res/app.rc`, `res/loader.rc`, `res/app.manifest`, `res/loader.manifest`, `appx/stage/{x86,x64,arm64}/AppxManifest.xml` (`0.0.4.0`, đủ 11 game trong Description), `appx/BUILD_APPXBUNDLE.bat` (CRLF), `installer/YomiGameModLauncher.nsi`, `tools_src/package_win.ps1`, `tools_src/BUILD_WIN_0.0.4.bat` (CRLF, mới), `tools_src/build_win_impl.ps1` (thêm `assetmods`, dời `0.0.3` vào `Output/old_0.0.3/`).
+   - *Lưu ý cho Claude:* `build.sh` (do Claude quản lý) cần bổ sung `src/assetmods.cpp` nếu build lại bằng mingw trên Linux.
+
+### 2. Kết quả build, import Win7 & chữ ký số (`tools_src\BUILD_WIN_0.0.4.bat all` — MSVC 14.44 `/MT /O1 /Os /GL /LTCG`)
+- **Log:** `build/BUILD_LOG_0.0.4.txt` (`BUILD_EXIT=0`, `BUILD_WIN_0.0.4 COMPLETED SUCCESSFULLY`).
+- **Dung lượng tệp thực thi (`build/` — đã ký Authenticode `CN=Yomi-Project`):**
+  - `build/YomiGameModLauncher-x86.exe`: `1066616` bytes (`1058816` B trước ký)
+  - `build/YomiGameModLauncher-x64.exe`: `1352824` bytes (`1345024` B trước ký)
+  - `build/YomiGameModLauncher-arm64.exe`: `1350264` bytes (`1342464` B trước ký)
+  - `build/YomiLoader64.exe`: `129656` bytes (`121856` B trước ký)
+- **Kiểm tra DLL Import Win7:** `[OK] Zero api-ms-win-* or ucrtbase.dll imports in x86/x64/loader.` (`x86`/`x64`: `CRYPT32, COMCTL32, gdiplus, WINHTTP, UxTheme, dwmapi, ole32, COMDLG32, SHELL32, GDI32, USER32, ADVAPI32, KERNEL32`; `YomiLoader64.exe`: `SHELL32, USER32, KERNEL32`).
+- **Xác minh chữ ký (`Get-AuthenticodeSignature` + `signtool verify /pa /v`):**
+  - Toàn bộ 4 tệp `.exe`, `Output/YomiGameModLauncher-0.0.4-Setup.exe` và `Output/YomiGameModLauncher-0.0.4.appxbundle` đều `Valid` (`Subject: CN=Yomi-Project`, SHA1 `E330883B1EC6CEB57078EC2AC444E044D2E3081E`, timestamp DigiCert; `signtool verify`: `1 verified, 0 warnings, 0 errors`).
+
+### 3. Kết quả `--selftest --exit`
+- `build/YomiGameModLauncher-x64.exe --selftest --exit`: `exit=0` — `SELFTEST RESULT: ALL PASSED (0 failures)` (**39** mục PASS).
+- `build/YomiGameModLauncher-x86.exe --selftest --exit`: `exit=0` — `SELFTEST RESULT: ALL PASSED (0 failures)` (**39** mục PASS).
+
+### 4. Bảng 6 tệp đóng gói trong `Output/` (tệp `0.0.3` đã chuyển vào `Output/old_0.0.3/`)
+| Tệp trong `Output/` | Kích thước (bytes) | SHA-256 |
+|---|---:|---|
+| `YomiGameModLauncher-0.0.4.appxbundle` | 2378515 | `a843b908ae8c7858c712f49db61793a38cd2913cd8ba9762634697ef4482895b` |
+| `YomiGameModLauncher-0.0.4-Portable-arm64.zip` | 675861 | `80149c4ab9085301c62cbb204a86a205544454c2c8732980a74643f63d674318` |
+| `YomiGameModLauncher-0.0.4-Portable-x64.zip` | 711143 | `9c69082197baeca2570d5faf80bd9308717da063aa6049f0400091828d19f5f0` |
+| `YomiGameModLauncher-0.0.4-Portable-x86.zip` | 622131 | `f1f8d293a612cfa5bc2413611d6c089e7bae0a9061aa55ec792ce80bf407db52` |
+| `YomiGameModLauncher-0.0.4-Setup.exe` | 1469016 | `86411c1a5f40e4b16dcb572594d3369e968b0497a2957ed52772cccca570960c` |
+| `Yomi-Project.cer` | 1040 | `ad44f201f8b81b3cb970aa4a638858d6967d32749e035c0b60ba73ec0c1a5132` |
+
+ANTIGRAVITY DONE 0.0.4
+
+
+---
+
+## 0.0.4 đợt 2 — Antigravity (`/swarm`, 28/11/2026 16:22–16:33)
+
+### 1. Hạng mục đã thực hiện (đúng nhiệm vụ 1–9 đợt 2)
+1. **`src/main.cpp` — Cuộn thanh bên & huy hiệu chữ + selftest mới:**
+   - Sửa lỗi UI #1: thêm `g_scroll` + `SidebarListTop`/`SidebarListBottom`/`SidebarMaxScroll`/`ClampSidebarScroll`; danh sách game được clip trong `[listTop, listBottom]` bằng `SaveDC`/`IntersectClipRect`/`RestoreDC` để 11+ game không bao giờ đè lên `Tìm mod`/`Cài đặt` ở đáy; hỗ trợ `WM_MOUSEWHEEL`, vẽ thanh cuộn mảnh bên phải khi `maxScroll > 0`, hit-test theo vị trí cuộn, và tự cuộn khi `Select()` / `WM_SIZE` / `OnGamesChanged`.
+   - Huy hiệu chữ khi `GameIcon() == nullptr`: vẽ `RoundRect` `S(24)` bo góc `S(6)` màu `g.accent` với chữ `GameInitials(g)` màu trắng đậm tự co font (hỗ trợ 3 ký tự như `7DS`, `HSR`, `ZZZ`, `ToF`).
+   - Mở rộng `RunSelfTest()` thêm 5 mục Wave 2 (`GameInitials` GI & 7DS, `sds` exe chứa `7dsgc.exe`, `SupportsGameFpsSetting` `hsr=true`/`gi=false`, `SetCustomGameIcon` với `.bmp` tạm trong `TempDir()\selftest_icon` + reset, `SetHuntingMode` trên `d3dx.ini` tạm giữ nguyên dòng khác + khôi phục).
+2. **`src/ui_game.cpp` — Header huy hiệu/icon, Đổi/Reset icon, Công cụ tạo mod (MIMITools):**
+   - Header (`PaintPage`) dùng `GameIcon(g, S(28))`, fallback vẽ ô bo góc GDI+ màu `g.accent` + `GameInitials(g)`.
+   - Thêm nút `Đổi icon…` (`ID_BTN_CHANGE_ICON`, lọc `*.ico;*.png;*.jpg;*.jpeg;*.bmp` → `SetCustomGameIcon`) và `Icon mặc định` (`ID_BTN_RESET_ICON` → `SetCustomGameIcon(*g, L"", err)`) trên **cả** trang game `ModType::Migoto` và `ModType::Asset`, cập nhật lại header + `RefreshSidebar()`.
+   - Thêm mục **Công cụ tạo mod (MIMITools)** cho game `ModType::Migoto` (ẩn với `ModType::Asset`): combobox chế độ Hunting (`0` Tắt / `1` Bật / `2` Bật-ẩn, gọi `SetHuntingMode`, khi `GetHuntingMode == -1` thì vô hiệu hoá và hiện `"Chưa có d3dx.ini"`), nút `Mở FrameAnalysis` (`OpenInExplorer(FrameAnalysisDir(*g))`), nút `Tài liệu MMT/MIMIBlender` (`OpenUrl(L"https://starbobis.github.io/MIMITools/")`) và dòng chú thích F8.
+3. **`src/ui_settings.cpp` — FPS Unlocker (HSR + HI3) & Dự án GitHub:**
+   - Thêm mục `FPS Unlocker (HSR / HI3)` (`hdrFps`, chú thích `TwintailTeam/KeqingUnlock`): tự dựng card (`YomiFpsCard`) + công tắc `Tự áp dụng khi khởi chạy` cho từng game cài đặt có `SupportsGameFpsSetting(g)` (HSR, HI3), hỗ trợ `WM_YOMI_GAMES` và `WM_YOMI_THEME`, hiển thị `ReadGameFpsSetting`, combobox `GameFpsOptions`, nút `Áp dụng` (`ApplyGameFpsSetting` báo kết quả/lỗi tiếng Việt) và lưu `StateOf(g).fpsUnlock`/`fpsTarget`.
+   - Bổ sung `TwintailTeam/game-manifests` và `StarBobis/MIMIBlender` vào `kProjects[]`.
+4. **`src/packages.cpp` — Tự áp dụng FPS khi khởi chạy:**
+   - Trong `LaunchGame`: nếu `SupportsGameFpsSetting(g) && StateOf(g).fpsUnlock`, gọi `ApplyGameFpsSetting(g, StateOf(g).fpsTarget, fpsErr)` trước khi chạy game (lỗi chỉ `LOGW`, vẫn tiếp tục mở game).
+5. **`src/i18n.cpp` — Chuỗi song ngữ đợt 2:**
+   - Thêm đầy đủ các key `game.btn_change_icon`, `game.btn_reset_icon`, `icon.*`, `mimitools.*`, `hunting.*`, `fpsreg.*` (tổng 428 khóa, 0 trùng lặp).
+
+### 2. Kết quả build, kiểm tra Win7, chữ ký số & selftest (`tools_src\BUILD_WIN_0.0.4.bat all`)
+- **Log:** `build/BUILD_LOG_0.0.4.txt` (`BUILD_EXIT=0`, `BUILD_WIN_0.0.4 COMPLETED SUCCESSFULLY`).
+- **Dung lượng tệp thực thi (`build/` — đã ký `CN=Yomi-Project`):**
+  - `build/YomiGameModLauncher-x86.exe`: `1109624` bytes (`1101824` B trước ký)
+  - `build/YomiGameModLauncher-x64.exe`: `1405048` bytes (`1397248` B trước ký)
+  - `build/YomiGameModLauncher-arm64.exe`: `1397368` bytes (`1389568` B trước ký)
+  - `build/YomiLoader64.exe`: `129656` bytes (`121856` B trước ký)
+- **Kiểm tra DLL Import Win7:** `[OK] Zero api-ms-win-* or ucrtbase.dll imports in x86/x64/loader.`
+- **Chữ ký số (`Get-AuthenticodeSignature` + `signtool verify /pa /v`):** Toàn bộ 4 tệp `.exe`, `Output/YomiGameModLauncher-0.0.4-Setup.exe` và `Output/YomiGameModLauncher-0.0.4.appxbundle` đều `Valid | CN=Yomi-Project` (`1 verified, 0 warnings, 0 errors`, timestamp DigiCert `Sat Nov 28 16:32:01 2026`).
+- **Selftest (`--selftest --exit`):** `x64` (`exit=0`) và `x86` (`exit=0`) — **44/44 mục PASS (`SELFTEST RESULT: ALL PASSED (0 failures)`)**.
+
+### 3. Bảng 6 tệp `Output/` mới nhất (`0.0.4` đợt 2)
+| Tệp trong `Output/` | Kích thước (bytes) | SHA-256 |
+|---|---:|---|
+| `YomiGameModLauncher-0.0.4.appxbundle` | 2440502 | `9b8c4c70d3f5a0d750b1b1d249e81d5f7551368722f2ff560cea319bbd1d5496` |
+| `YomiGameModLauncher-0.0.4-Portable-arm64.zip` | 696369 | `cadb1db43a89199eb250c1564430fac11f2ed553dc6af6f28b5d47384ff8fe6c` |
+| `YomiGameModLauncher-0.0.4-Portable-x64.zip` | 736164 | `b379897d28e1cd1c52ab0ed6b59c949864a17136294c31f521e309090523b00b` |
+| `YomiGameModLauncher-0.0.4-Portable-x86.zip` | 642796 | `4523620293806959a2661d262c65aa4881763a6292d4f1a05535090a8445233c` |
+| `YomiGameModLauncher-0.0.4-Setup.exe` | 1516080 | `325e5b7cebcaaa7182b72d4ff790334ccbd53cbf6aac109dfc7db11c833a3892` |
+| `Yomi-Project.cer` | 1040 | `ad44f201f8b81b3cb970aa4a638858d6967d32749e035c0b60ba73ec0c1a5132` |
+
+ANTIGRAVITY DONE 0.0.4-2

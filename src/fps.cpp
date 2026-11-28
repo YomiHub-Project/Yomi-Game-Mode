@@ -160,4 +160,192 @@ bool PrepareFpsUnlocker(const GameDef& g, std::wstring& unlockerExe, std::wstrin
     return true;
 }
 
+// ---------------------------------------------------------------- 0.0.4 settings-level FPS (from TwintailTeam/KeqingUnlock, GPL-3.0)
+// Honkai: Star Rail and Honkai Impact 3rd keep their graphics settings as JSON inside a REG_BINARY value under HKCU
+// ("GraphicsSettings_Model_h<hash>" / "PersonalGraphicsSettingV2_h<hash>"). KeqingUnlock changes only the frame-rate fields of
+// that JSON - the game itself then runs at that cap. No game memory is touched. We edit the number in place (everything else
+// byte-identical, trailing NUL kept) and keep a one-time backup of the original value in DataDir()\Backups.
+struct RegFpsDef { const wchar_t* id; const wchar_t* key; const wchar_t* valuePrefix; const char* fields[2]; int maxFps; };
+static const RegFpsDef kRegFps[] = {
+    { L"hsr", L"Software\\Cognosphere\\Star Rail",    L"GraphicsSettings_Model",    { "FPS", nullptr },                                          120 },
+    { L"hi3", L"Software\\miHoYo\\Honkai Impact 3rd", L"PersonalGraphicsSettingV2", { "TargetFrameRateForInLevel", "TargetFrameRateForOthers" }, 120 },
+};
+static const RegFpsDef* RegFpsOf(const GameDef& g) {
+    for (auto& d : kRegFps) if (g.id && IEquals(g.id, d.id)) return &d;
+    return nullptr;
+}
+bool SupportsGameFpsSetting(const GameDef& g) { return RegFpsOf(g) != nullptr; }
+std::vector<int> GameFpsOptions(const GameDef& g) {
+    const RegFpsDef* d = RegFpsOf(g);
+    if (!d) return {};
+    return IEquals(g.id, L"hsr") ? std::vector<int>{ 30, 60, 120 } : std::vector<int>{ 30, 60, 90, 120 };
+}
+
+// Finds the value whose name starts with prefix (the "_h<hash>" suffix differs per install). Returns raw bytes.
+static bool ReadRegFps(const RegFpsDef& d, std::wstring& valueName, std::string& raw, DWORD& type, std::wstring& err) {
+    HKEY h;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, d.key, 0, KEY_READ, &h) != ERROR_SUCCESS) {
+        err = TT("fpsreg.no_key", L"Chưa có cài đặt đồ hoạ của game. Hãy mở game 1 lần và chọn chất lượng đồ hoạ Tuỳ chỉnh.",
+                 L"No graphics settings found. Start the game once and choose the Custom graphics preset.");
+        return false;
+    }
+    bool found = false;
+    wchar_t name[256];
+    for (DWORD i = 0; ; ++i) {
+        DWORD nlen = 256, dlen = 0, t = 0;
+        LONG r = RegEnumValueW(h, i, name, &nlen, nullptr, &t, nullptr, &dlen);
+        if (r == ERROR_NO_MORE_ITEMS) break;
+        if (r != ERROR_SUCCESS && r != ERROR_MORE_DATA) continue;
+        if (!IStartsWith(name, d.valuePrefix) || dlen == 0 || dlen > 1024 * 1024) continue;
+        raw.resize(dlen); nlen = 256;
+        if (RegQueryValueExW(h, name, nullptr, &t, (BYTE*)&raw[0], &dlen) == ERROR_SUCCESS) {
+            raw.resize(dlen); valueName = name; type = t; found = true;
+        }
+        break;
+    }
+    RegCloseKey(h);
+    if (!found) err = TT("fpsreg.no_value", L"Không tìm thấy mục cài đặt FPS. Hãy chọn đồ hoạ Tuỳ chỉnh trong game rồi thử lại.",
+                         L"FPS setting not found. Choose the Custom graphics preset in the game and try again.");
+    return found;
+}
+// position of the number after "field": in the JSON text, or npos
+static size_t FindJsonNumber(const std::string& s, const char* field, size_t& len) {
+    std::string pat = std::string("\"") + field + "\"";
+    size_t p = s.find(pat);
+    if (p == std::string::npos) return std::string::npos;
+    p += pat.size();
+    while (p < s.size() && (s[p] == ' ' || s[p] == '\t')) ++p;
+    if (p >= s.size() || s[p] != ':') return std::string::npos;
+    ++p;
+    while (p < s.size() && (s[p] == ' ' || s[p] == '\t')) ++p;
+    size_t q = p;
+    while (q < s.size() && ((s[q] >= '0' && s[q] <= '9') || s[q] == '-' || s[q] == '.')) ++q;
+    if (q == p) return std::string::npos;
+    len = q - p;
+    return p;
+}
+
+bool ReadGameFpsSetting(const GameDef& g, int& fps, std::wstring& err) {
+    const RegFpsDef* d = RegFpsOf(g);
+    if (!d) { err = L"unsupported"; return false; }
+    std::wstring vn; std::string raw; DWORD type = 0;
+    if (!ReadRegFps(*d, vn, raw, type, err)) return false;
+    size_t len = 0, p = FindJsonNumber(raw, d->fields[0], len);
+    if (p == std::string::npos) { err = TT("fpsreg.no_field", L"Cài đặt đồ hoạ không có trường FPS.", L"The graphics settings have no FPS field."); return false; }
+    fps = atoi(raw.substr(p, len).c_str());
+    return true;
+}
+
+bool ApplyGameFpsSetting(const GameDef& g, int fps, std::wstring& err) {
+    const RegFpsDef* d = RegFpsOf(g);
+    if (!d) { err = L"unsupported"; return false; }
+    if (fps < 30) fps = 30;
+    if (fps > d->maxFps) fps = d->maxFps;
+    std::wstring vn; std::string raw; DWORD type = 0;
+    if (!ReadRegFps(*d, vn, raw, type, err)) return false;
+    // one-time backup of the untouched value (restore by importing it back with regedit if ever needed)
+    std::wstring bdir = JoinPath(DataDir(), L"Backups");
+    std::wstring bak = JoinPath(bdir, std::wstring(L"fps_") + d->id + L"_" + vn + L".bin");
+    if (!PathExists(bak)) { EnsureDir(bdir); WriteFileBytes(bak, raw); }
+    std::string out = raw;
+    int changed = 0;
+    for (const char* f : d->fields) {
+        if (!f) continue;
+        size_t len = 0, p = FindJsonNumber(out, f, len);
+        if (p == std::string::npos) continue;
+        out.replace(p, len, std::to_string(fps));
+        ++changed;
+    }
+    if (!changed) { err = TT("fpsreg.no_field", L"Cài đặt đồ hoạ không có trường FPS.", L"The graphics settings have no FPS field."); return false; }
+    HKEY h;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, d->key, 0, KEY_SET_VALUE, &h) != ERROR_SUCCESS) {
+        err = TT("fpsreg.write_failed", L"Không ghi được cài đặt FPS vào Registry.", L"Could not write the FPS setting to the registry.");
+        return false;
+    }
+    LONG r = RegSetValueExW(h, vn.c_str(), 0, type, (const BYTE*)out.data(), (DWORD)out.size());
+    RegCloseKey(h);
+    if (r != ERROR_SUCCESS) {
+        err = TT("fpsreg.write_failed", L"Không ghi được cài đặt FPS vào Registry.", L"Could not write the FPS setting to the registry.");
+        LOGE(L"ApplyGameFpsSetting(%ls): RegSetValueEx %ls failed %ld", g.id, vn.c_str(), r);
+        return false;
+    }
+    LOGI(L"Game FPS setting of %ls set to %d (%ls, %d field(s)); backup %ls", g.id, fps, vn.c_str(), changed, bak.c_str());
+    return true;
+}
+
+// ---------------------------------------------------------------- 0.0.4 mod creator tools (for MIMITools / MIMIBlender users)
+// 3Dmigoto's own [Hunting] switch in d3dx.ini: 0 = off (normal play), 1 = on (overlay, F8 frame analysis dump used by
+// MMT/MIMIBlender to extract models), 2 = on but hidden until toggled. Only that one line is changed.
+static std::wstring D3dxOf(const GameDef& g) { return JoinPath(ImporterDir(g), L"d3dx.ini"); }
+int GetHuntingMode(const GameDef& g) {
+    std::wstring text;
+    if (!ReadTextFile(D3dxOf(g), text)) return -1;
+    bool inHunting = false;
+    size_t pos = 0;
+    while (pos <= text.size()) {
+        size_t e = text.find(L'\n', pos); if (e == std::wstring::npos) e = text.size();
+        std::wstring line = text.substr(pos, e - pos);
+        while (!line.empty() && (line.back() == L'\r' || line.back() == L' ')) line.pop_back();
+        size_t a = line.find_first_not_of(L" \t");
+        if (a != std::wstring::npos) {
+            line = line.substr(a);
+            if (line[0] == L'[') inHunting = IStartsWith(line, L"[Hunting]");
+            else if (inHunting && IStartsWith(line, L"hunting")) {
+                size_t eq = line.find(L'=');
+                if (eq != std::wstring::npos) return _wtoi(line.c_str() + eq + 1);
+            }
+        }
+        pos = e + 1;
+    }
+    return -1;
+}
+bool SetHuntingMode(const GameDef& g, int mode, std::wstring& err) {
+    std::string raw;
+    if (g.modType == ModType::Asset || !ReadFileBytes(D3dxOf(g), raw)) {
+        err = TT("hunting.no_ini", L"Chưa có d3dx.ini — hãy cài Model Importer trước.", L"d3dx.ini not found - install the Model Importer first.");
+        return false;
+    }
+    if (mode < 0 || mode > 2) mode = 0;
+    // byte-level edit of the first "hunting = N" line inside [Hunting]; keeps BOM / CRLF / comments
+    size_t sec = raw.find("[Hunting]");
+    if (sec == std::string::npos) { err = TT("hunting.no_section", L"d3dx.ini không có mục [Hunting].", L"d3dx.ini has no [Hunting] section."); return false; }
+    size_t pos = raw.find('\n', sec);
+    while (pos != std::string::npos && pos + 1 < raw.size()) {
+        size_t ls = pos + 1, le = raw.find('\n', ls); if (le == std::string::npos) le = raw.size();
+        size_t a = raw.find_first_not_of(" \t", ls);
+        if (a < le && raw[a] == '[') break;                         // next section
+        if (a < le && raw.compare(a, 7, "hunting") == 0 && (a + 7 >= le || raw[a + 7] == ' ' || raw[a + 7] == '=' || raw[a + 7] == '\t')) {
+            size_t eq = raw.find('=', a);
+            if (eq < le) {
+                size_t v = raw.find_first_not_of(" \t", eq + 1), ve = v;
+                while (ve < le && raw[ve] >= '0' && raw[ve] <= '9') ++ve;
+                if (v < le && ve > v) {
+                    std::wstring bakPath = D3dxOf(g) + L".yomi.bak";
+                    if (!PathExists(bakPath)) CopyFileReplace(D3dxOf(g), bakPath);
+                    raw.replace(v, ve - v, std::to_string(mode));
+                    if (!WriteFileBytes(D3dxOf(g), raw)) { err = TT("hunting.write_failed", L"Không ghi được d3dx.ini.", L"Could not write d3dx.ini."); return false; }
+                    LOGI(L"Hunting mode of %ls set to %d", g.id, mode);
+                    return true;
+                }
+            }
+        }
+        pos = le;
+    }
+    err = TT("hunting.no_line", L"Không tìm thấy dòng hunting = trong [Hunting].", L"No \"hunting =\" line in [Hunting].");
+    return false;
+}
+std::wstring FrameAnalysisDir(const GameDef& g) {   // newest FrameAnalysis-* folder written by F8, or ImporterDir(g)
+    std::wstring best = ImporterDir(g); FILETIME bestT{};
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(JoinPath(ImporterDir(g), L"FrameAnalysis-*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return best;
+    do {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && CompareFileTime(&fd.ftLastWriteTime, &bestT) > 0) {
+            bestT = fd.ftLastWriteTime; best = JoinPath(ImporterDir(g), fd.cFileName);
+        }
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return best;
+}
+
 } // namespace yomi

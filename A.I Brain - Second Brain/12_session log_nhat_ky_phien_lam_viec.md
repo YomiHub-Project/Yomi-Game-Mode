@@ -48,3 +48,12 @@
 - 13:18–13:35: Chủ dự án bấm UAC (lần đầu UAC hết giờ): cài chứng chỉ, Setup 0.0.3 + MSIX 0.0.3 (Publisher CN=Yomi-Project, Status Ok), Authenticode Valid, Apps & Features Publisher Yomi-Project; phát hiện shortcut per-user → sửa NSIS `SetShellVarContext all`, đóng gói lại, cài lại xác minh OK.
 - 13:35+: 118 ảnh + 3 video QA; TECHNICAL_UPDATE_NOTES, README, RELEASE_NOTES_v0.0.3, A.I Brain; đẩy GitHub + Release v0.0.3.
 - 2026-11-28 13:50 (Claude): Xác minh Release v0.0.3 — 6/6 asset đúng dung lượng, Latest = v0.0.3, 6 link README HTTP 200, SHA-256 khớp. Commit `038c4e2`. **Phiên 0.0.3 hoàn tất.**
+
+## 2026-11-28 15:43 → ~17:00 — Phiên 0.0.4 (Claude + Antigravity `/swarm`)
+- 15:43–15:46: Đọc 2 sheet + A.I Brain + TECHNICAL_UPDATE_NOTES; tóm tắt yêu cầu; chủ dự án chọn Linux = Wine/Proton, 4 game = chỉ mod asset, chia việc như cũ. 15:46: xin đủ quyền (computer use 10 app + clipboard, xoá tệp D:\…\Game Mode, push 12 repo).
+- 15:47–15:56: clone 12 repo; D: khớp GitHub 100 %; rà sheet → thiếu ayakamods, hướng dẫn Extension, 4 game, Linux; viết core.h/config/util/platforms/extensions + 4 manifest + SPEC_0.0.4; giao Antigravity đợt 1.
+- 15:56–16:04: EXTENSION_GUIDE, LINUX.md, linux/ (8/8 test với wine giả), đẩy 4 repo extension; Wine thật trong container bị chặn. 16:04: chủ dự án thêm yêu cầu About repo → soạn GITHUB_ABOUT_0.0.4.md.
+- 16:05–16:12: Antigravity build, 3 lỗi selftest (thư mục `_`) tự sửa → ALL PASSED.
+- 16:14–16:30: kiểm thử UI Portable có video; lỗi #1 thanh bên đè, #2 zip một thư mục gốc (Claude sửa), #3 trạng thái extension tắt. 16:16: chủ dự án báo logo ToF/BA → huy hiệu + đổi icon. 16:18: hỏi Twintail/MIMITools → chưa tích hợp → game-manifests (exe 1.0.1), KeqingUnlock (FPS HSR/HI3), MIMITools (Hunting). 16:21: giao Antigravity đợt 2.
+- 16:31: build đợt 2 ALL PASSED; 16:33–16:41: kiểm thử đợt 2 đạt. 16:42: chủ dự án bấm UAC, Setup + MSIX 0.0.4 cài OK, Authenticode Valid, Publisher Yomi-Project; quay bổ sung 1:58.
+- 16:48–17:00: 95 ảnh; gói Linux thật (AppImage/tar.gz); README, RELEASE_NOTES, TECHNICAL_UPDATE_NOTES, ROADMAP, A.I Brain; đẩy GitHub; Antigravity tạo Release v0.0.4 + About 12 repo; Claude xác minh.

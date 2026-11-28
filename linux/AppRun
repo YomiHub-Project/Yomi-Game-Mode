@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# AppImage entry point: runs the bundled launcher script (the app is copied to ~/.local/share on first run).
+HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+exec "$HERE/usr/bin/yomi-game-mod-launcher.sh" "$@"

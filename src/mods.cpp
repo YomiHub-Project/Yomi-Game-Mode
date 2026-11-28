@@ -350,6 +350,9 @@ bool IsValidPresetName(const std::wstring& name) {
 
 std::vector<ModInfo> ScanMods(const GameDef& g) {
     std::vector<ModInfo> result;
+    if (g.modType == ModType::Asset) {
+        return result;
+    }
     try {
         std::wstring modsRoot = ModsDir(g);
         if (!EnsureDir(modsRoot)) {

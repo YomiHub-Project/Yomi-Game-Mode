@@ -14,3 +14,7 @@
 | Google Antigravity `/swarm` | Viết module theo SPEC |
 | VS Code, GitHub Desktop, Git | Biên tập, đồng bộ repo |
 | miniz (MIT) | Giải nén zip |
+
+| appimagetool (AppImage/appimagetool continuous) + type2-runtime | AppImage Linux (0.0.4) |
+| Kron4ek/Wine-Builds 10.0 | Tải được nhưng **không được chạy** trong container (bị chặn) |
+| Trình duyệt tích hợp (Claude) | Gọi GameBanana API `Util/Search/Results?_sModelName=Game` để lấy mã game khi proxy chặn curl |
