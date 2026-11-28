@@ -47,3 +47,4 @@
 - 12:51: Chủ dự án thêm yêu cầu **Publisher = Yomi-Project, Windows phải nhận diện**. Claude đổi rc/NSIS/MSIX; Antigravity tạo chứng chỉ `CN=Yomi-Project` + ký Authenticode toàn bộ (Antigravity hết credit 1 lần, chủ dự án đổi model và gửi tiếp).
 - 13:18–13:35: Chủ dự án bấm UAC (lần đầu UAC hết giờ): cài chứng chỉ, Setup 0.0.3 + MSIX 0.0.3 (Publisher CN=Yomi-Project, Status Ok), Authenticode Valid, Apps & Features Publisher Yomi-Project; phát hiện shortcut per-user → sửa NSIS `SetShellVarContext all`, đóng gói lại, cài lại xác minh OK.
 - 13:35+: 118 ảnh + 3 video QA; TECHNICAL_UPDATE_NOTES, README, RELEASE_NOTES_v0.0.3, A.I Brain; đẩy GitHub + Release v0.0.3.
+- 2026-11-28 13:50 (Claude): Xác minh Release v0.0.3 — 6/6 asset đúng dung lượng, Latest = v0.0.3, 6 link README HTTP 200, SHA-256 khớp. Commit `038c4e2`. **Phiên 0.0.3 hoàn tất.**

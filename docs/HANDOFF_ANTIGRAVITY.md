@@ -322,3 +322,21 @@ ANTIGRAVITY 0.0.3 SIGNING DONE
 | `Yomi-Project.cer` | 1040 | `ad44f201f8b81b3cb970aa4a638858d6967d32749e035c0b60ba73ec0c1a5132` |
 
 ANTIGRAVITY 0.0.3 FINAL PACKAGE DONE
+
+
+---
+
+## Phát hành GitHub Release `v0.0.3` & cập nhật About (28/11/2026 13:41–13:45)
+
+- **URL Release:** https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.3 (`tagName`: `v0.0.3`, `target`: `main`, `isDraft`: `false`, `isPrerelease`: `false`, `isLatest`: `true`).
+- **Phương thức:** GitHub Releases REST API (qua token trong bộ nhớ từ `git credential fill`, không có `gh.exe` trên máy, không sửa tệp khác, không push git).
+- **Xác minh 6/6 asset (`state: "uploaded"`):**
+  - `YomiGameModLauncher-0.0.3-Setup.exe`: `1364032` bytes
+  - `YomiGameModLauncher-0.0.3.appxbundle`: `2218943` bytes
+  - `Yomi-Project.cer`: `1040` bytes
+  - `YomiGameModLauncher-0.0.3-Portable-x64.zip`: `659523` bytes
+  - `YomiGameModLauncher-0.0.3-Portable-x86.zip`: `576156` bytes
+  - `YomiGameModLauncher-0.0.3-Portable-arm64.zip`: `622567` bytes
+- **About (`description`):** đã cập nhật thành `Yomi-Game Mod Launcher — launcher & trình quản lý mod native (C++/Win32) cho Genshin Impact, Honkai Impact 3rd, Honkai: Star Rail, Wuthering Waves, Zenless Zone Zero, Arknights: Endfield, Tower of Fantasy. Windows 7–11 x86/x64/ARM64. Publisher: Yomi-Project.` (`homepageUrl`: `https://github.com/YomiHub-Project/Yomi-Game-Mode/releases`).
+
+ANTIGRAVITY RELEASE 0.0.3 DONE

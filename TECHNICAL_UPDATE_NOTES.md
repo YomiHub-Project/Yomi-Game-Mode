@@ -365,3 +365,5 @@ Visual Studio 2022 Build Tools (MSVC 14.44 `/MT /O1 /Os /GL`, x86/x64/ARM64), Wi
 - Release **v0.0.3**: `YomiGameModLauncher-0.0.3-Setup.exe`, `YomiGameModLauncher-0.0.3.appxbundle`, `Yomi-Project.cer`, 3 Portable zip (x86/x64/arm64). Dung lượng và SHA-256 trong README.
 - **Lưu ý nhà phát hành**: chứng chỉ `CN=Yomi-Project` là chứng chỉ tự ký → Windows chỉ hiện "Yomi-Project" (thay vì "Unknown publisher") trên máy **đã cài `Yomi-Project.cer`** (Root + TrustedPublisher). Muốn mọi máy tự nhận diện cần chứng chỉ ký mã thương mại (OV/EV) hoặc Azure Trusted Signing — chủ dự án phải tự xác minh danh tính; quy trình build đã sẵn sàng thay `.pfx`.
 - Danh tính MSIX đổi (`CN=YomiHub-Project` → `CN=Yomi-Project`): bản MSIX 0.0.2 không tự nâng cấp, phải gỡ rồi cài 0.0.3 (script QA làm tự động). Setup.exe và Portable không bị ảnh hưởng.
+
+- Xác minh (Claude, 13:50): Release https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.3 — 6/6 asset đúng byte, Latest; 6 link README HTTP 200, SHA-256 khớp; mã nguồn commit `038c4e2` trên `main`. 7 repo extension không đổi (extension.json giữ minAppVersion 0.0.2).
