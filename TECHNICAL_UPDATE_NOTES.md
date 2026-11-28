@@ -438,3 +438,5 @@ Visual Studio 2022 Build Tools (MSVC 14.44 `/MT /O1 /Os /GL`, `/LTCG /OPT:REF /O
 
 ### 7. Phát hành
 - Release **v0.0.4** (8 asset): `YomiGameModLauncher-0.0.4-Setup.exe`, `YomiGameModLauncher-0.0.4.appxbundle`, `Yomi-Project.cer`, 3 Portable zip (x86/x64/arm64), `YomiGameModLauncher-0.0.4-x86_64.AppImage`, `YomiGameModLauncher-0.0.4-Linux-x86_64.tar.gz`. Dung lượng + SHA-256 trong README. Video/ảnh QA chỉ lưu cục bộ (có cửa sổ chat của chủ dự án).
+
+- Xác minh (Claude, 28/11/2026 17:02): Release https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.4 — **Latest**, 8/8 asset đúng byte, tải lại 8 tệp (HTTP 200) và SHA-256 khớp README; About 12 repo (Yomi-Game-Mode + 11 *-Mod-Tool-Yomi) đã có mô tả/website/topics mới (Antigravity `gh repo edit`). Mã nguồn commit `0f95cf3`. **Phiên 0.0.4 hoàn tất.**
