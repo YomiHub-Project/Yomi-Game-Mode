@@ -23,7 +23,7 @@
 #include <map>
 #include <functional>
 
-#define YOMI_VERSION      L"0.0.4"
+#define YOMI_VERSION      L"0.0.5"
 #define YOMI_APP_NAME     L"Yomi-Game Mod Launcher"
 #define YOMI_REPO_OWNER   L"YomiHub-Project"
 #define YOMI_REPO_NAME    L"Yomi-Game-Mode"
@@ -31,6 +31,11 @@
 #define YOMI_RELEASES_URL L"https://github.com/YomiHub-Project/Yomi-Game-Mode/releases"
 #define YOMI_ISSUES_URL   L"https://github.com/YomiHub-Project/Yomi-Game-Mode/issues/new"
 #define YOMI_LOADER_EXE   L"YomiLoader64.exe"
+// 0.0.5: extensions are NOT bundled any more. The app reads the catalog published by the Yomi-Website repo
+// (sheet "Update": "Ứng dụng sẽ quét website này để lấy Extension Game Mod" -> Settings > Extensions > "Thêm Repo Extension").
+#define YOMI_EXT_INDEX_URL      L"https://yomihub-project.github.io/Yomi-Website/game-mod/extensions.json"
+#define YOMI_EXT_INDEX_FALLBACK L"https://raw.githubusercontent.com/YomiHub-Project/Yomi-Website/main/game-mod/extensions.json"
+#define YOMI_WEBSITE_URL        L"https://yomihub-project.github.io/Yomi-Website/game-mod/"
 
 // Private window messages shared by all pages.
 #define WM_YOMI_THEME     (WM_APP + 1)  // re-apply theme/language, repaint. wParam/lParam unused.
@@ -44,7 +49,8 @@ namespace yomi {
 
 // ---------------------------------------------------------------- games (games.cpp, owner: Claude)
 enum class InjectMode { Hook, Direct, CbtLoader, None /* 0.0.4: no 3Dmigoto (asset-mod games) - the exe is started directly */ };
-enum class ModType { Migoto = 0 /* 3Dmigoto importer + Mods folder */, Asset = 1 /* 0.0.4: file-replacement mods (Unity/UE games) */ };
+enum class ModType { Migoto = 0 /* 3Dmigoto importer + Mods folder */, Asset = 1 /* 0.0.4: file-replacement mods (Unity/UE games;
+                                                                                    0.0.5 also GTA V: files mirror the game root) */ };
 
 struct GameDef {
     const wchar_t* id;            // short id, used for folders/config: "gi","hi3","hsr","wuwa","zzz","ef","tof"
@@ -73,21 +79,40 @@ struct GameDef {
     ModType        modType = ModType::Migoto;  // Asset: no importer, no YomiLoader; mods = files copied over the game (assetmods.cpp)
     const wchar_t* assetRoot = nullptr;        // Asset games: folder (relative to the game exe folder) the mod files mirror. nullptr = exe folder
     bool           exeAny = false;             // true: the user may pick any .exe for this game (exe names not stable / not known)
+    // ---- 0.0.5 (extension.json "icon", "launchArgs", "singlePlayerOnly", "fomod", "steamAppIds", "search.*")
+    const wchar_t* iconUrl = nullptr;          // logo URL from the manifest (Yomi-Website/Yomi-Logo). Downloaded at install to
+                                               // DataDir()\Icons\ext\<id>.png - never compiled into the exe
+    const wchar_t* defaultLaunchArgs = nullptr;// used when StateOf(g).launchArgs is empty (GTA V: L"-scOfflineOnly")
+    bool           singlePlayerOnly = false;   // GTA V: mods are for Story Mode only -> warning banner + offline launch args
+    bool           fomod = false;              // archives may contain fomod\ModuleConfig.xml (Nexus FOMOD installer) -> option dialog
+    int            steamAppId = 0;             // first of "steamAppIds" (launch via steam://rungameid when the exe is a Steam copy)
+    const wchar_t* modrinthQuery = nullptr;    // search.modrinth   : Modrinth facet/game slug (nullptr = source not offered)
+    const wchar_t* thunderstoreCommunity = nullptr; // search.thunderstore : community slug, e.g. L"lethal-company"
+    int            workshopAppId = 0;          // search.steamWorkshop: Steam AppID whose Workshop is searched (0 = none)
+    const wchar_t* webSources = nullptr;       // search.web: '|' list of extra web-only source keys for this game,
+                                               // e.g. L"gta5mods" ("modthesims","planetminecraft","flightsimto","spacedock",
+                                               // "modworkshop","runeforge" are offered only when listed here or on the site-wide search)
 };
 // Games() now returns the games of all ENABLED, INSTALLED extensions (extensions.cpp keeps the storage alive).
-// The 7 official extensions are built in and installed on first run, so the app works offline.
+// 0.0.5: NOTHING is built in. First run = empty list + "Kho Extension" (catalog from YOMI_EXT_INDEX_URL). Installed manifests live
+// in DataDir()\Extensions (users upgrading from <= 0.0.4 keep the ones already there).
 // After ReloadGames() indices can change: pages must re-read Games() when they receive WM_YOMI_GAMES.
 const std::vector<GameDef>& Games();
 const GameDef* FindGame(const std::wstring& id);
 // Icon of the user's own installed game exe (extracted at runtime, never bundled). nullptr if exe unknown. Cached; do not destroy.
 HICON GameIcon(const GameDef& g, int size);
-// 0.0.4 (games.cpp, Claude). GameIcon order: StateOf(g).customIcon -> icon of the user's game exe -> nullptr.
+// 0.0.4 (games.cpp, Claude). GameIcon order: StateOf(g).customIcon -> 0.0.5: extension logo DataDir()\Icons\ext\<id>.png
+// (downloaded from g.iconUrl when the extension is installed/updated) -> icon of the user's game exe -> nullptr.
 // When GameIcon returns nullptr the UI draws a letter badge: GameInitials(g) on g.accent (never a bundled logo).
 std::wstring GameInitials(const GameDef& g);   // "GI", "HI3", "HSR", "WW", "ZZZ", "AE", "ToF", "BA", "PGR", "AG", "7DS"; others: first letters
 // Copies an image the user picked (.ico .png .jpg .jpeg .bmp, <= 5 MB) to DataDir()\Icons\<id>.<ext>, sets StateOf(g).customIcon,
 // SaveConfig(), clears the icon cache. imagePath "" = remove the custom icon (back to the exe icon / badge).
 bool SetCustomGameIcon(const GameDef& g, const std::wstring& imagePath, std::wstring& err);
 void ClearGameIconCache();
+// 0.0.5 GTA V helpers (games.cpp, Claude). Script Hook V (dev-c.com, not redistributable) = ScriptHookV.dll + dinput8.dll in the
+// game folder. The app only reports it and links the official page; it never downloads or bundles it.
+bool GtaScriptHookInstalled(const GameDef& g);
+std::wstring EffectiveLaunchArgs(const GameDef& g);   // StateOf(g).launchArgs, or g.defaultLaunchArgs when empty
 
 // ---------------------------------------------------------------- config & paths (config.cpp, owner: Claude)
 struct GameState {
@@ -119,6 +144,9 @@ struct AppConfig {
     // ---- 0.0.3 (Settings > Mod Menu, skin-only)
     bool modAutoReload = true;        // after enabling/disabling a mod or editing a skin key while the game runs -> SendReloadKey(g)
     bool presetHotkeys = false;       // global hotkeys Ctrl+Alt+PageDown / Ctrl+Alt+PageUp = next / previous preset of the running game
+    // ---- 0.0.5
+    std::vector<std::wstring> extIndexes; // extension catalog URLs (websites). Default { YOMI_EXT_INDEX_URL }. Settings > Extensions > Thêm Repo Extension
+    bool extAutoUpdate = false;       // install extension updates automatically after the catalog refresh at startup
 };
 AppConfig& Cfg();
 void LoadConfig();
@@ -138,9 +166,17 @@ bool MoveStorage(const std::wstring& newDir, std::function<void(int, const std::
 std::wstring LogsDir();             // DataDir()\Logs
 std::wstring TempDir();             // DataDir()\Temp
 
-// 0.0.3: mod sources on/off (config.cpp, Claude). 0.0.4: 5 sources (AyakaMods = 4)
-const wchar_t* ModSourceKey(int src);          // 0..4 -> L"gamebanana", L"nexus", L"moddb", L"curseforge", L"ayakamods"
-int  ModSourceCount();                         // 0.0.4: 5
+// 0.0.3: mod sources on/off (config.cpp, Claude). 0.0.4: 5 sources (AyakaMods = 4). 0.0.5: 15 (sheet "Website Game Mod")
+const wchar_t* ModSourceKey(int src);          // 0..14 -> L"gamebanana", L"nexus", L"moddb", L"curseforge", L"ayakamods", L"modrinth",
+                                               // L"thunderstore", L"steamworkshop", L"gta5mods", L"modthesims", L"planetminecraft",
+                                               // L"flightsimto", L"spacedock", L"modworkshop", L"runeforge"
+const wchar_t* ModSourceName(int src);         // display name: "GameBanana", "Nexus Mods", ... "RuneForge"
+const wchar_t* ModSourceHome(int src);         // site home URL (sheet "Website Game Mod")
+int  ModSourceCount();                         // 0.0.5: 15
+// 0.0.5: true when src can search for g: enabled in settings AND (GameBanana/ModDB/ModWorkshop: always; Nexus: g.nexusDomain;
+// CurseForge: g.curseforgeId; AyakaMods: showNsfw; Modrinth: g.modrinthQuery; Thunderstore: g.thunderstoreCommunity;
+// SteamWorkshop: g.workshopAppId; others: listed in g.webSources).
+bool SourceAppliesTo(int src, const GameDef& g);
 bool IsSourceEnabled(int src);                 // !in Cfg().srcDisabled
 void SetSourceEnabled(int src, bool on);       // edits Cfg().srcDisabled (caller saves)
 
@@ -196,6 +232,17 @@ bool CreateGameShortcut(const GameDef& g, bool withMods, std::wstring& err);
 
 // ---------------------------------------------------------------- archives (archive.cpp, owner: Claude) — 0.0.2
 bool IsArchiveFile(const std::wstring& path);       // .zip / .7z / .rar (case-insensitive)
+// 0.0.5 (Rar/Zip Unpack project: PeaZip, libarchive, mholt/archiver, ratarmount, ZipXtract, Keka, MacPacker, HatchZip):
+// also .tar .tar.gz .tgz .tar.xz .txz .tar.bz2 .tbz2 .gz .xz .bz2 .cab .iso .zipx and split archives (.7z.001, .zip.001,
+// .part1.rar). The format is detected from the file's magic bytes, not only the extension (renamed .zip that is really .rar etc.).
+// Order: built-in (zip miniz, 7z LZMA SDK) -> 7-Zip / PeaZip's 7z.exe -> WinRAR UnRAR.exe -> Windows tar.exe (libarchive).
+// A mod archive that contains exactly one inner archive is extracted again (nested). Password-protected -> clear err.
+enum class ArchiveFormat { Unknown, Zip, SevenZip, Rar, Tar, Gzip, Xz, Bzip2, Cab, Iso };
+ArchiveFormat DetectArchiveFormat(const std::wstring& path);   // magic bytes
+std::wstring ArchiveToolsStatus();   // Settings > About "Công cụ giải nén"
+// 0.0.5 QA fix #7: file name without archive extensions -> mod name ("Skin.tar.gz" -> "Skin", "Skin.zip.001" -> "Skin",
+// "Skin.part1.rar" -> "Skin", "Skin.zip" -> "Skin"). Used by ImportModArchive / ImportAssetMod.
+std::wstring ArchiveBaseName(const std::wstring& path);
 // .zip: miniz; .7z: embedded LZMA SDK decoder (LZMA/LZMA2/BCJ/BCJ2/Delta); .rar: external 7-Zip (7z.exe), WinRAR (UnRAR.exe)
 // or Windows tar.exe (libarchive, Win10 1803+) when found. Zip-slip safe. Unicode paths. err is user-readable.
 bool ExtractArchive(const std::wstring& archive, const std::wstring& destDir, std::wstring& err, std::function<void(int)> pct = nullptr);
@@ -209,15 +256,35 @@ std::vector<std::wstring> DetectFromLaunchers(const GameDef& g);
 // An extension = one game definition, stored as <repo>/extension.json (schema in docs/SPEC_0.0.2.md §3).
 struct ExtensionInfo {
     std::wstring id, nameVi, nameEn, version, latestVersion, repo /* owner/name */, description;
-    bool installed = false, builtin = false, enabled = true, updateAvailable = false;
+    bool installed = false, builtin = false /* 0.0.5: "official" = listed by YOMI_EXT_INDEX_URL */, enabled = true, updateAvailable = false;
+    // 0.0.5
+    std::wstring iconPath;    // local PNG (DataDir()\Icons\ext\<id>.png) or ""
+    std::wstring catalog;     // index URL that lists it ("" = added as a GitHub repo)
+    std::wstring nsfwNote;    // manifest "contentNote" (shown under the name)
+    // UI status priority (fixes 0.0.4 ROADMAP #19): !installed -> "Chưa cài"; installed && !enabled -> "Đã tắt" (+ " · có bản x"
+    // when updateAvailable); updateAvailable -> "Có bản cập nhật x"; else "Đã cài x". Use ExtensionStatusText(e).
 };
+std::wstring ExtensionStatusText(const ExtensionInfo& e);   // extensions.cpp (Claude), translated
+std::wstring ExtensionIconPath(const std::wstring& id);    // DataDir()\Icons\ext\<id>.png if downloaded, else ""
+// 0.0.5 (sheet line 15 "lưu vào cả trong ứng dụng"): ExeDir()\docs\EXTENSION_GUIDE.html when shipped with the app (Setup,
+// Portable, MSIX), else the GitHub URL. Settings > Extensions > "Hướng dẫn tạo Extension" opens this.
+std::wstring ExtensionGuideUrl();
 std::wstring ExtensionsDir();                            // DataDir()\Extensions\<id>.json
-std::vector<ExtensionInfo> ListExtensions();             // installed + known catalog (official 7 + Cfg().extRepos). Local only, fast.
+std::vector<ExtensionInfo> ListExtensions();             // installed + catalog (website indexes + Cfg().extRepos). Local only, fast.
 bool RefreshExtensionCatalog(std::wstring& err);         // worker thread: fetches each repo's extension.json -> latestVersion/updateAvailable
 bool InstallExtension(const std::wstring& repoOrUrl, std::function<void(int, const std::wstring&)> progress, std::wstring& err); // install or update
 bool UninstallExtension(const std::wstring& id, std::wstring& err);   // removes the definition only; mods/importer files are kept
 bool SetExtensionEnabled(const std::wstring& id, bool enabled, std::wstring& err);
 bool AddExtensionRepo(const std::wstring& repoOrUrl, std::wstring& err); // validates + stores in Cfg().extRepos
+// 0.0.5: catalog websites. url = an index JSON ("…/extensions.json") or a site folder ("…/game-mod/" -> + "extensions.json").
+// Index schema (docs/SPEC_0.0.5.md §2): { "schema":1, "name":"…", "extensions":[ { "id","repo","version","name":{vi,en},
+// "icon","manifest","nsfw" } ] }. Validates by downloading it; stores in Cfg().extIndexes. RemoveExtensionIndex never removes the default.
+bool AddExtensionIndex(const std::wstring& url, std::wstring& err);
+bool RemoveExtensionIndex(const std::wstring& url, std::wstring& err);
+// Installs every extension of the default catalog that is not installed and not removed by the user (first-run "Cài tất cả").
+bool InstallAllFromCatalog(std::function<void(int, const std::wstring&)> progress, std::wstring& err);
+// selftest only: installs the test manifests compiled into the selftest (never called by the normal UI).
+void SelftestInstallTestExtensions();
 void ReloadGames();                                      // rebuilds Games(); then posts WM_YOMI_GAMES to MainWindow()
 
 // ---------------------------------------------------------------- GI FPS Unlocker (fps.cpp, owner: Claude) — 0.0.2
@@ -325,7 +392,13 @@ bool DeletePakMod(const GameDef& g, const PakMod& m, std::wstring& err);        
 // ---------------------------------------------------------------- online mod search (search.cpp, owner: Antigravity) — 0.0.2
 enum class ModSource { GameBanana = 0, Nexus = 1, ModDB = 2, CurseForge = 3,
                        AyakaMods = 4 /* 0.0.4: XenForo site, no API -> web search only (like ModDB). Mostly uncensored content:
-                                        offered ONLY when Cfg().showNsfw is on */ };
+                                        offered ONLY when Cfg().showNsfw is on */,
+                       // 0.0.5 (sheet "Website Game Mod"). API = in-app results; web = opens ModSearchWebUrl() in the browser.
+                       Modrinth = 5 /* API api.modrinth.com/v2/search */, Thunderstore = 6 /* API thunderstore.io/c/<community> */,
+                       SteamWorkshop = 7 /* web steamcommunity.com/workshop/browse/?appid= */, Gta5Mods = 8 /* web gta5-mods.com */,
+                       ModTheSims = 9 /* web */, PlanetMinecraft = 10 /* web */, FlightsimTo = 11 /* web */,
+                       SpaceDock = 12 /* API spacedock.info/api/search/mod */, ModWorkshop = 13 /* API api.modworkshop.net */,
+                       RuneForge = 14 /* web */ };
 struct ModSearchItem {
     ModSource src = ModSource::GameBanana;
     std::wstring id, name, author, url /* web page */, thumbUrl, summary, category;
@@ -401,5 +474,50 @@ bool ReapplyAssetMods(const GameDef& g, std::wstring& err);     // re-copies eve
 bool RestoreAllAssetMods(const GameDef& g, std::wstring& err);  // disables every applied mod -> game files back to original
 bool DeleteAssetMod(const GameDef& g, const AssetMod& m, std::wstring& err);                 // disables first, then Recycle Bin
 std::vector<ModConflict> FindAssetConflicts(const GameDef& g);  // stored mods that provide the same relative file (hash = that path)
+
+
+// ---------------------------------------------------------------- 0.0.5 FOMOD installer (fomod.cpp, owner: Antigravity)
+// From Nexus-Mods/fomod-installer: archives with fomod\ModuleConfig.xml (+ optional fomod\info.xml) describe install steps,
+// option groups (SelectExactlyOne / SelectAtMostOne / SelectAtLeastOne / SelectAny / SelectAll) and file/folder mappings.
+// Only XML is read (C# script installers are NOT executed). Paths are zip-slip checked. Used by ImportAssetMod for games with
+// g.fomod and by DownloadAndInstallMod. Encoding: UTF-8 / UTF-16 (BOM) XML.
+struct FomodPlugin { std::wstring name, description, image /* relative */; std::vector<std::pair<std::wstring,std::wstring>> files;
+                     /* source (relative to archive root) -> destination (relative to the mod root); folder when source ends with '\' */
+                     bool required = false, recommended = false, notUsable = false; };
+struct FomodGroup  { std::wstring name, type /* SelectExactlyOne|SelectAtMostOne|SelectAtLeastOne|SelectAny|SelectAll */;
+                     std::vector<FomodPlugin> plugins; };
+struct FomodStep   { std::wstring name; std::vector<FomodGroup> groups; };
+struct FomodConfig { std::wstring moduleName, author, version, image;
+                     std::vector<std::pair<std::wstring,std::wstring>> requiredFiles;   // always installed
+                     std::vector<FomodStep> steps; };
+bool HasFomod(const std::wstring& extractedDir);                                     // fomod\ModuleConfig.xml (case-insensitive)
+bool ParseFomod(const std::wstring& extractedDir, FomodConfig& out, std::wstring& err);
+// selection[step][group] = indexes of chosen plugins. Copies requiredFiles + chosen plugin files into outDir.
+bool ApplyFomod(const std::wstring& extractedDir, const FomodConfig& cfg, const std::vector<std::vector<std::vector<int>>>& selection,
+                const std::wstring& outDir, std::wstring& err);
+// UI (ui_game.cpp): modal wizard, one page per step, radio/checkbox per group type, description + image preview. false = cancelled.
+bool ShowFomodWizard(HWND owner, const std::wstring& extractedDir, const FomodConfig& cfg,
+                     std::vector<std::vector<std::vector<int>>>& selection);
+
+// ---------------------------------------------------------------- 0.0.5 skin menu (assetmods.cpp + modmenu.cpp, owner: Antigravity)
+// Sheet: "cập nhật các tính năng liên quan tới menu mod liên quan đến mod skin". Visual/skin only - never gameplay.
+// (a) Asset games (BA, PGR, AG, 7DS, GTA V): stored mods that replace the same game file are skin VARIANTS of one slot
+//     (e.g. 3 outfits for one character). The Skin Menu shows one row per slot with a combobox of variants (+ "Gốc / Original").
+struct SkinSlot { std::wstring slot /* shared relative file, or the first one */; std::vector<std::wstring> variants /* mod names */;
+                  int active = -1 /* index in variants, -1 = original game file */; };
+std::vector<SkinSlot> AssetSkinSlots(const GameDef& g);
+bool SelectAssetSkin(const GameDef& g, const std::wstring& slot, int variant /* -1 = original */, std::wstring& err); // disables the
+                                                     // other variants of that slot, enables the chosen one (rollback on error)
+// (b) 3Dmigoto games: skin-fix after a game update (hash remap like the community GIMI/SRMI/ZZMI fix scripts). Table source:
+//     manifest "hashFixes":[{"old":"a1b2c3d4","new":"e5f6a7b8","note":"Raiden 5.4"}] and/or a user .txt/.csv "old,new" file.
+//     Rewrites only "hash = <old>" lines (case-insensitive) in the mod's .ini files; "<ini>.yomi.bak" once before the first edit.
+struct HashFix { std::wstring oldHash, newHash, note; };
+std::vector<HashFix> ManifestHashFixes(const GameDef& g);                         // from the installed extension.json
+bool LoadHashFixFile(const std::wstring& path, std::vector<HashFix>& out, std::wstring& err);
+bool ApplyHashFixes(const GameDef& g, const ModInfo& m, const std::vector<HashFix>& fixes, int& replaced, std::wstring& err);
+// (c) Mod cleanup (XXMI "optimize mods" idea, safe subset): reports + (when fix=true) removes junk files (Thumbs.db, desktop.ini,
+//     .DS_Store, __MACOSX\, *.tmp), empty mod folders, duplicate [TextureOverride*] section names inside one .ini (report only),
+//     *.yomi.bak older than the current .ini (report only). Returns human-readable lines.
+std::vector<std::wstring> CleanupMods(const GameDef& g, bool fix, std::wstring& err);
 
 } // namespace yomi

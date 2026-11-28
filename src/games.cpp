@@ -48,13 +48,21 @@ static HICON LoadImageIcon(const std::wstring& path, int size) {
 }
 
 HICON GameIcon(const GameDef& g, int size) {
+    // 0.0.5 order: user's custom image -> extension logo (DataDir()\Icons\ext\<id>.png, downloaded from the manifest "icon"
+    // when the extension was installed) -> icon of the user's game exe -> nullptr (UI draws GameInitials badge).
+    const GameState* st = nullptr;
     auto it = Cfg().games.find(g.id);
-    if (it == Cfg().games.end()) return nullptr;
-    const GameState& st = it->second;
-    bool custom = !st.customIcon.empty() && PathExists(st.customIcon);
-    std::wstring srcPath = custom ? st.customIcon : st.exePath;
+    if (it != Cfg().games.end()) st = &it->second;
+    bool custom = st && !st->customIcon.empty() && PathExists(st->customIcon);
+    std::wstring extIcon = ExtensionIconPath(g.id);
+    std::wstring srcPath = custom ? st->customIcon : !extIcon.empty() ? extIcon : (st ? st->exePath : L"");
     if (srcPath.empty() || !PathExists(srcPath)) return nullptr;
-    std::wstring key = std::wstring(g.id) + L"|" + srcPath + L"|" + std::to_wstring(size);
+    // 0.0.5 QA fix #8: key includes the file time, so a logo downloaded/replaced by a worker thread is picked up without
+    // clearing the cache from that thread.
+    WIN32_FILE_ATTRIBUTE_DATA fa{};
+    GetFileAttributesExW(srcPath.c_str(), GetFileExInfoStandard, &fa);
+    std::wstring key = std::wstring(g.id) + L"|" + srcPath + L"|" + std::to_wstring(size) + L"|" +
+                       std::to_wstring(fa.ftLastWriteTime.dwLowDateTime) + L"|" + std::to_wstring(fa.nFileSizeLow);
     auto c = IconCache().find(key);
     if (c != IconCache().end()) return c->second;
     HICON icon = nullptr;
@@ -62,22 +70,39 @@ HICON GameIcon(const GameDef& g, int size) {
         icon = LoadImageIcon(srcPath, size);
         if (!icon) LOGW(L"Custom icon of %ls could not be loaded: %ls", g.id, srcPath.c_str());
     }
-    if (!icon && !st.exePath.empty() && PathExists(st.exePath)) {
+    if (!icon && !extIcon.empty()) {
+        icon = LoadImageIcon(extIcon, size);
+        if (!icon) LOGW(L"Extension icon of %ls could not be loaded: %ls", g.id, extIcon.c_str());
+    }
+    if (!icon && st && !st->exePath.empty() && PathExists(st->exePath)) {
         UINT id = 0;
-        if (PrivateExtractIconsW(st.exePath.c_str(), 0, size, size, &icon, &id, 1, LR_DEFAULTCOLOR) != 1 || !icon) {
+        if (PrivateExtractIconsW(st->exePath.c_str(), 0, size, size, &icon, &id, 1, LR_DEFAULTCOLOR) != 1 || !icon) {
             HICON large = nullptr;
-            if (ExtractIconExW(st.exePath.c_str(), 0, &large, nullptr, 1) == 1) icon = large;
+            if (ExtractIconExW(st->exePath.c_str(), 0, &large, nullptr, 1) == 1) icon = large;
         }
     }
-    if (icon) LOGI(L"Game icon for %ls loaded from %ls", g.id, custom ? srcPath.c_str() : st.exePath.c_str());
+    if (icon) LOGI(L"Game icon for %ls loaded from %ls", g.id, srcPath.c_str());
     IconCache()[key] = icon;
     return icon;
+}
+
+// ---- 0.0.5 GTA V helpers
+bool GtaScriptHookInstalled(const GameDef& g) {
+    auto it = Cfg().games.find(g.id);
+    if (it == Cfg().games.end() || it->second.exePath.empty()) return false;
+    std::wstring dir = ParentOf(it->second.exePath);
+    return PathExists(JoinPath(dir, L"ScriptHookV.dll")) && PathExists(JoinPath(dir, L"dinput8.dll"));
+}
+std::wstring EffectiveLaunchArgs(const GameDef& g) {
+    auto it = Cfg().games.find(g.id);
+    if (it != Cfg().games.end() && !it->second.launchArgs.empty()) return it->second.launchArgs;
+    return g.defaultLaunchArgs ? g.defaultLaunchArgs : L"";
 }
 
 std::wstring GameInitials(const GameDef& g) {
     static const std::pair<const wchar_t*, const wchar_t*> known[] = {
         { L"gi", L"GI" }, { L"hi3", L"HI3" }, { L"hsr", L"HSR" }, { L"wuwa", L"WW" }, { L"zzz", L"ZZZ" }, { L"ef", L"AE" },
-        { L"tof", L"ToF" }, { L"ba", L"BA" }, { L"pgr", L"PGR" }, { L"ag", L"AG" }, { L"sds", L"7DS" } };
+        { L"tof", L"ToF" }, { L"ba", L"BA" }, { L"pgr", L"PGR" }, { L"ag", L"AG" }, { L"sds", L"7DS" }, { L"gta5", L"GTA" } };
     for (auto& k : known) if (IEquals(g.id, k.first)) return k.second;
     std::wstring out;                       // other extensions: first letter of up to 3 words of the English name
     bool start = true;

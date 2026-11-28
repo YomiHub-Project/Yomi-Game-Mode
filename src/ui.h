@@ -49,6 +49,12 @@ LRESULT HandleCtlColor(UINT msg, WPARAM wParam, LPARAM lParam);
 HWND CreateLabel(HWND parent, int id, const std::wstring& text, HFONT font = nullptr);
 HWND CreateEdit(HWND parent, int id, const std::wstring& text, bool multiline = false, bool readonly = false);
 HWND CreateListView(HWND parent, int id, bool checkboxes);
+// 0.0.5 (ui.cpp, Antigravity) - sheet: "các ô điền, ô chọn được bo tròn lại ở 4 góc". Makes an EDIT or COMBOBOX (CBS_DROPDOWNLIST /
+// CBS_DROPDOWN, also the inner edit) look rounded: removes WS_EX_CLIENTEDGE/WS_BORDER, subclasses the control (SetWindowSubclass,
+// comctl32 v6 - Win7 OK) and paints a 1px rounded border (radius 8 px at 96 DPI, scaled) in Theme colours in WM_NCPAINT/WM_PAINT,
+// accent colour when focused, with SetWindowRgn(CreateRoundRectRgn) so the corners are really cut. Must work in light + dark theme
+// and keep keyboard/IME behaviour. CreateEdit() and every CreateWindowExW(L"EDIT"/L"COMBOBOX") in ui_*.cpp must call it.
+void MakeRoundedInput(HWND ctl);
 void ThemeListView(HWND lv);
 void SetFont(HWND h, HFONT f);
 

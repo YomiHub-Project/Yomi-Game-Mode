@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Yomi-Game Mod Launcher — Linux launcher (0.0.4)
+# Yomi-Game Mod Launcher — Linux launcher (0.0.5)
 # The launcher is a native Windows (Win32) app. On Linux it runs through Wine or Proton, ideally in the SAME prefix
 # as the game, so 3Dmigoto (GIMI/SRMI/ZZMI/WWMI/...) can hook the game exactly like on Windows (same model as
 # XXMI Launcher on Linux). Asset-mod games (Blue Archive, PGR, Aether Gazer, Seven Deadly Sins) only need file access.
@@ -13,7 +13,7 @@
 # Everything after the options (or after --) is passed to YomiGameModLauncher.exe (e.g. --selftest --exit).
 set -euo pipefail
 
-YOMI_VERSION="0.0.4"
+YOMI_VERSION="0.0.5"
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 HERE="$(dirname "$SELF")"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/yomi-game-mod-launcher"

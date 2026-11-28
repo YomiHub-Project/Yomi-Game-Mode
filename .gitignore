@@ -14,3 +14,5 @@ QA/*log*.txt
 QA/verify_installed.txt
 TAO_RELEASE_v*.bat
 build/*.exe
+build/linux/
+build/BUILD_LOG_*.txt

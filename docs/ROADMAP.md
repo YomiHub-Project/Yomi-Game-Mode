@@ -27,14 +27,22 @@
 - **Linux qua Wine/Proton**: `linux/` (script chọn Wine/Proton/umu, `--steam-appid` dùng prefix game), AppImage + tar.gz, dò thư viện Steam Linux.
 - **Hướng dẫn tạo Extension** `docs/EXTENSION_GUIDE.md` (sheet dòng 15).
 
+## Đã làm ở 0.0.5 (29/11/2026)
+- #14 **Skin-fix**: *Sửa skin sau cập nhật game* (đổi hash theo bảng `hashFixes` của extension hoặc tệp .csv, có sao lưu `.yomi.bak`) + *Dọn & kiểm tra mod*.
+- #19 Extension tắt + có bản mới → "Đã tắt · có bản mới" (`ExtensionStatusText`).
+- Mới: Kho Extension trên website (không nhúng sẵn), GTA V (chơi đơn, FOMOD, Skin Menu, Script Hook V), 15 nguồn tìm mod, bo tròn ô nhập, FPS Unlocker trong Cài đặt, 7-Zip 26.06 đi kèm (`7z\7zz.exe`), nhận dạng định dạng nén theo nội dung, website Game Mod, logo extension.
+
 ## Còn lại / đề xuất
 | # | Hạng mục | Nguồn | Dự kiến |
 |---|---|---|---|
-| 13 | Tối ưu INI mod tự động (optimize_mods) | XXMI Launcher | 0.0.5 |
-| 14 | Skin-fix tự động | HoyoModManagerGo | 0.0.5 |
+| 13 | Tối ưu INI mod tự động (optimize_mods) — 0.0.5 mới có *Dọn & kiểm tra mod* (INI trùng/rác) | XXMI Launcher | 0.0.6 |
+| 14 | ~~Skin-fix~~ (xong 0.0.5); còn lại: tự tải bảng hash cộng đồng | HoyoModManagerGo | 0.0.6 |
 | 15 | Bản native Linux (GTK) không cần Wine cho phần quản lý mod | — | 0.1.x |
-| 16 | Steam AppID chính xác cho 4 game asset (tự dò qua appmanifest) | XXMI platforms | 0.0.5 |
+| 16 | Steam AppID chính xác cho 4 game asset (0.0.5: trường `steamAppIds` trong manifest, GTA V 271590/3240220) | XXMI platforms | 0.0.6 |
 | 17 | Kiểm thử trên Windows ARM64 thật, Windows 7 thật, Linux thật (Wine/Proton) | — | khi có thiết bị |
 | 18 | Chứng chỉ ký mã OV/EV hoặc Azure Trusted Signing | — | chủ dự án |
-| 19 | Quản lý Extension: extension đang tắt nhưng có bản mới phải hiện "Đã tắt (có bản mới)" | QA 0.0.4 | 0.0.5 |
+| 19 | ~~Extension tắt + có bản mới~~ | QA 0.0.4 | **xong 0.0.5** |
 | 20 | Cài game Linux bằng distro WSL để kiểm thử Wine thật trên máy chủ dự án | QA 0.0.4 | khi chủ dự án cho phép |
+| 21 | Kiểm thử bản cài Setup/MSIX 0.0.5 trên máy chủ dự án (cần bấm UAC) | QA 0.0.5 | ngay sau phát hành |
+| 22 | Giảm dung lượng Setup: chỉ tải `7zz.exe` đúng kiến trúc lúc cài (hiện kèm 3 bản) | QA 0.0.5 | 0.0.6 |
+| 23 | Nguồn mở web (Steam Workshop, GTA5-Mods, Mod The Sims, Planet Minecraft, Flightsim.to, RuneForge) → kết quả trong app khi có API công khai | sheet Website Game Mod | 0.0.6+ |

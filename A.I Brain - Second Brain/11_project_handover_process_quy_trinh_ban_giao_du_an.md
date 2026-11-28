@@ -22,3 +22,9 @@ Khi kết thúc một phiên hoặc một phiên bản:
 - Mã nguồn + 11 extension (4 mới, 1.0.1). Build MSVC 3 kiến trúc sạch, ký Yomi-Project; selftest ALL PASSED (33 mục); Linux AppImage + tar.gz.
 - Kiểm thử UI Portable (27:30 video) + Setup + MSIX (chủ dự án bấm UAC) đạt; 3 lỗi UI tìm thấy (2 đã sửa, 1 nhỏ vào ROADMAP #19).
 - Còn treo: chạy thử Wine thật (cần distro WSL/ máy Linux), ARM64/Win7 thật, FPS HSR/HI3 + mod asset với game thật, nhánh AyakaMods khi bật NSFW (chủ dự án tự thử).
+
+
+## Trạng thái bàn giao 0.0.5
+- Mã nguồn + 12 extension (gta5 mới; wuwa/zzz 1.0.3; còn lại 1.0.2) + kho website + 7-Zip đi kèm. Build MSVC 3 kiến trúc sạch, ký Yomi-Project; selftest ALL PASSED (60 mục/kiến trúc); Linux AppImage + tar.gz.
+- Kiểm thử UI Portable (video + ảnh) đạt; 9 lỗi QA tìm thấy và đã sửa.
+- Còn treo: kiểm thử bản cài Setup/MSIX (cần chủ dự án bấm UAC); Win7/ARM64/Wine thật; Release GitHub (proxy Claude chặn tạo Release → giao Antigravity `/swarm`).

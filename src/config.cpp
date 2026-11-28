@@ -165,6 +165,8 @@ void LoadConfig() {
         else if (k == L"srcDisabled") g_cfg.srcDisabled = SplitList(v);              // 0.0.3
         else if (k == L"modAutoReload") g_cfg.modAutoReload = v == L"1";             // 0.0.3
         else if (k == L"presetHotkeys") g_cfg.presetHotkeys = v == L"1";             // 0.0.3
+        else if (k == L"extIndexes") g_cfg.extIndexes = SplitList(v);                // 0.0.5
+        else if (k == L"extAutoUpdate") g_cfg.extAutoUpdate = v == L"1";             // 0.0.5
         else if (k.compare(0, 5, L"game.") == 0) {
             // game.<id>.<field>
             size_t d = k.find(L'.', 5);
@@ -181,15 +183,59 @@ void LoadConfig() {
             else if (f == L"fpsTarget") { int t = _wtoi(v.c_str()); st.fpsTarget = (t >= 30 && t <= 360) ? t : 120; }
         }
     }
+    // 0.0.5: the official catalog website is always the first extension index (it cannot be removed)
+    {
+        auto& ix = g_cfg.extIndexes;
+        for (size_t i = 0; i < ix.size();) { if (IEquals(ix[i], YOMI_EXT_INDEX_URL)) ix.erase(ix.begin() + i); else ++i; }
+        ix.insert(ix.begin(), YOMI_EXT_INDEX_URL);
+    }
     if (g_cfg.lastGame < 0 || g_cfg.lastGame >= (int)Games().size()) g_cfg.lastGame = 0;
 }
 
 // ---------------------------------------------------------------- 0.0.3 mod sources on/off
-// 0.0.4: + AyakaMods (index 4). Keep this order: it is the ModSource enum and the config.ini key list.
-static const wchar_t* const kSrcKeys[] = { L"gamebanana", L"nexus", L"moddb", L"curseforge", L"ayakamods" };
-int ModSourceCount() { return (int)(sizeof(kSrcKeys) / sizeof(kSrcKeys[0])); }
-const wchar_t* ModSourceKey(int src) {
-    return (src >= 0 && src < ModSourceCount()) ? kSrcKeys[src] : L"";
+// 0.0.4: + AyakaMods (index 4). 0.0.5: 15 sources = sheet "Website Game Mod". Keep this order: it is the ModSource enum and the
+// config.ini key list (srcDisabled stores keys, so adding sources never changes what the user already turned off).
+struct SrcDef { const wchar_t* key; const wchar_t* name; const wchar_t* home; };
+static const SrcDef kSrc[] = {
+    { L"gamebanana",      L"GameBanana",       L"https://gamebanana.com/" },
+    { L"nexus",           L"Nexus Mods",       L"https://www.nexusmods.com/" },
+    { L"moddb",           L"ModDB",            L"https://www.moddb.com/" },
+    { L"curseforge",      L"CurseForge",       L"https://www.curseforge.com/" },
+    { L"ayakamods",       L"AyakaMods",        L"https://ayakamods.com/" },
+    { L"modrinth",        L"Modrinth",         L"https://modrinth.com/" },
+    { L"thunderstore",    L"Thunderstore",     L"https://thunderstore.io/" },
+    { L"steamworkshop",   L"Steam Workshop",   L"https://steamcommunity.com/workshop/" },
+    { L"gta5mods",        L"GTA5-Mods",        L"https://www.gta5-mods.com/" },
+    { L"modthesims",      L"Mod The Sims",     L"https://modthesims.info/" },
+    { L"planetminecraft", L"Planet Minecraft", L"https://www.planetminecraft.com/" },
+    { L"flightsimto",     L"Flightsim.to",     L"https://flightsim.to/" },
+    { L"spacedock",       L"SpaceDock",        L"https://spacedock.info/" },
+    { L"modworkshop",     L"ModWorkshop",      L"https://modworkshop.net/" },
+    { L"runeforge",       L"RuneForge",        L"https://www.runeforge.io/" },
+};
+int ModSourceCount() { return (int)(sizeof(kSrc) / sizeof(kSrc[0])); }
+const wchar_t* ModSourceKey(int src)  { return (src >= 0 && src < ModSourceCount()) ? kSrc[src].key  : L""; }
+const wchar_t* ModSourceName(int src) { return (src >= 0 && src < ModSourceCount()) ? kSrc[src].name : L""; }
+const wchar_t* ModSourceHome(int src) { return (src >= 0 && src < ModSourceCount()) ? kSrc[src].home : L""; }
+static bool InBarList(const wchar_t* list, const wchar_t* key) {
+    if (!list || !*list) return false;
+    for (auto& k : SplitBar(list)) if (IEquals(k, key)) return true;
+    return false;
+}
+bool SourceAppliesTo(int src, const GameDef& g) {
+    if (!IsSourceEnabled(src)) return false;
+    switch ((ModSource)src) {
+    case ModSource::GameBanana:
+    case ModSource::ModDB:
+    case ModSource::ModWorkshop:   return true;                                   // site-wide search with the game name
+    case ModSource::Nexus:         return g.nexusDomain && *g.nexusDomain;
+    case ModSource::CurseForge:    return g.curseforgeId != 0 || InBarList(g.webSources, ModSourceKey(src));
+    case ModSource::AyakaMods:     return g_cfg.showNsfw;                          // 18+ site: only with NSFW on
+    case ModSource::Modrinth:      return (g.modrinthQuery && *g.modrinthQuery) || InBarList(g.webSources, ModSourceKey(src));
+    case ModSource::Thunderstore:  return g.thunderstoreCommunity && *g.thunderstoreCommunity;
+    case ModSource::SteamWorkshop: return g.workshopAppId != 0;
+    default:                       return InBarList(g.webSources, ModSourceKey(src));
+    }
 }
 bool IsSourceEnabled(int src) {
     if (src < 0 || src >= ModSourceCount()) return false;
@@ -225,6 +271,8 @@ void SaveConfig() {
     o += L"srcDisabled=" + Escape(JoinList(g_cfg.srcDisabled)) + L"\n";
     o += L"modAutoReload=" + std::wstring(g_cfg.modAutoReload ? L"1" : L"0") + L"\n";
     o += L"presetHotkeys=" + std::wstring(g_cfg.presetHotkeys ? L"1" : L"0") + L"\n";
+    o += L"extIndexes=" + Escape(JoinList(g_cfg.extIndexes)) + L"\n";                 // 0.0.5
+    o += L"extAutoUpdate=" + std::wstring(g_cfg.extAutoUpdate ? L"1" : L"0") + L"\n";
     for (const auto& kv : g_cfg.games) {
         o += L"game." + kv.first + L".exe=" + Escape(kv.second.exePath) + L"\n";
         o += L"game." + kv.first + L".args=" + Escape(kv.second.launchArgs) + L"\n";

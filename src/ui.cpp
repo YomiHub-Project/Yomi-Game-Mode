@@ -305,7 +305,487 @@ HWND CreateEdit(HWND parent, int id, const std::wstring& text, bool multiline, b
     SetFont(h, g_th.font);
     if (multiline) SendMessageW(h, EM_SETLIMITTEXT, 0, 0);
     SetWindowTheme(h, g_th.dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
+    MakeRoundedInput(h);
     return h;
+}
+
+// ---------------------------------------------------------------- MakeRoundedInput (0.0.5)
+namespace {
+
+constexpr UINT_PTR kRoundedSubId      = 4;
+constexpr UINT_PTR kRoundedInnerSubId = 5;
+constexpr const wchar_t* kRoundedProp = L"YomiRoundedData";
+
+struct RoundedData {
+    bool isCombo     = false;
+    bool isEdit      = false;
+    bool hover       = false;
+    bool tracking    = false;
+    bool lastDark    = false;
+    bool inThemeSync = false;
+    int  lastDpi     = 0;
+    int  lastW       = 0;
+    int  lastH       = 0;
+    int  textH       = 17;
+    HWND innerEdit   = nullptr;
+};
+
+RoundedData* GetRD(HWND h) {
+    return (RoundedData*)GetPropW(h, kRoundedProp);
+}
+
+int MeasureControlTextH(HWND h) {
+    int textH = S(17);
+    HFONT hf = (HFONT)SendMessageW(h, WM_GETFONT, 0, 0);
+    if (!hf) hf = g_th.font;
+    if (hf) {
+        HDC dc = GetDC(nullptr);
+        if (dc) {
+            HGDIOBJ old = SelectObject(dc, hf);
+            TEXTMETRICW tm = {};
+            if (GetTextMetricsW(dc, &tm) && tm.tmHeight > 0) textH = (int)tm.tmHeight;
+            SelectObject(dc, old);
+            ReleaseDC(nullptr, dc);
+        }
+    }
+    return textH;
+}
+
+void ComputeEditPads(HWND h, RoundedData* d, int w, int hgt, int& padX, int& padY) {
+    DWORD style = (DWORD)GetWindowLongPtrW(h, GWL_STYLE);
+    bool multiline = (style & ES_MULTILINE) != 0;
+    int targetX = S(7);
+    int targetY = multiline ? S(5) : (std::max)(S(2), (hgt - (d->textH + S(2))) / 2);
+    if (!multiline) targetY = (std::min)(targetY, S(8));
+    padX = (w > 4) ? (std::min)(targetX, (w - 4) / 2) : 0;
+    padY = (hgt > 4) ? (std::min)(targetY, (hgt - 4) / 2) : 0;
+}
+
+void ApplyRoundedRegion(HWND h, RoundedData* d, int w = -1, int hgt = -1) {
+    if (!h || !IsWindow(h)) return;
+    if (w < 0 || hgt < 0) {
+        RECT wr{};
+        if (!GetWindowRect(h, &wr)) return;
+        w = wr.right - wr.left;
+        hgt = wr.bottom - wr.top;
+    }
+    if (w <= 0 || hgt <= 0) return;
+    if (d && d->lastW == w && d->lastH == hgt && d->lastDpi == g_th.dpi) return;
+    if (d) { d->lastW = w; d->lastH = hgt; d->lastDpi = g_th.dpi; }
+    int r = (std::max)(1, S(8));
+    HRGN rgn = CreateRoundRectRgn(0, 0, w + 1, hgt + 1, r * 2, r * 2);
+    if (rgn) {
+        if (!SetWindowRgn(h, rgn, TRUE)) DeleteObject(rgn);
+    }
+}
+
+void DrawRoundedBoxGdip(HDC mem, int w, int hgt, COLORREF bgFill, COLORREF borderCol, bool drawChevron, COLORREF arrowCol) {
+    EnsureGdip();
+    RECT full = { 0, 0, w, hgt };
+    FillRect(mem, &full, g_th.bgBrush);
+    Gdiplus::Graphics g(mem);
+    g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+    Gdiplus::GraphicsPath path;
+    float r = (float)S(8);
+    RoundRectPath(path, 0.5f, 0.5f, (float)w - 1.5f, (float)hgt - 1.5f, r);
+    Gdiplus::SolidBrush br(GC(bgFill));
+    g.FillPath(&br, &path);
+    Gdiplus::Pen pen(GC(borderCol), 1.0f);
+    g.DrawPath(&pen, &path);
+
+    if (drawChevron) {
+        float cx = (float)w - (float)S(14);
+        float cy = (float)hgt * 0.5f;
+        float dx = (float)S(4);
+        float dy = (float)S(2);
+        float pw = 1.35f * (float)g_th.dpi / 96.0f;
+        Gdiplus::Pen ap(GC(arrowCol), pw);
+        ap.SetStartCap(Gdiplus::LineCapRound);
+        ap.SetEndCap(Gdiplus::LineCapRound);
+        ap.SetLineJoin(Gdiplus::LineJoinRound);
+        Gdiplus::PointF pts[3] = {
+            { cx - dx, cy - dy },
+            { cx,      cy + dy },
+            { cx + dx, cy - dy }
+        };
+        g.DrawLines(&ap, pts, 3);
+    }
+}
+
+void SyncControlTheme(HWND h, RoundedData* d) {
+    if (!d || d->inThemeSync) return;
+    d->inThemeSync = true;
+    d->lastDark = g_th.dark;
+    if (d->isEdit) {
+        SetWindowTheme(h, g_th.dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
+    } else if (d->isCombo) {
+        SetWindowTheme(h, g_th.dark ? L"DarkMode_CFD" : L"Explorer", nullptr);
+        if (d->innerEdit && IsWindow(d->innerEdit)) {
+            SetWindowTheme(d->innerEdit, g_th.dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
+        }
+    }
+    d->inThemeSync = false;
+}
+
+void PaintEditNc(HWND h, RoundedData* d, WPARAM wp) {
+    DWORD style = (DWORD)GetWindowLongPtrW(h, GWL_STYLE);
+    if (style & (WS_VSCROLL | WS_HSCROLL)) {
+        DefSubclassProc(h, WM_NCPAINT, wp, 0);
+    }
+    RECT wr{};
+    if (!GetWindowRect(h, &wr)) return;
+    int w = wr.right - wr.left, hgt = wr.bottom - wr.top;
+    if (w <= 0 || hgt <= 0) return;
+
+    RECT excl{};
+    if (style & (WS_VSCROLL | WS_HSCROLL)) {
+        int padX = 0, padY = 0;
+        ComputeEditPads(h, d, w, hgt, padX, padY);
+        excl = { padX, padY, (std::max)(padX, w - padX), (std::max)(padY, hgt - padY) };
+    } else {
+        GetClientRect(h, &excl);
+        MapWindowPoints(h, nullptr, (LPPOINT)&excl, 2);
+        OffsetRect(&excl, -wr.left, -wr.top);
+    }
+
+    HDC wdc = GetWindowDC(h);
+    if (!wdc) return;
+    HDC mem = CreateCompatibleDC(wdc);
+    HBITMAP bmp = mem ? CreateCompatibleBitmap(wdc, w, hgt) : nullptr;
+    if (mem && bmp) {
+        HGDIOBJ oldBmp = SelectObject(mem, bmp);
+        bool readonlyOrDisabled = (style & ES_READONLY) != 0 || !IsWindowEnabled(h);
+        COLORREF fill = readonlyOrDisabled ? g_th.bg : g_th.panel;
+        COLORREF border = (GetFocus() == h) ? g_th.accent : g_th.border;
+        DrawRoundedBoxGdip(mem, w, hgt, fill, border, false, 0);
+
+        int saved = SaveDC(wdc);
+        ExcludeClipRect(wdc, excl.left, excl.top, excl.right, excl.bottom);
+        BitBlt(wdc, 0, 0, w, hgt, mem, 0, 0, SRCCOPY);
+        if (saved) RestoreDC(wdc, saved);
+
+        SelectObject(mem, oldBmp);
+    }
+    if (bmp) DeleteObject(bmp);
+    if (mem) DeleteDC(mem);
+    ReleaseDC(h, wdc);
+}
+
+void PaintCombo(HWND h, RoundedData* d) {
+    PAINTSTRUCT ps{};
+    HDC dc = BeginPaint(h, &ps);
+    RECT rc{};
+    GetClientRect(h, &rc);
+    int w = rc.right - rc.left, hgt = rc.bottom - rc.top;
+    if (w > 0 && hgt > 0) {
+        HDC mem = CreateCompatibleDC(dc);
+        HBITMAP bmp = mem ? CreateCompatibleBitmap(dc, w, hgt) : nullptr;
+        if (mem && bmp) {
+            HGDIOBJ oldBmp = SelectObject(mem, bmp);
+            DWORD style = (DWORD)GetWindowLongPtrW(h, GWL_STYLE);
+            bool enabled = IsWindowEnabled(h) != FALSE;
+            HWND foc = GetFocus();
+            bool dropped = SendMessageW(h, CB_GETDROPPEDSTATE, 0, 0) != 0;
+            bool focused = (foc == h) || (d->innerEdit && foc == d->innerEdit) || dropped;
+            COLORREF fill = !enabled ? g_th.bg : (d->hover && !d->innerEdit ? g_th.panelHover : g_th.panel);
+            COLORREF border = focused ? g_th.accent : g_th.border;
+            COLORREF arrowCol = enabled ? g_th.subtext : Blend(g_th.subtext, g_th.bg, 0.5);
+            DrawRoundedBoxGdip(mem, w, hgt, fill, border, true, arrowCol);
+
+            if (!d->innerEdit) {
+                bool hasStrings = !(style & (CBS_OWNERDRAWFIXED | CBS_OWNERDRAWVARIABLE)) || (style & CBS_HASSTRINGS);
+                LRESULT sel = hasStrings ? SendMessageW(h, CB_GETCURSEL, 0, 0) : CB_ERR;
+                if (sel != CB_ERR) {
+                    LRESULT len = SendMessageW(h, CB_GETLBTEXTLEN, (WPARAM)sel, 0);
+                    if (len > 0 && len != CB_ERR) {
+                        std::wstring txt((size_t)len + 1, L'\0');
+                        LRESULT got = SendMessageW(h, CB_GETLBTEXT, (WPARAM)sel, (LPARAM)&txt[0]);
+                        if (got != CB_ERR) {
+                            txt.resize((size_t)got);
+                            HFONT hf = (HFONT)SendMessageW(h, WM_GETFONT, 0, 0);
+                            if (!hf) hf = g_th.font;
+                            HGDIOBJ oldF = hf ? SelectObject(mem, hf) : nullptr;
+                            SetBkMode(mem, TRANSPARENT);
+                            SetTextColor(mem, enabled ? g_th.text : Blend(g_th.text, g_th.bg, 0.5));
+                            RECT tr = { S(10), 0, (std::max)(S(10), w - S(24)), hgt };
+                            DrawTextW(mem, txt.c_str(), (int)txt.size(), &tr,
+                                      DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+                            if (oldF) SelectObject(mem, oldF);
+                        }
+                    }
+                }
+            }
+
+            int saved = 0;
+            if (d->innerEdit && IsWindow(d->innerEdit) && IsWindowVisible(d->innerEdit)) {
+                RECT er{};
+                GetWindowRect(d->innerEdit, &er);
+                MapWindowPoints(nullptr, h, (LPPOINT)&er, 2);
+                saved = SaveDC(dc);
+                ExcludeClipRect(dc, er.left, er.top, er.right, er.bottom);
+            }
+            BitBlt(dc, 0, 0, w, hgt, mem, 0, 0, SRCCOPY);
+            if (saved) RestoreDC(dc, saved);
+
+            SelectObject(mem, oldBmp);
+        }
+        if (bmp) DeleteObject(bmp);
+        if (mem) DeleteDC(mem);
+    }
+    EndPaint(h, &ps);
+}
+
+void ClampComboInnerEdit(HWND combo, RoundedData* d) {
+    if (!d || !d->innerEdit || !IsWindow(d->innerEdit)) return;
+    RECT cr{};
+    GetClientRect(combo, &cr);
+    if (cr.right <= 0 || cr.bottom <= 0) return;
+    RECT er{};
+    GetWindowRect(d->innerEdit, &er);
+    MapWindowPoints(nullptr, combo, (LPPOINT)&er, 2);
+    int minL = S(5), minT = S(3);
+    int maxR = (std::max)(minL + 1, (int)cr.right - S(24));
+    int maxB = (std::max)(minT + 1, (int)cr.bottom - S(3));
+    int nl = (std::max)(minL, (int)er.left);
+    int nt = (std::max)(minT, (int)er.top);
+    int nr = (std::min)(maxR, (int)er.right);
+    int nb = (std::min)(maxB, (int)er.bottom);
+    if (nl != er.left || nt != er.top || nr != er.right || nb != er.bottom) {
+        MoveWindow(d->innerEdit, nl, nt, (std::max)(1, nr - nl), (std::max)(1, nb - nt), TRUE);
+    }
+}
+
+LRESULT CALLBACK RoundedInnerEditSubclass(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR dwRefData) {
+    HWND combo = reinterpret_cast<HWND>(dwRefData);
+    switch (msg) {
+    case WM_SETFOCUS:
+    case WM_KILLFOCUS: {
+        LRESULT r = DefSubclassProc(h, msg, wp, lp);
+        if (combo && IsWindow(combo)) InvalidateRect(combo, nullptr, FALSE);
+        return r;
+    }
+    case WM_NCDESTROY:
+        RemoveWindowSubclass(h, RoundedInnerEditSubclass, kRoundedInnerSubId);
+        break;
+    }
+    return DefSubclassProc(h, msg, wp, lp);
+}
+
+LRESULT CALLBACK RoundedSubclass(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) {
+    RoundedData* d = GetRD(h);
+    switch (msg) {
+    case WM_NCCALCSIZE:
+        if (d && d->isEdit) {
+            if (wp) {
+                auto* ncp = (NCCALCSIZE_PARAMS*)lp;
+                int w = ncp->rgrc[0].right - ncp->rgrc[0].left;
+                int hgt = ncp->rgrc[0].bottom - ncp->rgrc[0].top;
+                int padX = 0, padY = 0;
+                ComputeEditPads(h, d, w, hgt, padX, padY);
+                ncp->rgrc[0].left   += padX;
+                ncp->rgrc[0].top    += padY;
+                ncp->rgrc[0].right  -= padX;
+                ncp->rgrc[0].bottom -= padY;
+            } else {
+                auto* rc = (RECT*)lp;
+                int w = rc->right - rc->left;
+                int hgt = rc->bottom - rc->top;
+                int padX = 0, padY = 0;
+                ComputeEditPads(h, d, w, hgt, padX, padY);
+                rc->left   += padX;
+                rc->top    += padY;
+                rc->right  -= padX;
+                rc->bottom -= padY;
+            }
+            return DefSubclassProc(h, msg, wp, lp);
+        }
+        break;
+
+    case WM_NCPAINT:
+        if (d && d->isEdit) {
+            PaintEditNc(h, d, wp);
+            return 0;
+        }
+        break;
+
+    case WM_ERASEBKGND:
+        if (d && d->isCombo) return 1;
+        break;
+
+    case WM_PAINT:
+        if (d && d->isCombo) {
+            PaintCombo(h, d);
+            return 0;
+        }
+        break;
+
+    case WM_MOUSEMOVE:
+        if (d && d->isCombo && !d->tracking) {
+            TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, h, 0 };
+            TrackMouseEvent(&tme);
+            d->tracking = true;
+            d->hover = true;
+            InvalidateRect(h, nullptr, FALSE);
+        }
+        break;
+
+    case WM_MOUSELEAVE:
+        if (d && d->isCombo) {
+            d->tracking = false;
+            d->hover = false;
+            InvalidateRect(h, nullptr, FALSE);
+        }
+        break;
+
+    case WM_SIZE: {
+        LRESULT r = DefSubclassProc(h, msg, wp, lp);
+        if (d) {
+            if (d->isCombo) ClampComboInnerEdit(h, d);
+            ApplyRoundedRegion(h, d);
+            if (d->isEdit) RedrawWindow(h, nullptr, nullptr, RDW_FRAME | RDW_INVALIDATE);
+            else InvalidateRect(h, nullptr, FALSE);
+        }
+        return r;
+    }
+
+    case WM_WINDOWPOSCHANGED: {
+        LRESULT r = DefSubclassProc(h, msg, wp, lp);
+        auto* wpos = (WINDOWPOS*)lp;
+        if (d && wpos && !(wpos->flags & SWP_NOSIZE)) {
+            if (d->isCombo) ClampComboInnerEdit(h, d);
+            ApplyRoundedRegion(h, d);
+        }
+        return r;
+    }
+
+    case WM_SETFOCUS:
+    case WM_KILLFOCUS:
+    case WM_ENABLE: {
+        LRESULT r = DefSubclassProc(h, msg, wp, lp);
+        if (d) {
+            if (d->isEdit) RedrawWindow(h, nullptr, nullptr, RDW_FRAME | RDW_INVALIDATE);
+            else { InvalidateRect(h, nullptr, FALSE); UpdateWindow(h); }
+        }
+        return r;
+    }
+
+    case CB_SETCURSEL:
+    case CB_RESETCONTENT:
+    case WM_CAPTURECHANGED: {
+        LRESULT r = DefSubclassProc(h, msg, wp, lp);
+        if (d && d->isCombo) {
+            InvalidateRect(h, nullptr, FALSE);
+            if (msg == CB_SETCURSEL) UpdateWindow(h);
+        }
+        return r;
+    }
+
+    case WM_SETFONT: {
+        LRESULT r = DefSubclassProc(h, msg, wp, lp);
+        if (d) {
+            if (d->lastDark != g_th.dark) SyncControlTheme(h, d);
+            if (d->isEdit) {
+                d->textH = MeasureControlTextH(h);
+                SetWindowPos(h, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+            }
+            d->lastDpi = 0;
+            ApplyRoundedRegion(h, d);
+            if (d->isEdit) RedrawWindow(h, nullptr, nullptr, RDW_FRAME | RDW_INVALIDATE);
+            else InvalidateRect(h, nullptr, FALSE);
+        }
+        return r;
+    }
+
+    case WM_YOMI_THEME:
+        if (d) {
+            SyncControlTheme(h, d);
+            if (d->isEdit) {
+                d->textH = MeasureControlTextH(h);
+                SetWindowPos(h, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+            } else if (d->isCombo && d->innerEdit && IsWindow(d->innerEdit)) {
+                SetFont(d->innerEdit, g_th.font);
+            }
+            d->lastDpi = 0;
+            ApplyRoundedRegion(h, d);
+            if (d->isEdit) RedrawWindow(h, nullptr, nullptr, RDW_FRAME | RDW_INVALIDATE);
+            else InvalidateRect(h, nullptr, FALSE);
+        }
+        return 0;
+
+    case WM_THEMECHANGED: {
+        LRESULT r = DefSubclassProc(h, msg, wp, lp);
+        if (d && !d->inThemeSync) {
+            d->lastDpi = 0;
+            ApplyRoundedRegion(h, d);
+            if (d->isEdit) RedrawWindow(h, nullptr, nullptr, RDW_FRAME | RDW_INVALIDATE);
+            else InvalidateRect(h, nullptr, FALSE);
+        }
+        return r;
+    }
+
+    case WM_NCDESTROY:
+        RemoveWindowSubclass(h, RoundedSubclass, kRoundedSubId);
+        delete d;
+        RemovePropW(h, kRoundedProp);
+        break;
+    }
+    return DefSubclassProc(h, msg, wp, lp);
+}
+
+} // namespace
+
+void MakeRoundedInput(HWND ctl) {
+    if (!ctl || !IsWindow(ctl)) return;
+
+    if (RoundedData* existing = GetRD(ctl)) {
+        if (existing->lastDark != g_th.dark) SyncControlTheme(ctl, existing);
+        existing->lastDpi = 0;
+        if (existing->isEdit) existing->textH = MeasureControlTextH(ctl);
+        ApplyRoundedRegion(ctl, existing);
+        if (existing->isEdit) RedrawWindow(ctl, nullptr, nullptr, RDW_FRAME | RDW_INVALIDATE);
+        else InvalidateRect(ctl, nullptr, FALSE);
+        return;
+    }
+
+    wchar_t cls[64] = {};
+    GetClassNameW(ctl, cls, 64);
+    bool isEdit = _wcsicmp(cls, L"EDIT") == 0;
+    bool isCombo = _wcsicmp(cls, L"COMBOBOX") == 0;
+    if (!isEdit && !isCombo) return;
+
+    LONG_PTR ex = GetWindowLongPtrW(ctl, GWL_EXSTYLE);
+    if (ex & WS_EX_CLIENTEDGE) SetWindowLongPtrW(ctl, GWL_EXSTYLE, ex & ~WS_EX_CLIENTEDGE);
+    LONG_PTR st = GetWindowLongPtrW(ctl, GWL_STYLE);
+    if (st & WS_BORDER) SetWindowLongPtrW(ctl, GWL_STYLE, st & ~WS_BORDER);
+
+    auto* d = new RoundedData();
+    d->isEdit = isEdit;
+    d->isCombo = isCombo;
+    d->lastDark = g_th.dark;
+    if (isEdit) d->textH = MeasureControlTextH(ctl);
+
+    if (isCombo) {
+        COMBOBOXINFO cbi = {};
+        cbi.cbSize = sizeof(cbi);
+        if (GetComboBoxInfo(ctl, &cbi) && cbi.hwndItem && cbi.hwndItem != ctl && IsWindow(cbi.hwndItem)) {
+            d->innerEdit = cbi.hwndItem;
+            LONG_PTR iex = GetWindowLongPtrW(d->innerEdit, GWL_EXSTYLE);
+            if (iex & WS_EX_CLIENTEDGE) SetWindowLongPtrW(d->innerEdit, GWL_EXSTYLE, iex & ~WS_EX_CLIENTEDGE);
+            LONG_PTR ist = GetWindowLongPtrW(d->innerEdit, GWL_STYLE);
+            if (ist & WS_BORDER) SetWindowLongPtrW(d->innerEdit, GWL_STYLE, ist & ~WS_BORDER);
+            SendMessageW(d->innerEdit, EM_SETMARGINS, EC_LEFTMARGIN, MAKELONG(S(4), 0));
+            SetWindowSubclass(d->innerEdit, RoundedInnerEditSubclass, kRoundedInnerSubId, (DWORD_PTR)ctl);
+        }
+    }
+
+    SetPropW(ctl, kRoundedProp, d);
+    SetWindowSubclass(ctl, RoundedSubclass, kRoundedSubId, 0);
+    SyncControlTheme(ctl, d);
+    SetWindowPos(ctl, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    if (isCombo) ClampComboInnerEdit(ctl, d);
+    ApplyRoundedRegion(ctl, d);
+    if (isEdit) RedrawWindow(ctl, nullptr, nullptr, RDW_FRAME | RDW_INVALIDATE);
+    else InvalidateRect(ctl, nullptr, FALSE);
 }
 
 // Claude QA fix: header text was unreadable in dark mode -> custom-draw header item text with theme color.
@@ -437,6 +917,7 @@ bool InputBox(HWND owner, const std::wstring& title, const std::wstring& prompt,
     MoveWindow(lbl, S(16), S(14), cw - S(32), S(22), FALSE);
     ctx.edit = CreateEdit(h, 101, value);
     MoveWindow(ctx.edit, S(16), S(42), cw - S(32), S(28), FALSE);
+    MakeRoundedInput(ctx.edit);
     HWND ok = CreateRow(h, IDOK, RowKind::Button, L"OK", L"", true);
     HWND cancel = CreateRow(h, IDCANCEL, RowKind::Button, Cfg().lang == 0 ? L"Huỷ" : L"Cancel");
     MoveWindow(ok, cw - S(16) - S(200) - S(8), cr.bottom - S(50), S(100), S(34), FALSE);

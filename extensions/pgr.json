@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "pgr",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": {
     "vi": "Punishing: Gray Raven",
     "en": "Punishing: Gray Raven"
@@ -12,6 +12,7 @@
   },
   "minAppVersion": "0.0.4",
   "repo": "YomiHub-Project/Punishing-Gray-Raven-Mod-Tool-Yomi",
+  "icon": "https://yomihub-project.github.io/Yomi-Website/game-mod/icons/pgr.png",
   "modType": "asset",
   "importer": "NONE",
   "package": {

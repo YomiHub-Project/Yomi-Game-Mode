@@ -32,3 +32,11 @@ A.I Project - Game Mode/
 - `src/assetmods.cpp`, `linux/` (script, install.sh, AppRun, .desktop, icon), `tools_src/package_linux.sh`, `docs/SPEC_0.0.4.md`, `docs/EXTENSION_GUIDE.md`, `docs/LINUX.md`, `docs/GITHUB_ABOUT_0.0.4.md`, `extensions/{ba,pgr,ag,sds}.json`.
 - Dữ liệu người dùng mới: `Data\AssetMods\<id>\`, `Data\Icons\`, `Data\Backups\` (FPS HSR/HI3).
 - QA: `QA/12_GIA_LAP_GAME_BA.bat`, `QA/13_XEM_TEP_GAME_BA.bat`, `Output/QA/testmods_004/`, `Output/QA/icons_004/`, `Output/QA/fakegame/BlueArchive/`, `Output/QA/0.0.4_screenshots/`, `Output/old_0.0.3/`.
+
+
+## Bổ sung 0.0.5
+- `src/fomod.cpp`, `docs/SPEC_0.0.5.md`, `docs/EXTENSION_GUIDE.html`, `extensions/gta5.json`, `tools_src/BUILD_WIN_0.0.5.bat`, `tools_src/gen_guide_html.py`, `third_party/7zip/` (bin/<arch>/7zz.exe, License.txt, readme.txt). Bỏ `src/builtin_ext.inc` (trên D: còn tệp cũ do không xoá được — không dùng).
+- Gói phát hành có thêm `7z\` và `docs\` cạnh exe.
+- Dữ liệu người dùng: `Data\Extensions\catalog.cache`, `Data\Icons\ext\<id>.png`.
+- QA: `QA/14_…`, `15_…`, `20_…`, `21_…`, `22_…`, `CHECK_CLAUDE_CORE.bat`, `DEBUG_TAR.bat`; `Output/QA/testmods_005/`, `Output/QA/fakegame/GTAV/`, `Output/QA/portable-005-x64/`, `portable-005b-x64/`, `old_0.0.4/`.
+- Repo ngoài: `D:\A.I Project\GitHub\Yomi-Website\game-mod\`, `D:\A.I Project\GitHub\7zip\`.

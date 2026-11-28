@@ -968,7 +968,7 @@ bool LaunchGame(const GameDef& g, bool withMods, std::wstring& err) {
 
     if (g.inject == InjectMode::None || !withMods) {
         std::wstring workDir = ParentOf(launchExe);
-        std::wstring launchArgs = usedFps ? std::wstring() : TrimW(st.launchArgs);
+        std::wstring launchArgs = usedFps ? std::wstring() : TrimW(EffectiveLaunchArgs(g));
         std::wstring cmdLine = L"\"" + launchExe + L"\"";
         if (!launchArgs.empty()) {
             cmdLine += L" " + launchArgs;
@@ -1050,7 +1050,7 @@ bool LaunchGame(const GameDef& g, bool withMods, std::wstring& err) {
     std::wstring xxmiLoaderDll = JoinPath(JoinPath(PackagesDir(), L"XXMI"), L"3dmloader.dll");
     std::wstring logPath = JoinPath(LogsDir(), L"loader.log");
     std::wstring procExe = g.processExe ? g.processExe : L"";
-    std::wstring loaderArgs = usedFps ? std::wstring() : st.launchArgs;
+    std::wstring loaderArgs = usedFps ? std::wstring() : TrimW(EffectiveLaunchArgs(g));
 
     std::wstring cmdArgs = L"--mode ";
     cmdArgs += modeStr;

@@ -1,7 +1,7 @@
 // Yomi-Game Mod Launcher - asset-replacement skin mod management (owner: Antigravity).
 // For games with GameDef::modType == ModType::Asset (0.0.4).
 // Target: C++17, Win32 API only, Windows 7 SP1+ compatible, UTF-8 without BOM.
-#include "core.h"
+#include "ui.h"
 #include "../third_party/miniz/miniz.h"
 
 #include <algorithm>
@@ -535,6 +535,7 @@ bool ImportAssetMod(const GameDef& g, const std::wstring& pathOrArchive, std::ws
     std::wstring sourceDir;
     std::wstring baseName;
 
+    std::wstring fomodRoot;
     if (isArc) {
         std::wstring badEntry;
         if (ZipHasUnsafeEntry(cleanSrc, badEntry)) {
@@ -593,27 +594,101 @@ bool ImportAssetMod(const GameDef& g, const std::wstring& pathOrArchive, std::ws
             FindClose(h);
         }
 
-        // 0.0.4 QA fix (Claude): a single top folder is only a *wrapper* when it is not itself a folder of the game
-        // (e.g. "BlueArchive_Data\..." mirrors the game root and must be kept, otherwise every path loses one level).
-        bool isGameFolder = false;
-        if (dirCount == 1 && fileCount == 0) {
-            std::wstring target = AssetTargetDir(g);
-            if (!target.empty()) isGameFolder = IsDir(JoinPath(target, singleDir));
-            else isGameFolder = EndsWithI(singleDir, L"_Data") || IEquals(singleDir, L"Content") || IEquals(singleDir, L"Paks");
-            if (isGameFolder) LOGI(L"ImportAssetMod: top folder '%ls' is a game folder - kept as part of the paths", singleDir.c_str());
-        }
-        if (dirCount == 1 && fileCount == 0 && !isGameFolder) {
-            sourceDir = JoinPath(tempExtract, singleDir);
-            baseName = singleDir;
-        } else {
+        if (g.fomod && HasFomod(tempExtract)) {
+            fomodRoot = tempExtract;
             sourceDir = tempExtract;
-            std::wstring fn = FileNameOf(cleanSrc);
-            size_t dot = fn.rfind(L'.');
-            baseName = (dot != std::wstring::npos && dot > 0) ? fn.substr(0, dot) : fn;
+            baseName = ArchiveBaseName(cleanSrc);   // 0.0.5 QA fix #7 (Claude integration): ".tar.gz", ".zip.001"…
+        } else {
+            // 0.0.4 QA fix (Claude): a single top folder is only a *wrapper* when it is not itself a folder of the game
+            // (e.g. "BlueArchive_Data\..." mirrors the game root and must be kept, otherwise every path loses one level).
+            bool isGameFolder = false;
+            if (dirCount == 1 && fileCount == 0) {
+                std::wstring target = AssetTargetDir(g);
+                if (!target.empty()) isGameFolder = IsDir(JoinPath(target, singleDir));
+                else isGameFolder = EndsWithI(singleDir, L"_Data") || IEquals(singleDir, L"Content") || IEquals(singleDir, L"Paks");
+                if (isGameFolder) LOGI(L"ImportAssetMod: top folder '%ls' is a game folder - kept as part of the paths", singleDir.c_str());
+            }
+            if (dirCount == 1 && fileCount == 0 && !isGameFolder) {
+                sourceDir = JoinPath(tempExtract, singleDir);
+                baseName = singleDir;
+            } else {
+                sourceDir = tempExtract;
+                baseName = ArchiveBaseName(cleanSrc);   // 0.0.5 QA fix #7 (Claude integration)
+            }
+            if (g.fomod && HasFomod(sourceDir)) {
+                fomodRoot = sourceDir;
+            }
         }
     } else {
         sourceDir = cleanSrc;
         baseName = FileNameOf(cleanSrc);
+        if (g.fomod && HasFomod(sourceDir)) {
+            fomodRoot = sourceDir;
+        }
+    }
+
+    if (!fomodRoot.empty()) {
+        FomodConfig fcfg;
+        if (!ParseFomod(fomodRoot, fcfg, err)) {
+            if (!tempExtract.empty()) DeleteDirRecursive(tempExtract);
+            LOGE(L"ImportAssetMod: ParseFomod failed in %ls: %ls", fomodRoot.c_str(), err.c_str());
+            return false;
+        }
+
+        std::vector<std::vector<std::vector<int>>> selection;
+        bool accepted = false;
+        HWND mw = MainWindow();
+        if (mw && IsWindow(mw) && GetWindowThreadProcessId(mw, nullptr) != GetCurrentThreadId()) {
+            std::function<void()> fn = [&]() {
+                accepted = ShowFomodWizard(mw, fomodRoot, fcfg, selection);
+            };
+            SendMessageW(mw, WM_APP + 15, 0, reinterpret_cast<LPARAM>(&fn));
+        } else {
+            accepted = ShowFomodWizard(mw, fomodRoot, fcfg, selection);
+        }
+
+        if (!accepted) {
+            if (!tempExtract.empty()) DeleteDirRecursive(tempExtract);
+            err = TT("fomod.cancelled", L"Đã huỷ cài đặt FOMOD.", L"FOMOD installation cancelled.");
+            LOGI(L"ImportAssetMod: FOMOD wizard cancelled for %ls", cleanSrc.c_str());
+            return false;
+        }
+
+        std::wstring tempRoot = TempDir();
+        if (!EnsureDir(tempRoot)) {
+            if (!tempExtract.empty()) DeleteDirRecursive(tempExtract);
+            err = T("err.extract_failed");
+            return false;
+        }
+
+        std::wstring fomodOut;
+        ULONGLONG tick = GetTickCount64();
+        for (int n = 0; ; ++n) {
+            std::wstring cand = JoinPath(tempRoot, L"yomi_fomod_" + std::to_wstring(tick) +
+                                                   (n == 0 ? L"" : (L"_" + std::to_wstring(n))));
+            if (!PathExists(cand)) {
+                fomodOut = std::move(cand);
+                break;
+            }
+        }
+        if (!EnsureDir(fomodOut)) {
+            if (!tempExtract.empty()) DeleteDirRecursive(tempExtract);
+            err = T("err.extract_failed");
+            return false;
+        }
+
+        if (!ApplyFomod(fomodRoot, fcfg, selection, fomodOut, err)) {
+            DeleteDirRecursive(fomodOut);
+            if (!tempExtract.empty()) DeleteDirRecursive(tempExtract);
+            LOGE(L"ImportAssetMod: ApplyFomod failed for %ls: %ls", fomodRoot.c_str(), err.c_str());
+            return false;
+        }
+
+        if (!tempExtract.empty()) {
+            DeleteDirRecursive(tempExtract);
+        }
+        tempExtract = fomodOut;
+        sourceDir = fomodOut;
     }
 
     std::vector<FileEntryInfo> entries;
@@ -1174,6 +1249,203 @@ std::vector<ModConflict> FindAssetConflicts(const GameDef& g) {
         }
     }
     return result;
+}
+
+std::vector<SkinSlot> AssetSkinSlots(const GameDef& g) {
+    std::vector<SkinSlot> slots;
+    std::vector<AssetMod> allMods = ScanAssetMods(g);
+
+    std::vector<AssetMod> validMods;
+    validMods.reserve(allMods.size());
+    for (auto& m : allMods) {
+        if (!m.files.empty()) {
+            validMods.push_back(std::move(m));
+        }
+    }
+    if (validMods.empty()) return slots;
+
+    const size_t n = validMods.size();
+    std::vector<size_t> parent(n);
+    for (size_t i = 0; i < n; ++i) parent[i] = i;
+
+    auto findRoot = [&](size_t x) {
+        while (parent[x] != x) {
+            parent[x] = parent[parent[x]];
+            x = parent[x];
+        }
+        return x;
+    };
+    auto unite = [&](size_t a, size_t b) {
+        size_t ra = findRoot(a);
+        size_t rb = findRoot(b);
+        if (ra != rb) parent[rb] = ra;
+    };
+
+    std::map<std::wstring, size_t> fileOwner;
+    for (size_t i = 0; i < n; ++i) {
+        for (const auto& rel : validMods[i].files) {
+            std::wstring normRel;
+            if (!IsSafeRelPath(rel, &normRel)) continue;
+            std::wstring key = ToLowerW(normRel);
+            auto it = fileOwner.find(key);
+            if (it == fileOwner.end()) {
+                fileOwner.emplace(std::move(key), i);
+            } else {
+                unite(it->second, i);
+            }
+        }
+    }
+
+    std::map<size_t, std::vector<size_t>> groups;
+    for (size_t i = 0; i < n; ++i) {
+        groups[findRoot(i)].push_back(i);
+    }
+
+    for (auto& kv : groups) {
+        auto& idxs = kv.second;
+        std::sort(idxs.begin(), idxs.end(), [&](size_t a, size_t b) {
+            return ICompareW(validMods[a].name, validMods[b].name) < 0;
+        });
+
+        struct FileStat {
+            std::wstring displayRel;
+            size_t count = 0;
+        };
+        std::map<std::wstring, FileStat> counts;
+        for (size_t idx : idxs) {
+            std::map<std::wstring, bool> seenInMod;
+            for (const auto& rel : validMods[idx].files) {
+                std::wstring normRel;
+                if (!IsSafeRelPath(rel, &normRel)) continue;
+                std::wstring key = ToLowerW(normRel);
+                if (seenInMod.count(key)) continue;
+                seenInMod[key] = true;
+                auto& fs = counts[key];
+                if (fs.displayRel.empty()) fs.displayRel = normRel;
+                ++fs.count;
+            }
+        }
+
+        std::wstring bestSlot;
+        size_t bestCount = 0;
+        for (const auto& fkv : counts) {
+            const auto& fs = fkv.second;
+            if (fs.count > bestCount ||
+                (fs.count == bestCount && !bestSlot.empty() && ICompareW(fs.displayRel, bestSlot) < 0)) {
+                bestCount = fs.count;
+                bestSlot = fs.displayRel;
+            }
+        }
+        if (bestSlot.empty()) continue;
+
+        SkinSlot s;
+        s.slot = std::move(bestSlot);
+        s.active = -1;
+        s.variants.reserve(idxs.size());
+        for (size_t v = 0; v < idxs.size(); ++v) {
+            const auto& m = validMods[idxs[v]];
+            s.variants.push_back(m.name);
+            if (m.enabled && s.active < 0) {
+                s.active = static_cast<int>(v);
+            }
+        }
+        slots.push_back(std::move(s));
+    }
+
+    std::sort(slots.begin(), slots.end(), [](const SkinSlot& a, const SkinSlot& b) {
+        return ICompareW(a.slot, b.slot) < 0;
+    });
+    return slots;
+}
+
+bool SelectAssetSkin(const GameDef& g, const std::wstring& slot, int variant, std::wstring& err) {
+    err.clear();
+
+    std::vector<SkinSlot> slots = AssetSkinSlots(g);
+    const SkinSlot* targetSlot = nullptr;
+    for (const auto& s : slots) {
+        if (IEquals(s.slot, slot)) {
+            targetSlot = &s;
+            break;
+        }
+    }
+    if (!targetSlot) {
+        err = T("err.not_found");
+        LOGW(L"SelectAssetSkin: slot not found '%ls'", slot.c_str());
+        return false;
+    }
+
+    if (variant < -1 || variant >= static_cast<int>(targetSlot->variants.size())) {
+        err = T("err.invalid_name");
+        LOGW(L"SelectAssetSkin: invalid variant index %d for slot '%ls'", variant, slot.c_str());
+        return false;
+    }
+
+    std::vector<AssetMod> allMods = ScanAssetMods(g);
+    auto findMod = [&](const std::wstring& name) -> AssetMod* {
+        for (auto& m : allMods) {
+            if (IEquals(m.name, name)) return &m;
+        }
+        return nullptr;
+    };
+
+    std::wstring desiredName = (variant >= 0) ? targetSlot->variants[static_cast<size_t>(variant)] : L"";
+
+    bool anyOtherEnabled = false;
+    bool targetAlreadyEnabled = (variant < 0);
+    for (const auto& vName : targetSlot->variants) {
+        AssetMod* mp = findMod(vName);
+        if (!mp) continue;
+        if (variant >= 0 && IEquals(vName, desiredName)) {
+            targetAlreadyEnabled = mp->enabled;
+        } else if (mp->enabled) {
+            anyOtherEnabled = true;
+        }
+    }
+    if (!anyOtherEnabled && targetAlreadyEnabled) {
+        return true;
+    }
+
+    // Disable currently enabled other variants first, remembering them for rollback.
+    std::vector<AssetMod*> disabledMods;
+    auto rollback = [&]() {
+        for (auto it = disabledMods.rbegin(); it != disabledMods.rend(); ++it) {
+            std::wstring rbErr;
+            if (!SetAssetModEnabled(g, **it, true, rbErr)) {
+                LOGE(L"SelectAssetSkin rollback failed for '%ls': %ls", (*it)->name.c_str(), rbErr.c_str());
+            }
+        }
+    };
+
+    for (const auto& vName : targetSlot->variants) {
+        if (variant >= 0 && IEquals(vName, desiredName)) continue;
+        AssetMod* mp = findMod(vName);
+        if (!mp || !mp->enabled) continue;
+        if (!SetAssetModEnabled(g, *mp, false, err)) {
+            rollback();
+            return false;
+        }
+        disabledMods.push_back(mp);
+    }
+
+    if (variant >= 0) {
+        AssetMod* targetMod = findMod(desiredName);
+        if (!targetMod) {
+            err = T("err.not_found");
+            rollback();
+            return false;
+        }
+        if (!targetMod->enabled) {
+            if (!SetAssetModEnabled(g, *targetMod, true, err)) {
+                rollback();
+                return false;
+            }
+        }
+    }
+
+    LOGI(L"SelectAssetSkin(%ls): slot '%ls' -> %ls",
+         g.id ? g.id : L"?", slot.c_str(), desiredName.empty() ? L"<original>" : desiredName.c_str());
+    return true;
 }
 
 } // namespace yomi

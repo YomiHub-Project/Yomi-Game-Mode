@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "ba",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": {
     "vi": "Blue Archive",
     "en": "Blue Archive"
@@ -12,6 +12,7 @@
   },
   "minAppVersion": "0.0.4",
   "repo": "YomiHub-Project/Blue-Archive-Mod-Tool-Yomi",
+  "icon": "https://yomihub-project.github.io/Yomi-Website/game-mod/icons/ba.png",
   "modType": "asset",
   "importer": "NONE",
   "package": {

@@ -15,6 +15,10 @@ namespace {
 std::mutex g_thumbFallbackMtx;
 std::map<std::wstring, std::wstring> g_thumbFallbacks;
 
+std::mutex g_modFilesCacheMtx;
+std::map<std::wstring, std::vector<ModFileItem>> g_thunderstoreFiles;
+std::map<std::wstring, std::vector<ModFileItem>> g_spaceDockFiles;
+
 constexpr size_t kMaxThumbBytes = 4u * 1024u * 1024u;
 
 bool ContainsInsensitive(const std::wstring& hay, const std::wstring& needle) {
@@ -121,7 +125,7 @@ std::wstring SanitizeFileName(const std::wstring& name) {
 
 bool HttpRequest(const wchar_t* method, const std::wstring& url, const std::string& body,
                  const std::wstring& headers, std::string& outBody, std::wstring& err,
-                 DWORD* outStatus = nullptr) {
+                 DWORD* outStatus = nullptr, size_t maxResponseBytes = kMaxResponseBytes) {
     outBody.clear();
     err.clear();
     if (outStatus) *outStatus = 0;
@@ -216,8 +220,8 @@ bool HttpRequest(const wchar_t* method, const std::wstring& url, const std::stri
                 DWORD toRead = (std::min<DWORD>)(avail, static_cast<DWORD>(sizeof(buf)));
                 DWORD rd = 0;
                 if (!WinHttpReadData(r, buf, toRead, &rd) || rd == 0) break;
-                if (outBody.size() + rd > kMaxResponseBytes) {
-                    err = L"Response exceeds 2 MB cap";
+                if (outBody.size() + rd > maxResponseBytes) {
+                    err = L"Response exceeds size cap";
                     LOGE(L"Search HttpRequest %ls %ls: %ls", method, url.c_str(), err.c_str());
                     readOk = false;
                     break;
@@ -785,6 +789,676 @@ bool GetCurseForgeFiles(const ModSearchItem& item, std::vector<ModFileItem>& out
     return true;
 }
 
+bool SearchModrinth(const GameDef& g, const std::wstring& query, int page,
+                    std::vector<ModSearchItem>& out, std::wstring& err) {
+    std::wstring trimmed = TrimW(query);
+    std::wstring mq = (g.modrinthQuery && g.modrinthQuery[0]) ? TrimW(g.modrinthQuery) : L"";
+    std::wstring facets = L"[[\"project_type:mod\"]]";
+    std::wstring qStr = trimmed;
+
+    if (!mq.empty()) {
+        if (mq.front() == L'[') {
+            facets = mq;
+        } else if (mq.find(L':') != std::wstring::npos) {
+            if (IStartsWith(mq, L"project_type:")) {
+                facets = L"[[\"" + mq + L"\"]]";
+            } else {
+                facets = L"[[\"project_type:mod\"],[\"" + mq + L"\"]]";
+            }
+        } else if (!IEquals(mq, L"minecraft") && !IEquals(mq, L"mod")) {
+            qStr = TrimW(trimmed.empty() ? mq : (mq + L" " + trimmed));
+        }
+    } else if (trimmed.empty()) {
+        qStr = GameSearchName(g);
+    }
+
+    int offset = (page - 1) * 20;
+    std::wstring url = L"https://api.modrinth.com/v2/search?query=" + UrlEncodeW(qStr) +
+                       L"&facets=" + UrlEncodeW(facets) +
+                       L"&limit=20&offset=" + std::to_wstring(offset);
+
+    std::string body;
+    if (!HttpRequest(L"GET", url, "", L"Accept: application/json\r\n", body, err)) {
+        return false;
+    }
+
+    JVal root;
+    if (!ParseJson(body, root) || root.type != JVal::Obj) {
+        err = L"Invalid JSON from Modrinth";
+        LOGE(L"SearchMods(Modrinth): %ls", err.c_str());
+        return false;
+    }
+
+    const JVal* hits = root.get("hits");
+    if (!hits || hits->type != JVal::Arr) {
+        return true;
+    }
+
+    for (const JVal& hit : hits->arr) {
+        if (hit.type != JVal::Obj) continue;
+        ModSearchItem item;
+        item.src = ModSource::Modrinth;
+        item.id = hit.wstr("project_id");
+        std::wstring slug = hit.wstr("slug");
+        if (item.id.empty()) item.id = slug;
+        item.name = hit.wstr("title");
+        if (item.name.empty()) item.name = slug;
+        item.author = hit.wstr("author");
+        item.summary = hit.wstr("description");
+        item.thumbUrl = hit.wstr("icon_url");
+        item.downloads = JU64(&hit, "downloads");
+        item.likes = JU64(&hit, "follows");
+        item.nsfw = JBool(&hit, "nsfw", false);
+
+        std::wstring ptype = hit.wstr("project_type");
+        if (ptype.empty()) ptype = L"mod";
+        std::wstring pageSlug = !slug.empty() ? slug : item.id;
+        if (!pageSlug.empty()) {
+            item.url = L"https://modrinth.com/" + ptype + L"/" + pageSlug;
+        }
+
+        const JVal* cats = hit.get("display_categories");
+        if (!cats || cats->type != JVal::Arr || cats->arr.empty()) cats = hit.get("categories");
+        if (cats && cats->type == JVal::Arr) {
+            int added = 0;
+            for (const JVal& c : cats->arr) {
+                if (c.type != JVal::Str || c.str.empty()) continue;
+                if (!item.category.empty()) item.category += L", ";
+                item.category += Utf8ToW(c.str);
+                if (++added >= 3) break;
+            }
+        }
+
+        if (!item.id.empty() && !item.name.empty()) {
+            out.push_back(std::move(item));
+        }
+    }
+    return true;
+}
+
+bool GetModrinthFiles(const ModSearchItem& item, std::vector<ModFileItem>& out, std::wstring& err) {
+    if (item.id.empty()) {
+        err = T("err.invalid_name");
+        LOGE(L"GetModFiles(Modrinth): empty project id");
+        return false;
+    }
+
+    std::wstring url = L"https://api.modrinth.com/v2/project/" + UrlEncodeW(item.id) + L"/version";
+    std::string body;
+    if (!HttpRequest(L"GET", url, "", L"Accept: application/json\r\n", body, err)) {
+        return false;
+    }
+
+    JVal root;
+    if (!ParseJson(body, root) || root.type != JVal::Arr) {
+        err = L"Invalid JSON from Modrinth";
+        LOGE(L"GetModFiles(Modrinth): %ls", err.c_str());
+        return false;
+    }
+
+    for (const JVal& ver : root.arr) {
+        if (ver.type != JVal::Obj) continue;
+        const JVal* files = ver.get("files");
+        if (!files || files->type != JVal::Arr) continue;
+
+        std::vector<ModFileItem> verFiles;
+        for (const JVal& f : files->arr) {
+            if (f.type != JVal::Obj) continue;
+            ModFileItem mf;
+            mf.name = f.wstr("filename");
+            mf.url = f.wstr("url");
+            mf.size = JU64(&f, "size");
+            if (!mf.name.empty() && !mf.url.empty()) {
+                if (JBool(&f, "primary", false)) {
+                    verFiles.insert(verFiles.begin(), std::move(mf));
+                } else {
+                    verFiles.push_back(std::move(mf));
+                }
+            }
+        }
+        for (auto& mf : verFiles) {
+            out.push_back(std::move(mf));
+            if (out.size() >= 20) break;
+        }
+        if (out.size() >= 20) break;
+    }
+
+    if (out.empty()) {
+        err = T("err.not_found");
+        LOGE(L"GetModFiles(Modrinth): no downloadable files for %ls", item.id.c_str());
+        return false;
+    }
+    return true;
+}
+
+bool LoadThunderstorePackageJson(const std::wstring& comm, std::string& body, std::wstring& err) {
+    body.clear();
+    if (comm.empty()) {
+        err = T("err.not_found");
+        return false;
+    }
+
+    std::wstring tempRoot = TempDir();
+    std::wstring cachePath = JoinPath(tempRoot, L"thunderstore_" + SanitizeFileName(comm) + L".json");
+
+    WIN32_FILE_ATTRIBUTE_DATA fad{};
+    bool useCache = false;
+    if (GetFileAttributesExW(cachePath.c_str(), GetFileExInfoStandard, &fad) &&
+        !(fad.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+        (fad.nFileSizeHigh > 0 || fad.nFileSizeLow > 0)) {
+        FILETIME nowFt{};
+        GetSystemTimeAsFileTime(&nowFt);
+        ULARGE_INTEGER nowUi{}, fileUi{};
+        nowUi.LowPart = nowFt.dwLowDateTime;
+        nowUi.HighPart = nowFt.dwHighDateTime;
+        fileUi.LowPart = fad.ftLastWriteTime.dwLowDateTime;
+        fileUi.HighPart = fad.ftLastWriteTime.dwHighDateTime;
+        if (nowUi.QuadPart >= fileUi.QuadPart &&
+            (nowUi.QuadPart - fileUi.QuadPart) < 10ULL * 60ULL * 10000000ULL) {
+            useCache = true;
+        }
+    }
+
+    if (useCache && ReadFileBytes(cachePath, body) && !body.empty()) {
+        return true;
+    }
+    body.clear();
+
+    std::wstring url = L"https://thunderstore.io/c/" + UrlEncodeW(comm) + L"/api/v1/package/";
+    if (!HttpRequest(L"GET", url, "", L"Accept: application/json\r\n", body, err, nullptr, 64u * 1024u * 1024u)) {
+        return false;
+    }
+
+    if (!body.empty() && EnsureDir(tempRoot)) {
+        std::wstring partPath = cachePath + L".part";
+        if (WriteFileBytes(partPath, body)) {
+            if (!MoveFileExW(partPath.c_str(), cachePath.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+                DeleteFileW(partPath.c_str());
+            }
+        }
+    }
+    return true;
+}
+
+bool SearchThunderstore(const GameDef& g, const std::wstring& query, int page,
+                        std::vector<ModSearchItem>& out, std::wstring& err) {
+    if (!g.thunderstoreCommunity || !g.thunderstoreCommunity[0]) {
+        err = T("err.not_found");
+        LOGE(L"SearchMods(Thunderstore): thunderstoreCommunity missing for %ls", g.id ? g.id : L"?");
+        return false;
+    }
+
+    std::wstring comm = TrimW(g.thunderstoreCommunity);
+    std::string body;
+    if (!LoadThunderstorePackageJson(comm, body, err)) {
+        return false;
+    }
+
+    JVal root;
+    if (!ParseJson(body, root) || root.type != JVal::Arr) {
+        err = L"Invalid JSON from Thunderstore";
+        LOGE(L"SearchMods(Thunderstore): %ls", err.c_str());
+        return false;
+    }
+
+    std::wstring trimmed = TrimW(query);
+    struct TsMatch {
+        ModSearchItem item;
+        ModFileItem latestFile;
+        bool exactOrPrefix = false;
+    };
+    std::vector<TsMatch> matches;
+
+    for (const JVal& pkg : root.arr) {
+        if (pkg.type != JVal::Obj) continue;
+        bool nsfw = JBool(&pkg, "has_nsfw_content", false);
+        if (nsfw && !Cfg().showNsfw) continue;
+
+        std::wstring name = pkg.wstr("name");
+        std::wstring fullName = pkg.wstr("full_name");
+        std::wstring owner = pkg.wstr("owner");
+        if (name.empty() && fullName.empty()) continue;
+        if (name.empty()) name = fullName;
+        if (fullName.empty()) fullName = owner.empty() ? name : (owner + L"-" + name);
+
+        const JVal* versions = pkg.get("versions");
+        const JVal* v0 = (versions && versions->type == JVal::Arr && !versions->arr.empty() &&
+                          versions->arr[0].type == JVal::Obj) ? &versions->arr[0] : nullptr;
+
+        std::wstring desc = v0 ? v0->wstr("description") : L"";
+        std::wstring catsJoined;
+        if (const JVal* cats = pkg.get("categories"); cats && cats->type == JVal::Arr) {
+            int added = 0;
+            for (const JVal& c : cats->arr) {
+                if (c.type != JVal::Str || c.str.empty()) continue;
+                if (!catsJoined.empty()) catsJoined += L", ";
+                catsJoined += Utf8ToW(c.str);
+                if (++added >= 3) break;
+            }
+        }
+
+        if (!trimmed.empty()) {
+            bool hit = ContainsInsensitive(name, trimmed) ||
+                       ContainsInsensitive(fullName, trimmed) ||
+                       ContainsInsensitive(owner, trimmed) ||
+                       ContainsInsensitive(desc, trimmed) ||
+                       ContainsInsensitive(catsJoined, trimmed);
+            if (!hit) continue;
+        }
+
+        ULONGLONG totalDl = 0;
+        if (versions && versions->type == JVal::Arr) {
+            for (const JVal& v : versions->arr) {
+                if (v.type == JVal::Obj) totalDl += JU64(&v, "downloads");
+            }
+        }
+
+        ModSearchItem item;
+        item.src = ModSource::Thunderstore;
+        item.id = comm + L"/" + fullName;
+        item.name = name;
+        item.author = owner;
+        item.url = pkg.wstr("package_url");
+        if (item.url.empty() && !owner.empty()) {
+            item.url = L"https://thunderstore.io/c/" + UrlEncodeW(comm) + L"/p/" +
+                       UrlEncodeW(owner) + L"/" + UrlEncodeW(name) + L"/";
+        }
+        item.thumbUrl = v0 ? v0->wstr("icon") : L"";
+        item.summary = desc;
+        item.category = catsJoined;
+        item.likes = JU64(&pkg, "rating_score");
+        item.downloads = totalDl;
+        item.nsfw = nsfw;
+
+        ModFileItem mf;
+        if (v0) {
+            mf.url = v0->wstr("download_url");
+            std::wstring verFull = v0->wstr("full_name");
+            if (verFull.empty()) {
+                std::wstring verNum = v0->wstr("version_number");
+                verFull = verNum.empty() ? fullName : (fullName + L"-" + verNum);
+            }
+            mf.name = SanitizeFileName(verFull) + L".zip";
+            mf.size = JU64(v0, "file_size");
+        }
+
+        bool pref = !trimmed.empty() && IStartsWith(name, trimmed);
+        matches.push_back({std::move(item), std::move(mf), pref});
+    }
+
+    std::sort(matches.begin(), matches.end(), [](const TsMatch& a, const TsMatch& b) {
+        if (a.exactOrPrefix != b.exactOrPrefix) return a.exactOrPrefix > b.exactOrPrefix;
+        if (a.item.downloads != b.item.downloads) return a.item.downloads > b.item.downloads;
+        return a.item.likes > b.item.likes;
+    });
+
+    {
+        std::lock_guard<std::mutex> lock(g_modFilesCacheMtx);
+        if (g_thunderstoreFiles.size() > 4096) g_thunderstoreFiles.clear();
+        for (const auto& m : matches) {
+            if (!m.latestFile.url.empty()) {
+                g_thunderstoreFiles[m.item.id] = {m.latestFile};
+            }
+        }
+    }
+
+    size_t start = static_cast<size_t>((page - 1) * 20);
+    if (start < matches.size()) {
+        size_t end = (std::min)(matches.size(), start + 20u);
+        for (size_t i = start; i < end; ++i) {
+            out.push_back(std::move(matches[i].item));
+        }
+    }
+    return true;
+}
+
+bool GetThunderstoreFiles(const ModSearchItem& item, std::vector<ModFileItem>& out, std::wstring& err) {
+    if (item.id.empty()) {
+        err = T("err.invalid_name");
+        return false;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(g_modFilesCacheMtx);
+        auto it = g_thunderstoreFiles.find(item.id);
+        if (it != g_thunderstoreFiles.end() && !it->second.empty()) {
+            out = it->second;
+            return true;
+        }
+    }
+
+    size_t slash = item.id.find(L'/');
+    if (slash == std::wstring::npos || slash == 0 || slash + 1 >= item.id.size()) {
+        err = T("err.not_found");
+        return false;
+    }
+    std::wstring comm = item.id.substr(0, slash);
+    std::wstring fullName = item.id.substr(slash + 1);
+
+    std::string body;
+    if (!LoadThunderstorePackageJson(comm, body, err)) {
+        return false;
+    }
+
+    JVal root;
+    if (!ParseJson(body, root) || root.type != JVal::Arr) {
+        err = L"Invalid JSON from Thunderstore";
+        return false;
+    }
+
+    for (const JVal& pkg : root.arr) {
+        if (pkg.type != JVal::Obj) continue;
+        if (!IEquals(pkg.wstr("full_name"), fullName)) continue;
+        const JVal* versions = pkg.get("versions");
+        if (versions && versions->type == JVal::Arr && !versions->arr.empty() &&
+            versions->arr[0].type == JVal::Obj) {
+            const JVal& v0 = versions->arr[0];
+            ModFileItem mf;
+            mf.url = v0.wstr("download_url");
+            std::wstring verFull = v0.wstr("full_name");
+            if (verFull.empty()) verFull = fullName;
+            mf.name = SanitizeFileName(verFull) + L".zip";
+            mf.size = JU64(&v0, "file_size");
+            if (!mf.url.empty()) {
+                out.push_back(std::move(mf));
+                return true;
+            }
+        }
+        break;
+    }
+
+    err = T("err.not_found");
+    LOGE(L"GetModFiles(Thunderstore): no download_url for %ls", item.id.c_str());
+    return false;
+}
+
+std::wstring FixSpaceDockUrl(const std::wstring& u) {
+    if (u.empty()) return L"";
+    if (u.front() == L'/') return L"https://spacedock.info" + u;
+    return u;
+}
+
+bool SearchSpaceDock(const GameDef& g, const std::wstring& query, int page,
+                     std::vector<ModSearchItem>& out, std::wstring& err) {
+    std::wstring trimmed = TrimW(query);
+    if (trimmed.empty()) {
+        // SpaceDock search/mod?query= works best with a keyword or empty string
+        trimmed = GameSearchName(g);
+        if (IEquals(trimmed, L"Kerbal Space Program")) trimmed.clear();
+    }
+    std::wstring url = L"https://spacedock.info/api/search/mod?query=" + UrlEncodeW(trimmed) +
+                       L"&page=" + std::to_wstring(page);
+
+    std::string body;
+    if (!HttpRequest(L"GET", url, "", L"Accept: application/json\r\n", body, err)) {
+        return false;
+    }
+
+    JVal root;
+    if (!ParseJson(body, root)) {
+        err = L"Invalid JSON from SpaceDock";
+        LOGE(L"SearchMods(SpaceDock): %ls", err.c_str());
+        return false;
+    }
+
+    const JVal* arr = nullptr;
+    if (root.type == JVal::Arr) {
+        arr = &root;
+    } else if (root.type == JVal::Obj) {
+        arr = root.get("result");
+        if (!arr) arr = root.get("mods");
+        if (!arr) arr = root.get("data");
+    }
+    if (!arr || arr->type != JVal::Arr) {
+        return true;
+    }
+
+    for (const JVal& m : arr->arr) {
+        if (m.type != JVal::Obj) continue;
+        ModSearchItem item;
+        item.src = ModSource::SpaceDock;
+        item.id = JIdStr(&m, "id");
+        item.name = m.wstr("name");
+        item.author = m.wstr("author");
+        item.summary = m.wstr("short_description");
+        if (item.summary.empty()) item.summary = m.wstr("description");
+        item.downloads = JU64(&m, "downloads");
+        item.likes = JU64(&m, "followers");
+        item.url = FixSpaceDockUrl(m.wstr("url"));
+        if (item.url.empty() && !item.id.empty()) {
+            item.url = L"https://spacedock.info/mod/" + item.id;
+        }
+        item.thumbUrl = FixSpaceDockUrl(m.wstr("background"));
+        if (item.thumbUrl.empty()) item.thumbUrl = FixSpaceDockUrl(m.wstr("background_thumb"));
+        item.category = m.wstr("game_name");
+        item.nsfw = JBool(&m, "nsfw", false);
+
+        if (const JVal* versions = m.get("versions"); versions && versions->type == JVal::Arr && !versions->arr.empty()) {
+            std::vector<ModFileItem> cached;
+            for (const JVal& v : versions->arr) {
+                if (v.type != JVal::Obj) continue;
+                std::wstring fver = v.wstr("friendly_version");
+                std::wstring dlPath = v.wstr("download_path");
+                if (dlPath.empty() && !item.id.empty() && !fver.empty()) {
+                    dlPath = L"/mod/" + item.id + L"/download/" + UrlEncodeW(fver);
+                }
+                ModFileItem mf;
+                mf.url = FixSpaceDockUrl(dlPath);
+                std::wstring baseName = !item.name.empty() ? item.name : (L"mod_" + item.id);
+                mf.name = SanitizeFileName(fver.empty() ? baseName : (baseName + L"-" + fver)) + L".zip";
+                mf.size = JU64(&v, "file_size");
+                if (!mf.url.empty()) cached.push_back(std::move(mf));
+            }
+            if (!cached.empty() && !item.id.empty()) {
+                std::lock_guard<std::mutex> lock(g_modFilesCacheMtx);
+                if (g_spaceDockFiles.size() > 4096) g_spaceDockFiles.clear();
+                g_spaceDockFiles[item.id] = std::move(cached);
+            }
+        }
+
+        if (!item.id.empty() && !item.name.empty()) {
+            out.push_back(std::move(item));
+            if (out.size() >= 20) break;
+        }
+    }
+    return true;
+}
+
+bool GetSpaceDockFiles(const ModSearchItem& item, std::vector<ModFileItem>& out, std::wstring& err) {
+    if (item.id.empty()) {
+        err = T("err.invalid_name");
+        return false;
+    }
+
+    std::wstring url = L"https://spacedock.info/api/mod/" + UrlEncodeW(item.id);
+    std::string body;
+    std::wstring reqErr;
+    if (HttpRequest(L"GET", url, "", L"Accept: application/json\r\n", body, reqErr)) {
+        JVal root;
+        if (ParseJson(body, root) && root.type == JVal::Obj) {
+            if (const JVal* versions = root.get("versions"); versions && versions->type == JVal::Arr) {
+                for (const JVal& v : versions->arr) {
+                    if (v.type != JVal::Obj) continue;
+                    std::wstring fver = v.wstr("friendly_version");
+                    std::wstring dlPath = v.wstr("download_path");
+                    if (dlPath.empty() && !fver.empty()) {
+                        dlPath = L"/mod/" + item.id + L"/download/" + UrlEncodeW(fver);
+                    }
+                    ModFileItem mf;
+                    mf.url = FixSpaceDockUrl(dlPath);
+                    std::wstring baseName = !item.name.empty() ? item.name : (L"mod_" + item.id);
+                    mf.name = SanitizeFileName(fver.empty() ? baseName : (baseName + L"-" + fver)) + L".zip";
+                    mf.size = JU64(&v, "file_size");
+                    if (!mf.url.empty()) {
+                        out.push_back(std::move(mf));
+                        if (out.size() >= 20) break;
+                    }
+                }
+            }
+        }
+    }
+
+    if (out.empty()) {
+        std::lock_guard<std::mutex> lock(g_modFilesCacheMtx);
+        auto it = g_spaceDockFiles.find(item.id);
+        if (it != g_spaceDockFiles.end()) {
+            out = it->second;
+        }
+    }
+
+    if (out.empty()) {
+        err = reqErr.empty() ? T("err.not_found") : reqErr;
+        LOGE(L"GetModFiles(SpaceDock): no downloadable files for %ls", item.id.c_str());
+        return false;
+    }
+    return true;
+}
+
+bool SearchModWorkshop(const GameDef& g, const std::wstring& query, int page,
+                       std::vector<ModSearchItem>& out, std::wstring& err) {
+    std::wstring trimmed = TrimW(query);
+    // 0.0.5 QA fix #4 (Claude integration): site-wide source -> always include the game name, else "car" returns other games' mods
+    std::wstring gname = GameSearchName(g);
+    std::wstring qStr = trimmed.empty() ? gname : (gname.empty() ? trimmed : gname + L" " + trimmed);
+    std::wstring url = L"https://api.modworkshop.net/mods?query=" + UrlEncodeW(qStr) +
+                       L"&page=" + std::to_wstring(page);
+
+    std::string body;
+    if (!HttpRequest(L"GET", url, "", L"Accept: application/json\r\n", body, err)) {
+        return false;
+    }
+
+    JVal root;
+    if (!ParseJson(body, root)) {
+        err = L"Invalid JSON from ModWorkshop";
+        LOGE(L"SearchMods(ModWorkshop): %ls", err.c_str());
+        return false;
+    }
+
+    const JVal* arr = nullptr;
+    if (root.type == JVal::Arr) {
+        arr = &root;
+    } else if (root.type == JVal::Obj) {
+        arr = root.get("data");
+        if (!arr) arr = root.get("mods");
+    }
+    if (!arr || arr->type != JVal::Arr) {
+        return true;
+    }
+
+    for (const JVal& m : arr->arr) {
+        if (m.type != JVal::Obj) continue;
+        ModSearchItem item;
+        item.src = ModSource::ModWorkshop;
+        item.id = JIdStr(&m, "id");
+        item.name = m.wstr("name");
+        if (item.name.empty()) item.name = m.wstr("title");
+        item.summary = m.wstr("short_description");
+        if (item.summary.empty()) item.summary = m.wstr("description");
+
+        if (const JVal* u = m.get("user")) item.author = u->wstr("name");
+        if (item.author.empty()) item.author = m.wstr("author");
+
+        if (const JVal* c = m.get("category")) item.category = c->wstr("name");
+        if (item.category.empty()) {
+            if (const JVal* gm = m.get("game")) item.category = gm->wstr("name");
+        }
+
+        item.downloads = JU64(&m, "downloads");
+        if (!item.downloads) item.downloads = JU64(&m, "download_count");
+        item.likes = JU64(&m, "likes");
+        if (!item.likes) item.likes = JU64(&m, "like_count");
+        item.views = JU64(&m, "views");
+        if (!item.views) item.views = JU64(&m, "view_count");
+        item.nsfw = JBool(&m, "nsfw", false) || JBool(&m, "is_nsfw", false);
+
+        item.thumbUrl = m.wstr("thumbnail");
+        if (item.thumbUrl.empty()) item.thumbUrl = m.wstr("thumb_url");
+        if (!item.thumbUrl.empty() && item.thumbUrl.front() == L'/') {
+            item.thumbUrl = L"https://modworkshop.net" + item.thumbUrl;
+        }
+
+        item.url = m.wstr("url");
+        if (!item.url.empty() && item.url.front() == L'/') {
+            item.url = L"https://modworkshop.net" + item.url;
+        }
+        if (item.url.empty() && !item.id.empty()) {
+            item.url = L"https://modworkshop.net/mod/" + item.id;
+        }
+
+        if (!item.id.empty() && !item.name.empty()) {
+            out.push_back(std::move(item));
+            if (out.size() >= 20) break;
+        }
+    }
+    return true;
+}
+
+bool GetModWorkshopFiles(const ModSearchItem& item, std::vector<ModFileItem>& out, std::wstring& err) {
+    if (item.id.empty()) {
+        err = T("err.invalid_name");
+        LOGE(L"GetModFiles(ModWorkshop): empty mod id");
+        return false;
+    }
+
+    std::wstring url = L"https://api.modworkshop.net/mods/" + UrlEncodeW(item.id) + L"/files";
+    std::string body;
+    if (!HttpRequest(L"GET", url, "", L"Accept: application/json\r\n", body, err)) {
+        return false;
+    }
+
+    JVal root;
+    if (!ParseJson(body, root)) {
+        err = L"Invalid JSON from ModWorkshop";
+        LOGE(L"GetModFiles(ModWorkshop): %ls", err.c_str());
+        return false;
+    }
+
+    const JVal* arr = nullptr;
+    if (root.type == JVal::Arr) {
+        arr = &root;
+    } else if (root.type == JVal::Obj) {
+        arr = root.get("data");
+        if (!arr) arr = root.get("files");
+    }
+    if (!arr || arr->type != JVal::Arr) {
+        err = T("err.not_found");
+        return false;
+    }
+
+    for (const JVal& f : arr->arr) {
+        if (f.type != JVal::Obj) continue;
+        std::wstring fid = JIdStr(&f, "id");
+        ModFileItem mf;
+        mf.name = f.wstr("name");
+        if (mf.name.empty()) mf.name = f.wstr("file_name");
+        if (mf.name.empty()) mf.name = f.wstr("filename");
+        mf.url = f.wstr("download_url");
+        if (mf.url.empty()) mf.url = f.wstr("url");
+        if (mf.url.empty() && !fid.empty()) {
+            mf.url = L"https://api.modworkshop.net/files/" + UrlEncodeW(fid) + L"/download";
+        }
+        if (!mf.url.empty() && mf.url.front() == L'/') {
+            mf.url = L"https://api.modworkshop.net" + mf.url;
+        }
+        mf.size = JU64(&f, "file_size");
+        if (!mf.size) mf.size = JU64(&f, "size");
+        if (mf.name.empty() && !fid.empty()) {
+            mf.name = L"mod_" + fid + L".zip";
+        }
+        if (!mf.name.empty() && !mf.url.empty()) {
+            out.push_back(std::move(mf));
+        }
+    }
+
+    if (out.empty()) {
+        err = T("err.not_found");
+        LOGE(L"GetModFiles(ModWorkshop): no downloadable files for %ls", item.id.c_str());
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 std::wstring LookupThumbFallbackUrl(const std::wstring& url) {
@@ -955,8 +1629,31 @@ bool SearchMods(ModSource src, const GameDef& g, const std::wstring& query, int 
     case ModSource::CurseForge:
         ok = SearchCurseForge(g, query, page, out, err);
         break;
-    case ModSource::ModDB:
+    case ModSource::Modrinth:
+        ok = SearchModrinth(g, query, page, out, err);
+        break;
+    case ModSource::Thunderstore:
+        ok = SearchThunderstore(g, query, page, out, err);
+        break;
+    case ModSource::SpaceDock:
+        ok = SearchSpaceDock(g, query, page, out, err);
+        break;
+    case ModSource::ModWorkshop:
+        ok = SearchModWorkshop(g, query, page, out, err);
+        break;
     case ModSource::AyakaMods:
+        if (!Cfg().showNsfw) {
+            err = T("search.source_disabled");
+            return false;
+        }
+        return false;
+    case ModSource::ModDB:
+    case ModSource::SteamWorkshop:
+    case ModSource::Gta5Mods:
+    case ModSource::ModTheSims:
+    case ModSource::PlanetMinecraft:
+    case ModSource::FlightsimTo:
+    case ModSource::RuneForge:
         return false;
     default:
         err = T("err.unknown");
@@ -983,11 +1680,29 @@ bool GetModFiles(const ModSearchItem& item, std::vector<ModFileItem>& out, std::
         return GetNexusFiles(item, out, err);
     case ModSource::CurseForge:
         return GetCurseForgeFiles(item, out, err);
+    case ModSource::Modrinth:
+        return GetModrinthFiles(item, out, err);
+    case ModSource::Thunderstore:
+        return GetThunderstoreFiles(item, out, err);
+    case ModSource::SpaceDock:
+        return GetSpaceDockFiles(item, out, err);
+    case ModSource::ModWorkshop:
+        return GetModWorkshopFiles(item, out, err);
     case ModSource::ModDB:
         err = T("search.moddb_web_only");
         return false;
     case ModSource::AyakaMods:
         err.clear();
+        return false;
+    case ModSource::SteamWorkshop:
+    case ModSource::Gta5Mods:
+    case ModSource::ModTheSims:
+    case ModSource::PlanetMinecraft:
+    case ModSource::FlightsimTo:
+    case ModSource::RuneForge:
+        err = TT("search.web_only",
+                 L"Nguồn này chỉ hỗ trợ tìm kiếm trên trình duyệt.",
+                 L"This source only supports web browser search.");
         return false;
     }
     err = T("err.unknown");
@@ -1048,6 +1763,60 @@ std::wstring ModSearchWebUrl(ModSource src, const GameDef& g, const std::wstring
         std::wstring qFull = TrimW(gName.empty() ? q : (gName + L" " + q));
         return L"https://ayakamods.com/search/?q=" + UrlEncodeW(qFull) + L"&t=resource&o=relevance";
     }
+
+    case ModSource::Modrinth:
+        if (q.empty()) {
+            return L"https://modrinth.com/mods";
+        }
+        return L"https://modrinth.com/mods?q=" + encQ;
+
+    case ModSource::Thunderstore:
+        if (g.thunderstoreCommunity && g.thunderstoreCommunity[0]) {
+            std::wstring base = L"https://thunderstore.io/c/" + UrlEncodeW(g.thunderstoreCommunity) + L"/";
+            return q.empty() ? base : (base + L"?q=" + encQ);
+        }
+        return L"https://thunderstore.io/";
+
+    case ModSource::SteamWorkshop:
+        if (g.workshopAppId > 0) {
+            return L"https://steamcommunity.com/workshop/browse/?appid=" +
+                   std::to_wstring(g.workshopAppId) + L"&searchtext=" + encQ;
+        } else {
+            std::wstring gName = GameSearchName(g);
+            std::wstring qFull = TrimW(gName.empty() ? q : (q.empty() ? gName : (gName + L" " + q)));
+            return L"https://steamcommunity.com/workshop/browse/?searchtext=" + UrlEncodeW(qFull);
+        }
+
+    case ModSource::Gta5Mods:
+        if (q.empty()) return L"https://www.gta5-mods.com/";
+        return L"https://www.gta5-mods.com/search/" + encQ;
+
+    case ModSource::ModTheSims:
+        if (q.empty()) return L"https://modthesims.info/downloads/";
+        return L"https://modthesims.info/downloads/?q=" + encQ;
+
+    case ModSource::PlanetMinecraft:
+        if (q.empty()) return L"https://www.planetminecraft.com/mods/";
+        return L"https://www.planetminecraft.com/mods/?keywords=" + encQ;
+
+    case ModSource::FlightsimTo:
+        if (q.empty()) return L"https://flightsim.to/";
+        return L"https://flightsim.to/search?q=" + encQ;
+
+    case ModSource::SpaceDock:
+        if (q.empty()) return L"https://spacedock.info/";
+        return L"https://spacedock.info/search?query=" + encQ;
+
+    case ModSource::ModWorkshop: {
+        std::wstring gname = GameSearchName(g);   // 0.0.5 QA fix #4 (Claude integration)
+        std::wstring qFull = q.empty() ? gname : (gname.empty() ? q : gname + L" " + q);
+        if (qFull.empty()) return L"https://modworkshop.net/mods";
+        return L"https://modworkshop.net/mods?query=" + UrlEncodeW(qFull);
+    }
+
+    case ModSource::RuneForge:
+        if (q.empty()) return L"https://www.runeforge.io/mods";
+        return L"https://www.runeforge.io/mods?search=" + encQ;
     }
     return L"https://gamebanana.com/";
 }

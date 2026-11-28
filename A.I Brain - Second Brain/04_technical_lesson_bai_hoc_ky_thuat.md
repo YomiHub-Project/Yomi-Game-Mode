@@ -49,3 +49,21 @@
 40. **Lệnh `rm -rf` dùng biến `$HOME`** bị chặn (nguy cơ xoá /root) → dùng thư mục mới với đường dẫn cố định, không xoá.
 41. NSIS 32-bit ghi khoá gỡ cài đặt vào `HKLM\Software\WOW6432Node\…`; script QA phải truy vấn cả hai nhánh.
 42. Antigravity có thể báo số mục selftest khác log (39/45 vs 33) → luôn đếm lại trong `build/BUILD_LOG_*.txt` trước khi ghi báo cáo.
+
+
+## Bài học 0.0.5 (28/11/2026)
+43. **Tên tệp đồng bộ `_sync/*.tgz` phải là duy nhất** (tiền tố phiên, ví dụ `c005_*`). `device_commit_files` từ chối ghi đè tệp trùng tên, nhưng lệnh `tar -xzf` chạy ngay sau vẫn giải nén **tệp cũ cùng tên** từ phiên trước → 9 tệp bị ghi đè bằng bản 0.0.2 (đã khôi phục ngay bằng md5). Luôn kiểm tra kết quả `written` trước khi giải nén, và liệt kê `tar tzf` trước khi `--overwrite`.
+44. **`tar.exe` của Windows (bsdtar 3.8.9) đổi tham số qua code page ANSI**: tên tệp có dấu ("đỏ") thành "d?" → "Failed to open". `-C <thư mục chưa tồn tại>` cũng lỗi. Cách làm: tạo hard link (hoặc bản sao) tên ASCII ngay trong thư mục đích, chạy tar với `lpCurrentDirectory` = thư mục đích, không dùng `-C`. 7-Zip/UnRAR dùng API Unicode nên không bị.
+45. **Biến tên `small` trong code Windows** trùng `#define small char` (rpcndr.h) → MSVC báo C2632. Tránh `small`, `near`, `far`, `interface`.
+46. **Container Claude không có trình biên dịch Windows** → viết `QA\CHECK_CLAUDE_CORE.bat` (cl /c x86 + x64) và nhấp đúp trong Explorer để kiểm tra phần lõi trước khi Antigravity build; log ở `build\CHECK_CLAUDE_CORE.txt`.
+47. **"Không nhúng extension" mà selftest vẫn cần 12 game** → selftest tự cài manifest từ thư mục `extensions\` của repo (`..\extensions` khi chạy từ `build\`, hoặc `--ext-dir`), không đưa manifest nào vào exe.
+48. **Lọc tệp nén phải tập trung ở một hàm** (`IsArchiveFile`): mods/assetmods/pakmods/kéo-thả đều gọi nó, nên thêm định dạng mới chỉ cần sửa một chỗ + magic bytes; nhưng **bộ lọc hộp chọn tệp và nhãn nút** nằm trong UI, phải rà riêng (QA 0.0.5 phát hiện còn "zip/7z/rar").
+49. **Nguồn tìm mod "toàn trang"** (ModWorkshop, ModDB…) phải ghép tên game vào truy vấn, nếu không kết quả lẫn game khác.
+50. **Antigravity hết credit giữa đợt sửa lỗi** (lần 2, sau bài 31): Claude kiểm tra tệp trên đĩa xem đã sửa tới đâu, tự làm phần còn lại (ghi `// Claude integration`), tự build bằng `tools_src\BUILD_WIN_0.0.5.bat`; khi màn hình đăng nhập Antigravity phủ toàn màn hình thì **dừng thao tác chuột** và hỏi chủ dự án.
+51. **Logo game theo yêu cầu chủ dự án**: lấy từ repo Yomi-Logo, chuyển PNG 128 px, đặt trên Yomi-Website (`game-mod/icons/`), manifest trỏ `icon` tới đó; app chỉ tải khi người dùng cài extension (không nhúng vào exe). Repo Yomi-Logo thiếu WuWa/ZZZ → chủ dự án gửi ảnh → extension 1.0.3.
+52. **Kiểm thử "không nhúng" phải dùng thư mục Portable MỚI** (`QA\20_PORTABLE_005_MOI.bat`), vì `Output\QA\portable-x64` cũ đã có `Data\Extensions` từ 0.0.4.
+53. **Phản ánh "theme tối mất logo" có thể là nguyên nhân khác**: so sánh 2 bản (mới cài vs nâng cấp) trước khi sửa giao diện tối — lỗi thật ở dữ liệu nâng cấp (manifest không có `icon`). Thông điệp `WM_YOMI_THEME` không làm thanh bên vẽ lại → cần `RedrawWindow(RDW_ALLCHILDREN)`.
+54. **`ClearGameIconCache()` không được gọi từ luồng phụ** (tranh chấp với UI) → khoá cache icon theo đường dẫn + mtime, tệp mới tự được nhận.
+55. **Đóng gói phải theo kịp cấu trúc thư mục mới** (`7z\`, `docs\`): script Linux `cp -f` không `-r` dừng giữa chừng → kiểm tra nội dung từng gói (`tar tzf`, `--appimage-extract`, `cmp` exe).
+56. **7-Zip 26.06 build bằng MSVC `/MT` vẫn chạy Windows 7** khi ép `MY_SUB_SYS_VER=6.01`; kiểm bảng import chỉ còn KERNEL32/USER32/ADVAPI32/OLEAUT32.
+57. **FPS phải nằm trong Cài đặt ứng dụng** (sheet dòng 31): khi rà soát, kiểm cả việc *xoá* UI cũ ở trang game, không chỉ thêm UI mới ở Cài đặt.

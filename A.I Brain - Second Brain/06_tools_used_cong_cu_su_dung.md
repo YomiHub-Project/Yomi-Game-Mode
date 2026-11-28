@@ -18,3 +18,7 @@
 | appimagetool (AppImage/appimagetool continuous) + type2-runtime | AppImage Linux (0.0.4) |
 | Kron4ek/Wine-Builds 10.0 | Tải được nhưng **không được chạy** trong container (bị chặn) |
 | Trình duyệt tích hợp (Claude) | Gọi GameBanana API `Util/Search/Results?_sModelName=Game` để lấy mã game khi proxy chặn curl |
+
+| 7-Zip 26.06 (ip7z/7zip, nmake MSVC) | `7z\7zz.exe` đi kèm app (0.0.5) |
+| Pillow + ImageMagick | Logo extension PNG 128 px từ webp/avif/jpg (0.0.5) |
+| python-markdown | `docs/EXTENSION_GUIDE.html` (0.0.5) |

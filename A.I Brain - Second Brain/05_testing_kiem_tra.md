@@ -51,3 +51,13 @@
 - Bản cài: hỏi chủ dự án "sẵn sàng UAC" → `QA\4_…` → **bắt đầu quay lại video sau UAC và kiểm tra tệp .mkv mới đã được tạo** (0.0.4: lần nhấp đầu không tạo tệp) → `6_` → `7_` → `7b_`.
 - Video 0.0.4: `0.0.4_1_portable_x64_tat_ca_tinh_nang.mkv` (27:30), `0.0.4_2_ban_cai_setup_msix.mkv` (1:58); 95 ảnh `Output/QA/0.0.4_screenshots/`. Không đưa lên GitHub.
 - Linux: `linux/yomi-game-mod-launcher.sh` với HOME giả + wine giả (8 tình huống), `install.sh`/`--uninstall`, chạy AppImage thật với wine giả và `cmp` exe bên trong với exe x64 đã ký.
+
+
+## Danh sách kiểm thử 0.0.5 (bổ sung)
+- Selftest `--selftest --exit`: thêm 15 nguồn, `SourceAppliesTo` (gta5), `ExtensionStatusText` (#19), `DetectArchiveFormat`, `EffectiveLaunchArgs(gta5)`, FOMOD (2 bước, 3 kiểu nhóm), Skin Menu (`AssetSkinSlots`/`SelectAssetSkin`), `ApplyHashFixes`, `CleanupMods`.
+- Dữ liệu: `Output/QA/testmods_005/` (tar.gz, tar.xz, FOMOD zip, zip lồng tar.gz, zip chia phần .001–.003, zip đổi đuôi .rar, mod GI hash cũ + `bang_sua_hash_raiden.csv`), `Output/QA/fakegame/GTAV/` (`QA\14_GIA_LAP_GAME_GTA.bat`, xem tệp `15_`).
+- Thứ tự UI: `1_` quay video → `20_PORTABLE_005_MOI.bat` (bản mới, không extension) → màn hình trống → Kho Extension (tự tải) → cài 1 (GTA V) → Cài tất cả → tắt/bật → Thêm Repo bằng URL website → GTA V (chọn exe, Script Hook V, -scOfflineOnly, FOMOD, bật mod, chạy game không UAC, Skin Menu với 2 biến thể Banshee) → BA (zip đổi đuôi, chia phần, lồng) → GI (sửa hash, dọn mod) → Tìm mod (15 nguồn, đổi game, tắt nguồn) → Cài đặt (nguồn, NSFW, Giới thiệu, Công cụ giải nén, Dự án GitHub, Hướng dẫn bản trong app) → cập nhật extension 1.0.2 → 1.0.3 (logo) → `21_NANG_CAP_PORTABLE_004_LEN_005.bat` (extension cũ được giữ) → bản cài Setup/MSIX (chủ dự án bấm UAC).
+- Máy kiểm thử không có 7-Zip → nhánh tar.exe được thử thật; tệp chia phần cần 7-Zip/PeaZip (thông báo hướng dẫn cài).
+- Logo khi nâng cấp: `QA\21_…` (portable-x64 có Data 0.0.4) → Nhật ký phải có "Extension icons backfilled: N" và thanh bên hiện logo không cần bấm.
+- 7-Zip đi kèm: Giới thiệu → *Công cụ giải nén* bắt đầu bằng "7-Zip (đi kèm, ip7z/7zip)"; nhập `.zip.001` → Nhật ký "Extract … with …\7z\7zz.exe".
+- Video 0.0.5: `Output/QA/video/yomi_qa_7228.mkv` (23:04 → giới hạn 90 phút). Không đưa lên GitHub.

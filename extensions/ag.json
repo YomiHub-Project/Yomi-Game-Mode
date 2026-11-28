@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "ag",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": {
     "vi": "Aether Gazer",
     "en": "Aether Gazer"
@@ -12,6 +12,7 @@
   },
   "minAppVersion": "0.0.4",
   "repo": "YomiHub-Project/Aether-Gazer-Mod-Tool-Yomi",
+  "icon": "https://yomihub-project.github.io/Yomi-Website/game-mod/icons/ag.png",
   "modType": "asset",
   "importer": "NONE",
   "package": {

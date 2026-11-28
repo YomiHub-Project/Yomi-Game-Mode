@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "zzz",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "name": {
     "vi": "Zenless Zone Zero",
     "en": "Zenless Zone Zero"
@@ -12,6 +12,7 @@
   },
   "minAppVersion": "0.0.2",
   "repo": "YomiHub-Project/Zenless-Zone-Zero-Mod-Tool-Yomi",
+  "icon": "https://yomihub-project.github.io/Yomi-Website/game-mod/icons/zzz.png",
   "importer": "ZZMI",
   "package": {
     "owner": "leotorrez",

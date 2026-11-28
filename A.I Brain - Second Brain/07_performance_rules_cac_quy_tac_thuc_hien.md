@@ -12,3 +12,6 @@
 - Mục tiêu 0.0.3 (đã đạt): exe < 1,2 MB/kiến trúc (x64 đã ký 1 225 336 B), Setup < 2 MB (1 364 032 B).
 
 - 0.0.4: exe x64 1 405 048 B, x86 1 109 624 B, ARM64 1 397 368 B, Setup 1 516 080 B, appxbundle 2 440 502 B, AppImage 1 686 008 B. Mục tiêu mới: exe < 1,5 MB, Setup < 2 MB (tính năng mới + 11 manifest nhúng + 428 khoá dịch).
+
+
+- 0.0.5: exe x86 1 383 424 B, x64/ARM64 ~1,79 MB (tăng do FOMOD, Skin Menu, 15 nguồn, bo tròn, Kho Extension — `.rsrc` không đổi), Setup 3 972 832 B (kèm 3 bản 7zz.exe ~1,6–2,0 MB, chỉ cài 1), appxbundle 5 885 878 B, Portable x64 1 911 575 B. Chủ dự án: **ưu tiên đủ tính năng hơn dung lượng**. Hướng giảm sau: Setup tải 7zz theo kiến trúc lúc cài, hoặc dùng 7za (ít định dạng hơn).

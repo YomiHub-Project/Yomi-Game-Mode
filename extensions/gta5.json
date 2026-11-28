@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "id": "gta5",
+  "version": "1.0.0",
+  "name": {
+    "vi": "Grand Theft Auto V",
+    "en": "Grand Theft Auto V"
+  },
+  "description": {
+    "vi": "Quản lý mod hình ảnh/skin cho GTA V Legacy & Enhanced (chế độ chơi đơn): thay tệp có sao lưu/khôi phục, Skin Menu đổi biến thể, FOMOD, kiểm tra Script Hook V, khởi chạy ngoại tuyến (-scOfflineOnly)",
+    "en": "Visual/skin mod manager for GTA V Legacy & Enhanced (Story Mode): file replacement with backup/restore, Skin Menu variants, FOMOD, Script Hook V check, offline launch (-scOfflineOnly)"
+  },
+  "contentNote": {
+    "vi": "Chỉ dùng mod ở chế độ chơi đơn. Không dùng mod trong GTA Online (vi phạm điều khoản, có thể bị khoá tài khoản).",
+    "en": "Story Mode only. Never use mods in GTA Online (against the terms, may get the account banned)."
+  },
+  "minAppVersion": "0.0.5",
+  "repo": "YomiHub-Project/Grand-Theft-Auto-V-Mod-Tool-Yomi",
+  "icon": "https://yomihub-project.github.io/Yomi-Website/game-mod/icons/gta5.png",
+  "modType": "asset",
+  "assetRoot": "",
+  "importer": "NONE",
+  "package": {
+    "owner": "",
+    "repo": "",
+    "asset": ""
+  },
+  "xxmiLibs": false,
+  "exe": [
+    "PlayGTAV.exe",
+    "GTA5.exe",
+    "GTA5_Enhanced.exe"
+  ],
+  "exeAny": false,
+  "process": "GTA5.exe",
+  "folderHints": [
+    "Grand Theft Auto V",
+    "Grand Theft Auto V Enhanced",
+    "Grand Theft Auto V Legacy",
+    "GTAV",
+    "GTA V"
+  ],
+  "inject": "none",
+  "accent": "#4CAF50",
+  "fpsUnlock": false,
+  "launchArgs": "-scOfflineOnly",
+  "singlePlayerOnly": true,
+  "fomod": true,
+  "search": {
+    "gamebanana": 4745,
+    "nexus": "gta5",
+    "curseforge": 0,
+    "steamWorkshop": 0,
+    "web": [
+      "gta5mods"
+    ]
+  },
+  "steamAppIds": [
+    271590,
+    3240220
+  ],
+  "epicAppNames": [],
+  "hashFixes": []
+}

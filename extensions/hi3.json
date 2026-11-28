@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "hi3",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "name": {
     "vi": "Honkai Impact 3rd",
     "en": "Honkai Impact 3rd"
@@ -12,6 +12,7 @@
   },
   "minAppVersion": "0.0.2",
   "repo": "YomiHub-Project/Honkai-Impact-Mod-Tool-Yomi",
+  "icon": "https://yomihub-project.github.io/Yomi-Website/game-mod/icons/hi3.png",
   "importer": "HIMI",
   "package": {
     "owner": "leotorrez",

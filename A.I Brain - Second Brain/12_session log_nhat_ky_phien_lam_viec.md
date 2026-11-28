@@ -57,3 +57,14 @@
 - 16:14–16:30: kiểm thử UI Portable có video; lỗi #1 thanh bên đè, #2 zip một thư mục gốc (Claude sửa), #3 trạng thái extension tắt. 16:16: chủ dự án báo logo ToF/BA → huy hiệu + đổi icon. 16:18: hỏi Twintail/MIMITools → chưa tích hợp → game-manifests (exe 1.0.1), KeqingUnlock (FPS HSR/HI3), MIMITools (Hunting). 16:21: giao Antigravity đợt 2.
 - 16:31: build đợt 2 ALL PASSED; 16:33–16:41: kiểm thử đợt 2 đạt. 16:42: chủ dự án bấm UAC, Setup + MSIX 0.0.4 cài OK, Authenticode Valid, Publisher Yomi-Project; quay bổ sung 1:58.
 - 16:48–17:00: 95 ảnh; gói Linux thật (AppImage/tar.gz); README, RELEASE_NOTES, TECHNICAL_UPDATE_NOTES, ROADMAP, A.I Brain; đẩy GitHub; Antigravity tạo Release v0.0.4 + About 12 repo; Claude xác minh.
+
+
+## 2026-11-28 22:19 → 2026-11-29 03:40 — Phiên 0.0.5 (Claude + Antigravity `/swarm`)
+- 22:20–22:25: đọc 2 sheet + Project GitHub; tóm tắt; chủ dự án xác nhận: GTA V chỉ đổi hình ảnh/skin, chia 60–70 % cho Antigravity, không bỏ tính năng, kiểm tra đủ Project GitHub.
+- 22:26–22:33: xin quyền (10 app + clipboard + 14 repo push); clone; D: khớp GitHub; rà sheet → 7 khoảng trống (extension nhúng, website, GTA V, 15 nguồn, bo tròn, Dự án GitHub, ROADMAP); SPEC_0.0.5 + core.h/ui.h/config.cpp + gta5.json; giao Antigravity (6 worker).
+- 22:33–22:47: extensions.cpp (kho website), archive.cpp, games.cpp; sự cố `_sync/sync2.tgz` cũ ghi đè 9 tệp → khôi phục; MSVC check; logo PNG + `extensions.json` + 12 README → push 12 repo + Yomi-Website; CLAUDE CORE READY.
+- 22:50: bổ sung hướng dẫn công cụ mod (EXTENSION_GUIDE mục 10). 22:58: build Antigravity ALL PASSED.
+- 23:04–23:20: kiểm thử UI có video → lỗi #1–#5; 23:15 Antigravity hết credit; 23:16 logo WuWa/ZZZ → 1.0.3; 23:22 đăng nhập lại; 23:24 FPS Genshin vào Cài đặt (#6).
+- 23:29/23:46: build QA-FIX + FPS ALL PASSED; kiểm thử lại đạt (tar tiếng Việt, Skin Menu, lồng, chia phần, ModWorkshop, FPS, nâng cấp 0.0.4).
+- 23:54: tích hợp 7-Zip (ip7z/7zip 26.06); 23:56 hẹn 03:10. 00:00: "theme tối lỗi logo" → nguyên nhân dữ liệu nâng cấp, sửa #8/#8b; 00:19 build cuối ALL PASSED.
+- 03:10–03:40: gói Linux (sửa #9), README, RELEASE_NOTES, TECHNICAL_UPDATE_NOTES, A.I Brain, đẩy GitHub; còn kiểm thử Setup/MSIX (UAC) + Release.

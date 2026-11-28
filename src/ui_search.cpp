@@ -45,8 +45,11 @@ const GUID kGUID_WICPixelFormat32bppPBGRA = {
 constexpr wchar_t kSearchPageClass[] = L"YomiSearchPage";
 
 enum ControlId {
-    ID_LBL_SOURCE = 2001,
+    ID_LBL_GAME = 2000,
+    ID_CMB_GAME,
+    ID_LBL_SOURCE,
     ID_CMB_SOURCE,
+    ID_LBL_SOURCE_HOME,
     ID_EDIT_QUERY,
     ID_BTN_SEARCH,
     ID_BTN_OPEN_WEB,
@@ -129,8 +132,11 @@ struct SearchPageState {
     RECT detailRect{};
     RECT thumbRect{};
 
+    HWND lblGame = nullptr;
+    HWND cmbGame = nullptr;
     HWND lblSource = nullptr;
     HWND cmbSource = nullptr;
+    HWND lblSourceHome = nullptr;
     HWND editQuery = nullptr;
     HWND btnSearch = nullptr;
     HWND btnOpenWeb = nullptr;
@@ -357,6 +363,61 @@ ModSource GetSelectedSource(const SearchPageState* st) {
 
 void PopulateResultsListView(SearchPageState* st);
 
+bool IsWebOnlyForGame(ModSource src, const GameDef& g) {
+    switch (src) {
+    case ModSource::ModDB:
+    case ModSource::AyakaMods:
+    case ModSource::SteamWorkshop:
+    case ModSource::Gta5Mods:
+    case ModSource::ModTheSims:
+    case ModSource::PlanetMinecraft:
+    case ModSource::FlightsimTo:
+    case ModSource::RuneForge:
+        return true;
+    case ModSource::Nexus:
+        return !(g.nexusDomain && g.nexusDomain[0]);
+    case ModSource::CurseForge:
+        return g.curseforgeId <= 0;
+    case ModSource::Thunderstore:
+        return !(g.thunderstoreCommunity && g.thunderstoreCommunity[0]);
+    default:
+        return false;
+    }
+}
+
+void PopulateGamesCombo(SearchPageState* st) {
+    if (!st || !st->cmbGame) return;
+    SendMessageW(st->cmbGame, CB_RESETCONTENT, 0, 0);
+    const auto& games = Games();
+    if (games.empty()) {
+        st->gameIndex = -1;
+        st->gameId.clear();
+        return;
+    }
+    if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) {
+        st->gameIndex = 0;
+    }
+    for (int i = 0; i < (int)games.size(); ++i) {
+        const GameDef& g = games[i];
+        const wchar_t* name = (Cfg().lang == 0) ? g.nameVi : g.nameEn;
+        if (!name || !name[0]) name = g.nameEn ? g.nameEn : (g.nameVi ? g.nameVi : g.id);
+        int pos = (int)SendMessageW(st->cmbGame, CB_ADDSTRING, 0, (LPARAM)(name ? name : L""));
+        if (pos >= 0) {
+            SendMessageW(st->cmbGame, CB_SETITEMDATA, (WPARAM)pos, (LPARAM)i);
+        }
+    }
+    int count = (int)SendMessageW(st->cmbGame, CB_GETCOUNT, 0, 0);
+    int selectPos = 0;
+    for (int i = 0; i < count; ++i) {
+        if ((int)SendMessageW(st->cmbGame, CB_GETITEMDATA, (WPARAM)i, 0) == st->gameIndex) {
+            selectPos = i;
+            break;
+        }
+    }
+    SendMessageW(st->cmbGame, CB_SETCURSEL, (WPARAM)selectPos, 0);
+    st->gameId = games[st->gameIndex].id ? games[st->gameIndex].id : L"";
+}
+
 void PopulateSourcesCombo(SearchPageState* st, ModSource preferred) {
     SendMessageW(st->cmbSource, CB_RESETCONTENT, 0, 0);
     const auto& games = Games();
@@ -366,27 +427,15 @@ void PopulateSourcesCombo(SearchPageState* st, ModSource preferred) {
     }
     const GameDef& g = games[st->gameIndex];
 
-    auto addSrcText = [&](ModSource src, const wchar_t* label) {
-        int pos = (int)SendMessageW(st->cmbSource, CB_ADDSTRING, 0, (LPARAM)label);
+    int totalSrc = ModSourceCount();
+    for (int s = 0; s < totalSrc; ++s) {
+        if (!SourceAppliesTo(s, g)) continue;
+        const wchar_t* name = ModSourceName(s);
+        if (!name || !name[0]) continue;
+        int pos = (int)SendMessageW(st->cmbSource, CB_ADDSTRING, 0, (LPARAM)name);
         if (pos >= 0) {
-            SendMessageW(st->cmbSource, CB_SETITEMDATA, (WPARAM)pos, (LPARAM)src);
+            SendMessageW(st->cmbSource, CB_SETITEMDATA, (WPARAM)pos, (LPARAM)s);
         }
-    };
-
-    if (IsSourceEnabled(static_cast<int>(ModSource::GameBanana))) {
-        addSrcText(ModSource::GameBanana, T("search.src_gamebanana"));
-    }
-    if (g.nexusDomain && g.nexusDomain[0] && IsSourceEnabled(static_cast<int>(ModSource::Nexus))) {
-        addSrcText(ModSource::Nexus, T("search.src_nexus"));
-    }
-    if (g.curseforgeId > 0 && IsSourceEnabled(static_cast<int>(ModSource::CurseForge))) {
-        addSrcText(ModSource::CurseForge, T("search.src_curseforge"));
-    }
-    if (IsSourceEnabled(static_cast<int>(ModSource::ModDB))) {
-        addSrcText(ModSource::ModDB, T("search.src_moddb"));
-    }
-    if (Cfg().showNsfw && IsSourceEnabled(static_cast<int>(ModSource::AyakaMods))) {
-        addSrcText(ModSource::AyakaMods, TT("search.src_ayakamods", L"AyakaMods (18+)", L"AyakaMods (18+)"));
     }
 
     int count = (int)SendMessageW(st->cmbSource, CB_GETCOUNT, 0, 0);
@@ -420,6 +469,7 @@ void PopulateSourcesCombo(SearchPageState* st, ModSource preferred) {
 }
 
 void UpdateControlsState(SearchPageState* st) {
+    bool hasGames = !Games().empty();
     bool validGame = (st->gameIndex >= 0 && st->gameIndex < (int)Games().size());
     bool hasSrc = validGame && st->hasEnabledSource && (SendMessageW(st->cmbSource, CB_GETCOUNT, 0, 0) > 0);
     bool hasSel = hasSrc && (st->selectedIdx >= 0 && st->selectedIdx < (int)st->items.size());
@@ -429,11 +479,20 @@ void UpdateControlsState(SearchPageState* st) {
     SetRowAccent(st->btnInstall, acc);
     if (st->btnOpenSettings) SetRowAccent(st->btnOpenSettings, acc);
 
+    if (st->cmbGame) EnableWindow(st->cmbGame, !st->busy && hasGames);
     EnableWindow(st->cmbSource, !st->busy && hasSrc);
     EnableWindow(st->editQuery, !st->busy && hasSrc);
     SetRowEnabled(st->btnSearch, !st->busy && hasSrc);
     SetRowEnabled(st->btnOpenWeb, !st->busy && hasSrc);
     SetRowEnabled(st->btnBack, validGame);
+
+    if (st->lblSourceHome) {
+        const wchar_t* home = hasSrc ? ModSourceHome(static_cast<int>(st->currentSrc)) : L"";
+        bool showHome = hasSrc && home && home[0];
+        SetWindowTextW(st->lblSourceHome, showHome ? home : L"");
+        ShowWindow(st->lblSourceHome, showHome ? SW_SHOW : SW_HIDE);
+        InvalidateRect(st->lblSourceHome, nullptr, TRUE);
+    }
 
     SetRowEnabled(st->btnInstall, !st->busy && hasSel);
     SetRowEnabled(st->btnOpenPage, hasSel && !st->items[st->selectedIdx].url.empty());
@@ -442,7 +501,7 @@ void UpdateControlsState(SearchPageState* st) {
     SetRowEnabled(st->btnNext, !st->busy && hasSrc && !st->items.empty());
 
     if (st->btnOpenSettings) {
-        bool showSettings = (validGame && !hasSrc);
+        bool showSettings = (!hasGames || (validGame && !hasSrc));
         ShowWindow(st->btnOpenSettings, showSettings ? SW_SHOW : SW_HIDE);
         SetRowEnabled(st->btnOpenSettings, showSettings);
     }
@@ -656,7 +715,9 @@ void LayoutPage(SearchPageState* st) {
     st->headerRect = { pad, y, w - pad, y + titleH };
     y += titleH + S(10);
 
-    // 2. Top bar: Source Combo + Search Edit + Search / Open Web / Back buttons
+    // 2. Top bars:
+    //    Row 1: Game Combo + Source Combo + Source Home URL + Back
+    //    Row 2: Search Edit + Search + Open Web
     HDC hdc = GetDC(st->hwnd);
     HFONT btnFont = Th().fontBold ? Th().fontBold : Th().font;
     HFONT uiFont = Th().font;
@@ -664,41 +725,45 @@ void LayoutPage(SearchPageState* st) {
     int btnH = RowPreferredHeight(RowKind::Button);
     int editH = std::max(S(26), btnH - S(2));
     int cmbH = S(26);
+    int availW = w - 2 * pad;
 
+    int lblGameW = MeasureWidth(hdc, uiFont, TT("search.game", L"Trò chơi:", L"Game:"), S(40), S(6));
+    int cmbGameW = S(170);
     int lblSrcW = MeasureWidth(hdc, uiFont, T("search.source"), S(44), S(6));
-    int cmbSrcW = S(150);
+    int cmbSrcW = S(148);
     int wSearch = MeasureWidth(hdc, btnFont, T("search.btn_search"), S(78), S(24));
     int wOpenWeb = MeasureWidth(hdc, btnFont, T("search.btn_open_web"), S(96), S(24));
     int wBack = MeasureWidth(hdc, btnFont, T("search.btn_back"), S(76), S(24));
 
-    int fixedTop = lblSrcW + S(4) + cmbSrcW + S(8) + wSearch + S(6) + wOpenWeb + S(6) + wBack + S(8);
-    int availW = w - 2 * pad;
-    int editW = availW - fixedTop;
-
     int x = pad;
+    if (st->lblGame) MoveWindow(st->lblGame, x, y + (btnH - S(18)) / 2, lblGameW, S(18), TRUE);
+    x += lblGameW + S(4);
+    if (st->cmbGame) MoveWindow(st->cmbGame, x, y + (btnH - cmbH) / 2, cmbGameW, S(240), TRUE);
+    x += cmbGameW + S(10);
+
     MoveWindow(st->lblSource, x, y + (btnH - S(18)) / 2, lblSrcW, S(18), TRUE);
     x += lblSrcW + S(4);
-    MoveWindow(st->cmbSource, x, y + (btnH - cmbH) / 2, cmbSrcW, S(200), TRUE);
-    x += cmbSrcW + S(8);
+    MoveWindow(st->cmbSource, x, y + (btnH - cmbH) / 2, cmbSrcW, S(260), TRUE);
+    x += cmbSrcW + S(10);
 
-    if (editW < S(130)) {
-        // Wrap buttons onto a second line on narrow windows
-        editW = std::max(S(140), w - pad - x);
-        MoveWindow(st->editQuery, x, y + (btnH - editH) / 2, editW, editH, TRUE);
-        y += btnH + S(6);
-        x = pad;
-        MoveWindow(st->btnSearch, x, y, wSearch, btnH, TRUE); x += wSearch + S(6);
-        MoveWindow(st->btnOpenWeb, x, y, wOpenWeb, btnH, TRUE); x += wOpenWeb + S(6);
-        MoveWindow(st->btnBack, x, y, wBack, btnH, TRUE);
-        y += btnH + S(10);
-    } else {
-        MoveWindow(st->editQuery, x, y + (btnH - editH) / 2, editW, editH, TRUE);
-        x += editW + S(8);
-        MoveWindow(st->btnSearch, x, y, wSearch, btnH, TRUE); x += wSearch + S(6);
-        MoveWindow(st->btnOpenWeb, x, y, wOpenWeb, btnH, TRUE); x += wOpenWeb + S(6);
-        MoveWindow(st->btnBack, x, y, wBack, btnH, TRUE);
-        y += btnH + S(10);
+    int backX = std::max(x + S(8), w - pad - wBack);
+    MoveWindow(st->btnBack, backX, y, wBack, btnH, TRUE);
+    int homeW = backX - S(8) - x;
+    if (st->lblSourceHome) {
+        if (homeW >= S(70)) {
+            MoveWindow(st->lblSourceHome, x, y + (btnH - S(18)) / 2, homeW, S(18), TRUE);
+        } else {
+            MoveWindow(st->lblSourceHome, 0, 0, 0, 0, FALSE);
+        }
     }
+    y += btnH + S(8);
+
+    int editW = std::max(S(130), availW - (wSearch + S(6) + wOpenWeb + S(8)));
+    MoveWindow(st->editQuery, pad, y + (btnH - editH) / 2, editW, editH, TRUE);
+    int rx = pad + editW + S(8);
+    MoveWindow(st->btnSearch, rx, y, wSearch, btnH, TRUE); rx += wSearch + S(6);
+    MoveWindow(st->btnOpenWeb, rx, y, wOpenWeb, btnH, TRUE);
+    y += btnH + S(10);
 
     // 3. Bottom bar: Prev | Page | Next | Status | Progress
     int botH = std::max(btnH, S(30));
@@ -933,8 +998,13 @@ void PaintPage(SearchPageState* st, HDC hdc, const RECT& rc) {
             } else {
                 SetTextColor(drawDC, Th().subtext);
                 HFONT oldSf = (HFONT)SelectObject(drawDC, Th().font);
+                bool hasGames = !Games().empty();
                 bool validGame = (st->gameIndex >= 0 && st->gameIndex < (int)Games().size());
-                const wchar_t* promptTxt = (validGame && !st->hasEnabledSource)
+                const wchar_t* promptTxt = !hasGames
+                    ? TT("search.no_games",
+                         L"Chưa có extension game nào được cài.",
+                         L"No game extensions installed yet.")
+                    : (validGame && !st->hasEnabledSource)
                     ? TT("search.all_sources_off",
                          L"Tất cả nguồn mod đang tắt. Hãy bật ít nhất 1 nguồn trong Cài đặt.",
                          L"All mod sources are off. Enable at least one in Settings.")
@@ -983,6 +1053,14 @@ void StartSearch(SearchPageState* st, int targetPage) {
             std::wstring webUrl = ModSearchWebUrl(src, g, query);
             if (!webUrl.empty()) OpenUrl(webUrl);
         }
+        return;
+    }
+    if (IsWebOnlyForGame(src, g)) {
+        std::wstring webUrl = ModSearchWebUrl(src, g, query);
+        if (!webUrl.empty()) OpenUrl(webUrl);
+        SetStatus(st, TT("search.opened_web",
+                         L"Đã mở trang tìm kiếm trong trình duyệt.",
+                         L"Opened search page in your browser."));
         return;
     }
 
@@ -1114,12 +1192,16 @@ LRESULT CALLBACK QueryEditSubclass(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_
 }
 
 void ApplyThemeAndTexts(SearchPageState* st) {
+    if (st->lblGame) SetFont(st->lblGame, Th().fontSmall);
+    if (st->cmbGame) SetFont(st->cmbGame, Th().font);
     SetFont(st->lblSource, Th().fontSmall);
     SetFont(st->cmbSource, Th().font);
+    if (st->lblSourceHome) SetFont(st->lblSourceHome, Th().fontSmall);
     SetFont(st->editQuery, Th().font);
     SetFont(st->lblPage, Th().fontSmall);
     SetFont(st->lblStatus, Th().fontSmall);
 
+    if (st->lblGame) SetWindowTextW(st->lblGame, TT("search.game", L"Trò chơi:", L"Game:"));
     SetWindowTextW(st->lblSource, T("search.source"));
     SendMessageW(st->editQuery, EM_SETCUEBANNER, FALSE, (LPARAM)T("search.query_placeholder"));
 
@@ -1132,6 +1214,7 @@ void ApplyThemeAndTexts(SearchPageState* st) {
     SetRowTitle(st->btnPrev, T("search.prev"));
     SetRowTitle(st->btnNext, T("search.next"));
 
+    PopulateGamesCombo(st);
     ModSource curSrc = GetSelectedSource(st);
     PopulateSourcesCombo(st, curSrc);
 
@@ -1140,6 +1223,9 @@ void ApplyThemeAndTexts(SearchPageState* st) {
     StyleSearchProgressBar(st->progressBar, CurrentGameAccent(st));
     UpdateControlsState(st);
     LayoutPage(st);
+    if (st->cmbGame) InvalidateRect(st->cmbGame, nullptr, TRUE);
+    InvalidateRect(st->cmbSource, nullptr, TRUE);
+    InvalidateRect(st->editQuery, nullptr, TRUE);
     InvalidateRect(st->hwnd, nullptr, TRUE);
 }
 
@@ -1153,15 +1239,33 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         g_searchPageHwnd = hwnd;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
 
+        st->lblGame = CreateLabel(hwnd, ID_LBL_GAME, TT("search.game", L"Trò chơi:", L"Game:"), Th().fontSmall);
+        st->cmbGame = CreateWindowExW(
+            0, L"COMBOBOX", L"",
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
+            0, 0, 170, 240, hwnd, (HMENU)(INT_PTR)ID_CMB_GAME,
+            GetModuleHandleW(nullptr), nullptr);
+        SetFont(st->cmbGame, Th().font);
+        MakeRoundedInput(st->cmbGame);
+
         st->lblSource = CreateLabel(hwnd, ID_LBL_SOURCE, T("search.source"), Th().fontSmall);
         st->cmbSource = CreateWindowExW(
             0, L"COMBOBOX", L"",
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
-            0, 0, 140, 200, hwnd, (HMENU)(INT_PTR)ID_CMB_SOURCE,
+            0, 0, 148, 260, hwnd, (HMENU)(INT_PTR)ID_CMB_SOURCE,
             GetModuleHandleW(nullptr), nullptr);
         SetFont(st->cmbSource, Th().font);
+        MakeRoundedInput(st->cmbSource);
+
+        st->lblSourceHome = CreateWindowExW(
+            0, L"STATIC", L"",
+            WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS | SS_NOTIFY,
+            0, 0, 160, 18, hwnd, (HMENU)(INT_PTR)ID_LBL_SOURCE_HOME,
+            GetModuleHandleW(nullptr), nullptr);
+        SetFont(st->lblSourceHome, Th().fontSmall);
 
         st->editQuery = CreateEdit(hwnd, ID_EDIT_QUERY, L"");
+        MakeRoundedInput(st->editQuery);
         SendMessageW(st->editQuery, EM_SETCUEBANNER, FALSE, (LPARAM)T("search.query_placeholder"));
         SetWindowSubclass(st->editQuery, QueryEditSubclass, 10, reinterpret_cast<DWORD_PTR>(hwnd));
 
@@ -1190,6 +1294,8 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         SendMessageW(st->progressBar, PBM_SETRANGE, 0, MAKELPARAM(0, 100));
         StyleSearchProgressBar(st->progressBar, CurrentGameAccent(st));
 
+        PopulateGamesCombo(st);
+        PopulateSourcesCombo(st, ModSource::GameBanana);
         UpdateControlsState(st);
         LayoutPage(st);
         return 0;
@@ -1219,6 +1325,22 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         break;
 
     case WM_CTLCOLORSTATIC:
+        if (st && reinterpret_cast<HWND>(lParam) == st->lblSourceHome) {
+            HDC dc = reinterpret_cast<HDC>(wParam);
+            SetTextColor(dc, CurrentGameAccent(st));
+            SetBkColor(dc, Th().bg);
+            SetBkMode(dc, TRANSPARENT);
+            return reinterpret_cast<LRESULT>(Th().bgBrush);
+        }
+        return HandleCtlColor(msg, wParam, lParam);
+
+    case WM_SETCURSOR:
+        if (st && st->lblSourceHome && reinterpret_cast<HWND>(wParam) == st->lblSourceHome) {
+            SetCursor(LoadCursorW(nullptr, IDC_HAND));
+            return TRUE;
+        }
+        break;
+
     case WM_CTLCOLOREDIT:
     case WM_CTLCOLORLISTBOX:
     case WM_CTLCOLORBTN:
@@ -1237,8 +1359,12 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 st->items.clear();
                 st->selectedIdx = -1;
                 FreeThumbImage(st);
+                PopulateGamesCombo(st);
                 PopulateSourcesCombo(st, st->currentSrc);
                 PopulateResultsListView(st);
+                SetStatus(st, TT("search.no_games",
+                                 L"Chưa có extension game nào được cài.",
+                                 L"No game extensions installed yet."), 0);
                 StyleSearchProgressBar(st->progressBar, Th().accent);
                 UpdateControlsState(st);
                 LayoutPage(st);
@@ -1256,6 +1382,7 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             }
             if (foundIdx >= 0) {
                 st->gameIndex = foundIdx;
+                PopulateGamesCombo(st);
                 ModSource prevSrc = GetSelectedSource(st);
                 PopulateSourcesCombo(st, prevSrc);
                 StyleSearchProgressBar(st->progressBar, CurrentGameAccent(st));
@@ -1441,8 +1568,25 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         int id = LOWORD(wParam);
         int code = HIWORD(wParam);
 
+        if (id == ID_CMB_GAME && code == CBN_SELCHANGE) {
+            LRESULT sel = SendMessageW(st->cmbGame, CB_GETCURSEL, 0, 0);
+            if (sel != CB_ERR) {
+                int newIdx = (int)SendMessageW(st->cmbGame, CB_GETITEMDATA, (WPARAM)sel, 0);
+                if (newIdx >= 0 && newIdx < (int)Games().size() && newIdx != st->gameIndex) {
+                    SearchPage_SetGame(hwnd, newIdx);
+                }
+            }
+            return 0;
+        }
         if (id == ID_CMB_SOURCE && code == CBN_SELCHANGE) {
             st->currentSrc = GetSelectedSource(st);
+            st->page = 1;
+            UpdateControlsState(st);
+            return 0;
+        }
+        if (id == ID_LBL_SOURCE_HOME && code == STN_CLICKED) {
+            const wchar_t* home = ModSourceHome(static_cast<int>(GetSelectedSource(st)));
+            if (home && home[0]) OpenUrl(home);
             return 0;
         }
         if (code != BN_CLICKED) break;
@@ -1598,14 +1742,20 @@ void SearchPage_SetGame(HWND page, int gameIndex) {
     if (!st) return;
 
     const auto& games = Games();
-    if (gameIndex < 0 || gameIndex >= (int)games.size()) {
+    if (games.empty() || gameIndex < 0 || gameIndex >= (int)games.size()) {
         st->gameIndex = -1;
         st->gameId.clear();
         st->items.clear();
         st->selectedIdx = -1;
         FreeThumbImage(st);
+        PopulateGamesCombo(st);
         PopulateSourcesCombo(st, ModSource::GameBanana);
         PopulateResultsListView(st);
+        if (games.empty()) {
+            SetStatus(st, TT("search.no_games",
+                             L"Chưa có extension game nào được cài.",
+                             L"No game extensions installed yet."), 0);
+        }
         StyleSearchProgressBar(st->progressBar, Th().accent);
         UpdateControlsState(st);
         LayoutPage(st);
@@ -1616,6 +1766,7 @@ void SearchPage_SetGame(HWND page, int gameIndex) {
     bool sameGame = (st->gameId == (games[gameIndex].id ? games[gameIndex].id : L"") && st->gameIndex == gameIndex);
     st->gameIndex = gameIndex;
     st->gameId = games[gameIndex].id ? games[gameIndex].id : L"";
+    PopulateGamesCombo(st);
 
     if (!sameGame) {
         ++st->searchGen;

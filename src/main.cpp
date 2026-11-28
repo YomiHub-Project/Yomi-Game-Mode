@@ -13,16 +13,20 @@ void StartupGdip();
 void ShutdownGdip();
 extern void NotifyGamePageRefresh();
 
-static HWND g_main = nullptr, g_gamePage = nullptr, g_settingsPage = nullptr, g_searchPage = nullptr;
-static int  g_sel = 0;              // 0..N-1 = game, N = mod search (0.0.2), N+1 = settings
+static HWND g_main = nullptr, g_gamePage = nullptr, g_settingsPage = nullptr, g_searchPage = nullptr, g_emptyPage = nullptr;
+static int  g_sel = 0;              // 0..N-1 = game, N = mod search (0.0.2), N+1 = settings (-1 = empty welcome)
 static int  g_game = 0;             // last selected game (search page works on it)
-static int  g_kind = 0;             // 0 = game page, 1 = search, 2 = settings
+static int  g_kind = 0;             // 0 = game page (or empty page), 1 = search, 2 = settings
 static std::wstring g_gameId;       // id of g_game, survives Games() rebuilds
 static int  g_hover = -1;
 static int  g_scroll = 0;           // 0.0.4: sidebar game list scroll offset (px)
 static bool g_tracking = false;
 static HICON g_iconLarge = nullptr, g_iconSmall = nullptr;
 static std::atomic<bool> g_mainAlive{true};
+
+constexpr wchar_t kEmptyPageClass[] = L"YomiEmptyPage";
+constexpr UINT WM_YOMI_EMPTY_PROGRESS = WM_APP + 8;
+constexpr UINT WM_YOMI_EMPTY_DONE     = WM_APP + 9;
 
 HWND MainWindow() { return g_main; }
 
@@ -105,15 +109,33 @@ static void SetDarkTitleBar(HWND h) {
 static void LayoutPages() {
     RECT rc; GetClientRect(g_main, &rc);
     int x = SidebarWidth();
-    for (HWND p : { g_gamePage, g_settingsPage, g_searchPage })
+    for (HWND p : { g_gamePage, g_settingsPage, g_searchPage, g_emptyPage })
         if (p) MoveWindow(p, x, 0, std::max<LONG>(0, rc.right - x), rc.bottom, TRUE);
 }
 
+static void ShowEmptyPage(bool show) {
+    if (g_emptyPage) ShowWindow(g_emptyPage, show ? SW_SHOW : SW_HIDE);
+}
+
 static void Select(int i) {
+    if (Games().empty()) {
+        if (i < 0) {
+            g_sel = -1;
+            g_kind = 0;
+            if (g_gamePage) ShowWindow(g_gamePage, SW_HIDE);
+            if (g_searchPage) ShowWindow(g_searchPage, SW_HIDE);
+            if (g_settingsPage) ShowWindow(g_settingsPage, SW_HIDE);
+            ShowEmptyPage(true);
+            RECT sb = { 0, 0, SidebarWidth(), 100000 };
+            InvalidateRect(g_main, &sb, FALSE);
+            return;
+        }
+    }
     if (i < 0 || i >= ItemCount()) return;
     g_sel = i;
     bool settings = i == SettingsIndex(), search = i == SearchIndex(), game = !settings && !search;
     g_kind = game ? 0 : search ? 1 : 2;
+    ShowEmptyPage(false);
     if (game) {
         g_game = i;
         g_gameId = Games()[i].id;
@@ -143,7 +165,10 @@ static void Select(int i) {
 
 void Navigate(NavTarget t, int gameIndex) {
     if (gameIndex >= 0 && gameIndex < (int)Games().size()) g_game = gameIndex;
-    if (t == NavTarget::Game) Select(g_game);
+    if (t == NavTarget::Game) {
+        if (Games().empty()) Select(-1);
+        else Select(g_game);
+    }
     else if (t == NavTarget::Search) Select(SearchIndex());
     else Select(SettingsIndex());
 }
@@ -157,7 +182,11 @@ static void OnGamesChanged() {
     if (g_gamePage) SendMessageW(g_gamePage, WM_YOMI_GAMES, 0, 0);
     if (g_searchPage) SendMessageW(g_searchPage, WM_YOMI_GAMES, 0, 0);
     if (g_settingsPage) SendMessageW(g_settingsPage, WM_YOMI_GAMES, 0, 0);
-    if (Games().empty()) Select(SettingsIndex());
+    if (Games().empty()) {
+        if (g_kind == 1) Select(SearchIndex());
+        else if (g_kind == 2) Select(SettingsIndex());
+        else Select(-1);
+    }
     else if (g_kind == 0) Select(g_game);
     else if (g_kind == 1) { Select(SearchIndex()); }
     else { if (g_gamePage) GamePage_SetGame(g_gamePage, g_game); g_gameId = Games()[g_game].id; Select(SettingsIndex()); }
@@ -180,6 +209,7 @@ void BroadcastTheme() {
     if (g_gamePage) SendMessageW(g_gamePage, WM_YOMI_THEME, 0, 0);
     if (g_settingsPage) SendMessageW(g_settingsPage, WM_YOMI_THEME, 0, 0);
     if (g_searchPage) SendMessageW(g_searchPage, WM_YOMI_THEME, 0, 0);
+    if (g_emptyPage) SendMessageW(g_emptyPage, WM_YOMI_THEME, 0, 0);
     std::wstring title = std::wstring(YOMI_APP_NAME) + L" " + YOMI_VERSION;
     SetWindowTextW(g_main, title.c_str());
     LayoutPages();
@@ -281,7 +311,7 @@ static void PaintSidebar(HDC dc) {
             SelectObject(mem, op); SelectObject(mem, obr);
             DeleteObject(db);
             std::wstring init = GameInitials(Games()[i]);
-            int ptH = (init.size() >= 3) ? S(10) : S(12);
+            int ptH = (init.size() >= 3) ? S(9) : S(12);
             HFONT bf = CreateFontW(-ptH, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
                                    DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                                    CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
@@ -318,6 +348,222 @@ static void PaintSidebar(HDC dc) {
     DeleteDC(mem);
 }
 
+// ---------------------------------------------------------------- empty welcome page (0.0.5: no extensions installed)
+enum EmptyPageControlId {
+    ID_EMPTY_OPEN_CATALOG = 9101,
+    ID_EMPTY_INSTALL_ALL  = 9102,
+    ID_EMPTY_STATUS       = 9103,
+    ID_EMPTY_PROGRESS     = 9104
+};
+
+struct EmptyPageState {
+    HWND btnOpen    = nullptr;
+    HWND btnInstall = nullptr;
+    HWND lblStatus  = nullptr;
+    HWND progress   = nullptr;
+    bool busy       = false;
+    std::wstring statusText;
+};
+
+static void StyleEmptyProgress(HWND pb) {
+    if (!pb) return;
+    SetWindowTheme(pb, L"", L"");
+    SendMessageW(pb, PBM_SETBKCOLOR, 0, (LPARAM)Th().panel);
+    SendMessageW(pb, PBM_SETBARCOLOR, 0, (LPARAM)Th().accent);
+}
+
+static void LayoutEmptyPage(HWND h, EmptyPageState* st) {
+    if (!st) return;
+    RECT rc{}; GetClientRect(h, &rc);
+    int w = rc.right - rc.left, ch = rc.bottom - rc.top;
+    int cardW = std::min(S(640), std::max(S(320), w - S(64)));
+    int cardH = S(270);
+    int cx = (w - cardW) / 2;
+    int cy = std::max(S(24), (ch - cardH) / 2);
+
+    int btnH = S(38), gap = S(12);
+    int wOpen = S(200), wInst = S(260);
+    if (wOpen + gap + wInst > cardW - S(48)) {
+        wOpen = (cardW - S(48) - gap) / 2;
+        wInst = wOpen;
+    }
+    int totalBtnW = wOpen + gap + wInst;
+    int bx = cx + (cardW - totalBtnW) / 2;
+    int by = cy + S(148);
+    if (st->btnOpen)    MoveWindow(st->btnOpen, bx, by, wOpen, btnH, TRUE);
+    if (st->btnInstall) MoveWindow(st->btnInstall, bx + wOpen + gap, by, wInst, btnH, TRUE);
+
+    int sy = by + btnH + S(16);
+    if (st->lblStatus) MoveWindow(st->lblStatus, cx + S(24), sy, cardW - S(48), S(20), TRUE);
+    if (st->progress)  MoveWindow(st->progress, cx + S(48), sy + S(24), cardW - S(96), S(14), TRUE);
+}
+
+static void RefreshEmptyPageTheme(EmptyPageState* st) {
+    if (!st) return;
+    if (st->btnOpen)    SetRowTitle(st->btnOpen, T("ext.empty_open_catalog"));
+    if (st->btnInstall) SetRowTitle(st->btnInstall, T("ext.empty_install_all"));
+    if (st->lblStatus) {
+        SetFont(st->lblStatus, Th().fontSmall);
+        SetWindowTextW(st->lblStatus, st->statusText.c_str());
+    }
+    StyleEmptyProgress(st->progress);
+}
+
+static LRESULT CALLBACK EmptyPageProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    auto* st = reinterpret_cast<EmptyPageState*>(GetWindowLongPtrW(h, GWLP_USERDATA));
+    switch (msg) {
+    case WM_CREATE: {
+        st = new EmptyPageState();
+        SetWindowLongPtrW(h, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
+        HINSTANCE hi = GetModuleHandleW(nullptr);
+        st->btnOpen    = CreateRow(h, ID_EMPTY_OPEN_CATALOG, RowKind::Button, L"");
+        st->btnInstall = CreateRow(h, ID_EMPTY_INSTALL_ALL,  RowKind::Button, L"", L"", true);
+        st->lblStatus  = CreateLabel(h, ID_EMPTY_STATUS, L"", Th().fontSmall);
+        st->progress   = CreateWindowExW(0, PROGRESS_CLASSW, L"", WS_CHILD,
+                                         0, 0, 100, 14, h, (HMENU)(INT_PTR)ID_EMPTY_PROGRESS, hi, nullptr);
+        SendMessageW(st->progress, PBM_SETRANGE32, 0, 100);
+        ShowWindow(st->lblStatus, SW_HIDE);
+        ShowWindow(st->progress, SW_HIDE);
+        RefreshEmptyPageTheme(st);
+        LayoutEmptyPage(h, st);
+        return 0;
+    }
+    case WM_SIZE:
+        LayoutEmptyPage(h, st);
+        return 0;
+    case WM_YOMI_THEME:
+        RefreshEmptyPageTheme(st);
+        LayoutEmptyPage(h, st);
+        InvalidateRect(h, nullptr, TRUE);
+        return 0;
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_PAINT: {
+        PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps);
+        RECT rc{}; GetClientRect(h, &rc);
+        int w = rc.right - rc.left, ch = rc.bottom - rc.top;
+        HDC mem = CreateCompatibleDC(dc);
+        HBITMAP bmp = CreateCompatibleBitmap(dc, std::max(1, w), std::max(1, ch));
+        HGDIOBJ ob = SelectObject(mem, bmp);
+        FillRect(mem, &rc, Th().bgBrush);
+
+        int cardW = std::min(S(640), std::max(S(320), w - S(64)));
+        int cardH = S(270);
+        int cx = (w - cardW) / 2;
+        int cy = std::max(S(24), (ch - cardH) / 2);
+
+        HPEN pen = CreatePen(PS_SOLID, 1, Th().border);
+        HGDIOBJ op = SelectObject(mem, pen);
+        HGDIOBJ obr = SelectObject(mem, Th().panelBrush);
+        RoundRect(mem, cx, cy, cx + cardW, cy + cardH, S(16), S(16));
+        SelectObject(mem, op);
+        SelectObject(mem, obr);
+        DeleteObject(pen);
+
+        SetBkMode(mem, TRANSPARENT);
+        SelectObject(mem, Th().fontTitle);
+        SetTextColor(mem, Th().text);
+        RECT tr = { cx + S(24), cy + S(28), cx + cardW - S(24), cy + S(68) };
+        DrawTextW(mem, T("ext.empty_title"), -1, &tr, DT_CENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+
+        SelectObject(mem, Th().font);
+        SetTextColor(mem, Th().subtext);
+        RECT dr = { cx + S(32), cy + S(76), cx + cardW - S(32), cy + S(136) };
+        DrawTextW(mem, T("ext.empty_desc"), -1, &dr, DT_CENTER | DT_WORDBREAK | DT_NOPREFIX);
+
+        BitBlt(dc, 0, 0, w, ch, mem, 0, 0, SRCCOPY);
+        SelectObject(mem, ob);
+        DeleteObject(bmp);
+        DeleteDC(mem);
+        EndPaint(h, &ps);
+        return 0;
+    }
+    case WM_DRAWITEM:
+        if (HandleDrawItem((LPDRAWITEMSTRUCT)lp)) return TRUE;
+        break;
+    case WM_CTLCOLORSTATIC:
+    case WM_CTLCOLORBTN:
+        return HandleCtlColor(msg, wp, lp);
+    case WM_YOMI_EMPTY_PROGRESS: {
+        auto* txt = reinterpret_cast<std::wstring*>(lp);
+        std::wstring s = txt ? *txt : L"";
+        delete txt;
+        if (!st) return 0;
+        int pct = std::max(0, std::min(100, (int)wp));
+        if (!s.empty()) {
+            st->statusText = s;
+            SetWindowTextW(st->lblStatus, st->statusText.c_str());
+        }
+        SendMessageW(st->progress, PBM_SETPOS, (WPARAM)pct, 0);
+        return 0;
+    }
+    case WM_YOMI_EMPTY_DONE: {
+        auto* errPtr = reinterpret_cast<std::wstring*>(lp);
+        std::wstring err = errPtr ? *errPtr : L"";
+        delete errPtr;
+        if (!st) return 0;
+        st->busy = false;
+        SetRowEnabled(st->btnOpen, true);
+        SetRowEnabled(st->btnInstall, true);
+        if (wp) {
+            ShowWindow(st->lblStatus, SW_HIDE);
+            ShowWindow(st->progress, SW_HIDE);
+            ReloadGames();
+        } else {
+            ShowWindow(st->progress, SW_HIDE);
+            st->statusText = err.empty() ? T("err.network") : err;
+            SetWindowTextW(st->lblStatus, st->statusText.c_str());
+            LOGE(L"InstallAllFromCatalog failed: %ls", err.c_str());
+            Msg(g_main ? g_main : h, st->statusText, MB_OK | MB_ICONERROR);
+        }
+        return 0;
+    }
+    case WM_COMMAND: {
+        if (!st) break;
+        int id = LOWORD(wp);
+        if (HIWORD(wp) != BN_CLICKED && HIWORD(wp) != 0) break;
+        if (id == ID_EMPTY_OPEN_CATALOG) {
+            ShowExtensionsDialog(g_main ? g_main : h);
+            return 0;
+        }
+        if (id == ID_EMPTY_INSTALL_ALL) {
+            if (st->busy) return 0;
+            st->busy = true;
+            SetRowEnabled(st->btnOpen, false);
+            SetRowEnabled(st->btnInstall, false);
+            st->statusText = T("ext.installing");
+            SetWindowTextW(st->lblStatus, st->statusText.c_str());
+            ShowWindow(st->lblStatus, SW_SHOW);
+            ShowWindow(st->progress, SW_SHOW);
+            SendMessageW(st->progress, PBM_SETPOS, 5, 0);
+            HWND target = h;
+            std::thread([target]() {
+                std::wstring err;
+                bool ok = InstallAllFromCatalog([target](int pct, const std::wstring& msg) {
+                    if (g_mainAlive.load()) {
+                        auto* txt = new std::wstring(msg);
+                        if (!PostMessageW(target, WM_YOMI_EMPTY_PROGRESS, (WPARAM)pct, reinterpret_cast<LPARAM>(txt))) delete txt;
+                    }
+                }, err);
+                if (g_mainAlive.load()) {
+                    auto* res = new std::wstring(err);
+                    if (!PostMessageW(target, WM_YOMI_EMPTY_DONE, ok ? 1 : 0, reinterpret_cast<LPARAM>(res))) delete res;
+                }
+            }).detach();
+            return 0;
+        }
+        break;
+    }
+    case WM_DESTROY:
+        if (st) {
+            SetWindowLongPtrW(h, GWLP_USERDATA, 0);
+            delete st;
+        }
+        return 0;
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+
 static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_CREATE: {
@@ -327,8 +573,10 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         g_gamePage = CreateGamePage(h);
         g_searchPage = CreateSearchPage(h);
         g_settingsPage = CreateSettingsPage(h);
+        g_emptyPage = CreateWindowExW(0, kEmptyPageClass, L"", WS_CHILD | WS_CLIPCHILDREN,
+                                      0, 0, 100, 100, h, nullptr, GetModuleHandleW(nullptr), nullptr);
         LayoutPages();
-        if (Games().empty()) Select(SettingsIndex());
+        if (Games().empty()) Select(-1);
         else Select(std::max(0, std::min(Cfg().lastGame, (int)Games().size() - 1)));
         DragAcceptFiles(h, FALSE);
         SyncPresetHotkeys();
@@ -395,6 +643,11 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         break;
     case WM_YOMI_GAMES:
         OnGamesChanged();
+        return 0;
+    case WM_APP + 15:
+        if (lp) {
+            (*reinterpret_cast<std::function<void()>*>(lp))();
+        }
         return 0;
     case WM_DRAWITEM: if (HandleDrawItem((LPDRAWITEMSTRUCT)lp)) return TRUE; break;
     case WM_CTLCOLORSTATIC: case WM_CTLCOLOREDIT: case WM_CTLCOLORBTN: case WM_CTLCOLORLISTBOX:
@@ -474,9 +727,11 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 static int RunSelfTest() {
     int fails = 0;
     auto check = [&](bool c, const wchar_t* what) { LOGI(L"SELFTEST %ls: %ls", c ? L"PASS" : L"FAIL", what); if (!c) ++fails; };
+    SelftestInstallTestExtensions();
+    ReloadGames();
     check(CompareVersions(L"v0.0.2", L"0.0.1") > 0, L"CompareVersions newer");
     check(CompareVersions(L"0.0.1", L"v0.0.1") == 0, L"CompareVersions equal");
-    check(Games().size() == 11, L"11 games defined");
+    check(Games().size() >= 12 && FindGame(L"gta5") != nullptr, L"12 games defined including gta5");
     std::vector<std::wstring> dirs;
     for (auto& g : Games()) if (g.modType == ModType::Migoto) dirs.push_back(ImporterDir(g));
     std::sort(dirs.begin(), dirs.end());
@@ -487,7 +742,7 @@ static int RunSelfTest() {
     DeleteFileW(t.c_str());
     check(wcslen(T("nav.settings")) > 0, L"i18n lookup");
     // ---- 0.0.2
-    check(ListExtensions().size() >= 11, L"extensions listed (11 official)");
+    check(ListExtensions().size() >= 12, L"extensions listed (12 official)");
     {
         std::wstring err;
         const size_t totalGames = Games().size();
@@ -514,7 +769,7 @@ static int RunSelfTest() {
         DeleteFileW(a.c_str()); DeleteDirRecursive(d);
     }
     check(!StorageDir().empty() && IsDir(StorageDir()), L"StorageDir available");
-    check(std::wstring(YOMI_VERSION) == L"0.0.4", L"version 0.0.4");
+    check(std::wstring(YOMI_VERSION) == L"0.0.5", L"version 0.0.5");
     // ---- 0.0.3 selftests (SPEC §4.3)
     {
         std::wstring modDir = JoinPath(TempDir(), L"selftest_modmenu");
@@ -617,11 +872,29 @@ static int RunSelfTest() {
     }
     // ---- 0.0.4 selftests (SPEC §6)
     {
-        check(ModSourceCount() == 5, L"ModSourceCount == 5");
+        check(ModSourceCount() == 15, L"ModSourceCount == 15");
         check(std::wstring(ModSourceKey(4)) == L"ayakamods", L"ModSourceKey(4) == ayakamods");
+        check(std::wstring(ModSourceKey(5)) == L"modrinth" && std::wstring(ModSourceKey(14)) == L"runeforge",
+              L"ModSourceKey 5..14 defined");
+        check(wcslen(ModSourceName(14)) > 0 && wcslen(ModSourceHome(14)) > 0, L"ModSourceName/Home(14) non-empty");
         const GameDef* gWeb = gi ? gi : (Games().empty() ? nullptr : &Games()[0]);
         check(gWeb && ModSearchWebUrl(ModSource::AyakaMods, *gWeb, L"skin").find(L"ayakamods.com/search") != std::wstring::npos,
               L"ModSearchWebUrl AyakaMods contains ayakamods.com/search");
+        if (gi) {
+            bool prevGb = IsSourceEnabled(static_cast<int>(ModSource::GameBanana));
+            SetSourceEnabled(static_cast<int>(ModSource::GameBanana), true);
+            check(SourceAppliesTo(static_cast<int>(ModSource::GameBanana), *gi), L"SourceAppliesTo GameBanana on gi");
+            bool prevNsfw = Cfg().showNsfw;
+            bool prevAy = IsSourceEnabled(static_cast<int>(ModSource::AyakaMods));
+            SetSourceEnabled(static_cast<int>(ModSource::AyakaMods), true);
+            Cfg().showNsfw = false;
+            check(!SourceAppliesTo(static_cast<int>(ModSource::AyakaMods), *gi), L"SourceAppliesTo AyakaMods false when showNsfw=false");
+            Cfg().showNsfw = true;
+            check(SourceAppliesTo(static_cast<int>(ModSource::AyakaMods), *gi), L"SourceAppliesTo AyakaMods true when showNsfw=true");
+            Cfg().showNsfw = prevNsfw;
+            SetSourceEnabled(static_cast<int>(ModSource::AyakaMods), prevAy);
+            SetSourceEnabled(static_cast<int>(ModSource::GameBanana), prevGb);
+        }
 
         const GameDef* ba  = FindGame(L"ba");
         const GameDef* pgr = FindGame(L"pgr");
@@ -798,12 +1071,265 @@ static int RunSelfTest() {
             if (!hadImpDir) DeleteDirRecursive(impDir);
         }
     }
+    // ---- 0.0.5 selftests (SPEC §5.5, §5.3, §5.4, §4, §3)
+    {
+        // ExtensionStatusText priority (ROADMAP #19)
+        ExtensionInfo extSt;
+        extSt.id = L"test";
+        extSt.version = L"1.0.0";
+        extSt.latestVersion = L"1.0.1";
+        extSt.installed = true;
+        extSt.enabled = false;
+        extSt.updateAvailable = true;
+        std::wstring stOff = ExtensionStatusText(extSt);
+        check(stOff.rfind(T("ext.st_disabled"), 0) == 0 && stOff.find(L"1.0.1") != std::wstring::npos,
+              L"ExtensionStatusText disabled+update starts with disabled status");
+        extSt.enabled = true;
+        std::wstring stOnUpd = ExtensionStatusText(extSt);
+        check(stOnUpd.find(T("ext.st_disabled")) == std::wstring::npos && stOnUpd.find(L"1.0.1") != std::wstring::npos,
+              L"ExtensionStatusText enabled+update shows update");
+
+        // ArchiveToolsStatus + DetectArchiveFormat (magic bytes)
+        check(!ArchiveToolsStatus().empty(), L"ArchiveToolsStatus non-empty");
+        {
+            std::wstring fmtDir = JoinPath(TempDir(), L"selftest_magic");
+            DeleteDirRecursive(fmtDir);
+            EnsureDir(fmtDir);
+            struct MagicCase { const wchar_t* name; const char* bytes; size_t len; ArchiveFormat fmt; };
+            const MagicCase cases[] = {
+                { L"m_zip.bin",  "PK\x03\x04\x14\x00", 6, ArchiveFormat::Zip },
+                { L"m_7z.bin",   "7z\xBC\xAF\x27\x1C\x00\x04", 8, ArchiveFormat::SevenZip },
+                { L"m_rar.bin",  "Rar!\x1A\x07\x00\x00", 8, ArchiveFormat::Rar },
+                { L"m_gz.bin",   "\x1F\x8B\x08\x00", 4, ArchiveFormat::Gzip },
+                { L"m_xz.bin",   "\xFD\x37\x7A\x58\x5A\x00", 6, ArchiveFormat::Xz },
+                { L"m_bz2.bin",  "BZh91AY&SY", 10, ArchiveFormat::Bzip2 },
+                { L"m_cab.bin",  "MSCF\x00\x00\x00\x00", 8, ArchiveFormat::Cab },
+            };
+            bool magicOk = true;
+            for (const auto& mc : cases) {
+                std::wstring p = JoinPath(fmtDir, mc.name);
+                WriteFileBytes(p, std::string(mc.bytes, mc.len));
+                if (DetectArchiveFormat(p) != mc.fmt) magicOk = false;
+            }
+            check(magicOk, L"DetectArchiveFormat magic bytes (zip/7z/rar/gz/xz/bz2/cab)");
+            DeleteDirRecursive(fmtDir);
+        }
+
+        // GTA V extension + EffectiveLaunchArgs + GtaScriptHookInstalled + source checks
+        const GameDef* gta5 = FindGame(L"gta5");
+        bool gtaArgsOk = false;
+        if (gta5) {
+            std::wstring prevArgs = StateOf(*gta5).launchArgs;
+            StateOf(*gta5).launchArgs.clear();
+            gtaArgsOk = (EffectiveLaunchArgs(*gta5) == L"-scOfflineOnly");
+            StateOf(*gta5).launchArgs = prevArgs;
+            (void)GtaScriptHookInstalled(*gta5);
+        }
+        check(gta5 && gta5->modType == ModType::Asset && gta5->singlePlayerOnly && gta5->fomod &&
+              GameInitials(*gta5) == L"GTA" && gtaArgsOk,
+              L"gta5 manifest fields, GTA badge, and EffectiveLaunchArgs == -scOfflineOnly");
+        if (gta5 && gi) {
+            bool prevGtaSrc = IsSourceEnabled(static_cast<int>(ModSource::Gta5Mods));
+            bool prevThSrc  = IsSourceEnabled(static_cast<int>(ModSource::Thunderstore));
+            bool prevAySrc  = IsSourceEnabled(static_cast<int>(ModSource::AyakaMods));
+            bool prevNsfw   = Cfg().showNsfw;
+            SetSourceEnabled(static_cast<int>(ModSource::Gta5Mods), true);
+            SetSourceEnabled(static_cast<int>(ModSource::Thunderstore), true);
+            SetSourceEnabled(static_cast<int>(ModSource::AyakaMods), true);
+            Cfg().showNsfw = false;
+            check(SourceAppliesTo(static_cast<int>(ModSource::Gta5Mods), *gta5) &&
+                  !SourceAppliesTo(static_cast<int>(ModSource::Gta5Mods), *gi) &&
+                  !SourceAppliesTo(static_cast<int>(ModSource::Thunderstore), *gta5) &&
+                  !SourceAppliesTo(static_cast<int>(ModSource::AyakaMods), *gta5),
+                  L"SourceAppliesTo gta5: gta5mods=true, thunderstore=false, ayakamods=false when NSFW off");
+            Cfg().showNsfw = prevNsfw;
+            SetSourceEnabled(static_cast<int>(ModSource::AyakaMods), prevAySrc);
+            SetSourceEnabled(static_cast<int>(ModSource::Thunderstore), prevThSrc);
+            SetSourceEnabled(static_cast<int>(ModSource::Gta5Mods), prevGtaSrc);
+        }
+
+        // FOMOD ParseFomod + ApplyFomod (2 steps, 3 group types)
+        {
+            std::wstring fomodSrc = JoinPath(TempDir(), L"selftest_fomod_src");
+            std::wstring fomodOut = JoinPath(TempDir(), L"selftest_fomod_out");
+            DeleteDirRecursive(fomodSrc);
+            DeleteDirRecursive(fomodOut);
+            EnsureDir(JoinPath(fomodSrc, L"fomod"));
+            EnsureDir(JoinPath(fomodSrc, L"req"));
+            EnsureDir(JoinPath(fomodSrc, L"opt1"));
+            EnsureDir(JoinPath(fomodSrc, L"opt2"));
+            EnsureDir(JoinPath(fomodSrc, L"opt3"));
+            EnsureDir(JoinPath(fomodSrc, L"opt4"));
+            WriteFileBytes(JoinPath(fomodSrc, L"req\\base.txt"), "base");
+            WriteFileBytes(JoinPath(fomodSrc, L"opt1\\a.txt"), "a");
+            WriteFileBytes(JoinPath(fomodSrc, L"opt2\\b.txt"), "b");
+            WriteFileBytes(JoinPath(fomodSrc, L"opt3\\c.txt"), "c");
+            WriteFileBytes(JoinPath(fomodSrc, L"opt4\\d.txt"), "d");
+            const std::string xml =
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n"
+                "<config xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\r\n"
+                "  <moduleName>Sample FOMOD</moduleName>\r\n"
+                "  <requiredInstallFiles>\r\n"
+                "    <file source=\"req\\base.txt\" destination=\"Data\\base.txt\" />\r\n"
+                "  </requiredInstallFiles>\r\n"
+                "  <installSteps>\r\n"
+                "    <installStep name=\"Step 1\">\r\n"
+                "      <optionalFileGroups>\r\n"
+                "        <group name=\"G1\" type=\"SelectExactlyOne\">\r\n"
+                "          <plugins>\r\n"
+                "            <plugin name=\"Opt A\">\r\n"
+                "              <description>Desc A</description>\r\n"
+                "              <files><file source=\"opt1\\a.txt\" destination=\"Data\\a.txt\" /></files>\r\n"
+                "              <typeDescriptor><type name=\"Recommended\" /></typeDescriptor>\r\n"
+                "            </plugin>\r\n"
+                "            <plugin name=\"Opt B\">\r\n"
+                "              <description>Desc B</description>\r\n"
+                "              <files><file source=\"opt2\\b.txt\" destination=\"Data\\b.txt\" /></files>\r\n"
+                "              <typeDescriptor><type name=\"Optional\" /></typeDescriptor>\r\n"
+                "            </plugin>\r\n"
+                "          </plugins>\r\n"
+                "        </group>\r\n"
+                "        <group name=\"G2\" type=\"SelectAtMostOne\">\r\n"
+                "          <plugins>\r\n"
+                "            <plugin name=\"Opt C\">\r\n"
+                "              <files><file source=\"opt3\\c.txt\" destination=\"Data\\c.txt\" /></files>\r\n"
+                "              <typeDescriptor><type name=\"Optional\" /></typeDescriptor>\r\n"
+                "            </plugin>\r\n"
+                "          </plugins>\r\n"
+                "        </group>\r\n"
+                "      </optionalFileGroups>\r\n"
+                "    </installStep>\r\n"
+                "    <installStep name=\"Step 2\">\r\n"
+                "      <optionalFileGroups>\r\n"
+                "        <group name=\"G3\" type=\"SelectAny\">\r\n"
+                "          <plugins>\r\n"
+                "            <plugin name=\"Opt D\">\r\n"
+                "              <files><file source=\"opt4\\d.txt\" destination=\"Data\\d.txt\" /></files>\r\n"
+                "              <typeDescriptor><type name=\"Optional\" /></typeDescriptor>\r\n"
+                "            </plugin>\r\n"
+                "          </plugins>\r\n"
+                "        </group>\r\n"
+                "      </optionalFileGroups>\r\n"
+                "    </installStep>\r\n"
+                "  </installSteps>\r\n"
+                "</config>\r\n";
+            WriteFileBytes(JoinPath(fomodSrc, L"fomod\\ModuleConfig.xml"), xml);
+
+            FomodConfig fcfg;
+            std::wstring ferr;
+            bool hasF = HasFomod(fomodSrc);
+            bool parsed = hasF && ParseFomod(fomodSrc, fcfg, ferr);
+            check(parsed && fcfg.moduleName == L"Sample FOMOD" && fcfg.steps.size() == 2 &&
+                  fcfg.steps[0].groups.size() == 2 && fcfg.steps[1].groups.size() == 1,
+                  L"ParseFomod 2 steps & 3 group types");
+
+            std::vector<std::vector<std::vector<int>>> sel = { { {1}, {} }, { {0} } };
+            bool applied = parsed && ApplyFomod(fomodSrc, fcfg, sel, fomodOut, ferr);
+            check(applied &&
+                  PathExists(JoinPath(fomodOut, L"Data\\base.txt")) &&
+                  !PathExists(JoinPath(fomodOut, L"Data\\a.txt")) &&
+                  PathExists(JoinPath(fomodOut, L"Data\\b.txt")) &&
+                  !PathExists(JoinPath(fomodOut, L"Data\\c.txt")) &&
+                  PathExists(JoinPath(fomodOut, L"Data\\d.txt")),
+                  L"ApplyFomod copies required & selected files");
+            DeleteDirRecursive(fomodSrc);
+            DeleteDirRecursive(fomodOut);
+        }
+
+        // AssetSkinSlots + SelectAssetSkin
+        const GameDef* ba = FindGame(L"ba");
+        if (ba) {
+            std::wstring baseTemp = JoinPath(TempDir(), L"selftest_skins");
+            DeleteDirRecursive(baseTemp);
+            std::wstring gameDir = JoinPath(baseTemp, L"game");
+            std::wstring gameExe = JoinPath(gameDir, L"game.exe");
+            std::wstring targetBundle = JoinPath(gameDir, L"Data\\char.bundle");
+            EnsureDir(ParentOf(targetBundle));
+            WriteFileBytes(gameExe, "exe");
+            WriteFileBytes(targetBundle, "orig");
+
+            std::wstring prevExe = StateOf(*ba).exePath;
+            StateOf(*ba).exePath = gameExe;
+
+            std::wstring sm1 = JoinPath(AssetModsDir(*ba), L"__selftest_skin_a");
+            std::wstring sm2 = JoinPath(AssetModsDir(*ba), L"__selftest_skin_b");
+            DeleteDirRecursive(sm1); DeleteDirRecursive(sm2);
+            EnsureDir(JoinPath(sm1, L"Data")); EnsureDir(JoinPath(sm2, L"Data"));
+            WriteFileBytes(JoinPath(sm1, L"Data\\char.bundle"), "skin_a");
+            WriteFileBytes(JoinPath(sm2, L"Data\\char.bundle"), "skin_b");
+
+            auto slots = AssetSkinSlots(*ba);
+            const SkinSlot* foundSlot = nullptr;
+            for (const auto& s : slots) {
+                if (IEquals(s.slot, L"Data\\char.bundle")) { foundSlot = &s; break; }
+            }
+            std::wstring serr;
+            bool slotOk = foundSlot && foundSlot->variants.size() >= 2 && foundSlot->active == -1;
+            bool sel0 = slotOk && SelectAssetSkin(*ba, foundSlot->slot, 0, serr);
+            std::string cur1;
+            ReadFileBytes(targetBundle, cur1);
+            std::string expect0 = (foundSlot && foundSlot->variants[0] == L"__selftest_skin_a") ? "skin_a" : "skin_b";
+            std::string expect1 = (expect0 == "skin_a") ? "skin_b" : "skin_a";
+            bool sel1 = sel0 && cur1 == expect0 && SelectAssetSkin(*ba, foundSlot->slot, 1, serr);
+            std::string cur2;
+            ReadFileBytes(targetBundle, cur2);
+            bool selOrig = sel1 && cur2 == expect1 && SelectAssetSkin(*ba, foundSlot->slot, -1, serr);
+            std::string curOrig;
+            ReadFileBytes(targetBundle, curOrig);
+            check(selOrig && curOrig == "orig", L"AssetSkinSlots + SelectAssetSkin switches variants & restores original");
+
+            DeleteDirRecursive(sm1); DeleteDirRecursive(sm2);
+            StateOf(*ba).exePath = prevExe;
+            DeleteDirRecursive(baseTemp);
+        } else {
+            check(false, L"AssetSkinSlots game lookup");
+        }
+
+        // ApplyHashFixes + CleanupMods
+        if (gi) {
+            std::wstring hfDir = JoinPath(ModsDir(*gi), L"__selftest_hashfix");
+            std::wstring emptyModDir = JoinPath(ModsDir(*gi), L"__selftest_empty_cleanup");
+            DeleteDirRecursive(hfDir);
+            DeleteDirRecursive(emptyModDir);
+            EnsureDir(hfDir);
+            EnsureDir(emptyModDir);
+            std::wstring hfIni = JoinPath(hfDir, L"skin.ini");
+            WriteFileBytes(hfIni, "[TextureOverrideBody]\r\nhash = a1b2c3d4\r\nother = 99\r\n");
+            WriteFileBytes(JoinPath(hfDir, L"Thumbs.db"), "junk");
+
+            ModInfo hm;
+            hm.folderName = L"__selftest_hashfix";
+            hm.displayName = hm.folderName;
+            hm.path = hfDir;
+            hm.enabled = true;
+            std::vector<HashFix> fixes = { { L"a1b2c3d4", L"e5f6a7b8", L"Test" } };
+            int replaced = 0;
+            std::wstring herr;
+            bool hfOk = ApplyHashFixes(*gi, hm, fixes, replaced, herr);
+            std::string hfAfter;
+            ReadFileBytes(hfIni, hfAfter);
+            check(hfOk && replaced == 1 && PathExists(hfIni + L".yomi.bak") &&
+                  hfAfter.find("e5f6a7b8") != std::string::npos && hfAfter.find("other = 99") != std::string::npos,
+                  L"ApplyHashFixes remaps hash & keeps .yomi.bak");
+
+            std::wstring cerr;
+            auto rep = CleanupMods(*gi, false, cerr);
+            auto fixed = CleanupMods(*gi, true, cerr);
+            check(!rep.empty() && !fixed.empty() &&
+                  !PathExists(JoinPath(hfDir, L"Thumbs.db")) && !IsDir(emptyModDir),
+                  L"CleanupMods reports and removes junk/empty folders");
+
+            DeleteDirRecursive(hfDir);
+            DeleteDirRecursive(emptyModDir);
+        }
+    }
     for (int i = 0; i < (int)Games().size(); ++i) Select(i);
     Select(SearchIndex());
     Select(SettingsIndex());
     ShowLogViewer(g_main);
     ShowProjectsDialog(g_main);
-    check(true, L"pages + log viewer + projects dialog created");
+    ShowExtensionsDialog(g_main);
+    check(true, L"pages + log viewer + projects + extensions dialogs created");
     LOGI(L"SELFTEST RESULT: %ls (%d failures)", fails ? L"FAILED" : L"ALL PASSED", fails);
     return fails;
 }
@@ -868,6 +1394,15 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR cmd, int show) {
     wc.hIconSm = g_iconSmall;
     wc.lpszClassName = L"YomiGameModLauncherMain";
     RegisterClassExW(&wc);
+
+    WNDCLASSEXW ec = { sizeof(ec) };
+    ec.style = CS_HREDRAW | CS_VREDRAW;
+    ec.lpfnWndProc = EmptyPageProc;
+    ec.hInstance = hi;
+    ec.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    ec.lpszClassName = kEmptyPageClass;
+    RegisterClassExW(&ec);
+
     RegisterPageClasses(hi);
 
     int W = S(1240), H = S(780);

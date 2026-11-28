@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "gi",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "name": {
     "vi": "Genshin Impact",
     "en": "Genshin Impact"
@@ -12,6 +12,7 @@
   },
   "minAppVersion": "0.0.2",
   "repo": "YomiHub-Project/Genshin-Impact-Mod-Tool-Yomi",
+  "icon": "https://yomihub-project.github.io/Yomi-Website/game-mod/icons/gi.png",
   "importer": "GIMI",
   "package": {
     "owner": "SilentNightSound",

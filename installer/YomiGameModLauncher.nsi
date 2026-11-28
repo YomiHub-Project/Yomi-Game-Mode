@@ -1,4 +1,4 @@
-; Yomi-Game Mod Launcher 0.0.4 - NSIS installer (owner: Claude)
+; Yomi-Game Mod Launcher 0.0.5 - NSIS installer (owner: Claude)
 ; One setup.exe for x86 / x64 / ARM64: picks the native build at install time. Works on Windows 7 SP1+.
 Unicode true
 SetCompressor /SOLID lzma
@@ -7,7 +7,7 @@ ManifestSupportedOS all
 
 !define APPNAME   "Yomi-Game Mod Launcher"
 !define APPEXE    "YomiGameModLauncher.exe"
-!define VERSION   "0.0.4"
+!define VERSION   "0.0.5"
 !define PUBLISHER "Yomi-Project"
 !define URL       "https://github.com/YomiHub-Project/Yomi-Game-Mode"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\YomiGameModLauncher"
@@ -28,7 +28,7 @@ InstallDir "$PROGRAMFILES\${APPNAME}"
 InstallDirRegKey HKLM "${UNINSTKEY}" "InstallLocation"
 RequestExecutionLevel admin
 BrandingText "${APPNAME} ${VERSION} - ${PUBLISHER}"
-VIProductVersion "0.0.4.0"
+VIProductVersion "0.0.5.0"
 VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "FileDescription" "${APPNAME} Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
@@ -90,16 +90,27 @@ Section "!$(SecApp)" SEC_APP
   nsExec::Exec 'taskkill /IM "${APPEXE}" /F'
   ${If} ${IsNativeARM64}
     File "/oname=${APPEXE}" "${BUILD}\YomiGameModLauncher-arm64.exe"
+    SetOutPath "$INSTDIR\7z"
+    File "..\third_party\7zip\bin\arm64\7zz.exe"
     StrCpy $0 "ARM64"
   ${ElseIf} ${RunningX64}
     File "/oname=${APPEXE}" "${BUILD}\YomiGameModLauncher-x64.exe"
+    SetOutPath "$INSTDIR\7z"
+    File "..\third_party\7zip\bin\x64\7zz.exe"
     StrCpy $0 "x64"
   ${Else}
     File "/oname=${APPEXE}" "${BUILD}\YomiGameModLauncher-x86.exe"
+    SetOutPath "$INSTDIR\7z"
+    File "..\third_party\7zip\bin\x86\7zz.exe"
     StrCpy $0 "x86"
   ${EndIf}
+  File "..\third_party\7zip\License.txt"
+  SetOutPath "$INSTDIR"
   File "${BUILD}\YomiLoader64.exe"
   File "..\LICENSE"
+  SetOutPath "$INSTDIR\docs"
+  File "..\docs\EXTENSION_GUIDE.html"
+  SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   ; 0.0.3: per-machine install -> shortcuts for all users. Remove per-user shortcuts left by 0.0.1/0.0.2.
   SetShellVarContext current
@@ -122,7 +133,7 @@ Section "!$(SecApp)" SEC_APP
   WriteRegStr HKLM "${UNINSTKEY}" "Architecture" "$0"
   WriteRegDWORD HKLM "${UNINSTKEY}" "NoModify" 1
   WriteRegDWORD HKLM "${UNINSTKEY}" "NoRepair" 1
-  WriteRegDWORD HKLM "${UNINSTKEY}" "EstimatedSize" 1500
+  WriteRegDWORD HKLM "${UNINSTKEY}" "EstimatedSize" 3500
 SectionEnd
 
 Section "$(SecDesk)" SEC_DESK
@@ -136,6 +147,11 @@ Section "un.!$(SecApp)" UNSEC_APP
   Delete "$INSTDIR\${APPEXE}"
   Delete "$INSTDIR\YomiLoader64.exe"
   Delete "$INSTDIR\LICENSE"
+  Delete "$INSTDIR\7z\7zz.exe"
+  Delete "$INSTDIR\7z\License.txt"
+  RMDir "$INSTDIR\7z"
+  Delete "$INSTDIR\docs\EXTENSION_GUIDE.html"
+  RMDir "$INSTDIR\docs"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   SetShellVarContext all

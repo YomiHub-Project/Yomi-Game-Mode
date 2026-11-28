@@ -39,3 +39,12 @@ LLVM_MINGW=/path/llvm-mingw ./build.sh all   # build/YomiGameModLauncher-{x86,x6
 - `tools_src/package_linux.sh 0.0.4` (chạy trong container Claude, cần `unzip`; AppImage cần `APPIMAGETOOL=/path/appimagetool` + `APPIMAGE_EXTRACT_AND_RUN=1`): lấy `Output/…-Portable-x64.zip` → `Output/YomiGameModLauncher-<v>-Linux-x86_64.tar.gz` + `…-x86_64.AppImage`.
 - Tệp từ NTFS có quyền 0700 → script `chmod -R u=rwX,go=rX` (appimagetool từ chối nếu không).
 - Asset Release 0.0.4: 8 tệp (Setup, appxbundle, cer, 3 Portable, AppImage, tar.gz).
+
+
+## Build 0.0.5
+- `tools_src\BUILD_WIN_0.0.5.bat all` (không còn `builtin_ext.inc`; thêm `fomod.cpp`; staging `build\7z\7zz.exe` trước selftest; đóng gói `7z\` + `docs\EXTENSION_GUIDE.html` vào Setup/Portable/MSIX).
+- 7-Zip: `D:\A.I Project\GitHub\7zip` tag 26.06 → `CPP\7zip\Bundles\Alone2`: `nmake NEW_COMPILER=1 MY_STATIC_LINK=1 MY_CONSOLE=1 SUB_SYS_VER=1 MY_SUB_SYS_VER=6.01` (x86/x64), ARM64 thêm `NO_ASM_GNU=1`; kết quả `third_party\7zip\bin\<arch>\7zz.exe` + `License.txt` + `readme.txt`, ký Yomi-Project.
+- Kiểm tra nhanh lõi Claude: nhấp đúp `QA\CHECK_CLAUDE_CORE.bat` → `build\CHECK_CLAUDE_CORE.txt`.
+- Linux: `APPIMAGETOOL=… APPIMAGE_EXTRACT_AND_RUN=1 tools_src/package_linux.sh 0.0.5` (đã sửa `cp -rf` cho thư mục con).
+- `docs/EXTENSION_GUIDE.html` sinh bằng `python3 tools_src/gen_guide_html.py` (sau mỗi lần sửa .md).
+- Asset Release 0.0.5: 8 tệp (Setup, appxbundle, cer, 3 Portable, AppImage, tar.gz).

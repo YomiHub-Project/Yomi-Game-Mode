@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "tof",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "name": {
     "vi": "Tower of Fantasy",
     "en": "Tower of Fantasy"
@@ -12,6 +12,7 @@
   },
   "minAppVersion": "0.0.2",
   "repo": "YomiHub-Project/Tower-Of-Fantasy-Mod-Tool-Yomi",
+  "icon": "https://yomihub-project.github.io/Yomi-Website/game-mod/icons/tof.png",
   "importer": "3DMIGOTO",
   "package": {
     "owner": "bo3b",

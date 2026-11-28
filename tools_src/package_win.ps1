@@ -7,7 +7,7 @@ if ([string]::IsNullOrEmpty($Root)) {
 }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
-$V = '0.0.4'
+$V = '0.0.5'
 $readme = @"
 Yomi-Game Mod Launcher $V - Ban portable / Portable edition (Publisher: Yomi-Project)
 - Giai nen ra mot thu muc bat ky roi chay YomiGameModLauncher.exe (khong can cai dat).
@@ -26,6 +26,9 @@ foreach ($arch in @('x86', 'x64', 'arm64')) {
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, (Join-Path $Root "build\YomiGameModLauncher-$arch.exe"), $dir + 'YomiGameModLauncher.exe', [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, (Join-Path $Root 'build\YomiLoader64.exe'), $dir + 'YomiLoader64.exe', [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, (Join-Path $Root 'LICENSE'), $dir + 'LICENSE', [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, (Join-Path $Root 'docs\EXTENSION_GUIDE.html'), $dir + 'docs/EXTENSION_GUIDE.html', [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, (Join-Path $Root "third_party\7zip\bin\$arch\7zz.exe"), $dir + '7z/7zz.exe', [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, (Join-Path $Root 'third_party\7zip\License.txt'), $dir + '7z/License.txt', [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
         $e1 = $z.CreateEntry($dir + 'portable.txt', [System.IO.Compression.CompressionLevel]::Optimal)
         $sw1 = New-Object System.IO.StreamWriter($e1.Open(), [System.Text.Encoding]::ASCII)
         $sw1.Write("portable`r`n")

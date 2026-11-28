@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "sds",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": {
     "vi": "The Seven Deadly Sins",
     "en": "The Seven Deadly Sins"
@@ -12,6 +12,7 @@
   },
   "minAppVersion": "0.0.4",
   "repo": "YomiHub-Project/The-Seven-Deadly-Sins-Mod-Tool-Yomi",
+  "icon": "https://yomihub-project.github.io/Yomi-Website/game-mod/icons/sds.png",
   "modType": "asset",
   "importer": "NONE",
   "package": {

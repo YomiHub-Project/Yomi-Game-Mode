@@ -1,5 +1,5 @@
 // Yomi-Game Mod Launcher - mod & preset management (owner: Antigravity).
-#include "core.h"
+#include "ui.h"
 
 #include <algorithm>
 #include <cwctype>
@@ -486,7 +486,7 @@ bool ImportModArchive(const GameDef& g, const std::wstring& archivePath, std::ws
     }
 
     std::wstring fileName = FileNameOf(archivePath);
-    size_t dotPos = fileName.rfind(L'.');
+    (void)fileName;
 
     if (!IsArchiveFile(archivePath)) {
         err = T("err.archive_unsupported");
@@ -543,16 +543,66 @@ bool ImportModArchive(const GameDef& g, const std::wstring& archivePath, std::ws
 
     std::wstring sourceDir;
     std::wstring baseName;
-    if (dirCount == 1 && fileCount == 0) {
+    if (dirCount == 1 && fileCount == 0 && !IEquals(singleDirName, L"fomod")) {
         sourceDir = JoinPath(tempExtract, singleDirName);
         baseName = singleDirName;
     } else {
         sourceDir = tempExtract;
-        baseName = (dotPos != std::wstring::npos && dotPos > 0) ? fileName.substr(0, dotPos) : fileName;
+        baseName = ArchiveBaseName(archivePath);   // 0.0.5 QA fix #7 (Claude integration)
+    }
+
+    std::wstring fomodOutDir;
+    if (g.fomod && HasFomod(sourceDir)) {
+        FomodConfig fomodCfg;
+        if (!ParseFomod(sourceDir, fomodCfg, err)) {
+            if (err.empty()) {
+                err = TT("fomod.parse_failed",
+                         L"Không đọc được cấu hình FOMOD (XML không hợp lệ).",
+                         L"Failed to parse FOMOD configuration (invalid XML).");
+            }
+            LOGE(L"ImportModArchive: ParseFomod failed for %s: %s", archivePath.c_str(), err.c_str());
+            DeleteDirRecursive(tempExtract);
+            return false;
+        }
+        if (baseName.empty() && !fomodCfg.moduleName.empty()) {
+            baseName = fomodCfg.moduleName;
+        }
+
+        std::vector<std::vector<std::vector<int>>> selection;
+        if (!ShowFomodWizard(MainWindow(), sourceDir, fomodCfg, selection)) {
+            err = TT("fomod.cancelled",
+                     L"Đã huỷ cài đặt FOMOD.",
+                     L"FOMOD installation cancelled.");
+            LOGI(L"ImportModArchive: FOMOD wizard cancelled for %s", archivePath.c_str());
+            DeleteDirRecursive(tempExtract);
+            return false;
+        }
+
+        fomodOutDir = JoinPath(tempRoot, L"fomod_out_" + std::to_wstring(GetTickCount64()));
+        if (!EnsureDir(fomodOutDir)) {
+            err = T("err.extract_failed");
+            LOGE(L"ImportModArchive: failed to create fomod temp dir %s", fomodOutDir.c_str());
+            DeleteDirRecursive(tempExtract);
+            return false;
+        }
+
+        if (!ApplyFomod(sourceDir, fomodCfg, selection, fomodOutDir, err)) {
+            if (err.empty()) {
+                err = TT("fomod.apply_failed",
+                         L"Không thể sao chép tệp đã chọn từ gói FOMOD.",
+                         L"Failed to copy selected files from the FOMOD package.");
+            }
+            LOGE(L"ImportModArchive: ApplyFomod failed for %s: %s", archivePath.c_str(), err.c_str());
+            DeleteDirRecursive(fomodOutDir);
+            DeleteDirRecursive(tempExtract);
+            return false;
+        }
+        sourceDir = fomodOutDir;
     }
 
     std::wstring modsRoot = ModsDir(g);
     if (!EnsureDir(modsRoot)) {
+        if (!fomodOutDir.empty()) DeleteDirRecursive(fomodOutDir);
         DeleteDirRecursive(tempExtract);
         err = T("err.access_denied");
         LOGE(L"ImportModArchive: failed to create ModsDir %s", modsRoot.c_str());
@@ -563,6 +613,7 @@ bool ImportModArchive(const GameDef& g, const std::wstring& archivePath, std::ws
     if (!MoveFileW(sourceDir.c_str(), destDir.c_str())) {
         if (!CopyDirRecursive(sourceDir, destDir)) {
             DeleteDirRecursive(destDir);
+            if (!fomodOutDir.empty()) DeleteDirRecursive(fomodOutDir);
             DeleteDirRecursive(tempExtract);
             err = T("err.extract_failed");
             LOGE(L"ImportModArchive: failed to move/copy %s -> %s", sourceDir.c_str(), destDir.c_str());
@@ -570,6 +621,9 @@ bool ImportModArchive(const GameDef& g, const std::wstring& archivePath, std::ws
         }
     }
 
+    if (!fomodOutDir.empty() && PathExists(fomodOutDir)) {
+        DeleteDirRecursive(fomodOutDir);
+    }
     if (PathExists(tempExtract)) {
         DeleteDirRecursive(tempExtract);
     }

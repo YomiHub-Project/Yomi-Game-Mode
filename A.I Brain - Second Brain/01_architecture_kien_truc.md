@@ -51,3 +51,12 @@ DataDir/
 - `fps.cpp`: FPS HSR/HI3 (JSON trong HKCU REG_BINARY, thay số tại chỗ), Hunting 3Dmigoto (`[Hunting] hunting =`).
 - `util.cpp`/`platforms.cpp`: Wine (`wine_get_version`), `UnixToWinePath` (Z: = /), Steam Linux qua `WineHomeDir()`.
 - Nguồn mod: 5 (`ModSourceCount()`), AyakaMods web-only + chỉ khi NSFW.
+
+
+## Bổ sung 0.0.5
+- `extensions.cpp`: catalog website (`ParseIndex`, cache `Data\Extensions\catalog.cache`), `InstallExtension(id|repo|manifest URL)`, logo `Data\Icons\ext\<id>.png`, `BackfillExtensionIcons` + `StartupCatalogAndIcons` (luồng nền khi khởi động), `ExtensionStatusText`, `ExtensionGuideUrl` (`docs\EXTENSION_GUIDE.html` cạnh exe). Selftest cài manifest từ `extensions\` của repo (`--ext-dir`).
+- `archive.cpp`: `DetectArchiveFormat` (magic), `IsArchiveFile` (đuôi + phần chia + magic), công cụ: tích hợp (zip miniz, 7z LZMA) → **`ExeDir()\7z\7zz.exe`** → 7-Zip/PeaZip → UnRAR → `tar.exe` (hard link tên ASCII); giải nén lồng; `ArchiveBaseName`.
+- `config.cpp`: 15 nguồn (`kSrc` key/tên/trang chủ) + `SourceAppliesTo(src, g)`; `extIndexes`, `extAutoUpdate`.
+- `fomod.cpp` (Antigravity): parser XML tự viết + `ShowFomodWizard`; `assetmods.cpp`: `AssetSkinSlots/SelectAssetSkin`; `modmenu.cpp`: `ApplyHashFixes`, `CleanupMods`; `ui.cpp`: `MakeRoundedInput`.
+- `GameDef` 0.0.5: `iconUrl, defaultLaunchArgs, singlePlayerOnly, fomod, steamAppId, modrinthQuery, thunderstoreCommunity, workshopAppId, webSources`.
+- FPS Unlocker (GI gói SpectrumQT + HSR/HI3 registry) chỉ ở *Cài đặt → FPS Unlocker* (sheet dòng 31).

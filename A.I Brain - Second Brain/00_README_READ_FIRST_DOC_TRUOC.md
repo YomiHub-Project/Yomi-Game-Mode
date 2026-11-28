@@ -23,3 +23,10 @@ Mọi phiên làm việc (Claude, Antigravity, Copilot, Codex…) **phải đọ
 7. **Mọi lệnh/yêu cầu gửi cho Antigravity phải bắt đầu bằng `/swarm`.**
 
 8. **Mỗi phiên phải đối chiếu từng dòng sheet với mã nguồn thật bằng grep** (0.0.3 thiếu NSFW, 0.0.4 thiếu ayakamods + hướng dẫn Extension + tích hợp Twintail/MIMITools dù đã "có tên" trong danh sách dự án). Có tên trong *Dự án GitHub đã sử dụng* ≠ đã tích hợp tính năng.
+
+
+## Cập nhật 0.0.5 (29/11/2026)
+- Phiên bản hiện tại: **0.0.5**. 12 game (thêm **GTA V** `gta5`). **Extension KHÔNG còn nhúng trong exe**: kho `https://yomihub-project.github.io/Yomi-Website/game-mod/extensions.json` (repo Yomi-Website, thư mục `game-mod/` + `icons/`). Phát hành mới extension = sửa repo `*-Mod-Tool-Yomi` + tăng `version` trong `extensions.json`.
+- **7-Zip đi kèm** (`7z\7zz.exe`, ip7z/7zip 26.06, LGPL) — chương trình riêng, không link vào exe GPL.
+9. **Trước khi nhấp chuột phải chụp màn hình xác nhận cửa sổ nào đang ở trên cùng** (0.0.5: `open_application(File Explorer)` không đưa Explorer lên khi Antigravity/cửa sổ khác đang trước → cú nhấp điều hướng rơi vào thanh bên Antigravity).
+10. **Tên tệp đồng bộ `_sync/` phải duy nhất theo phiên** (`c005_*`), chỉ giải nén khi `device_commit_files` báo `written`.

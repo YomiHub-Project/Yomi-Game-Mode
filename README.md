@@ -8,7 +8,7 @@
 <div align="center">
 
   [![Status](https://img.shields.io/badge/status-active-success.svg)]()
-  [![Version](https://img.shields.io/badge/version-0.0.4-7C5CFF.svg)](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.4)
+  [![Version](https://img.shields.io/badge/version-0.0.5-7C5CFF.svg)](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.5)
   [![Publisher](https://img.shields.io/badge/publisher-Yomi--Project-7C5CFF.svg)]()
   [![Platform](https://img.shields.io/badge/Windows-7%20SP1%20→%2011%20%7C%20x86%20%7C%20x64%20%7C%20ARM64-0078D6.svg)]()
   [![Linux](https://img.shields.io/badge/Linux-Wine%20%7C%20Proton%20%7C%20AppImage-FCC624.svg)](docs/LINUX.md)
@@ -20,25 +20,25 @@
 
 ---
 
-<p align="center"> Trình khởi chạy & quản lý mod <b>native</b> (C++17 / Win32 thuần) cho 11 game: Genshin Impact, Honkai Impact 3rd, Honkai: Star Rail, Wuthering Waves, Zenless Zone Zero, Arknights: Endfield, Tower of Fantasy, Blue Archive, Punishing: Gray Raven, Aether Gazer và The Seven Deadly Sins — một ứng dụng nhỏ (~1,4 MB), không cần .NET/Python/Electron, chạy từ Windows 7 đến Windows 11 và trên Linux qua Wine/Proton.
+<p align="center"> Trình khởi chạy & quản lý mod <b>native</b> (C++17 / Win32 thuần) cho 12 game (mỗi game là một extension cài từ website): Genshin Impact, Honkai Impact 3rd, Honkai: Star Rail, Wuthering Waves, Zenless Zone Zero, Arknights: Endfield, Tower of Fantasy, Blue Archive, Punishing: Gray Raven, Aether Gazer, The Seven Deadly Sins và Grand Theft Auto V — một ứng dụng nhỏ (~1,8 MB + 7-Zip đi kèm), không cần .NET/Python/Electron, chạy từ Windows 7 đến Windows 11 và trên Linux qua Wine/Proton.
     <br>
  <i>A tiny native mod launcher & manager for 3Dmigoto-based model importers (GIMI · HIMI · SRMI · WWMI · ZZMI · EFMI · 3Dmigoto) and skin/asset mods, with installable extensions.</i>
 </p>
 
-## ⬇️ Tải về / Download (v0.0.4)
+## ⬇️ Tải về / Download (v0.0.5)
 
-| Gói | Dành cho | Dung lượng | Tải |
+| Bản | Hệ điều hành | Dung lượng | Tải về |
 |---|---|---|---|
-| **Bộ cài .exe** (x86 + x64 + ARM64 trong một file, tự chọn đúng kiến trúc, đã ký số *Yomi-Project*) | Windows 7 SP1 → 11 | 1.516.080 bytes (~1,45 MiB) | [YomiGameModLauncher-0.0.4-Setup.exe](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.4/YomiGameModLauncher-0.0.4-Setup.exe) |
-| **Gói MSIX .appxbundle** (x86 + x64 + ARM64, đã ký) | Windows 10 1809+ / 11 | 2.440.502 bytes (~2,33 MiB) | [YomiGameModLauncher-0.0.4.appxbundle](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.4/YomiGameModLauncher-0.0.4.appxbundle) |
-| **Portable x64** (không cần cài) | Windows 7 SP1+ 64-bit | 736.164 bytes (~719 KiB) | [YomiGameModLauncher-0.0.4-Portable-x64.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.4/YomiGameModLauncher-0.0.4-Portable-x64.zip) |
-| **Portable x86** | Windows 7 SP1+ 32-bit | 642.796 bytes (~628 KiB) | [YomiGameModLauncher-0.0.4-Portable-x86.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.4/YomiGameModLauncher-0.0.4-Portable-x86.zip) |
-| **Portable ARM64** | Windows 10/11 ARM | 696.369 bytes (~680 KiB) | [YomiGameModLauncher-0.0.4-Portable-arm64.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.4/YomiGameModLauncher-0.0.4-Portable-arm64.zip) |
-| **Linux AppImage** (chạy qua Wine/Proton, không cần cài) | Linux x86_64 + Wine ≥ 8 / Proton | 1.686.008 bytes (~1,61 MiB) | [YomiGameModLauncher-0.0.4-x86_64.AppImage](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.4/YomiGameModLauncher-0.0.4-x86_64.AppImage) |
-| **Linux tar.gz** (`install.sh` → menu ứng dụng) | Linux x86_64 + Wine ≥ 8 / Proton | 813.248 bytes (~794 KiB) | [YomiGameModLauncher-0.0.4-Linux-x86_64.tar.gz](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.4/YomiGameModLauncher-0.0.4-Linux-x86_64.tar.gz) |
-| **Chứng chỉ nhà phát hành** `CN=Yomi-Project` | mọi bản Windows | 1.040 bytes (~1 KiB) | [Yomi-Project.cer](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.4/Yomi-Project.cer) |
+| **Bộ cài .exe** (x86 + x64 + ARM64 trong một file, tự chọn đúng kiến trúc, đã ký số *Yomi-Project*, kèm 7-Zip) | Windows 7 SP1 → 11 | 3.972.832 bytes (~3,79 MiB) | [YomiGameModLauncher-0.0.5-Setup.exe](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.5/YomiGameModLauncher-0.0.5-Setup.exe) |
+| **Gói MSIX .appxbundle** (x86 + x64 + ARM64, đã ký) | Windows 10 1809+ / 11 | 5.885.878 bytes (~5,61 MiB) | [YomiGameModLauncher-0.0.5.appxbundle](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.5/YomiGameModLauncher-0.0.5.appxbundle) |
+| **Portable x64** (không cần cài) | Windows 7 SP1+ 64-bit | 1.911.575 bytes (~1,82 MiB) | [YomiGameModLauncher-0.0.5-Portable-x64.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.5/YomiGameModLauncher-0.0.5-Portable-x64.zip) |
+| **Portable x86** | Windows 7 SP1+ 32-bit | 1.696.158 bytes (~1,62 MiB) | [YomiGameModLauncher-0.0.5-Portable-x86.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.5/YomiGameModLauncher-0.0.5-Portable-x86.zip) |
+| **Portable ARM64** | Windows 10/11 ARM | 1.838.609 bytes (~1,75 MiB) | [YomiGameModLauncher-0.0.5-Portable-arm64.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.5/YomiGameModLauncher-0.0.5-Portable-arm64.zip) |
+| **Linux AppImage** (chạy qua Wine/Proton, không cần cài) | Linux x86_64 + Wine ≥ 8 / Proton | 2.787.832 bytes (~2,66 MiB) | [YomiGameModLauncher-0.0.5-x86_64.AppImage](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.5/YomiGameModLauncher-0.0.5-x86_64.AppImage) |
+| **Linux tar.gz** (`install.sh` → menu ứng dụng) | Linux x86_64 + Wine ≥ 8 / Proton | 1.990.315 bytes (~1,90 MiB) | [YomiGameModLauncher-0.0.5-Linux-x86_64.tar.gz](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.5/YomiGameModLauncher-0.0.5-Linux-x86_64.tar.gz) |
+| **Chứng chỉ nhà phát hành** `CN=Yomi-Project` | mọi bản Windows | 1.040 bytes (~1 KiB) | [Yomi-Project.cer](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.5/Yomi-Project.cer) |
 
-Ghi chú phát hành: [RELEASE_NOTES_v0.0.4.md](Output/RELEASE_NOTES_v0.0.4.md) · Tất cả bản phát hành: [Releases](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases) · Bản trước: [v0.0.3](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.3) · [v0.0.2](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.2) · [v0.0.1](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.1)
+Ghi chú phát hành: [RELEASE_NOTES_v0.0.5.md](Output/RELEASE_NOTES_v0.0.5.md) · Tất cả bản phát hành: [Releases](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases) · Website: [Yomi-Website / Game Mod](https://yomihub-project.github.io/Yomi-Website/game-mod/) · Bản trước: [v0.0.4](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.4) · [v0.0.3](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.3) · [v0.0.2](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.2) · [v0.0.1](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.1)
 
 > **Windows 7** chỉ có x86/x64 (Microsoft không phát hành Windows 7 cho ARM) → dùng Setup.exe hoặc Portable x86/x64. Bản **ARM64** dành cho Windows 10/11 ARM; **.appxbundle** cần Windows 10 1809+.
 > **Linux**: ứng dụng là bản Windows x64 chạy qua Wine/Proton trong cùng prefix với game (để 3Dmigoto hoạt động) — xem [docs/LINUX.md](docs/LINUX.md).
@@ -50,22 +50,22 @@ certutil -addstore -f Root Yomi-Project.cer
 certutil -addstore -f TrustedPublisher Yomi-Project.cer
 certutil -addstore -f TrustedPeople Yomi-Project.cer
 ```
-(hoặc nhấp đúp `Yomi-Project.cer` → *Install Certificate* → *Local Machine* → lần lượt *Trusted Root Certification Authorities* và *Trusted Publishers*). Gói MSIX cần bước này trước khi cài. Nếu đã cài **MSIX 0.0.2** (publisher cũ `YomiHub-Project`) hãy gỡ nó trước khi cài MSIX 0.0.3/0.0.4 (MSIX 0.0.3 → 0.0.4 nâng cấp trực tiếp); bản Setup.exe/Portable nâng cấp bình thường.
+(hoặc nhấp đúp `Yomi-Project.cer` → *Install Certificate* → *Local Machine* → lần lượt *Trusted Root Certification Authorities* và *Trusted Publishers*). Gói MSIX cần bước này trước khi cài. Nếu đã cài **MSIX 0.0.2** (publisher cũ `YomiHub-Project`) hãy gỡ nó trước khi cài MSIX 0.0.3+ (MSIX 0.0.3 → 0.0.4 → 0.0.5 nâng cấp trực tiếp); bản Setup.exe/Portable nâng cấp bình thường.
 
 ### 🔐 Kiểm tra toàn vẹn (SHA-256)
 
 Kiểm tra bằng PowerShell (`Get-FileHash <tệp> -Algorithm SHA256`) và chữ ký (`Get-AuthenticodeSignature <tệp>` → Signer `CN=Yomi-Project`):
 
-| Tệp Release (`v0.0.4`) | Kích thước (bytes) | SHA-256 |
+| Tệp Release (`v0.0.5`) | Kích thước (bytes) | SHA-256 |
 |---|---|---|
-| `YomiGameModLauncher-0.0.4-Setup.exe` | 1.516.080 | `325e5b7cebcaaa7182b72d4ff790334ccbd53cbf6aac109dfc7db11c833a3892` |
-| `YomiGameModLauncher-0.0.4.appxbundle` | 2.440.502 | `9b8c4c70d3f5a0d750b1b1d249e81d5f7551368722f2ff560cea319bbd1d5496` |
+| `YomiGameModLauncher-0.0.5-Setup.exe` | 3.972.832 | `0e95b2a5fa6a7286e1ae807157edaaa3ab4c82c9741f37ca6036c381eaa72731` |
+| `YomiGameModLauncher-0.0.5.appxbundle` | 5.885.878 | `9acf15a1a6655b5bd688d73680b009576f0b0c94cbc8c238d4adde320a48c73a` |
+| `YomiGameModLauncher-0.0.5-Portable-x64.zip` | 1.911.575 | `4e02fb09defcba0aef46d43bb6b67b7b38c44eb37619b3dee2ff7b13a555fbda` |
+| `YomiGameModLauncher-0.0.5-Portable-x86.zip` | 1.696.158 | `1a18ce4000213ac40646bb4d2eff11cc22a090ab58a5b8dc736de3752a8d59cd` |
+| `YomiGameModLauncher-0.0.5-Portable-arm64.zip` | 1.838.609 | `acf5dd41a98d71ae84644a61b9552f131db471b4c84b66e95902cd7c6bfb9282` |
+| `YomiGameModLauncher-0.0.5-x86_64.AppImage` | 2.787.832 | `eeffd8ff37f58acce35cb06c296358babdcc061e60baf73110c0001b0f66be62` |
+| `YomiGameModLauncher-0.0.5-Linux-x86_64.tar.gz` | 1.990.315 | `5edc1e00270b27852cf625a33650154b80b9baba31c11dab516db2ffccd9a14f` |
 | `Yomi-Project.cer` | 1.040 | `ad44f201f8b81b3cb970aa4a638858d6967d32749e035c0b60ba73ec0c1a5132` |
-| `YomiGameModLauncher-0.0.4-Portable-x64.zip` | 736.164 | `b379897d28e1cd1c52ab0ed6b59c949864a17136294c31f521e309090523b00b` |
-| `YomiGameModLauncher-0.0.4-Portable-x86.zip` | 642.796 | `4523620293806959a2661d262c65aa4881763a6292d4f1a05535090a8445233c` |
-| `YomiGameModLauncher-0.0.4-Portable-arm64.zip` | 696.369 | `cadb1db43a89199eb250c1564430fac11f2ed553dc6af6f28b5d47384ff8fe6c` |
-| `YomiGameModLauncher-0.0.4-x86_64.AppImage` | 1.686.008 | `b238228e0e0f19edc2158912907413c55b0780b850c9c7a37f2f6fe25139bf87` |
-| `YomiGameModLauncher-0.0.4-Linux-x86_64.tar.gz` | 813.248 | `534de90182b15624c845aec46dddc8cf3926ed45832a660d50d4aea5b4d9db3f` |
 
 Linux: `sha256sum <tệp>`.
 
@@ -87,6 +87,16 @@ Linux: `sha256sum <tệp>`.
 Yomi-Game Mod Launcher gộp các tính năng cốt lõi của XXMI Launcher / XXMI Installer, 3Dmigoto, các gói Model Importer và các trình quản lý mod (HoyoModManagerGo, Integrated Mod Manager, genshin_mod_manager, PeakyModManager) vào **một ứng dụng native duy nhất**, cùng màn hình Cài đặt theo phong cách Aniyomi / Mangayomi / Nekoyomi.
 
 Mỗi game được **tách biệt hoàn toàn**: thư mục Importer, Mods, Presets, cấu hình và màu nhấn riêng — không bao giờ lẫn mod giữa các game. Từ 0.0.2 mỗi game là một extension (`extension.json`), nên có thể thêm game mới bằng một repo GitHub mà không cần build lại ứng dụng.
+
+**Mới trong 0.0.5**
+- 🧩 **Extension không còn nhúng sẵn**: ứng dụng quét kho extension trên website [Yomi-Website / game-mod](https://yomihub-project.github.io/Yomi-Website/game-mod/) (`extensions.json`); *Cài đặt → Extension → Thêm Repo Extension* nhận link website hoặc repo GitHub; logo từng game; tự cập nhật extension; lần đầu chạy có màn hình *Mở Kho Extension / Cài tất cả*.
+- 🚗 **Grand Theft Auto V** ([extension](https://github.com/YomiHub-Project/Grand-Theft-Auto-V-Mod-Tool-Yomi)): mod hình ảnh/skin ở chế độ chơi đơn — thay tệp có sao lưu, **Skin Menu** đổi biến thể, trình cài **FOMOD** (Nexus), kiểm tra Script Hook V, khởi chạy `-scOfflineOnly`. Không trainer / mod menu online.
+- 🔎 **Tìm mod trên 15 website** (thêm Modrinth, Thunderstore, Steam Workshop, GTA5-Mods, Mod The Sims, Planet Minecraft, Flightsim.to, SpaceDock, ModWorkshop, RuneForge), đổi game ngay trong trang tìm, chỉ hiện nguồn phù hợp với game.
+- 🎨 **Skin Menu** cho game mod asset; **Sửa skin sau cập nhật game** (đổi hash theo bảng .csv/extension); **Dọn & kiểm tra mod**.
+- 📦 **7-Zip đi kèm** ([ip7z/7zip](https://github.com/ip7z/7zip) 26.06, `7z\7zz.exe`): giải nén rar/rar5, tệp chia phần (.001, .part1.rar), zipx, tar/gz/xz/bz2/zst, cab, iso, wim… không cần cài thêm; nhận dạng định dạng theo nội dung tệp, giải nén lồng.
+- ⚡ **FPS Unlocker** (Genshin, HSR, HI3) gom hết vào *Cài đặt → FPS Unlocker*.
+- 🔘 Ô nhập / ô chọn **bo tròn 4 góc**; bảng *Dự án GitHub đã sử dụng* có trạng thái từng repo (✔ tích hợp / ◐ tham khảo / ✖ không tích hợp + lý do).
+- 📘 [Hướng dẫn tạo Extension](docs/EXTENSION_GUIDE.md) có thêm kho website, ví dụ GTA V, **các công cụ mod tích hợp và cách extension kết nối** — bản HTML lưu sẵn trong ứng dụng.
 
 **Mới trong 0.0.4**
 - 🎮 **4 game mới** (extension riêng): Blue Archive, Punishing: Gray Raven, Aether Gazer, The Seven Deadly Sins — **mod skin/asset** (thay tệp tài nguyên, tự sao lưu & khôi phục, chặn xung đột, *Áp dụng lại* sau khi game cập nhật, *Khôi phục game gốc*). Repo: [Blue Archive](https://github.com/YomiHub-Project/Blue-Archive-Mod-Tool-Yomi) · [PGR](https://github.com/YomiHub-Project/Punishing-Gray-Raven-Mod-Tool-Yomi) · [Aether Gazer](https://github.com/YomiHub-Project/Aether-Gazer-Mod-Tool-Yomi) · [Seven Deadly Sins](https://github.com/YomiHub-Project/The-Seven-Deadly-Sins-Mod-Tool-Yomi).
@@ -129,7 +139,7 @@ Mỗi game được **tách biệt hoàn toàn**: thư mục Importer, Mods, Pre
 
 ### Prerequisites
 - Windows 7 SP1 trở lên (x86/x64) hoặc Windows 10/11 ARM64. Trên Windows 7 cần bản cập nhật **KB3140245** để bật TLS 1.2 (tải gói từ GitHub).
-- Build trên Windows (cách dùng cho bản 0.0.3–0.0.4): Visual Studio 2022 Build Tools (MSVC v143, gồm công cụ x86/x64/ARM64), Windows SDK 10.0.26100 (makeappx, signtool), NSIS 3.08+. Ký số cần `appx\cert\Yomi-Project.pfx` (không có trong repo; tự tạo chứng chỉ ký mã của bạn bằng `New-SelfSignedCertificate -Type CodeSigningCert`).
+- Build trên Windows (cách dùng cho bản 0.0.3–0.0.5): Visual Studio 2022 Build Tools (MSVC v143, gồm công cụ x86/x64/ARM64), Windows SDK 10.0.26100 (makeappx, signtool), NSIS 3.08+. Ký số cần `appx\cert\Yomi-Project.pfx` (không có trong repo; tự tạo chứng chỉ ký mã của bạn bằng `New-SelfSignedCertificate -Type CodeSigningCert`).
 - Hoặc Linux/WSL: `mingw-w64` (GCC 13, runtime msvcrt), [`llvm-mingw`](https://github.com/mstorsjo/llvm-mingw) cho ARM64, `nsis`, Python 3.
 
 ### Installing
@@ -137,8 +147,8 @@ Mỗi game được **tách biệt hoàn toàn**: thư mục Importer, Mods, Pre
 git clone https://github.com/YomiHub-Project/Yomi-Game-Mode
 cd Yomi-Game-Mode
 # Windows (khuyên dùng): build 3 kiến trúc + kiểm tra import Win7 + selftest + Setup/Portable/appxbundle
-tools_src\BUILD_WIN_0.0.4.bat all        # log: build\BUILD_LOG_0.0.4.txt (build + ký số + selftest + đóng gói)
-# Gói Linux (từ Portable x64): APPIMAGETOOL=/path/appimagetool tools_src/package_linux.sh 0.0.4
+tools_src\BUILD_WIN_0.0.5.bat all        # log: build\BUILD_LOG_0.0.5.txt (build + ký số + selftest + đóng gói)
+# Gói Linux (từ Portable x64): APPIMAGETOOL=/path/appimagetool tools_src/package_linux.sh 0.0.5
 # Linux/WSL
 ./build.sh all && ./package.sh             # rồi chạy appx\BUILD_APPXBUNDLE.bat trên Windows
 ```
@@ -149,7 +159,7 @@ Cài `.appxbundle`: cài `Yomi-Project.cer` như mục *Nhà phát hành Yomi-Pr
 YomiGameModLauncher.exe --selftest          # tự kiểm tra, kết quả trong Nhật ký ứng dụng
 YomiGameModLauncher.exe --selftest --exit   # dùng cho CI (exit code = số lỗi)
 ```
-Selftest (33 mục, 0.0.4) kiểm tra: mod asset (bật/tắt/khôi phục, chặn zip-slip, xung đột), 11 game + 4 game asset, nguồn AyakaMods, huy hiệu/đổi icon, FPS HSR/HI3, chế độ Hunting, Wine path; Mod Menu đọc/ghi/khôi phục INI, phát hiện xung đột, toàn vẹn importer, tắt nguồn mod, NSFW mặc định tắt, lỗi giải nén tiếng Việt, so sánh phiên bản, 7 game, thư mục importer tách biệt, ghi đường dẫn Unicode, i18n, extension (liệt kê / tắt / bật), giải nén .7z tên Unicode, nhận dạng archive, thư mục lưu trữ, tạo đủ các trang + Nhật ký + Dự án GitHub. Kết quả kiểm thử thủ công đầy đủ (ảnh + video) được ghi trong [TECHNICAL_UPDATE_NOTES.md](TECHNICAL_UPDATE_NOTES.md).
+Selftest (60 mục/kiến trúc, 0.0.5) kiểm tra thêm: 15 nguồn mod, kho extension, FOMOD, Skin Menu, sửa hash, dọn mod, nhận dạng tệp nén, GTA V; và: mod asset (bật/tắt/khôi phục, chặn zip-slip, xung đột), 11 game + 4 game asset, nguồn AyakaMods, huy hiệu/đổi icon, FPS HSR/HI3, chế độ Hunting, Wine path; Mod Menu đọc/ghi/khôi phục INI, phát hiện xung đột, toàn vẹn importer, tắt nguồn mod, NSFW mặc định tắt, lỗi giải nén tiếng Việt, so sánh phiên bản, 7 game, thư mục importer tách biệt, ghi đường dẫn Unicode, i18n, extension (liệt kê / tắt / bật), giải nén .7z tên Unicode, nhận dạng archive, thư mục lưu trữ, tạo đủ các trang + Nhật ký + Dự án GitHub. Kết quả kiểm thử thủ công đầy đủ (ảnh + video) được ghi trong [TECHNICAL_UPDATE_NOTES.md](TECHNICAL_UPDATE_NOTES.md).
 
 ## 🎈 Usage <a name="usage"></a>
 1. Chọn game ở thanh bên trái. *(Game mod asset — Blue Archive, PGR, Aether Gazer, Seven Deadly Sins: chọn exe → Nhập mod → tick để áp dụng; Khôi phục game gốc để trả về nguyên bản.)*
@@ -162,7 +172,7 @@ Selftest (33 mục, 0.0.4) kiểm tra: mod asset (bật/tắt/khôi phục, ch�
 Dữ liệu: `%LOCALAPPDATA%\YomiGameModLauncher` (bản cài đặt) hoặc `Data\` cạnh file exe (bản Portable có `portable.txt`).
 
 ## 🚀 Deployment <a name = "deployment"></a>
-Bản 0.0.4 được build trên Windows bằng MSVC 2022 `/MT` (không phụ thuộc runtime ngoài, chạy từ Windows 7), ký Authenticode SHA-256 + dấu thời gian DigiCert bằng chứng chỉ `CN=Yomi-Project` (exe, Setup, Uninstall, MSIX), đóng gói NSIS và MSIX (Windows SDK), gói Linux (AppImage/tar.gz) bằng `tools_src/package_linux.sh`, rồi tải lên GitHub Releases. Chi tiết quy trình: `A.I Brain - Second Brain/03_build_release_xay_dung_ban_phat_hanh.md`.
+Bản 0.0.5 được build trên Windows bằng MSVC 2022 `/MT` (không phụ thuộc runtime ngoài, chạy từ Windows 7), ký Authenticode SHA-256 + dấu thời gian DigiCert bằng chứng chỉ `CN=Yomi-Project` (exe, Setup, Uninstall, MSIX), đóng gói NSIS và MSIX (Windows SDK), gói Linux (AppImage/tar.gz) bằng `tools_src/package_linux.sh`, rồi tải lên GitHub Releases. Chi tiết quy trình: `A.I Brain - Second Brain/03_build_release_xay_dung_ban_phat_hanh.md`.
 
 ## ⛏️ Built Using <a name = "built_using"></a>
 - C++17 + Win32 API, GDI+, WinHTTP, Common Controls 6
@@ -173,10 +183,10 @@ Bản 0.0.4 được build trên Windows bằng MSVC 2022 `/MT` (không phụ th
 
 ## ✍️ Authors <a name = "authors"></a>
 - [YomiHub-Project](https://github.com/YomiHub-Project) — Ý tưởng, yêu cầu & kiểm duyệt
-- Claude (Anthropic) — kiến trúc, tích hợp, build, đóng gói, kiểm thử
-- Google Antigravity — mod asset, AyakaMods, giao diện 0.0.4 (huy hiệu, đổi icon, Hunting, FPS HSR/HI3), build & ký 0.0.4; module quản lý mod, gói importer, loader, giao diện trang game, cài đặt, tìm mod, mod .pak; build, ký số & đóng gói Windows 0.0.2–0.0.3; Mod Menu skin, F10, xung đột mod, NSFW/nguồn mod (0.0.3)
+- Claude (Anthropic) — kiến trúc, tích hợp, build, đóng gói, kiểm thử; 0.0.5: kho extension website, giải nén (magic bytes, 7-Zip đi kèm), GTA V, logo extension, hướng dẫn tạo extension, 12 repo extension, gói Linux
+- Google Antigravity — 0.0.5: 15 nguồn tìm mod, bo tròn ô nhập, FOMOD, Skin Menu / sửa hash / dọn mod, Cài đặt (Kho Extension, FPS Unlocker), website Game Mod, build 7-Zip 26.06, build & ký 0.0.5; mod asset, AyakaMods, giao diện 0.0.4 (huy hiệu, đổi icon, Hunting, FPS HSR/HI3), build & ký 0.0.4; module quản lý mod, gói importer, loader, giao diện trang game, cài đặt, tìm mod, mod .pak; build, ký số & đóng gói Windows 0.0.2–0.0.3; Mod Menu skin, F10, xung đột mod, NSFW/nguồn mod (0.0.3)
 
 ## 🎉 Acknowledgements <a name = "acknowledgement"></a>
-Tham khảo và gộp ý tưởng từ: TwintailTeam/TwintailLauncher, TwintailTeam/game-manifests, TwintailTeam/KeqingUnlock, StarBobis/MIMITools, StarBobis/MIMIBlender, Agent-0808/BA-Modding-Toolkit, SpectrumQT/XXMI-Launcher, SpectrumQT/XXMI-Installer, SpectrumQT/XXMI-Libs-Package, bo3b/3Dmigoto, wakka810/3dmigoto-arknights-endfield, SilentNightSound/GI-Model-Importer, leotorrez (GIMI/HIMI/ZZMI), SpectrumQT (SRMI/WWMI/EFMI), Nexus-Mods/NexusMods.App, SilvVF/HoyoModManagerGo, uyujkk/Integrated_Mod_Manager, jpbhatt21/integrated-mod-manager, traveling-lumine/genshin_mod_manager, Tian-W001/PeakyModManager_v3, aniyomiorg/aniyomi, kodjodevf/mangayomi, Seguaz/Nekoyomi, SpectrumQT/GI-FPS-Unlocker-Package, 34736384/genshin-fps-unlock, Rar/Zip Unpack Project (PeaZip, libarchive, mholt/archiver), banana-org (GameBanana API), Nexus-Mods. Danh sách đầy đủ có trong app: *Cài đặt → Dự án GitHub đã sử dụng*.
+Tham khảo và gộp ý tưởng từ: TwintailTeam/TwintailLauncher, TwintailTeam/game-manifests, TwintailTeam/KeqingUnlock, StarBobis/MIMITools, StarBobis/MIMIBlender, Agent-0808/BA-Modding-Toolkit, SpectrumQT/XXMI-Launcher, SpectrumQT/XXMI-Installer, SpectrumQT/XXMI-Libs-Package, bo3b/3Dmigoto, wakka810/3dmigoto-arknights-endfield, SilentNightSound/GI-Model-Importer, leotorrez (GIMI/HIMI/ZZMI), SpectrumQT (SRMI/WWMI/EFMI), Nexus-Mods/NexusMods.App, SilvVF/HoyoModManagerGo, uyujkk/Integrated_Mod_Manager, jpbhatt21/integrated-mod-manager, traveling-lumine/genshin_mod_manager, Tian-W001/PeakyModManager_v3, aniyomiorg/aniyomi, kodjodevf/mangayomi, Seguaz/Nekoyomi, SpectrumQT/GI-FPS-Unlocker-Package, 34736384/genshin-fps-unlock, Rar/Zip Unpack Project (PeaZip, libarchive, mholt/archiver, ZipXtract, ratarmount), **ip7z/7zip** (7-Zip 26.06 — `7z\\7zz.exe` đi kèm, giấy phép LGPL, `7z\\License.txt`), Nexus-Mods/fomod-installer, Modrinth / Thunderstore / SpaceDock / ModWorkshop API, banana-org (GameBanana API), Nexus-Mods. Danh sách đầy đủ có trong app: *Cài đặt → Dự án GitHub đã sử dụng*.
 
-Tên và logo các trò chơi thuộc về chủ sở hữu tương ứng (HoYoverse, Kuro Games, Hypergryph/Gryphline, Hotta Studio/Perfect World, Nexon/NAT Games, Netmarble, Yostar). Dự án này không liên kết với các nhà phát hành.
+Tên và logo các trò chơi thuộc về chủ sở hữu tương ứng (HoYoverse, Kuro Games, Hypergryph/Gryphline, Hotta Studio/Perfect World, Nexon/NAT Games, Netmarble, Yostar, Kuro/Kingnet, Rockstar Games). Dự án này không liên kết với các nhà phát hành.

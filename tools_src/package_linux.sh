@@ -4,7 +4,7 @@
 #   Output/YomiGameModLauncher-<ver>-x86_64.AppImage        (when appimagetool is available: APPIMAGETOOL=/path)
 # The app itself is the signed Windows x64 build; on Linux it runs through Wine/Proton (see docs/LINUX.md).
 set -euo pipefail
-VER="${1:-0.0.4}"
+VER="${1:-0.0.5}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ZIP="$ROOT/Output/YomiGameModLauncher-$VER-Portable-x64.zip"
 WORK="$ROOT/build/linux"
@@ -15,7 +15,7 @@ rm -rf "$WORK"; mkdir -p "$WORK/$NAME/app"
 # ---- tar.gz
 unzip -q "$ZIP" -d "$WORK/unz"
 SRC="$(dirname "$(find "$WORK/unz" -name YomiGameModLauncher.exe | head -1)")"
-cp -f "$SRC"/* "$WORK/$NAME/app/"
+cp -rf "$SRC"/* "$WORK/$NAME/app/"   # 0.0.5: + 7z/ (7zz.exe) and docs/ subfolders
 [ -f "$WORK/$NAME/app/portable.txt" ] || echo "portable" > "$WORK/$NAME/app/portable.txt"
 for f in yomi-game-mod-launcher.sh install.sh yomi-game-mod-launcher.desktop yomi-game-mod-launcher.png; do
     cp -f "$ROOT/linux/$f" "$WORK/$NAME/"
@@ -30,7 +30,7 @@ echo "built Output/$NAME.tar.gz ($(stat -c %s "$ROOT/Output/$NAME.tar.gz") bytes
 # ---- AppImage
 AD="$WORK/AppDir"
 mkdir -p "$AD/usr/bin" "$AD/usr/share/yomi-game-mod-launcher/app"
-cp -f "$WORK/$NAME/app/"* "$AD/usr/share/yomi-game-mod-launcher/app/"
+cp -rf "$WORK/$NAME/app/"* "$AD/usr/share/yomi-game-mod-launcher/app/"
 cp -f "$ROOT/linux/yomi-game-mod-launcher.sh" "$AD/usr/bin/"
 cp -f "$ROOT/linux/AppRun" "$AD/AppRun"
 cp -f "$ROOT/linux/yomi-game-mod-launcher.png" "$AD/yomi-game-mod-launcher.png"

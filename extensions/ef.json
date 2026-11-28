@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "ef",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "name": {
     "vi": "Arknights: Endfield",
     "en": "Arknights: Endfield"
@@ -12,6 +12,7 @@
   },
   "minAppVersion": "0.0.2",
   "repo": "YomiHub-Project/Arknight-Endfield-Mod-Tool-Yomi",
+  "icon": "https://yomihub-project.github.io/Yomi-Website/game-mod/icons/ef.png",
   "importer": "EFMI",
   "package": {
     "owner": "SpectrumQT",

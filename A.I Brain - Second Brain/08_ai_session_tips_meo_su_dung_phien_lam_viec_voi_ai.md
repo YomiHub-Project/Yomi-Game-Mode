@@ -14,3 +14,7 @@
 - 0.0.4: chủ dự án hay gửi yêu cầu bổ sung giữa chừng (About repo, logo, Twintail/MIMITools, chia việc) → ghi ngay vào PROGRESS + danh sách việc, trả lời ngắn rồi làm; giao Antigravity theo "đợt" (đợt 2) thay vì chen vào lúc nó đang build.
 - `device_bash` dùng giờ UTC: ghi PROGRESS bằng `TZ=Asia/Ho_Chi_Minh date`.
 - Proxy của máy chủ dự án chặn ayakamods/gamebanana/steam qua curl; container chặn site ngoài GitHub → dùng WebSearch hoặc trình duyệt tích hợp.
+
+
+- 0.0.5: Antigravity hết credit lần 2 (23:15) → chủ dự án đăng nhập lại (màn hình đăng nhập phủ toàn màn hình: KHÔNG nhấp, hỏi chủ dự án). Hẹn giờ tiếp tục bằng `send_later` (03:10) theo yêu cầu.
+- Clipboard bị chặn khi app hạng "click" (Explorer, PowerShell do Antigravity mở) đang trên cùng → dán ra nội dung cũ: luôn `zoom` kiểm tra ô chat trước khi Enter; nếu sai thì Ctrl+A, Delete.

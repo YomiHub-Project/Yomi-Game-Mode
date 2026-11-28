@@ -1,5 +1,6 @@
 // Yomi-Game Mod Launcher - 0.0.3 Mod Menu (skin-only), F10 reload, conflicts, integrity (owner: Antigravity).
 #include "core.h"
+#include "json.h"
 
 #include <tlhelp32.h>
 #include <algorithm>
@@ -930,6 +931,486 @@ bool CyclePreset(const GameDef& g, int dir, std::wstring& outName, std::wstring&
     SaveConfig();
     outName = next;
     return true;
+}
+
+namespace {
+
+bool IsValidHashToken(const std::wstring& s) {
+    if (s.empty() || s.size() > 64) return false;
+    for (wchar_t c : s) {
+        if (!std::iswalnum(c) && c != L'_' && c != L'-') return false;
+    }
+    return true;
+}
+
+std::wstring UnquoteCsvField(std::wstring s) {
+    s = TrimW(s);
+    if (s.size() >= 2 && s.front() == L'"' && s.back() == L'"') {
+        s = TrimW(s.substr(1, s.size() - 2));
+    }
+    return s;
+}
+
+bool RecyclePathWithAttrRetry(const std::wstring& path) {
+    if (MoveToRecycleBin(path)) return true;
+    SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL);
+    return MoveToRecycleBin(path);
+}
+
+bool IsJunkModFileName(const std::wstring& name) {
+    return IEquals(name, L"Thumbs.db") ||
+           IEquals(name, L"desktop.ini") ||
+           IEquals(name, L".DS_Store") ||
+           EndsWithI(name, L".tmp");
+}
+
+struct CleanupFileEntry {
+    std::wstring fullPath;
+    std::wstring relPath;
+    FILETIME writeTime{};
+};
+
+void ScanModsForCleanup(const std::wstring& rootDir, const std::wstring& relPrefix, int depth, bool isAsset,
+                        std::vector<std::wstring>& junkDirs,
+                        std::vector<CleanupFileEntry>& junkFiles,
+                        std::vector<CleanupFileEntry>& iniFiles,
+                        std::vector<CleanupFileEntry>& bakFiles) {
+    if (depth > 10) return;
+    std::wstring curDir = relPrefix.empty() ? rootDir : JoinPath(rootDir, relPrefix);
+
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW(JoinPath(curDir, L"*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+
+    std::vector<std::pair<std::wstring, std::wstring>> subdirs;
+    do {
+        if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) continue;
+
+        std::wstring name = fd.cFileName;
+        std::wstring rel = relPrefix.empty() ? name : (relPrefix + L"\\" + name);
+        std::wstring full = JoinPath(curDir, name);
+
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            if (isAsset && depth == 0 && (IEquals(name, L"_backup") || IEquals(name, L"_applied"))) {
+                continue;
+            }
+            if (IEquals(name, L"__MACOSX")) {
+                junkDirs.push_back(rel);
+                continue;
+            }
+            subdirs.emplace_back(std::move(full), std::move(rel));
+        } else {
+            CleanupFileEntry e{ full, rel, fd.ftLastWriteTime };
+            if (IsJunkModFileName(name)) {
+                junkFiles.push_back(std::move(e));
+            } else if (EndsWithI(name, L".yomi.bak")) {
+                bakFiles.push_back(std::move(e));
+            } else if (EndsWithI(name, L".ini")) {
+                iniFiles.push_back(std::move(e));
+            }
+        }
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+
+    std::sort(subdirs.begin(), subdirs.end(), [](const auto& a, const auto& b) {
+        return ICompareW(a.second, b.second) < 0;
+    });
+    for (const auto& sd : subdirs) {
+        ScanModsForCleanup(rootDir, sd.second, depth + 1, isAsset, junkDirs, junkFiles, iniFiles, bakFiles);
+    }
+}
+
+bool DirHasAnyNonReparseFile(const std::wstring& dir, int depth = 0) {
+    if (depth > 10) return true;
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW(JoinPath(dir, L"*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return false;
+
+    bool hasFile = false;
+    do {
+        if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) continue;
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            if (DirHasAnyNonReparseFile(JoinPath(dir, fd.cFileName), depth + 1)) {
+                hasFile = true;
+                break;
+            }
+        } else {
+            hasFile = true;
+            break;
+        }
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return hasFile;
+}
+
+bool DirHasDirectIniFile(const std::wstring& dir) {
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW(JoinPath(dir, L"*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    bool found = false;
+    do {
+        if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) continue;
+        if (EndsWithI(fd.cFileName, L".ini") && !IEquals(fd.cFileName, L"desktop.ini")) {
+            found = true;
+            break;
+        }
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return found;
+}
+
+} // namespace
+
+std::vector<HashFix> ManifestHashFixes(const GameDef& g) {
+    std::vector<HashFix> result;
+    if (!g.id || !*g.id) return result;
+
+    std::wstring manifestPath = JoinPath(ExtensionsDir(), std::wstring(g.id) + L".json");
+    std::string raw;
+    if (!ReadFileBytes(manifestPath, raw)) return result;
+
+    JVal root;
+    if (!ParseJson(raw, root) || root.type != JVal::Obj) return result;
+
+    const JVal* arr = root.get("hashFixes");
+    if (!arr || arr->type != JVal::Arr) return result;
+
+    for (const auto& item : arr->arr) {
+        if (item.type != JVal::Obj) continue;
+        std::wstring oldH = TrimW(item.wstr("old"));
+        std::wstring newH = TrimW(item.wstr("new"));
+        std::wstring note = TrimW(item.wstr("note"));
+        if (!IsValidHashToken(oldH) || !IsValidHashToken(newH)) continue;
+        result.push_back(HashFix{std::move(oldH), std::move(newH), std::move(note)});
+    }
+    return result;
+}
+
+bool LoadHashFixFile(const std::wstring& path, std::vector<HashFix>& out, std::wstring& err) {
+    out.clear();
+    err.clear();
+
+    if (path.empty() || !PathExists(path) || IsDir(path)) {
+        err = T("err.not_found");
+        return false;
+    }
+
+    std::wstring text;
+    if (!ReadTextFile(path, text)) {
+        err = T("err.not_found");
+        return false;
+    }
+
+    auto lines = SplitLinesPreserveEol(text);
+    for (const auto& l : lines) {
+        std::wstring line = TrimW(l.text);
+        if (line.empty()) continue;
+        if (line[0] == L'#' || line[0] == L';' || IStartsWith(line, L"//")) continue;
+
+        std::wstring oldH, newH, note;
+        size_t c1 = line.find(L',');
+        if (c1 != std::wstring::npos) {
+            oldH = UnquoteCsvField(line.substr(0, c1));
+            std::wstring rest = line.substr(c1 + 1);
+            size_t c2 = rest.find(L',');
+            if (c2 != std::wstring::npos) {
+                newH = UnquoteCsvField(rest.substr(0, c2));
+                note = UnquoteCsvField(rest.substr(c2 + 1));
+            } else {
+                newH = UnquoteCsvField(rest);
+            }
+        } else {
+            // Also accept tab/arrow/whitespace two-column plain text pairs
+            size_t arrow = line.find(L"->");
+            if (arrow != std::wstring::npos) {
+                oldH = TrimW(line.substr(0, arrow));
+                newH = TrimW(line.substr(arrow + 2));
+            } else {
+                size_t ws = 0;
+                while (ws < line.size() && line[ws] != L' ' && line[ws] != L'\t' && line[ws] != L';') ++ws;
+                if (ws < line.size()) {
+                    oldH = TrimW(line.substr(0, ws));
+                    size_t ws2 = ws;
+                    while (ws2 < line.size() && (line[ws2] == L' ' || line[ws2] == L'\t')) ++ws2;
+                    newH = TrimW(line.substr(ws2));
+                }
+            }
+        }
+
+        if ((IEquals(oldH, L"old") || IEquals(oldH, L"old_hash") || IEquals(oldH, L"oldHash")) &&
+            (IEquals(newH, L"new") || IEquals(newH, L"new_hash") || IEquals(newH, L"newHash"))) {
+            continue;
+        }
+        if (!IsValidHashToken(oldH) || !IsValidHashToken(newH)) continue;
+        out.push_back(HashFix{std::move(oldH), std::move(newH), std::move(note)});
+    }
+
+    if (out.empty()) {
+        err = TT("hashfix.empty_file",
+                 L"Không tìm thấy cặp hash hợp lệ nào trong tệp.",
+                 L"No valid hash pairs found in the file.");
+        return false;
+    }
+    return true;
+}
+
+bool ApplyHashFixes(const GameDef& g, const ModInfo& m, const std::vector<HashFix>& fixes, int& replaced, std::wstring& err) {
+    (void)g;
+    replaced = 0;
+    err.clear();
+
+    if (m.path.empty() || !IsDir(m.path)) {
+        err = T("err.not_found");
+        LOGE(L"ApplyHashFixes: mod path missing: %ls", m.path.c_str());
+        return false;
+    }
+    if (fixes.empty()) {
+        return true;
+    }
+
+    std::map<std::wstring, std::wstring> fixMap;
+    for (const auto& f : fixes) {
+        std::wstring oldH = TrimW(f.oldHash);
+        std::wstring newH = TrimW(f.newHash);
+        if (!IsValidHashToken(oldH) || !IsValidHashToken(newH)) continue;
+        if (IEquals(oldH, newH)) continue;
+        fixMap[ToLowerW(oldH)] = newH;
+    }
+    if (fixMap.empty()) {
+        return true;
+    }
+
+    std::vector<std::wstring> iniFiles;
+    CollectActiveIniFiles(m.path, 0, 5, iniFiles);
+    std::sort(iniFiles.begin(), iniFiles.end(), [](const std::wstring& a, const std::wstring& b) {
+        return ICompareW(a, b) < 0;
+    });
+
+    for (const auto& iniPath : iniFiles) {
+        std::string raw;
+        if (!ReadFileBytes(iniPath, raw)) {
+            LOGW(L"ApplyHashFixes: failed to read %ls", iniPath.c_str());
+            continue;
+        }
+
+        std::wstring wText;
+        TextEncoding enc = TextEncoding::Utf8NoBom;
+        std::string tailByte;
+        DecodeBytesToWide(raw, wText, enc, tailByte);
+
+        std::vector<WideLine> lines = SplitLinesPreserveEol(wText);
+        int fileReplaced = 0;
+
+        for (auto& l : lines) {
+            std::wstring active = StripCommentAndTrim(l.text);
+            if (active.empty()) continue;
+
+            size_t eq = active.find(L'=');
+            if (eq == std::wstring::npos) continue;
+
+            std::wstring lhs = TrimW(active.substr(0, eq));
+            if (!IEquals(lhs, L"hash")) continue;
+
+            std::wstring rhs = TrimW(active.substr(eq + 1));
+            auto it = fixMap.find(ToLowerW(rhs));
+            if (it == fixMap.end()) continue;
+            if (IEquals(rhs, it->second)) continue;
+
+            l.text = ReplaceValueAfterEquals(l.text, it->second);
+            ++fileReplaced;
+        }
+
+        if (fileReplaced > 0) {
+            std::wstring outW;
+            outW.reserve(wText.size() + 64);
+            for (const auto& l : lines) {
+                outW += l.text;
+                outW += l.eol;
+            }
+            std::string outBytes = EncodeWideToBytes(outW, enc, tailByte);
+            if (outBytes != raw) {
+                std::wstring bakPath = iniPath + L".yomi.bak";
+                if (!PathExists(bakPath)) {
+                    if (!CopyFileReplace(iniPath, bakPath)) {
+                        err = T("err.access_denied");
+                        LOGE(L"ApplyHashFixes: failed to create backup %ls", bakPath.c_str());
+                        return false;
+                    }
+                }
+                if (!WriteFileBytes(iniPath, outBytes)) {
+                    err = T("err.access_denied");
+                    LOGE(L"ApplyHashFixes: failed to write %ls", iniPath.c_str());
+                    return false;
+                }
+                replaced += fileReplaced;
+                LOGI(L"ApplyHashFixes: updated %d hash line(s) in %ls", fileReplaced, iniPath.c_str());
+            }
+        }
+    }
+
+    return true;
+}
+
+std::vector<std::wstring> CleanupMods(const GameDef& g, bool fix, std::wstring& err) {
+    err.clear();
+    std::vector<std::wstring> report;
+
+    bool isAsset = (g.modType == ModType::Asset);
+    std::wstring rootDir = isAsset ? AssetModsDir(g) : ModsDir(g);
+    if (rootDir.empty() || !IsDir(rootDir)) {
+        return report;
+    }
+
+    std::vector<std::wstring> junkDirs;
+    std::vector<CleanupFileEntry> junkFiles;
+    std::vector<CleanupFileEntry> iniFiles;
+    std::vector<CleanupFileEntry> bakFiles;
+    ScanModsForCleanup(rootDir, L"", 0, isAsset, junkDirs, junkFiles, iniFiles, bakFiles);
+
+    std::sort(junkDirs.begin(), junkDirs.end(), [](const auto& a, const auto& b) { return ICompareW(a, b) < 0; });
+    std::sort(junkFiles.begin(), junkFiles.end(), [](const auto& a, const auto& b) { return ICompareW(a.relPath, b.relPath) < 0; });
+    std::sort(iniFiles.begin(), iniFiles.end(), [](const auto& a, const auto& b) { return ICompareW(a.relPath, b.relPath) < 0; });
+    std::sort(bakFiles.begin(), bakFiles.end(), [](const auto& a, const auto& b) { return ICompareW(a.relPath, b.relPath) < 0; });
+
+    for (const auto& rel : junkDirs) {
+        std::wstring full = JoinPath(rootDir, rel);
+        if (fix) {
+            if (RecyclePathWithAttrRetry(full)) {
+                report.push_back(std::wstring(TT("cleanup.removed_junk", L"Đã chuyển rác vào Thùng rác: ", L"Moved junk to Recycle Bin: ")) + rel + L"\\");
+            } else {
+                if (err.empty()) err = T("err.access_denied");
+                report.push_back(std::wstring(TT("cleanup.remove_failed", L"Không thể xoá: ", L"Failed to remove: ")) + rel + L"\\");
+                LOGW(L"CleanupMods: failed to recycle %ls", full.c_str());
+            }
+        } else {
+            report.push_back(std::wstring(TT("cleanup.found_junk", L"Thư mục/tệp rác: ", L"Junk item: ")) + rel + L"\\");
+        }
+    }
+
+    for (const auto& jf : junkFiles) {
+        if (fix) {
+            if (RecyclePathWithAttrRetry(jf.fullPath)) {
+                report.push_back(std::wstring(TT("cleanup.removed_junk", L"Đã chuyển rác vào Thùng rác: ", L"Moved junk to Recycle Bin: ")) + jf.relPath);
+            } else {
+                if (err.empty()) err = T("err.access_denied");
+                report.push_back(std::wstring(TT("cleanup.remove_failed", L"Không thể xoá: ", L"Failed to remove: ")) + jf.relPath);
+                LOGW(L"CleanupMods: failed to recycle %ls", jf.fullPath.c_str());
+            }
+        } else {
+            report.push_back(std::wstring(TT("cleanup.found_junk", L"Thư mục/tệp rác: ", L"Junk item: ")) + jf.relPath);
+        }
+    }
+
+    // Empty mod folders (checked after junk removal when fix=true)
+    std::vector<std::pair<std::wstring, std::wstring>> emptyDirs;
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW(JoinPath(rootDir, L"*").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+            if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) continue;
+            if ((fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) continue;
+
+            std::wstring d1Name = fd.cFileName;
+            if (isAsset && (IEquals(d1Name, L"_backup") || IEquals(d1Name, L"_applied"))) continue;
+            if (IEquals(d1Name, L"__MACOSX")) continue;
+
+            std::wstring d1Full = JoinPath(rootDir, d1Name);
+            if (!DirHasAnyNonReparseFile(d1Full)) {
+                emptyDirs.emplace_back(d1Full, d1Name);
+            } else if (!isAsset && !DirHasDirectIniFile(d1Full)) {
+                WIN32_FIND_DATAW fd2{};
+                HANDLE h2 = FindFirstFileW(JoinPath(d1Full, L"*").c_str(), &fd2);
+                if (h2 != INVALID_HANDLE_VALUE) {
+                    do {
+                        if (wcscmp(fd2.cFileName, L".") == 0 || wcscmp(fd2.cFileName, L"..") == 0) continue;
+                        if ((fd2.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) continue;
+                        if ((fd2.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) continue;
+                        std::wstring d2Name = fd2.cFileName;
+                        if (IEquals(d2Name, L"__MACOSX")) continue;
+                        std::wstring d2Full = JoinPath(d1Full, d2Name);
+                        if (!DirHasAnyNonReparseFile(d2Full)) {
+                            emptyDirs.emplace_back(d2Full, d1Name + L"\\" + d2Name);
+                        }
+                    } while (FindNextFileW(h2, &fd2));
+                    FindClose(h2);
+                }
+            }
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+
+    std::sort(emptyDirs.begin(), emptyDirs.end(), [](const auto& a, const auto& b) {
+        return ICompareW(a.second, b.second) < 0;
+    });
+    for (const auto& ed : emptyDirs) {
+        if (fix) {
+            if (RecyclePathWithAttrRetry(ed.first)) {
+                report.push_back(std::wstring(TT("cleanup.removed_empty", L"Đã xoá thư mục mod rỗng: ", L"Removed empty mod folder: ")) + ed.second + L"\\");
+            } else {
+                if (err.empty()) err = T("err.access_denied");
+                report.push_back(std::wstring(TT("cleanup.remove_failed", L"Không thể xoá: ", L"Failed to remove: ")) + ed.second + L"\\");
+            }
+        } else {
+            report.push_back(std::wstring(TT("cleanup.found_empty", L"Thư mục mod rỗng: ", L"Empty mod folder: ")) + ed.second + L"\\");
+        }
+    }
+
+    // Duplicate [TextureOverride*] section names within one .ini (report only)
+    for (const auto& ini : iniFiles) {
+        std::wstring text;
+        if (!ReadTextFile(ini.fullPath, text)) continue;
+        struct SecEntry {
+            std::wstring display;
+            int count = 0;
+        };
+        std::map<std::wstring, SecEntry> seen;
+        std::vector<std::wstring> order;
+        auto lines = SplitLinesPreserveEol(text);
+        for (const auto& l : lines) {
+            std::wstring active = StripCommentAndTrim(l.text);
+            if (active.empty()) continue;
+            std::wstring secName;
+            if (TryParseSectionHeader(active, secName) && IStartsWith(secName, L"TextureOverride")) {
+                std::wstring key = ToLowerW(secName);
+                auto it = seen.find(key);
+                if (it == seen.end()) {
+                    seen.emplace(key, SecEntry{secName, 1});
+                    order.push_back(key);
+                } else {
+                    ++it->second.count;
+                }
+            }
+        }
+        for (const auto& key : order) {
+            const auto& se = seen[key];
+            if (se.count >= 2) {
+                report.push_back(
+                    std::wstring(TT("cleanup.dup_section", L"Trùng section trong INI (chỉ báo cáo): ", L"Duplicate INI section (report only): ")) +
+                    ini.relPath + L" -> [" + se.display + L"] (x" + std::to_wstring(se.count) + L")");
+            }
+        }
+    }
+
+    // *.yomi.bak older than current .ini (report only)
+    const size_t kBakLen = 9; // L".yomi.bak"
+    for (const auto& bak : bakFiles) {
+        if (bak.fullPath.size() <= kBakLen) continue;
+        std::wstring origPath = bak.fullPath.substr(0, bak.fullPath.size() - kBakLen);
+        WIN32_FILE_ATTRIBUTE_DATA fad{};
+        if (!GetFileAttributesExW(origPath.c_str(), GetFileExInfoStandard, &fad)) continue;
+        if ((fad.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) continue;
+        if (CompareFileTime(&bak.writeTime, &fad.ftLastWriteTime) < 0) {
+            report.push_back(
+                std::wstring(TT("cleanup.old_bak", L"Bản sao lưu .yomi.bak cũ hơn .ini (chỉ báo cáo): ", L"Backup .yomi.bak older than .ini (report only): ")) +
+                bak.relPath);
+        }
+    }
+
+    return report;
 }
 
 } // namespace yomi
