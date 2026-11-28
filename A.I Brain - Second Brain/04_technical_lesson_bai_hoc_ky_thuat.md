@@ -70,3 +70,4 @@
 58. **Antigravity: tác vụ nền có thể treo** (0.0.5: "Locate gh.exe" >12 phút) → tin nhắn mới bị xếp hàng "Queued Messages"; bấm mũi tên → bên phải tin nhắn xếp hàng để gửi ngay. Release v0.0.5 tạo qua GitHub REST API (06:30), 8/8 asset, SHA-256 khớp.
 59. **Hộp UAC làm ffmpeg gdigrab dừng** (video 1 giây): bắt đầu quay SAU khi chủ dự án đã bấm UAC, hoặc chạy script cài trước rồi mới quay phần kiểm thử bản cài. Kiểm tra tệp video lớn dần (`ls -l` 2 lần) trước khi thao tác.
 60. **Selftest bản cài mở chuỗi hộp thoại** (Quản lý Extension → Dự án GitHub → Nhật ký); khi "Shellhost" chiếm tiền cảnh, nhấp bị chặn — đóng app bằng `QA\8_DONG_APP.bat`, đừng nhấp mò vào nút phía sau.
+61. **Trước khi quay video / build, kiểm tra dung lượng trống ổ D:** (`df -h $HOME/mnt/<folder>`). 0.0.5: D: đầy 100 % → ffmpeg dừng giữa chừng (mkv thiếu trailer, sửa bằng `ffmpeg -c copy` sang ổ khác), `cp` báo `Input/output error`. Lỗi I/O khi ghi = nghĩ ngay tới ổ đầy.
