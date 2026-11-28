@@ -278,4 +278,10 @@ Visual Studio 2022 Build Tools (MSVC 14.44, x86/x64/ARM64), Windows SDK 10.0.261
 - Kiểm thử UI bản Portable x64 trên Windows 11 26300 (có video + ảnh): Tìm mod GameBanana ✔, Tải & cài mod .rar 43,5 MB ✔ (giải nén → 4 INI, 250 MB, hiện ở trang GI), FPS Unlocker bật/tắt + cài 3.3.2 ✔, ToF chọn exe ✔, tab .pak nhập (gộp .pak/.utoc/.ucas) ✔ + tắt (đổi tên `.disabled` cả 3 tệp) ✔, nhập .7z tên Unicode ✔ (nhận phím F5), Tạo shortcut ✔, Extension: kiểm tra cập nhật đọc 7 repo ✔, tắt/bật ẩn/hiện game ✔, Kiểm tra cập nhật app ✔, Dự án GitHub ✔. Phát hiện 3 lỗi UI (mục 2.6–2.8) → đã sửa, build lại.
 
 ### 6. Ngày thực hiện
-- 28/11/2026, 09:54–(đang tiếp tục) UTC+7.
+- 28/11/2026, 09:54–11:40 UTC+7.
+
+### 7. Phát hành
+- Mã nguồn + Output đẩy lên `main` (commit `7bff9fe`, Claude). Release **v0.0.2** (Antigravity `gh`, vì proxy Claude chặn tạo Release): đủ 6 asset; Claude tải lại cả 6 link README → HTTP 200, SHA-256 khớp bản build.
+- Kiểm thử bản cài: `QA\4_...bat` (chủ dự án bấm UAC): Setup.exe nâng cấp 0.0.1→0.0.2 (exe mới 1.094.144 B trong `C:\Program Files\Yomi-Game Mod Launcher`), MSIX `0.0.2.0` Status Ok, chữ ký Developer; chạy thử cả 2 bản OK; Tìm mod Nexus trong MSIX OK. Video QA 17 phút (dừng khi UAC bật) + 50 ảnh `Output/QA/0.0.2_screenshots` (lưu cục bộ, không đưa lên GitHub).
+- Mục About (description/homepage/topics) của 8 repo cập nhật xong (Antigravity), Claude xác minh qua GitHub API.
+- 7 repo extension: `extension.json` + README + LICENSE (Claude, đã xác minh commit remote).

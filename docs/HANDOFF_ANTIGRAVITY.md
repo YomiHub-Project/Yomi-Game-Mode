@@ -130,3 +130,32 @@ ANTIGRAVITY BUILD 0.0.2 DONE
 | `YomiHub-Project-Test.cer` | 1083 | `b674b186bab2f1fb6aa31e9b4c1984cfdeea683d7f1107235790a616579fc016` |
 
 ANTIGRAVITY REBUILD 0.0.2 DONE
+
+
+---
+
+## Phát hành GitHub Release v0.0.2 & Cập nhật About 8 repo (2026-11-28 11:32–11:34)
+
+- **Release:** `v0.0.2` trên `YomiHub-Project/Yomi-Game-Mode` (target `main` `7bff9fe`, không draft, không prerelease).
+  - Tiêu đề: `Yomi-Game Mod Launcher 0.0.2`
+  - URL: `https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.2`
+  - `publishedAt`: `2026-11-28T04:32:31Z` (`isDraft=False`, `isPrerelease=False`)
+  - Nội dung ghi chú: `Output\RELEASE_NOTES_v0.0.2.md`
+- **Kiểm tra `gh release view v0.0.2 --json tagName,name,isDraft,isPrerelease,publishedAt,url,assets`** (đủ 6/6 asset, khớp từng byte với `README.md`):
+  - `YomiGameModLauncher-0.0.2-Setup.exe`: `1209375` bytes
+  - `YomiGameModLauncher-0.0.2.appxbundle`: `2302865` bytes
+  - `YomiHub-Project-Test.cer`: `1083` bytes
+  - `YomiGameModLauncher-0.0.2-Portable-x64.zip`: `695618` bytes
+  - `YomiGameModLauncher-0.0.2-Portable-x86.zip`: `619473` bytes
+  - `YomiGameModLauncher-0.0.2-Portable-arm64.zip`: `659176` bytes
+- **Kiểm tra `gh repo view <repo> --json nameWithOwner,description,homepageUrl,repositoryTopics` cho 8 repo (`docs/GITHUB_ABOUT_0.0.2.md`):**
+  1. `YomiHub-Project/Yomi-Game-Mode`: homepage `https://github.com/YomiHub-Project/Yomi-Game-Mode/releases`, 20 topics (`3dmigoto, cpp, game-mod, gamebanana, genshin-impact, gimi, honkai-star-rail, mod-launcher, mod-manager, nexusmods, srmi, win32, windows, wuthering-waves, wwmi, xxmi, yomi, zenless-zone-zero, zzmi, yomi-game-mod-launcher`), description UTF-8 chuẩn xác.
+  2. `YomiHub-Project/Genshin-Impact-Mod-Tool-Yomi`: homepage `https://github.com/YomiHub-Project/Yomi-Game-Mode`, 8 topics (`3dmigoto, extension, game-mod, genshin-impact, mod-manager, yomi, yomi-game-mod-launcher, yomi-extension`), description chuẩn.
+  3. `YomiHub-Project/Honkai-Impact-Mod-Tool-Yomi`: homepage `https://github.com/YomiHub-Project/Yomi-Game-Mode`, 8 topics (`3dmigoto, extension, game-mod, honkai-impact-3rd, mod-manager, yomi, yomi-extension, yomi-game-mod-launcher`), description chuẩn.
+  4. `YomiHub-Project/Honkai-Star-Rail-Mod-Tool-Yomi`: homepage `https://github.com/YomiHub-Project/Yomi-Game-Mode`, 8 topics (`3dmigoto, extension, game-mod, honkai-star-rail, mod-manager, yomi, yomi-extension, yomi-game-mod-launcher`), description chuẩn.
+  5. `YomiHub-Project/Wuthering-Waves-Mod-Tool-Yomi`: homepage `https://github.com/YomiHub-Project/Yomi-Game-Mode`, 8 topics (`3dmigoto, extension, game-mod, mod-manager, wuthering-waves, yomi, yomi-extension, yomi-game-mod-launcher`), description chuẩn.
+  6. `YomiHub-Project/Zenless-Zone-Zero-Mod-Tool-Yomi`: homepage `https://github.com/YomiHub-Project/Yomi-Game-Mode`, 8 topics (`3dmigoto, extension, game-mod, mod-manager, yomi, yomi-extension, yomi-game-mod-launcher, zenless-zone-zero`), description chuẩn.
+  7. `YomiHub-Project/Arknight-Endfield-Mod-Tool-Yomi`: homepage `https://github.com/YomiHub-Project/Yomi-Game-Mode`, 8 topics (`3dmigoto, arknights-endfield, extension, game-mod, mod-manager, yomi, yomi-extension, yomi-game-mod-launcher`), description chuẩn.
+  8. `YomiHub-Project/Tower-Of-Fantasy-Mod-Tool-Yomi`: homepage `https://github.com/YomiHub-Project/Yomi-Game-Mode`, 8 topics (`3dmigoto, extension, game-mod, mod-manager, tower-of-fantasy, yomi, yomi-extension, yomi-game-mod-launcher`), description chuẩn.
+
+ANTIGRAVITY RELEASE 0.0.2 DONE
