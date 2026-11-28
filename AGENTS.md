@@ -7,3 +7,4 @@
 5. Không đóng gói logo/tài sản thương hiệu bên thứ ba. Không làm cheat/mod menu. Không commit `appx/cert/*.pfx` hoặc mật khẩu.
 6. Ghi `PROGRESS_TIEN_DO.md` bằng cách **append** một dòng sau mỗi bước, không ghi đè.
 7. Các tác nhân A.I (Claude, Antigravity, Copilot, Codex…) được chủ dự án cấp quyền đẩy mã nguồn, tài liệu, tệp `Output/` và tạo/tải trực tiếp GitHub Releases trên `https://github.com/YomiHub-Project/Yomi-Game-Mode` (trừ `appx/cert/*.pfx`, mật khẩu và video/ảnh chụp màn hình cá nhân).
+8. Mọi lệnh/yêu cầu gửi cho Antigravity phải bắt đầu bằng `/swarm`.

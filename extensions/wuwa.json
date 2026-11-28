@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "id": "wuwa",
+  "version": "1.0.0",
+  "name": {
+    "vi": "Wuthering Waves",
+    "en": "Wuthering Waves"
+  },
+  "description": {
+    "vi": "Bộ cài mod WWMI (3Dmigoto) + quản lý mod .pak cho Wuthering Waves",
+    "en": "WWMI (3Dmigoto) mod tool + .pak mod manager for Wuthering Waves"
+  },
+  "minAppVersion": "0.0.2",
+  "repo": "YomiHub-Project/Wuthering-Waves-Mod-Tool-Yomi",
+  "importer": "WWMI",
+  "package": {
+    "owner": "SpectrumQT",
+    "repo": "WWMI-Package",
+    "asset": "WWMI-PACKAGE"
+  },
+  "xxmiLibs": true,
+  "exe": [
+    "Wuthering Waves.exe",
+    "Client-Win64-Shipping.exe"
+  ],
+  "process": "Client-Win64-Shipping.exe",
+  "folderHints": [
+    "Wuthering Waves Game",
+    "Wuthering Waves",
+    "WutheringWaves"
+  ],
+  "inject": "direct",
+  "accent": "#2FB5A3",
+  "pakSubdir": "Client\\Content\\Paks\\~mod",
+  "fpsUnlock": false,
+  "search": {
+    "gamebanana": 20357,
+    "nexus": "wutheringwaves",
+    "curseforge": 0
+  },
+  "steamAppIds": [
+    "3513350"
+  ],
+  "epicAppNames": []
+}

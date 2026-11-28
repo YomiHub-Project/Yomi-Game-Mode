@@ -2,6 +2,7 @@
 // Config is a small UTF-8 "key=value" file (no JSON dependency): DataDir()\config.ini
 #include "core.h"
 #include <shlobj.h>
+#include <wincrypt.h>
 
 namespace yomi {
 
@@ -43,10 +44,22 @@ std::wstring DataDir() {
     return dir;
 }
 
-std::wstring PackagesDir()                  { return JoinPath(DataDir(), L"Packages"); }
-std::wstring ImporterDir(const GameDef& g)  { return JoinPath(JoinPath(DataDir(), L"Importers"), g.importer); }
+// 0.0.2: Importers/Mods/Presets/Packages can live in a user-chosen folder (Settings > Storage).
+std::wstring StorageDir() {
+    const std::wstring& s = g_cfg.storageDir;
+    if (!s.empty()) {
+        static std::wstring okFor; // remember a successful check so we don't hit the disk on every call
+        if (okFor == s) return s;
+        if (EnsureDir(s)) { okFor = s; return s; }
+        static bool warned = false;
+        if (!warned) { warned = true; LOGE(L"Storage folder %ls is not available, falling back to %ls", s.c_str(), DataDir().c_str()); }
+    }
+    return DataDir();
+}
+std::wstring PackagesDir()                  { return JoinPath(StorageDir(), L"Packages"); }
+std::wstring ImporterDir(const GameDef& g)  { return JoinPath(JoinPath(StorageDir(), L"Importers"), g.importer); }
 std::wstring ModsDir(const GameDef& g)      { return JoinPath(ImporterDir(g), L"Mods"); }
-std::wstring PresetsDir(const GameDef& g)   { return JoinPath(JoinPath(DataDir(), L"Presets"), g.id); }
+std::wstring PresetsDir(const GameDef& g)   { return JoinPath(JoinPath(StorageDir(), L"Presets"), g.id); }
 std::wstring LogsDir()                      { return JoinPath(DataDir(), L"Logs"); }
 std::wstring TempDir()                      { return JoinPath(DataDir(), L"Temp"); }
 
@@ -75,6 +88,50 @@ static std::wstring Unescape(const std::wstring& s) {
     return o;
 }
 
+// API keys are stored encrypted with DPAPI (bound to the Windows user), never in plain text.
+static std::wstring ProtectSecret(const std::wstring& plain) {
+    if (plain.empty()) return L"";
+    std::string u = WToUtf8(plain);
+    DATA_BLOB in{ (DWORD)u.size(), (BYTE*)u.data() }, out{};
+    if (!CryptProtectData(&in, L"Yomi", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
+        LOGW(L"Config: DPAPI protect failed (%lu), key not saved", GetLastError());
+        return L"";
+    }
+    static const wchar_t* hx = L"0123456789abcdef";
+    std::wstring o = L"dpapi:";
+    for (DWORD i = 0; i < out.cbData; ++i) { o += hx[out.pbData[i] >> 4]; o += hx[out.pbData[i] & 15]; }
+    LocalFree(out.pbData);
+    return o;
+}
+static std::wstring UnprotectSecret(const std::wstring& stored) {
+    if (stored.compare(0, 6, L"dpapi:") != 0) return L"";
+    std::string bin;
+    for (size_t i = 6; i + 1 < stored.size(); i += 2) bin += (char)wcstoul(stored.substr(i, 2).c_str(), nullptr, 16);
+    DATA_BLOB in{ (DWORD)bin.size(), (BYTE*)bin.data() }, out{};
+    if (!CryptUnprotectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
+        LOGW(L"Config: an API key could not be decrypted (other Windows user/PC?) - please enter it again");
+        return L"";
+    }
+    std::wstring r = Utf8ToW(std::string((char*)out.pbData, out.cbData));
+    SecureZeroMemory(out.pbData, out.cbData);
+    LocalFree(out.pbData);
+    return r;
+}
+static std::vector<std::wstring> SplitList(const std::wstring& v) {
+    std::vector<std::wstring> o; size_t a = 0;
+    while (a <= v.size()) {
+        size_t b = v.find(L'|', a); if (b == std::wstring::npos) b = v.size();
+        if (b > a) o.push_back(v.substr(a, b - a));
+        a = b + 1;
+    }
+    return o;
+}
+static std::wstring JoinList(const std::vector<std::wstring>& l) {
+    std::wstring o;
+    for (auto& x : l) { if (!o.empty()) o += L"|"; o += x; }
+    return o;
+}
+
 void LoadConfig() {
     std::wstring text;
     if (!ReadTextFile(ConfigPath(), text)) {
@@ -98,16 +155,25 @@ void LoadConfig() {
         else if (k == L"loggingEnabled") g_cfg.loggingEnabled = v == L"1";
         else if (k == L"confirmDelete") g_cfg.confirmDelete = v == L"1";
         else if (k == L"lastGame") g_cfg.lastGame = _wtoi(v.c_str());
+        else if (k == L"storageDir") g_cfg.storageDir = v;
+        else if (k == L"autoUpdate") g_cfg.autoUpdate = v == L"1";
+        else if (k == L"nexusApiKey") g_cfg.nexusApiKey = UnprotectSecret(v);
+        else if (k == L"curseforgeApiKey") g_cfg.curseforgeApiKey = UnprotectSecret(v);
+        else if (k == L"extRepos") g_cfg.extRepos = SplitList(v);
+        else if (k == L"extDisabled") g_cfg.extDisabled = SplitList(v);
         else if (k.compare(0, 5, L"game.") == 0) {
             // game.<id>.<field>
             size_t d = k.find(L'.', 5);
             if (d == std::wstring::npos) continue;
             std::wstring id = k.substr(5, d - 5), f = k.substr(d + 1);
-            if (!FindGame(id)) continue;
+            // 0.0.2: keep state of games whose extension is disabled/not loaded yet (no FindGame check here)
+            if (id.empty() || id.size() > 24) continue;
             GameState& st = g_cfg.games[id];
             if (f == L"exe") st.exePath = v;
             else if (f == L"args") st.launchArgs = v;
             else if (f == L"preset") st.lastPreset = v;
+            else if (f == L"fps") st.fpsUnlock = v == L"1";
+            else if (f == L"fpsTarget") { int t = _wtoi(v.c_str()); st.fpsTarget = (t >= 30 && t <= 360) ? t : 120; }
         }
     }
     if (g_cfg.lastGame < 0 || g_cfg.lastGame >= (int)Games().size()) g_cfg.lastGame = 0;
@@ -122,10 +188,18 @@ void SaveConfig() {
     o += L"loggingEnabled=" + std::wstring(g_cfg.loggingEnabled ? L"1" : L"0") + L"\n";
     o += L"confirmDelete=" + std::wstring(g_cfg.confirmDelete ? L"1" : L"0") + L"\n";
     o += L"lastGame=" + std::to_wstring(g_cfg.lastGame) + L"\n";
+    o += L"storageDir=" + Escape(g_cfg.storageDir) + L"\n";
+    o += L"autoUpdate=" + std::wstring(g_cfg.autoUpdate ? L"1" : L"0") + L"\n";
+    o += L"nexusApiKey=" + ProtectSecret(g_cfg.nexusApiKey) + L"\n";
+    o += L"curseforgeApiKey=" + ProtectSecret(g_cfg.curseforgeApiKey) + L"\n";
+    o += L"extRepos=" + Escape(JoinList(g_cfg.extRepos)) + L"\n";
+    o += L"extDisabled=" + Escape(JoinList(g_cfg.extDisabled)) + L"\n";
     for (const auto& kv : g_cfg.games) {
         o += L"game." + kv.first + L".exe=" + Escape(kv.second.exePath) + L"\n";
         o += L"game." + kv.first + L".args=" + Escape(kv.second.launchArgs) + L"\n";
         o += L"game." + kv.first + L".preset=" + Escape(kv.second.lastPreset) + L"\n";
+        o += L"game." + kv.first + L".fps=" + std::wstring(kv.second.fpsUnlock ? L"1" : L"0") + L"\n";
+        o += L"game." + kv.first + L".fpsTarget=" + std::to_wstring(kv.second.fpsTarget) + L"\n";
     }
     std::wstring tmp = ConfigPath() + L".tmp";
     if (WriteFileBytes(tmp, WToUtf8(o))) {
@@ -134,6 +208,46 @@ void SaveConfig() {
     } else {
         LOGE(L"Config: cannot write %ls", tmp.c_str());
     }
+}
+
+// ---------------------------------------------------------------- 0.0.2 storage move
+// Copies Importers/Presets/Packages to newDir, verifies, switches Cfg().storageDir, then removes the old copies.
+// Same volume -> MoveFileEx (instant). Never deletes the old data before the new copy is complete.
+bool MoveStorage(const std::wstring& newDirIn, std::function<void(int, const std::wstring&)> progress, std::wstring& err) {
+    std::wstring newDir = newDirIn;
+    while (newDir.size() > 3 && (newDir.back() == L'\\' || newDir.back() == L'/')) newDir.pop_back();
+    std::wstring oldDir = StorageDir();
+    if (newDir.empty() || IEquals(newDir, oldDir)) return true;
+    if (IStartsWith(newDir + L"\\", oldDir + L"\\")) { err = TT("storage.inside", L"Thư mục mới không được nằm trong thư mục cũ.", L"The new folder cannot be inside the current one."); return false; }
+    if (!EnsureDir(newDir)) { err = TT("storage.cannot_create", L"Không tạo được thư mục:", L"Cannot create folder:") + std::wstring(L" ") + newDir; LOGE(L"MoveStorage: %ls", err.c_str()); return false; }
+    // write test
+    std::wstring probe = JoinPath(newDir, L".yomi-write-test");
+    if (!WriteFileBytes(probe, "ok")) { err = TT("storage.not_writable", L"Không ghi được vào thư mục:", L"Folder is not writable:") + std::wstring(L" ") + newDir; LOGE(L"MoveStorage: %ls", err.c_str()); return false; }
+    DeleteFileW(probe.c_str());
+    const wchar_t* parts[] = { L"Importers", L"Presets", L"Packages" };
+    int i = 0;
+    for (auto part : parts) {
+        std::wstring from = JoinPath(oldDir, part), to = JoinPath(newDir, part);
+        if (progress) progress(10 + i * 30, part);
+        ++i;
+        if (!IsDir(from)) continue;
+        if (PathExists(to)) { err = TT("storage.exists", L"Thư mục đích đã có dữ liệu:", L"Destination already has data:") + std::wstring(L" ") + to; LOGE(L"MoveStorage: %ls", err.c_str()); return false; }
+        if (MoveFileExW(from.c_str(), to.c_str(), 0)) { LOGI(L"MoveStorage: moved %ls -> %ls", from.c_str(), to.c_str()); continue; }
+        if (!CopyDirRecursive(from, to)) {
+            err = TT("storage.copy_failed", L"Sao chép thất bại:", L"Copy failed:") + std::wstring(L" ") + from;
+            LOGE(L"MoveStorage: %ls (err %lu)", err.c_str(), GetLastError());
+            DeleteDirRecursive(to);
+            return false;
+        }
+        if (DirSize(to) < DirSize(from)) { err = L"Size check failed for " + to; LOGE(L"MoveStorage: %ls", err.c_str()); return false; }
+        if (!DeleteDirRecursive(from)) LOGW(L"MoveStorage: old folder %ls could not be removed completely", from.c_str());
+        LOGI(L"MoveStorage: copied %ls -> %ls", from.c_str(), to.c_str());
+    }
+    g_cfg.storageDir = IEquals(newDir, DataDir()) ? L"" : newDir;
+    SaveConfig();
+    if (progress) progress(100, newDir);
+    LOGI(L"Storage folder is now %ls", StorageDir().c_str());
+    return true;
 }
 
 } // namespace yomi

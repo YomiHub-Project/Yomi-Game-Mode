@@ -9,12 +9,14 @@ OUT=build
 mkdir -p "$OUT"
 
 SRC="src/main.cpp src/ui.cpp src/games.cpp src/config.cpp src/util.cpp src/log.cpp src/net.cpp
-     src/i18n.cpp src/mods.cpp src/packages.cpp src/ui_game.cpp src/ui_settings.cpp"
+     src/i18n.cpp src/mods.cpp src/packages.cpp src/ui_game.cpp src/ui_settings.cpp
+     src/extensions.cpp src/archive.cpp src/platforms.cpp src/fps.cpp src/search.cpp src/ui_search.cpp src/pakmods.cpp"
+LZMA="7zAlloc 7zArcIn 7zBuf 7zCrc 7zCrcOpt 7zDec 7zStream Bcj2 Bra Bra86 BraIA64 CpuArch Delta Lzma2Dec LzmaDec Ppmd7 Ppmd7Dec"
 CXXFLAGS="-std=c++17 -Os -DNDEBUG -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -finput-charset=UTF-8
           -ffunction-sections -fdata-sections -fno-ident -Wall -Wno-unused-function -Wno-missing-field-initializers -Wno-cast-function-type"
 CFLAGS="-Os -DNDEBUG -DMINIZ_NO_STDIO -DMINIZ_NO_TIME -DMINIZ_NO_ZLIB_COMPATIBLE_NAMES -ffunction-sections -fdata-sections"
 LDFLAGS="-municode -mwindows -static -s -Wl,--gc-sections"
-LIBS="-lcomctl32 -lgdiplus -lwinhttp -luxtheme -ldwmapi -lshlwapi -lole32 -loleaut32 -lcomdlg32 -lshell32 -lgdi32 -luser32 -ladvapi32 -lkernel32"
+LIBS="-lcrypt32 -lcomctl32 -lgdiplus -lwinhttp -luxtheme -ldwmapi -lshlwapi -lole32 -loleaut32 -lcomdlg32 -lshell32 -lgdi32 -luser32 -ladvapi32 -lkernel32"
 
 build_app() {  # $1=arch $2=cxx $3=cc $4=windres $5=extra-ldflags
   local arch=$1 cxx=$2 cc=$3 rc=$4 extra=$5
@@ -22,6 +24,7 @@ build_app() {  # $1=arch $2=cxx $3=cc $4=windres $5=extra-ldflags
   mkdir -p "$obj"
   echo "== [$arch] compiling"
   $cc $CFLAGS -c third_party/miniz/miniz_all.c -o "$obj/miniz.o"
+  for l in $LZMA; do $cc -Os -DNDEBUG -D_WIN32_WINNT=0x0601 -ffunction-sections -fdata-sections -c "third_party/lzma/$l.c" -o "$obj/lz_$l.o" & done; wait
   for f in $SRC; do $cxx $CXXFLAGS -c "$f" -o "$obj/$(basename "${f%.cpp}").o" & done; wait
   (cd res && $rc -O coff -i app.rc -o "../$obj/app.res.o")
   $cxx -o "$OUT/YomiGameModLauncher-$arch.exe" "$obj"/*.o $LDFLAGS $extra $LIBS

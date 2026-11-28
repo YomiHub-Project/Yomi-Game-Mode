@@ -9,8 +9,11 @@ namespace yomi {
 void StartupGdip();
 void ShutdownGdip();
 
-static HWND g_main = nullptr, g_gamePage = nullptr, g_settingsPage = nullptr;
-static int  g_sel = 0;              // 0..N-1 = game, N = settings
+static HWND g_main = nullptr, g_gamePage = nullptr, g_settingsPage = nullptr, g_searchPage = nullptr;
+static int  g_sel = 0;              // 0..N-1 = game, N = mod search (0.0.2), N+1 = settings
+static int  g_game = 0;             // last selected game (search page works on it)
+static int  g_kind = 0;             // 0 = game page, 1 = search, 2 = settings
+static std::wstring g_gameId;       // id of g_game, survives Games() rebuilds
 static int  g_hover = -1;
 static bool g_tracking = false;
 static HICON g_iconLarge = nullptr, g_iconSmall = nullptr;
@@ -20,7 +23,9 @@ HWND MainWindow() { return g_main; }
 static int SidebarWidth() { return S(236); }
 static int ItemHeight()   { return S(46); }
 static int HeaderHeight() { return S(84); }
-static int ItemCount()    { return (int)Games().size() + 1; }
+static int ItemCount()    { return (int)Games().size() + 2; }
+static int SearchIndex()  { return (int)Games().size(); }
+static int SettingsIndex(){ return (int)Games().size() + 1; }
 
 static RECT ItemRect(int i) {
     RECT rc; GetClientRect(g_main, &rc);
@@ -28,6 +33,8 @@ static RECT ItemRect(int i) {
     r.left = S(10); r.right = SidebarWidth() - S(10);
     if (i < (int)Games().size()) {
         r.top = HeaderHeight() + S(26) + i * (ItemHeight() + S(4));
+    } else if (i == SearchIndex()) {
+        r.top = rc.bottom - 2 * ItemHeight() - S(18);
     } else {
         r.top = rc.bottom - ItemHeight() - S(14);
     }
@@ -49,25 +56,56 @@ static void SetDarkTitleBar(HWND h) {
 static void LayoutPages() {
     RECT rc; GetClientRect(g_main, &rc);
     int x = SidebarWidth();
-    for (HWND p : { g_gamePage, g_settingsPage })
+    for (HWND p : { g_gamePage, g_settingsPage, g_searchPage })
         if (p) MoveWindow(p, x, 0, std::max<LONG>(0, rc.right - x), rc.bottom, TRUE);
 }
 
 static void Select(int i) {
     if (i < 0 || i >= ItemCount()) return;
     g_sel = i;
-    bool settings = i == (int)Games().size();
-    if (!settings) {
+    bool settings = i == SettingsIndex(), search = i == SearchIndex(), game = !settings && !search;
+    g_kind = game ? 0 : search ? 1 : 2;
+    if (game) {
+        g_game = i;
+        g_gameId = Games()[i].id;
         Cfg().lastGame = i;
         GamePage_SetGame(g_gamePage, i);
         LOGI(L"Switched to game %ls", Games()[i].nameEn);
+    } else if (search) {
+        if (g_game >= (int)Games().size()) g_game = 0;
+        if (g_searchPage && !Games().empty()) SearchPage_SetGame(g_searchPage, g_game);
+        LOGI(L"Opened mod search");
     } else {
         LOGI(L"Opened settings");
     }
-    ShowWindow(g_gamePage, settings ? SW_HIDE : SW_SHOW);
-    ShowWindow(g_settingsPage, settings ? SW_SHOW : SW_HIDE);
+    if (g_gamePage) ShowWindow(g_gamePage, game ? SW_SHOW : SW_HIDE);
+    if (g_searchPage) ShowWindow(g_searchPage, search ? SW_SHOW : SW_HIDE);
+    if (g_settingsPage) ShowWindow(g_settingsPage, settings ? SW_SHOW : SW_HIDE);
     RECT sb = { 0, 0, SidebarWidth(), 100000 };
     InvalidateRect(g_main, &sb, FALSE);
+}
+
+void Navigate(NavTarget t, int gameIndex) {
+    if (gameIndex >= 0 && gameIndex < (int)Games().size()) g_game = gameIndex;
+    if (t == NavTarget::Game) Select(g_game);
+    else if (t == NavTarget::Search) Select(SearchIndex());
+    else Select(SettingsIndex());
+}
+
+// 0.0.2: extensions changed -> Games() was rebuilt; keep the same game selected if it still exists.
+static void OnGamesChanged() {
+    int keep = 0;
+    for (int i = 0; i < (int)Games().size(); ++i) if (g_gameId == Games()[i].id) keep = i;
+    g_game = keep;
+    if (g_gamePage) SendMessageW(g_gamePage, WM_YOMI_GAMES, 0, 0);
+    if (g_searchPage) SendMessageW(g_searchPage, WM_YOMI_GAMES, 0, 0);
+    if (g_settingsPage) SendMessageW(g_settingsPage, WM_YOMI_GAMES, 0, 0);
+    if (Games().empty()) Select(SettingsIndex());
+    else if (g_kind == 0) Select(g_game);
+    else if (g_kind == 1) { Select(SearchIndex()); }
+    else { if (g_gamePage) GamePage_SetGame(g_gamePage, g_game); g_gameId = Games()[g_game].id; Select(SettingsIndex()); }
+    RefreshSidebar();
+    LOGI(L"Sidebar rebuilt: %zu games", Games().size());
 }
 
 void RefreshSidebar() { RECT sb = { 0, 0, SidebarWidth(), 100000 }; InvalidateRect(g_main, &sb, FALSE); }
@@ -84,6 +122,7 @@ void BroadcastTheme() {
     EnumThreadWindows(GetCurrentThreadId(), ThemeEnum, 0);
     if (g_gamePage) SendMessageW(g_gamePage, WM_YOMI_THEME, 0, 0);
     if (g_settingsPage) SendMessageW(g_settingsPage, WM_YOMI_THEME, 0, 0);
+    if (g_searchPage) SendMessageW(g_searchPage, WM_YOMI_THEME, 0, 0);
     std::wstring title = std::wstring(YOMI_APP_NAME) + L" " + YOMI_VERSION;
     SetWindowTextW(g_main, title.c_str());
     LayoutPages();
@@ -115,10 +154,17 @@ static void PaintSidebar(HDC dc) {
     SetTextColor(mem, Th().subtext);
     RECT gr = { S(20), HeaderHeight(), sb.right, HeaderHeight() + S(22) };
     DrawTextW(mem, TT("nav.games", L"TRÒ CHƠI", L"GAMES"), -1, &gr, DT_LEFT | DT_SINGLELINE);
+    if (Games().empty()) {
+        SelectObject(mem, Th().font);
+        RECT er = { S(20), HeaderHeight() + S(30), sb.right - S(12), HeaderHeight() + S(90) };
+        DrawTextW(mem, TT("ext.none", L"Chưa có extension game nào. Vào Cài đặt > Extension để cài.", L"No game extensions. Open Settings > Extensions to install one."),
+                  -1, &er, DT_LEFT | DT_WORDBREAK);
+    }
 
     for (int i = 0; i < ItemCount(); ++i) {
         RECT r = ItemRect(i);
         bool isGame = i < (int)Games().size();
+        bool isSearch = i == SearchIndex();
         COLORREF accent = isGame ? Games()[i].accent : Th().accent;
         bool sel = i == g_sel, hov = i == g_hover;
         if (sel || hov) {
@@ -147,6 +193,13 @@ static void PaintSidebar(HDC dc) {
             Ellipse(mem, cx - S(7), cy - S(7), cx + S(7), cy + S(7));
             SelectObject(mem, op); SelectObject(mem, obr);
             DeleteObject(db);
+        } else if (isSearch) {
+            // magnifier glyph drawn with GDI (no emoji font dependency on Windows 7)
+            HPEN pen = CreatePen(PS_SOLID, std::max(1, S(2)), Th().subtext);
+            HGDIOBJ op = SelectObject(mem, pen), obr = SelectObject(mem, GetStockObject(NULL_BRUSH));
+            Ellipse(mem, cx - S(8), cy - S(8), cx + S(4), cy + S(4));
+            MoveToEx(mem, cx + S(3), cy + S(3), nullptr); LineTo(mem, cx + S(9), cy + S(9));
+            SelectObject(mem, op); SelectObject(mem, obr); DeleteObject(pen);
         } else {
             SelectObject(mem, Th().fontBold);
             SetTextColor(mem, Th().subtext);
@@ -156,7 +209,8 @@ static void PaintSidebar(HDC dc) {
         SelectObject(mem, sel ? Th().fontBold : Th().font);
         SetTextColor(mem, Th().text);
         const wchar_t* label = isGame ? (Cfg().lang == 0 ? Games()[i].nameVi : Games()[i].nameEn)
-                                      : TT("nav.settings", L"Cài đặt", L"Settings");
+                             : isSearch ? TT("nav.search", L"Tìm mod", L"Find mods")
+                                        : TT("nav.settings", L"Cài đặt", L"Settings");
         RECT lr = { r.left + S(40), r.top, r.right - S(6), r.bottom };
         DrawTextW(mem, label, -1, &lr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
     }
@@ -172,9 +226,11 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         g_main = h;
         SetDarkTitleBar(h);
         g_gamePage = CreateGamePage(h);
+        g_searchPage = CreateSearchPage(h);
         g_settingsPage = CreateSettingsPage(h);
         LayoutPages();
-        Select(std::min(Cfg().lastGame, (int)Games().size() - 1));
+        if (Games().empty()) Select(SettingsIndex());
+        else Select(std::max(0, std::min(Cfg().lastGame, (int)Games().size() - 1)));
         DragAcceptFiles(h, FALSE);
         return 0;
     }
@@ -214,8 +270,12 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_KEYDOWN:
-        if (GetKeyState(VK_CONTROL) < 0 && wp >= '1' && wp <= '8') { Select((int)(wp - '1')); return 0; }
+        if (GetKeyState(VK_CONTROL) < 0 && wp >= '1' && wp <= '9' && (int)(wp - '1') < (int)Games().size()) { Select((int)(wp - '1')); return 0; }
+        if (GetKeyState(VK_CONTROL) < 0 && wp == 'F') { Select(SearchIndex()); return 0; }
         break;
+    case WM_YOMI_GAMES:
+        OnGamesChanged();
+        return 0;
     case WM_DRAWITEM: if (HandleDrawItem((LPDRAWITEMSTRUCT)lp)) return TRUE; break;
     case WM_CTLCOLORSTATIC: case WM_CTLCOLOREDIT: case WM_CTLCOLORBTN: case WM_CTLCOLORLISTBOX:
         return HandleCtlColor(msg, wp, lp);
@@ -257,8 +317,37 @@ static int RunSelfTest() {
     check(WriteFileBytes(t, "ok") && PathExists(t), L"unicode path write");
     DeleteFileW(t.c_str());
     check(wcslen(T("nav.settings")) > 0, L"i18n lookup");
+    // ---- 0.0.2
+    check(ListExtensions().size() >= 7, L"extensions listed (7 official)");
+    {
+        std::wstring err;
+        check(SetExtensionEnabled(L"tof", false, err), L"extension disable");
+        ReloadGames();
+        check(Games().size() == 6 && !FindGame(L"tof"), L"disabled extension hidden");
+        check(SetExtensionEnabled(L"tof", true, err), L"extension enable");
+        ReloadGames();
+        check(Games().size() == 7 && FindGame(L"tof"), L"extension back");
+        const GameDef* gi = FindGame(L"gi"); const GameDef* tof = FindGame(L"tof");
+        check(gi && gi->fpsUnlock && gi->gameBananaId == 8552, L"gi manifest fields");
+        check(tof && tof->pakSubdir && wcsstr(tof->pakSubdir, L"~mods"), L"tof pakSubdir");
+    }
+    {
+        #include "selftest_7z.inc"
+        std::wstring a = JoinPath(TempDir(), L"selftest_ỹ.7z"), d = JoinPath(TempDir(), L"selftest_7z_out"), err;
+        DeleteDirRecursive(d);
+        WriteFileBytes(a, std::string((const char*)kTest7z, sizeof(kTest7z)));
+        bool ok = ExtractArchive(a, d, err);
+        std::string c;
+        ok = ok && ReadFileBytes(JoinPath(d, L"Mod Thử Nghiệm\\ỹ.txt"), c) && c == "ok";
+        check(ok, L"7z extract (LZMA2, unicode names)");
+        check(IsArchiveFile(L"x.RAR") && IsArchiveFile(L"x.zip") && !IsArchiveFile(L"x.txt"), L"archive type detection");
+        DeleteFileW(a.c_str()); DeleteDirRecursive(d);
+    }
+    check(!StorageDir().empty() && IsDir(StorageDir()), L"StorageDir available");
+    check(!CompareVersions(YOMI_VERSION, L"0.0.2"), L"version 0.0.2");
     for (int i = 0; i < (int)Games().size(); ++i) Select(i);
-    Select((int)Games().size());
+    Select(SearchIndex());
+    Select(SettingsIndex());
     ShowLogViewer(g_main);
     ShowProjectsDialog(g_main);
     check(true, L"pages + log viewer + projects dialog created");
@@ -270,7 +359,33 @@ static int RunSelfTest() {
 
 using namespace yomi;
 
+// 0.0.2: Desktop shortcuts run "YomiGameModLauncher.exe --launch <id> [--mods]" -> start the game and exit (no window).
+static int RunLaunchCommand(const wchar_t* cmd) {
+    const wchar_t* p = wcsstr(cmd, L"--launch");
+    p += 8;
+    while (*p == L' ' || *p == L'"') ++p;
+    std::wstring id;
+    while (*p && *p != L' ' && *p != L'"') id += *p++;
+    bool mods = wcsstr(cmd, L"--mods") != nullptr;
+    LoadConfig();
+    InstallCrashHandlers();
+    LOGI(L"Shortcut launch: %ls mods=%d", id.c_str(), mods ? 1 : 0);
+    const GameDef* g = FindGame(id);
+    std::wstring err;
+    if (!g) err = L"Unknown game id: " + id;
+    else if (LaunchGame(*g, mods, err)) return 0;
+    LOGE(L"Shortcut launch failed: %ls", err.c_str());
+    MessageBoxW(nullptr, err.c_str(), YOMI_APP_NAME, MB_OK | MB_ICONERROR);
+    return 1;
+}
+
 int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR cmd, int show) {
+    if (wcsstr(cmd, L"--launch")) {
+        OleInitialize(nullptr);
+        int r = RunLaunchCommand(cmd);
+        OleUninitialize();
+        return r;
+    }
     // Single instance: bring the existing window to front.
     HANDLE mtx = CreateMutexW(nullptr, TRUE, L"Local\\YomiGameModLauncher.SingleInstance");
     if (GetLastError() == ERROR_ALREADY_EXISTS && !wcsstr(cmd, L"--selftest")) {

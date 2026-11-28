@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "zzz",
+  "version": "1.0.0",
+  "name": {
+    "vi": "Zenless Zone Zero",
+    "en": "Zenless Zone Zero"
+  },
+  "description": {
+    "vi": "Bộ cài mod ZZMI (3Dmigoto) cho Zenless Zone Zero",
+    "en": "ZZMI (3Dmigoto) mod tool for Zenless Zone Zero"
+  },
+  "minAppVersion": "0.0.2",
+  "repo": "YomiHub-Project/Zenless-Zone-Zero-Mod-Tool-Yomi",
+  "importer": "ZZMI",
+  "package": {
+    "owner": "leotorrez",
+    "repo": "ZZMI-Package",
+    "asset": "ZZMI-PACKAGE"
+  },
+  "xxmiLibs": true,
+  "exe": [
+    "ZenlessZoneZero.exe",
+    "ZenlessZoneZeroBeta.exe"
+  ],
+  "process": "ZenlessZoneZero.exe",
+  "folderHints": [
+    "ZenlessZoneZero Game",
+    "Zenless Zone Zero",
+    "ZenlessZoneZero"
+  ],
+  "inject": "hook",
+  "accent": "#F2C200",
+  "pakSubdir": null,
+  "fpsUnlock": false,
+  "search": {
+    "gamebanana": 19567,
+    "nexus": "zenlesszonezero",
+    "curseforge": 0
+  },
+  "steamAppIds": [],
+  "epicAppNames": []
+}

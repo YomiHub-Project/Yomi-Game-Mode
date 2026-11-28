@@ -2,6 +2,8 @@
 #include "core.h"
 #include <shellapi.h>
 #include <shlobj.h>
+#include <shobjidl.h>
+#include <objbase.h>
 #include <commdlg.h>
 #include <cstdio>
 #include "../third_party/miniz/miniz.h"
@@ -353,6 +355,122 @@ std::wstring NowStamp() {
     wchar_t buf[32];
     swprintf(buf, 32, L"%04u-%02u-%02u %02u:%02u:%02u", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
     return buf;
+}
+
+// ---------------------------------------------------------------- 0.0.2 helpers
+static int CALLBACK BrowseCb(HWND h, UINT msg, LPARAM, LPARAM data) {
+    if (msg == BFFM_INITIALIZED && data) SendMessageW(h, BFFM_SETSELECTIONW, TRUE, data);
+    return 0;
+}
+// SHBrowseForFolder works on Windows 7..11 without the IFileDialog COM dance; BIF_NEWDIALOGSTYLE gives the resizable dialog.
+// 0.0.2 QA: modern Explorer-style folder picker (IFileOpenDialog + FOS_PICKFOLDERS, Vista/Win7+) with an address/path box.
+// GUIDs are defined locally so no uuid.lib is needed. Falls back to SHBrowseForFolder if COM/the dialog is unavailable.
+static const CLSID kClsidFileOpenDialog = {0xDC1C5A9C,0xE88A,0x4DDE,{0xA5,0xA1,0x60,0xF8,0x2A,0x20,0xAE,0xF7}};
+static const IID   kIidFileOpenDialog   = {0xD57C7288,0xD4AD,0x4768,{0xBE,0x02,0x9D,0x96,0x95,0x32,0xD9,0x60}};
+static const IID   kIidShellItem        = {0x43826D1E,0xE718,0x42EE,{0xBC,0x55,0xA1,0xE2,0x61,0xC3,0x7B,0xFE}};
+typedef HRESULT (WINAPI *PFN_SHCreateItemFromParsingName)(PCWSTR, IBindCtx*, REFIID, void**);
+static int PickFolderModern(HWND owner, const std::wstring& title, std::wstring& out) { // 1 ok, 0 cancelled, -1 unavailable
+    HRESULT hrInit = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    IFileOpenDialog* dlg = nullptr;
+    int result = -1;
+    if (SUCCEEDED(CoCreateInstance(kClsidFileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, kIidFileOpenDialog, (void**)&dlg)) && dlg) {
+        DWORD opts = 0; dlg->GetOptions(&opts);
+        dlg->SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
+        dlg->SetTitle(title.c_str());
+        if (!out.empty()) {
+            auto fn = (PFN_SHCreateItemFromParsingName)GetProcAddress(GetModuleHandleW(L"shell32.dll"), "SHCreateItemFromParsingName");
+            IShellItem* init = nullptr;
+            if (fn && SUCCEEDED(fn(out.c_str(), nullptr, kIidShellItem, (void**)&init)) && init) { dlg->SetFolder(init); init->Release(); }
+        }
+        HRESULT hr = dlg->Show(owner);
+        if (SUCCEEDED(hr)) {
+            IShellItem* item = nullptr;
+            if (SUCCEEDED(dlg->GetResult(&item)) && item) {
+                PWSTR path = nullptr;
+                if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path) { out = path; CoTaskMemFree(path); result = out.empty() ? 0 : 1; }
+                else result = 0;
+                item->Release();
+            } else result = 0;
+        } else result = (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED)) ? 0 : -1;
+        dlg->Release();
+    }
+    if (SUCCEEDED(hrInit)) CoUninitialize();
+    return result;
+}
+
+bool PickFolder(HWND owner, const std::wstring& title, std::wstring& out) {
+    int m = PickFolderModern(owner, title, out);
+    if (m >= 0) return m == 1;
+    LOGW(L"PickFolder: IFileOpenDialog unavailable, using SHBrowseForFolder");
+    BROWSEINFOW bi{};
+    bi.hwndOwner = owner;
+    bi.lpszTitle = title.c_str();
+    bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_VALIDATE | BIF_EDITBOX;
+    bi.lpfn = BrowseCb;
+    bi.lParam = out.empty() ? 0 : (LPARAM)out.c_str();
+    PIDLIST_ABSOLUTE pidl = SHBrowseForFolderW(&bi);
+    if (!pidl) return false;
+    wchar_t buf[MAX_PATH * 2] = {};
+    bool ok = SHGetPathFromIDListW(pidl, buf) != FALSE;
+    CoTaskMemFree(pidl);
+    if (ok) out = buf;
+    return ok && !out.empty();
+}
+
+// Game root = folder of the exe walked up until "<root>\<first segment of pakSubdir>" exists
+// (ToF: ...\Hotta\Binaries\Win64\QRSL.exe -> root has "Hotta"; WuWa: ...\Client\Binaries\Win64\*.exe -> root has "Client").
+std::wstring GameRootDir(const GameDef& g) {
+    auto it = Cfg().games.find(g.id);
+    if (it == Cfg().games.end() || it->second.exePath.empty()) return L"";
+    std::wstring dir = ParentOf(it->second.exePath);
+    if (!g.pakSubdir || !*g.pakSubdir) return dir;
+    std::wstring first = g.pakSubdir;
+    size_t sl = first.find_first_of(L"\\/");
+    if (sl != std::wstring::npos) first.resize(sl);
+    for (int up = 0; up < 6 && !dir.empty(); ++up) {
+        if (IsDir(JoinPath(dir, first))) return dir;
+        std::wstring parent = ParentOf(dir);
+        if (parent == dir) break;
+        dir = parent;
+    }
+    return L"";
+}
+
+bool CreateGameShortcut(const GameDef& g, bool withMods, std::wstring& err) {
+    wchar_t desk[MAX_PATH];
+    if (FAILED(SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, 0, desk))) { err = L"Desktop folder not found"; LOGE(L"Shortcut: %ls", err.c_str()); return false; }
+    // MSIX installs cannot be started by their WindowsApps path; they expose an App Execution Alias instead.
+    std::wstring target;
+    if (CurrentInstallKind() == InstallKind::Msix) {
+        wchar_t la[MAX_PATH];
+        if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, la)))
+            target = JoinPath(la, L"Microsoft\\WindowsApps\\YomiGameModLauncher.exe");
+    } else {
+        wchar_t me[MAX_PATH * 2]; DWORD n = GetModuleFileNameW(nullptr, me, MAX_PATH * 2);
+        target.assign(me, n);
+    }
+    std::wstring name = std::wstring(Cfg().lang == 1 ? g.nameEn : g.nameVi) + (withMods ? L" (Yomi Mods)" : L" (Yomi)");
+    for (auto& c : name) if (wcschr(L"\\/:*?\"<>|", c)) c = L'-';
+    std::wstring lnk = JoinPath(desk, name + L".lnk");
+    std::wstring args = std::wstring(L"--launch ") + g.id + (withMods ? L" --mods" : L"");
+    IShellLinkW* sl = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW, (void**)&sl);
+    if (FAILED(hr) || !sl) { err = L"IShellLink unavailable"; LOGE(L"Shortcut: %ls (0x%08lx)", err.c_str(), (unsigned long)hr); return false; }
+    sl->SetPath(target.c_str());
+    sl->SetArguments(args.c_str());
+    sl->SetWorkingDirectory(ExeDir().c_str());
+    sl->SetDescription((std::wstring(YOMI_APP_NAME) + L" - " + g.nameEn).c_str());
+    const GameState& st = StateOf(g);
+    if (!st.exePath.empty() && PathExists(st.exePath)) sl->SetIconLocation(st.exePath.c_str(), 0);  // the user's own game icon
+    else sl->SetIconLocation(target.c_str(), 0);
+    IPersistFile* pf = nullptr;
+    hr = sl->QueryInterface(IID_IPersistFile, (void**)&pf);
+    if (SUCCEEDED(hr) && pf) { hr = pf->Save(lnk.c_str(), TRUE); pf->Release(); }
+    sl->Release();
+    if (FAILED(hr)) { err = L"Cannot save " + lnk; LOGE(L"Shortcut: %ls (0x%08lx)", err.c_str(), (unsigned long)hr); return false; }
+    SHChangeNotify(SHCNE_CREATE, SHCNF_PATHW, lnk.c_str(), nullptr);
+    LOGI(L"Shortcut created: %ls -> %ls %ls", lnk.c_str(), target.c_str(), args.c_str());
+    return true;
 }
 
 } // namespace yomi

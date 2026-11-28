@@ -227,3 +227,55 @@ Mỗi lần cập nhật phải ghi đủ 6 mục:
 - Tải lại cả 6 link `releases/download/v0.0.1/…` trong README: tất cả trả **HTTP 200**, **SHA-256 khớp** bản build gốc và khớp bảng SHA-256 trong README.
 - Kiểm tra commit `a884d0f` của Antigravity: chỉ thêm `appx/cert/cert.pem` (**chứng chỉ công khai**, không có khoá riêng). Không có `.pfx`, mật khẩu, log cá nhân hay video bị đẩy lên. Antigravity có đưa lại thư mục test của miniz vào repo; mục này chỉ làm repo nặng hơn, không ảnh hưởng gì.
 - **Ghi chú cho các phiên Claude cloud sau:** nền tảng chặn phiên Claude Code cloud tạo/sửa/xoá Release (HTTP 403 "not permitted for this session type"). Quyền chủ dự án cấp ở `AGENTS.md` mục 7 **không gỡ được** giới hạn này. Claude vẫn đẩy code và Output bình thường. Release do chủ dự án tạo, hoặc chủ dự án tự giao cho Antigravity.
+
+---
+
+## Phiên bản 0.0.2 — 28/11/2026
+
+**Người thực hiện:** Claude (điều phối, hợp đồng `core.h`/`ui.h`, lõi, tích hợp, kiểm thử UI, phát hành) + Google Antigravity `/swarm` (module UI/tìm kiếm/.pak/i18n/loader, build & đóng gói trên Windows).
+**Yêu cầu nguồn:** Google Doc "Yomi-Game Mod Launcher Update 0.0.2", sheet *Feature Check* → *Update* → *Website Update* / *Website Game Mod*, sheet *Project GitHub* mục XXV + Rar/Zip Unpack Project. Đặc tả chi tiết: `docs/SPEC_0.0.2.md`.
+
+### 1. Hạng mục đã sửa / thêm
+| # | Hạng mục | Tệp chính |
+|---|---|---|
+| A | **Hệ thống Extension** (mô hình kho extension của Aniyomi/Mangayomi): mỗi game là 1 extension; cài / cập nhật / gỡ / bật-tắt / thêm repo GitHub; 7 extension chính thức nhúng sẵn (chạy offline) | `extensions.cpp`, `json.h`, `builtin_ext.inc`, `ui_settings.cpp` |
+| B | **Tách 7 bộ cài mod** thành 7 repo `YomiHub-Project/*-Mod-Tool-Yomi` (`extension.json` + README + LICENSE) | `extensions/*.json` |
+| C | **Tìm mod trực tuyến**: GameBanana (apiv11, không cần key), Nexus Mods (GraphQL v2; tải tệp cần API key), CurseForge (cần key), ModDB (mở web); xem trước ảnh, chọn tệp, tải & cài 1 chạm | `search.cpp`, `ui_search.cpp` |
+| D | **Giải nén .7z** (LZMA SDK nhúng) và **.rar** (7-Zip / WinRAR / `tar.exe` của Windows nếu có) — từ Rar/Zip Unpack Project | `archive.cpp`, `third_party/lzma/` |
+| E | **Tự dò game qua Steam / Epic** (gộp với dò Registry/ổ đĩa của 0.0.1) | `platforms.cpp`, `packages.cpp` |
+| F | **Shortcut Desktop** cho từng game (`--launch <id> [--mods]`); bản MSIX dùng App Execution Alias | `util.cpp`, `main.cpp`, `appx/stage/*/AppxManifest.xml` |
+| G | **Tự cập nhật** (Portable thay tệp + khởi động lại; Setup chạy `/S /UPDATE`; MSIX mở trang Releases) + công tắc "Tự động cài bản cập nhật" | `net.cpp`, `ui_settings.cpp` |
+| H | **GI FPS Unlocker** (gói SpectrumQT / 34736384) + **công tắc bật/tắt** + ô FPS mục tiêu 30–360 | `fps.cpp`, `ui_game.cpp`, `packages.cpp`, `loader/yomiloader.cpp` (`--exe`) |
+| I | **Mod skin .pak (Unreal)** cho Tower of Fantasy + Wuthering Waves: nhóm .pak/.utoc/.ucas, bật/tắt bằng hậu tố `.disabled`, cảnh báo chữ ký .pak. *Thay cho Glacier* (thư mục Glacier chỉ có exe đóng gói, không có mã nguồn, có dấu hiệu đáng ngờ → **không tích hợp**) | `pakmods.cpp`, `ui_game.cpp` |
+| J | **Chọn vị trí lưu mod** (StorageDir) + di chuyển dữ liệu + khôi phục mặc định | `config.cpp`, `ui_settings.cpp` |
+| K | Logo app từ `YomiHub-Project/Yomi-Logo` (giữ từ 0.0.1, đã kiểm tra) | `res/app.ico` |
+| L | API key Nexus/CurseForge lưu mã hoá **DPAPI**; i18n 298 khoá (Tiếng Việt có dấu + English) | `config.cpp`, `i18n.cpp` |
+| — | Nâng phiên bản 0.0.2 (rc, manifest, NSIS, MSIX, script); build Windows bằng MSVC 2022 `/MT` (Win7-safe) | `res/*`, `installer/*.nsi`, `appx/*`, `tools_src/BUILD_WIN_0.0.2.bat` |
+
+### 2. Lỗi phát hiện
+1. Phiên trước chưa lưu xuống D: phần nâng phiên bản 0.0.2 (rc/manifest/NSIS/MSIX) và `BUILD_MSVC.bat` → làm lại.
+2. `build.sh` thiếu 7 tệp src mới, 17 tệp LZMA SDK, `-lcrypt32`.
+3. Máy Windows chỉ có MinGW UCRT x64 → chuyển sang MSVC `/MT` cho x86/x64/ARM64 (không phụ thuộc `ucrtbase`/`api-ms-win-*`).
+4. `BUILD_WIN_0.0.2.bat` lưu xuống dòng LF → cmd báo "cannot find the batch label" → Antigravity chuyển CRLF.
+5. Shell của Antigravity chạy trong job cô lập: không giữ được app đang chạy và ffmpeg `gdigrab` bị Access Denied → app/quay video phải mở từ File Explorer.
+6. (Kiểm thử UI) Cột "Lượt tải" trên GameBanana luôn 0 (API tìm kiếm không trả số lượt tải).
+7. (Kiểm thử UI) Trang Tìm mod trống khi mới mở.
+8. (Kiểm thử UI) Hộp chọn thư mục kiểu cũ (SHBrowseForFolder) không có ô nhập đường dẫn, không mở ở thư mục hiện tại.
+9. (Kiểm thử UI, chưa sửa — để 0.0.3) Thông báo lỗi giải nén còn tiếng Anh thô ("7z: not a 7z archive").
+
+### 3. Dòng lệnh / tệp đã sửa (do kiểm thử)
+- `src/ui_search.cpp`: `dlStr = to_wstring(m.downloads ? m.downloads : m.views)` (danh sách + khung chi tiết); `SearchPage_SetGame`: khi đổi game, nguồn GameBanana và ô tìm trống → `StartSearch(st, 1)`.
+- `src/i18n.cpp`: `search.col_downloads` = "Lượt tải/xem" / "Downloads/views".
+- `src/util.cpp`: thêm `PickFolderModern()` (IFileOpenDialog + `FOS_PICKFOLDERS|FOS_FORCEFILESYSTEM|FOS_PATHMUSTEXIST`, GUID khai báo cục bộ, `SHCreateItemFromParsingName` nạp động); fallback `SHBrowseForFolder` thêm `BIF_EDITBOX`.
+- `src/ui_settings.cpp`: "Đổi thư mục lưu trữ" mở sẵn ở `StorageDir()`.
+
+### 4. Công cụ đã dùng
+Visual Studio 2022 Build Tools (MSVC 14.44, x86/x64/ARM64), Windows SDK 10.0.26100 (`makeappx`, `signtool`), NSIS 3.11, PowerShell, ffmpeg (quay video QA), Claude (computer use, device bash, GitHub git), Google Antigravity `/swarm`, GitHub.
+
+### 5. Kết quả kiểm thử
+- Build: 0 lỗi trên x86 / x64 / ARM64 + YomiLoader64. Bảng import x86/x64/loader: subsystem 6.1, 0 `api-ms-win-*`/`ucrtbase`, 0 API Win8+ (Claude kiểm tra lại bằng trình đọc PE riêng).
+- `--selftest --exit` x64 + x86: **ALL PASSED** (24 mục, gồm extension tắt/bật, giải nén .7z tên Unicode, StorageDir, phiên bản 0.0.2).
+- Kiểm thử UI bản Portable x64 trên Windows 11 26300 (có video + ảnh): Tìm mod GameBanana ✔, Tải & cài mod .rar 43,5 MB ✔ (giải nén → 4 INI, 250 MB, hiện ở trang GI), FPS Unlocker bật/tắt + cài 3.3.2 ✔, ToF chọn exe ✔, tab .pak nhập (gộp .pak/.utoc/.ucas) ✔ + tắt (đổi tên `.disabled` cả 3 tệp) ✔, nhập .7z tên Unicode ✔ (nhận phím F5), Tạo shortcut ✔, Extension: kiểm tra cập nhật đọc 7 repo ✔, tắt/bật ẩn/hiện game ✔, Kiểm tra cập nhật app ✔, Dự án GitHub ✔. Phát hiện 3 lỗi UI (mục 2.6–2.8) → đã sửa, build lại.
+
+### 6. Ngày thực hiện
+- 28/11/2026, 09:54–(đang tiếp tục) UTC+7.

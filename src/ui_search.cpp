@@ -1,0 +1,1324 @@
+// Yomi-Game Mod Launcher - Online mod search page (owner: Antigravity)
+// Target: C++17, Win32 API only (Win7 SP1+ x86/x64, Win10+ ARM64), mingw-w64 GCC 13 / llvm-mingw clang / MSVC v143.
+#include "ui.h"
+#include <uxtheme.h>
+#include <commctrl.h>
+#include <shellapi.h>
+#include <windowsx.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cstdint>
+#include <cstring>
+#include <memory>
+#include <set>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include <ole2.h>
+namespace Gdiplus { using std::min; using std::max; }
+#include <gdiplus.h>
+
+namespace yomi {
+
+extern void NotifyGamePageRefresh();
+
+namespace {
+
+constexpr wchar_t kSearchPageClass[] = L"YomiSearchPage";
+
+enum ControlId {
+    ID_LBL_SOURCE = 2001,
+    ID_CMB_SOURCE,
+    ID_EDIT_QUERY,
+    ID_BTN_SEARCH,
+    ID_BTN_OPEN_WEB,
+    ID_BTN_BACK,
+    ID_LV_RESULTS,
+    ID_BTN_INSTALL,
+    ID_BTN_OPEN_PAGE,
+    ID_BTN_PREV,
+    ID_LBL_PAGE,
+    ID_BTN_NEXT,
+    ID_PROGRESS,
+    ID_LBL_STATUS
+};
+
+enum PrivateMsg : UINT {
+    WM_SEARCH_FILES_DONE   = WM_APP + 20,
+    WM_SEARCH_INSTALL_DONE = WM_APP + 21,
+    WM_SEARCH_THUMB_DONE   = WM_APP + 22
+};
+
+struct SearchWorkerResult {
+    int gameIndex = -1;
+    uint64_t gen = 0;
+    ModSource src = ModSource::GameBanana;
+    int page = 1;
+    bool ok = false;
+    std::vector<ModSearchItem> items;
+    std::wstring err;
+};
+
+struct FilesWorkerResult {
+    int gameIndex = -1;
+    uint64_t gen = 0;
+    ModSearchItem item;
+    bool ok = false;
+    std::vector<ModFileItem> files;
+    std::wstring err;
+};
+
+struct InstallWorkerResult {
+    int gameIndex = -1;
+    bool ok = false;
+    std::wstring err;
+};
+
+struct ThumbWorkerResult {
+    std::wstring url;
+    std::wstring localPath;
+    bool ok = false;
+};
+
+struct SearchPageState {
+    HWND hwnd = nullptr;
+    int gameIndex = -1;
+    std::wstring gameId;
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
+    uint64_t searchGen = 0;
+    bool busy = false;
+
+    ModSource currentSrc = ModSource::GameBanana;
+    int page = 1;
+    std::wstring lastQuery;
+    std::vector<ModSearchItem> items;
+    int selectedIdx = -1;
+
+    std::wstring statusText;
+    int progressPct = 0;
+
+    Gdiplus::Image* thumbImg = nullptr;
+    std::wstring thumbUrl;
+    std::wstring thumbLocalPath;
+    std::set<std::wstring> thumbsInFlight;
+
+    RECT headerRect{};
+    RECT detailRect{};
+    RECT thumbRect{};
+
+    HWND lblSource = nullptr;
+    HWND cmbSource = nullptr;
+    HWND editQuery = nullptr;
+    HWND btnSearch = nullptr;
+    HWND btnOpenWeb = nullptr;
+    HWND btnBack = nullptr;
+
+    HWND lvResults = nullptr;
+    HWND btnInstall = nullptr;
+    HWND btnOpenPage = nullptr;
+
+    HWND btnPrev = nullptr;
+    HWND lblPage = nullptr;
+    HWND btnNext = nullptr;
+    HWND lblStatus = nullptr;
+    HWND progressBar = nullptr;
+};
+
+SearchPageState* GetState(HWND hwnd) {
+    return reinterpret_cast<SearchPageState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+}
+
+void StyleSearchProgressBar(HWND pb, COLORREF accent) {
+    if (!pb) return;
+    SetWindowTheme(pb, L"", L"");
+    SendMessageW(pb, PBM_SETBKCOLOR, 0, (LPARAM)Th().panel);
+    SendMessageW(pb, PBM_SETBARCOLOR, 0, (LPARAM)accent);
+}
+
+COLORREF CurrentGameAccent(const SearchPageState* st) {
+    const auto& gs = Games();
+    if (st && st->gameIndex >= 0 && st->gameIndex < (int)gs.size()) {
+        return gs[st->gameIndex].accent;
+    }
+    return Th().accent;
+}
+
+void PostProgressMsg(const std::shared_ptr<std::atomic<bool>>& alive, HWND hwnd, int pct, const std::wstring& msg) {
+    if (!*alive) return;
+    auto* txt = new std::wstring(msg);
+    if (!PostMessageW(hwnd, WM_YOMI_PROGRESS, (WPARAM)std::max(0, std::min(100, pct)), (LPARAM)txt)) {
+        delete txt;
+    }
+}
+
+std::wstring GetWindowTextStr(HWND h) {
+    if (!h) return L"";
+    int len = GetWindowTextLengthW(h);
+    if (len <= 0) return L"";
+    std::wstring s((size_t)len + 1, L'\0');
+    GetWindowTextW(h, &s[0], len + 1);
+    s.resize((size_t)len);
+    return s;
+}
+
+std::wstring FormatWithInt(const char* key, int val) {
+    std::wstring tmpl = T(key);
+    std::wstring num = std::to_wstring(val);
+    size_t pos = tmpl.find(L"%d");
+    if (pos != std::wstring::npos) {
+        tmpl.replace(pos, 2, num);
+        return tmpl;
+    }
+    pos = tmpl.find(L"%zu");
+    if (pos != std::wstring::npos) {
+        tmpl.replace(pos, 3, num);
+        return tmpl;
+    }
+    pos = tmpl.find(L"%s");
+    if (pos != std::wstring::npos) {
+        tmpl.replace(pos, 2, num);
+        return tmpl;
+    }
+    if (tmpl.empty()) return num;
+    return tmpl + L" " + num;
+}
+
+std::wstring ThumbHashHex(const std::wstring& url) {
+    uint64_t h = 14695981039346656037ULL;
+    for (wchar_t ch : url) {
+        h ^= (uint64_t)(uint16_t)ch;
+        h *= 1099511628211ULL;
+    }
+    static const wchar_t kHex[] = L"0123456789abcdef";
+    std::wstring out(16, L'0');
+    for (int i = 15; i >= 0; --i) {
+        out[(size_t)i] = kHex[h & 0xF];
+        h >>= 4;
+    }
+    return out;
+}
+
+std::wstring ThumbCachePath(const std::wstring& url) {
+    if (url.empty()) return L"";
+    return JoinPath(JoinPath(TempDir(), L"thumbs"), ThumbHashHex(url) + L".img");
+}
+
+void FreeThumbImage(SearchPageState* st) {
+    if (st->thumbImg) {
+        delete st->thumbImg;
+        st->thumbImg = nullptr;
+    }
+    st->thumbUrl.clear();
+    st->thumbLocalPath.clear();
+}
+
+Gdiplus::Image* LoadImageNoLock(const std::wstring& path) {
+    if (path.empty() || !PathExists(path)) return nullptr;
+    std::string bytes;
+    if (!ReadFileBytes(path, bytes) || bytes.empty()) return nullptr;
+
+    HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes.size());
+    if (!hMem) return nullptr;
+    void* ptr = GlobalLock(hMem);
+    if (!ptr) {
+        GlobalFree(hMem);
+        return nullptr;
+    }
+    memcpy(ptr, bytes.data(), bytes.size());
+    GlobalUnlock(hMem);
+
+    IStream* stream = nullptr;
+    if (FAILED(CreateStreamOnHGlobal(hMem, TRUE, &stream)) || !stream) {
+        GlobalFree(hMem);
+        return nullptr;
+    }
+
+    Gdiplus::Image* img = Gdiplus::Image::FromStream(stream);
+    stream->Release();
+    if (!img || img->GetLastStatus() != Gdiplus::Ok || img->GetWidth() == 0 || img->GetHeight() == 0) {
+        delete img;
+        return nullptr;
+    }
+    return img;
+}
+
+void SetStatus(SearchPageState* st, const std::wstring& msg, int pct = -1) {
+    st->statusText = msg;
+    if (st->lblStatus) {
+        SetWindowTextW(st->lblStatus, msg.c_str());
+    }
+    if (pct >= 0 && st->progressBar) {
+        st->progressPct = std::max(0, std::min(100, pct));
+        SendMessageW(st->progressBar, PBM_SETPOS, (WPARAM)st->progressPct, 0);
+    }
+}
+
+ModSource GetSelectedSource(const SearchPageState* st) {
+    if (!st || !st->cmbSource) return ModSource::ModDB;
+    LRESULT idx = SendMessageW(st->cmbSource, CB_GETCURSEL, 0, 0);
+    if (idx == CB_ERR) return st->currentSrc;
+    LRESULT data = SendMessageW(st->cmbSource, CB_GETITEMDATA, (WPARAM)idx, 0);
+    if (data == CB_ERR) return st->currentSrc;
+    return static_cast<ModSource>(data);
+}
+
+void PopulateSourcesCombo(SearchPageState* st, ModSource preferred) {
+    SendMessageW(st->cmbSource, CB_RESETCONTENT, 0, 0);
+    const auto& games = Games();
+    if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
+    const GameDef& g = games[st->gameIndex];
+
+    auto addSrc = [&](ModSource src, const char* key) {
+        int pos = (int)SendMessageW(st->cmbSource, CB_ADDSTRING, 0, (LPARAM)T(key));
+        if (pos >= 0) {
+            SendMessageW(st->cmbSource, CB_SETITEMDATA, (WPARAM)pos, (LPARAM)src);
+        }
+    };
+
+    if (g.gameBananaId > 0) addSrc(ModSource::GameBanana, "search.src_gamebanana");
+    if (g.nexusDomain && g.nexusDomain[0]) addSrc(ModSource::Nexus, "search.src_nexus");
+    if (g.curseforgeId > 0) addSrc(ModSource::CurseForge, "search.src_curseforge");
+    addSrc(ModSource::ModDB, "search.src_moddb");
+
+    int count = (int)SendMessageW(st->cmbSource, CB_GETCOUNT, 0, 0);
+    int selectIdx = 0;
+    for (int i = 0; i < count; ++i) {
+        if ((ModSource)SendMessageW(st->cmbSource, CB_GETITEMDATA, (WPARAM)i, 0) == preferred) {
+            selectIdx = i;
+            break;
+        }
+    }
+    if (count > 0) {
+        SendMessageW(st->cmbSource, CB_SETCURSEL, (WPARAM)selectIdx, 0);
+        st->currentSrc = GetSelectedSource(st);
+    }
+}
+
+void UpdateControlsState(SearchPageState* st) {
+    bool validGame = (st->gameIndex >= 0 && st->gameIndex < (int)Games().size());
+    bool hasSel = validGame && (st->selectedIdx >= 0 && st->selectedIdx < (int)st->items.size());
+    COLORREF acc = CurrentGameAccent(st);
+
+    SetRowAccent(st->btnSearch, acc);
+    SetRowAccent(st->btnInstall, acc);
+
+    EnableWindow(st->cmbSource, !st->busy && validGame);
+    EnableWindow(st->editQuery, !st->busy && validGame);
+    SetRowEnabled(st->btnSearch, !st->busy && validGame);
+    SetRowEnabled(st->btnOpenWeb, !st->busy && validGame);
+    SetRowEnabled(st->btnBack, validGame);
+
+    SetRowEnabled(st->btnInstall, !st->busy && hasSel);
+    SetRowEnabled(st->btnOpenPage, hasSel && !st->items[st->selectedIdx].url.empty());
+
+    SetRowEnabled(st->btnPrev, !st->busy && validGame && st->page > 1);
+    SetRowEnabled(st->btnNext, !st->busy && validGame && !st->items.empty());
+
+    SetWindowTextW(st->lblPage, FormatWithInt("search.page", st->page).c_str());
+    InvalidateRect(st->hwnd, &st->headerRect, FALSE);
+}
+
+void SetBusy(SearchPageState* st, bool busy, const std::wstring& status = L"") {
+    st->busy = busy;
+    if (!status.empty()) {
+        SetStatus(st, status, busy ? 0 : 100);
+    } else if (!busy && st->progressBar) {
+        SendMessageW(st->progressBar, PBM_SETPOS, 0, 0);
+    }
+    UpdateControlsState(st);
+}
+
+void UpdateThumbnailForSelection(SearchPageState* st) {
+    std::wstring desiredUrl;
+    if (st->selectedIdx >= 0 && st->selectedIdx < (int)st->items.size()) {
+        desiredUrl = st->items[st->selectedIdx].thumbUrl;
+    }
+
+    if (desiredUrl.empty()) {
+        FreeThumbImage(st);
+        InvalidateRect(st->hwnd, &st->detailRect, FALSE);
+        return;
+    }
+
+    if (desiredUrl == st->thumbUrl && st->thumbImg) {
+        InvalidateRect(st->hwnd, &st->detailRect, FALSE);
+        return;
+    }
+
+    FreeThumbImage(st);
+    st->thumbUrl = desiredUrl;
+    std::wstring localPath = ThumbCachePath(desiredUrl);
+    st->thumbLocalPath = localPath;
+
+    if (!localPath.empty() && PathExists(localPath)) {
+        st->thumbImg = LoadImageNoLock(localPath);
+        if (st->thumbImg) {
+            InvalidateRect(st->hwnd, &st->detailRect, FALSE);
+            return;
+        }
+    }
+
+    InvalidateRect(st->hwnd, &st->detailRect, FALSE);
+
+    if (st->thumbsInFlight.find(desiredUrl) != st->thumbsInFlight.end()) {
+        return;
+    }
+    st->thumbsInFlight.insert(desiredUrl);
+
+    auto alive = st->alive;
+    HWND hwnd = st->hwnd;
+    std::thread([alive, hwnd, desiredUrl, localPath]() {
+        bool ok = false;
+        if (!localPath.empty()) {
+            EnsureDir(ParentOf(localPath));
+            std::wstring partPath = localPath + L".part";
+            std::wstring err;
+            if (HttpDownloadFile(desiredUrl, partPath, err)) {
+                if (MoveFileExW(partPath.c_str(), localPath.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+                    ok = true;
+                } else {
+                    DeleteFileW(partPath.c_str());
+                }
+            } else {
+                DeleteFileW(partPath.c_str());
+            }
+        }
+        if (!*alive) return;
+        auto* res = new ThumbWorkerResult();
+        res->url = desiredUrl;
+        res->localPath = localPath;
+        res->ok = ok;
+        if (!PostMessageW(hwnd, WM_SEARCH_THUMB_DONE, 0, (LPARAM)res)) {
+            delete res;
+        }
+    }).detach();
+}
+
+void SetupColumns(HWND lv) {
+    const char* keys[5] = {
+        "search.col_name",
+        "search.col_author",
+        "search.col_likes",
+        "search.col_downloads",
+        "search.col_category"
+    };
+    int widths[5] = { S(210), S(115), S(68), S(82), S(115) };
+
+    HWND hdr = ListView_GetHeader(lv);
+    int existing = hdr ? Header_GetItemCount(hdr) : 0;
+
+    for (int i = 0; i < 5; ++i) {
+        std::wstring title = T(keys[i]);
+        LVCOLUMNW col{};
+        col.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+        col.cx = widths[i];
+        col.iSubItem = i;
+        col.pszText = const_cast<wchar_t*>(title.c_str());
+        if (i < existing) {
+            col.mask = LVCF_TEXT;
+            ListView_SetColumn(lv, i, &col);
+        } else {
+            ListView_InsertColumn(lv, i, &col);
+        }
+    }
+}
+
+void PopulateResultsListView(SearchPageState* st) {
+    SendMessageW(st->lvResults, WM_SETREDRAW, FALSE, 0);
+    ListView_DeleteAllItems(st->lvResults);
+
+    for (int i = 0; i < (int)st->items.size(); ++i) {
+        const ModSearchItem& m = st->items[i];
+        std::wstring likesStr = std::to_wstring(m.likes);
+        std::wstring dlStr = std::to_wstring(m.downloads ? m.downloads : m.views); // GameBanana search has no download count -> show views
+
+        LVITEMW lv{};
+        lv.mask = LVIF_TEXT | LVIF_PARAM;
+        lv.iItem = i;
+        lv.iSubItem = 0;
+        lv.pszText = const_cast<wchar_t*>(m.name.c_str());
+        lv.lParam = (LPARAM)i;
+        int row = ListView_InsertItem(st->lvResults, &lv);
+        if (row >= 0) {
+            ListView_SetItemText(st->lvResults, row, 1, const_cast<wchar_t*>(m.author.c_str()));
+            ListView_SetItemText(st->lvResults, row, 2, const_cast<wchar_t*>(likesStr.c_str()));
+            ListView_SetItemText(st->lvResults, row, 3, const_cast<wchar_t*>(dlStr.c_str()));
+            ListView_SetItemText(st->lvResults, row, 4, const_cast<wchar_t*>(m.category.c_str()));
+        }
+    }
+
+    st->selectedIdx = -1;
+    if (!st->items.empty()) {
+        ListView_SetItemState(st->lvResults, 0, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+        st->selectedIdx = 0;
+    }
+
+    SendMessageW(st->lvResults, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(st->lvResults, nullptr, TRUE);
+
+    UpdateThumbnailForSelection(st);
+    UpdateControlsState(st);
+}
+
+int MeasureWidth(HDC hdc, HFONT font, const std::wstring& text, int minW, int padX) {
+    HFONT old = (HFONT)SelectObject(hdc, font);
+    SIZE sz{};
+    GetTextExtentPoint32W(hdc, text.c_str(), (int)text.size(), &sz);
+    SelectObject(hdc, old);
+    return std::max(minW, (int)sz.cx + padX);
+}
+
+void LayoutPage(SearchPageState* st) {
+    RECT rc{};
+    GetClientRect(st->hwnd, &rc);
+    int w = rc.right - rc.left;
+    int h = rc.bottom - rc.top;
+    if (w <= 0 || h <= 0) return;
+
+    int pad = S(16);
+    int gap = S(8);
+    int y = pad;
+
+    // 1. Header
+    int titleH = S(30);
+    st->headerRect = { pad, y, w - pad, y + titleH };
+    y += titleH + S(10);
+
+    // 2. Top bar: Source Combo + Search Edit + Search / Open Web / Back buttons
+    HDC hdc = GetDC(st->hwnd);
+    HFONT btnFont = Th().fontBold ? Th().fontBold : Th().font;
+    HFONT uiFont = Th().font;
+
+    int btnH = RowPreferredHeight(RowKind::Button);
+    int editH = std::max(S(26), btnH - S(2));
+    int cmbH = S(26);
+
+    int lblSrcW = MeasureWidth(hdc, uiFont, T("search.source"), S(44), S(6));
+    int cmbSrcW = S(130);
+    int wSearch = MeasureWidth(hdc, btnFont, T("search.btn_search"), S(78), S(24));
+    int wOpenWeb = MeasureWidth(hdc, btnFont, T("search.btn_open_web"), S(96), S(24));
+    int wBack = MeasureWidth(hdc, btnFont, T("search.btn_back"), S(76), S(24));
+
+    int fixedTop = lblSrcW + S(4) + cmbSrcW + S(8) + wSearch + S(6) + wOpenWeb + S(6) + wBack + S(8);
+    int availW = w - 2 * pad;
+    int editW = availW - fixedTop;
+
+    int x = pad;
+    MoveWindow(st->lblSource, x, y + (btnH - S(18)) / 2, lblSrcW, S(18), TRUE);
+    x += lblSrcW + S(4);
+    MoveWindow(st->cmbSource, x, y + (btnH - cmbH) / 2, cmbSrcW, S(200), TRUE);
+    x += cmbSrcW + S(8);
+
+    if (editW < S(130)) {
+        // Wrap buttons onto a second line on narrow windows
+        editW = std::max(S(140), w - pad - x);
+        MoveWindow(st->editQuery, x, y + (btnH - editH) / 2, editW, editH, TRUE);
+        y += btnH + S(6);
+        x = pad;
+        MoveWindow(st->btnSearch, x, y, wSearch, btnH, TRUE); x += wSearch + S(6);
+        MoveWindow(st->btnOpenWeb, x, y, wOpenWeb, btnH, TRUE); x += wOpenWeb + S(6);
+        MoveWindow(st->btnBack, x, y, wBack, btnH, TRUE);
+        y += btnH + S(10);
+    } else {
+        MoveWindow(st->editQuery, x, y + (btnH - editH) / 2, editW, editH, TRUE);
+        x += editW + S(8);
+        MoveWindow(st->btnSearch, x, y, wSearch, btnH, TRUE); x += wSearch + S(6);
+        MoveWindow(st->btnOpenWeb, x, y, wOpenWeb, btnH, TRUE); x += wOpenWeb + S(6);
+        MoveWindow(st->btnBack, x, y, wBack, btnH, TRUE);
+        y += btnH + S(10);
+    }
+
+    // 3. Bottom bar: Prev | Page | Next | Status | Progress
+    int botH = std::max(btnH, S(30));
+    int botY = std::max(y + S(120), h - pad - botH);
+
+    int wPrev = MeasureWidth(hdc, btnFont, T("search.prev"), S(70), S(20));
+    int wPage = MeasureWidth(hdc, uiFont, FormatWithInt("search.page", st->page), S(64), S(12));
+    int wNext = MeasureWidth(hdc, btnFont, T("search.next"), S(70), S(20));
+    int progW = std::min(S(190), std::max(S(100), w / 5));
+    int progH = S(14);
+
+    int bx = pad;
+    MoveWindow(st->btnPrev, bx, botY, wPrev, btnH, TRUE); bx += wPrev + S(6);
+    MoveWindow(st->lblPage, bx, botY + (btnH - S(18)) / 2, wPage, S(18), TRUE); bx += wPage + S(6);
+    MoveWindow(st->btnNext, bx, botY, wNext, btnH, TRUE); bx += wNext + S(12);
+
+    int statusW = std::max(S(60), (w - pad - progW - gap) - bx);
+    MoveWindow(st->lblStatus, bx, botY + (btnH - S(18)) / 2, statusW, S(18), TRUE);
+    MoveWindow(st->progressBar, w - pad - progW, botY + (btnH - progH) / 2, progW, progH, TRUE);
+
+    ReleaseDC(st->hwnd, hdc);
+
+    // 4. Main area: ListView + right detail/preview panel (~270 px)
+    int midH = std::max(S(120), botY - S(10) - y);
+    int detailW = (w >= S(700)) ? S(270) : std::max(S(200), w / 3);
+    int lvW = std::max(S(180), w - 2 * pad - detailW - gap);
+
+    MoveWindow(st->lvResults, pad, y, lvW, midH, TRUE);
+    st->detailRect = { pad + lvW + gap, y, w - pad, y + midH };
+
+    // Action buttons inside bottom of detail panel
+    int inPad = S(12);
+    int detailInnerW = std::max<int>(S(80), (int)(st->detailRect.right - st->detailRect.left) - 2 * inPad);
+    int btnGap = S(6);
+    int btnAreaTop = st->detailRect.bottom - inPad - 2 * btnH - btnGap;
+    MoveWindow(st->btnInstall, st->detailRect.left + inPad, btnAreaTop, detailInnerW, btnH, TRUE);
+    MoveWindow(st->btnOpenPage, st->detailRect.left + inPad, btnAreaTop + btnH + btnGap, detailInnerW, btnH, TRUE);
+
+    // Adjust col 0 width gently to fill available ListView space
+    int fixedCols = S(115) + S(68) + S(82) + S(115) + S(24);
+    int col0 = std::max(S(160), lvW - fixedCols);
+    ListView_SetColumnWidth(st->lvResults, 0, col0);
+}
+
+void PaintPage(SearchPageState* st, HDC hdc, const RECT& rc) {
+    int w = rc.right - rc.left;
+    int h = rc.bottom - rc.top;
+    if (w <= 0 || h <= 0) return;
+
+    HDC memDC = CreateCompatibleDC(hdc);
+    HBITMAP bmp = memDC ? CreateCompatibleBitmap(hdc, w, h) : nullptr;
+    HBITMAP oldBmp = (memDC && bmp) ? (HBITMAP)SelectObject(memDC, bmp) : nullptr;
+    HDC drawDC = (memDC && bmp) ? memDC : hdc;
+
+    FillRect(drawDC, &rc, Th().bgBrush);
+
+    {
+        Gdiplus::Graphics gfx(drawDC);
+        gfx.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        gfx.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+
+        // 1. Header: accent dot + game title + search.title
+        COLORREF acc = CurrentGameAccent(st);
+        int dotSz = S(12);
+        int hdrH = st->headerRect.bottom - st->headerRect.top;
+        int dotY = st->headerRect.top + (hdrH - dotSz) / 2;
+
+        Gdiplus::Color accColor(255, GetRValue(acc), GetGValue(acc), GetBValue(acc));
+        Gdiplus::SolidBrush accBrush(accColor);
+        gfx.FillEllipse(&accBrush, (Gdiplus::REAL)st->headerRect.left, (Gdiplus::REAL)dotY,
+                        (Gdiplus::REAL)dotSz, (Gdiplus::REAL)dotSz);
+
+        std::wstring hdrText = T("search.title");
+        const auto& games = Games();
+        if (st->gameIndex >= 0 && st->gameIndex < (int)games.size()) {
+            const GameDef& g = games[st->gameIndex];
+            const wchar_t* gName = (Cfg().lang == 0) ? g.nameVi : g.nameEn;
+            hdrText = std::wstring(gName) + L"  —  " + T("search.title");
+        }
+        RECT titleRc = st->headerRect;
+        titleRc.left += dotSz + S(8);
+        SetBkMode(drawDC, TRANSPARENT);
+        SetTextColor(drawDC, Th().text);
+        HFONT oldF = (HFONT)SelectObject(drawDC, Th().fontTitle);
+        DrawTextW(drawDC, hdrText.c_str(), -1, &titleRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        SelectObject(drawDC, oldF);
+
+        // 2. Right Detail / Preview Panel
+        int pw = st->detailRect.right - st->detailRect.left;
+        int ph = st->detailRect.bottom - st->detailRect.top;
+        if (pw > S(40) && ph > S(40)) {
+            Gdiplus::Color panelCol(255, GetRValue(Th().panel), GetGValue(Th().panel), GetBValue(Th().panel));
+            Gdiplus::Color borderCol(255, GetRValue(Th().border), GetGValue(Th().border), GetBValue(Th().border));
+            Gdiplus::Color bgCol(255, GetRValue(Th().bg), GetGValue(Th().bg), GetBValue(Th().bg));
+            Gdiplus::SolidBrush panelBrush(panelCol);
+            Gdiplus::SolidBrush bgBrushG(bgCol);
+            Gdiplus::Pen borderPen(borderCol, 1.0f);
+
+            gfx.FillRectangle(&panelBrush, (INT)st->detailRect.left, (INT)st->detailRect.top, (INT)pw, (INT)ph);
+            gfx.DrawRectangle(&borderPen, (INT)st->detailRect.left, (INT)st->detailRect.top, (INT)(pw - 1), (INT)(ph - 1));
+
+            int inPad = S(12);
+            int btnH = RowPreferredHeight(RowKind::Button);
+            int btnsAreaH = 2 * btnH + S(6) + inPad;
+            int availH = std::max(S(60), ph - inPad - btnsAreaH);
+
+            int imgBoxW = std::max(S(40), pw - 2 * inPad);
+            int imgBoxH = std::max(S(80), std::min(S(155), (availH * 42) / 100));
+
+            RECT imgRc = {
+                st->detailRect.left + inPad,
+                st->detailRect.top + inPad,
+                st->detailRect.left + inPad + imgBoxW,
+                st->detailRect.top + inPad + imgBoxH
+            };
+            st->thumbRect = imgRc;
+
+            gfx.FillRectangle(&bgBrushG, (INT)imgRc.left, (INT)imgRc.top, (INT)imgBoxW, (INT)imgBoxH);
+            gfx.DrawRectangle(&borderPen, (INT)imgRc.left, (INT)imgRc.top, (INT)(imgBoxW - 1), (INT)(imgBoxH - 1));
+
+            SetBkMode(drawDC, TRANSPARENT);
+
+            if (st->selectedIdx >= 0 && st->selectedIdx < (int)st->items.size()) {
+                const ModSearchItem& m = st->items[st->selectedIdx];
+                if (st->thumbImg) {
+                    UINT iw = st->thumbImg->GetWidth();
+                    UINT ih = st->thumbImg->GetHeight();
+                    if (iw > 0 && ih > 0) {
+                        double sx = (double)(imgBoxW - S(4)) / (double)iw;
+                        double sy = (double)(imgBoxH - S(4)) / (double)ih;
+                        double scale = std::min(sx, sy);
+                        int dw = std::max(1, (int)(iw * scale));
+                        int dh = std::max(1, (int)(ih * scale));
+                        int dx = imgRc.left + (imgBoxW - dw) / 2;
+                        int dy = imgRc.top + (imgBoxH - dh) / 2;
+                        gfx.DrawImage(st->thumbImg, (INT)dx, (INT)dy, (INT)dw, (INT)dh);
+                    }
+                } else {
+                    SetTextColor(drawDC, Th().subtext);
+                    HFONT oldTf = (HFONT)SelectObject(drawDC, Th().fontSmall);
+                    DrawTextW(drawDC, T("search.no_thumb"), -1, &imgRc, DT_CENTER | DT_VCENTER | DT_WORDBREAK);
+                    SelectObject(drawDC, oldTf);
+                }
+
+                int infoTop = imgRc.bottom + S(10);
+                int infoBottom = st->detailRect.bottom - btnsAreaH - S(6);
+                int infoL = st->detailRect.left + inPad;
+                int infoR = st->detailRect.right - inPad;
+
+                auto drawWrapped = [&](const std::wstring& txt, HFONT f, COLORREF col, int maxH) {
+                    if (txt.empty() || infoTop >= infoBottom) return;
+                    RECT tr = { infoL, infoTop, infoR, std::min(infoBottom, infoTop + maxH) };
+                    SetTextColor(drawDC, col);
+                    HFONT oldIf = (HFONT)SelectObject(drawDC, f);
+                    int used = DrawTextW(drawDC, txt.c_str(), -1, &tr, DT_LEFT | DT_WORDBREAK | DT_END_ELLIPSIS | DT_NOPREFIX);
+                    SelectObject(drawDC, oldIf);
+                    infoTop += used + S(4);
+                };
+
+                drawWrapped(m.name, Th().fontBold, Th().text, S(40));
+                if (!m.author.empty()) {
+                    drawWrapped(m.author, Th().fontSmall, Th().subtext, S(20));
+                }
+                if (!m.category.empty()) {
+                    drawWrapped(m.category, Th().fontSmall, Th().subtext, S(20));
+                }
+
+                std::wstring stats = std::wstring(T("search.col_likes")) + L": " + std::to_wstring(m.likes) +
+                                     L"  |  " + T("search.col_downloads") + L": " + std::to_wstring(m.downloads ? m.downloads : m.views);
+                drawWrapped(stats, Th().fontSmall, acc, S(22));
+
+                if (!m.summary.empty() && infoTop < infoBottom) {
+                    drawWrapped(m.summary, Th().fontSmall, Th().text, infoBottom - infoTop);
+                }
+            } else {
+                SetTextColor(drawDC, Th().subtext);
+                HFONT oldSf = (HFONT)SelectObject(drawDC, Th().font);
+                DrawTextW(drawDC, T("search.select_prompt"), -1, &imgRc, DT_CENTER | DT_VCENTER | DT_WORDBREAK);
+                SelectObject(drawDC, oldSf);
+            }
+        }
+    }
+
+    if (memDC && bmp) {
+        BitBlt(hdc, 0, 0, w, h, memDC, 0, 0, SRCCOPY);
+        SelectObject(memDC, oldBmp);
+        DeleteObject(bmp);
+    }
+    if (memDC) DeleteDC(memDC);
+}
+
+void StartSearch(SearchPageState* st, int targetPage) {
+    if (st->busy) {
+        SetStatus(st, T("err.busy"));
+        return;
+    }
+    const auto& games = Games();
+    if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
+
+    ModSource src = GetSelectedSource(st);
+    st->currentSrc = src;
+    std::wstring query = GetWindowTextStr(st->editQuery);
+    st->lastQuery = query;
+    int idx = st->gameIndex;
+    GameDef g = games[idx];
+
+    if (src == ModSource::ModDB) {
+        std::wstring webUrl = ModSearchWebUrl(src, g, query);
+        if (!webUrl.empty()) OpenUrl(webUrl);
+        SetStatus(st, T("search.moddb_web_only"));
+        return;
+    }
+
+    int page = std::max(1, targetPage);
+    uint64_t gen = ++st->searchGen;
+    SetBusy(st, true, T("search.searching"));
+
+    auto alive = st->alive;
+    HWND hwnd = st->hwnd;
+
+    std::thread([alive, hwnd, idx, gen, src, g, query, page]() {
+        std::vector<ModSearchItem> items;
+        std::wstring err;
+        bool ok = SearchMods(src, g, query, page, items, err);
+        if (!*alive) return;
+
+        auto* res = new SearchWorkerResult();
+        res->gameIndex = idx;
+        res->gen = gen;
+        res->src = src;
+        res->page = page;
+        res->ok = ok;
+        res->items = std::move(items);
+        res->err = std::move(err);
+        if (!PostMessageW(hwnd, WM_YOMI_SEARCH, 0, (LPARAM)res)) {
+            delete res;
+        }
+    }).detach();
+}
+
+void StartDownloadAndInstall(SearchPageState* st, const ModFileItem& file) {
+    const auto& games = Games();
+    if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
+    int idx = st->gameIndex;
+    GameDef g = games[idx];
+
+    SetBusy(st, true, T("search.downloading"));
+    auto alive = st->alive;
+    HWND hwnd = st->hwnd;
+
+    std::thread([alive, hwnd, idx, g, file]() {
+        std::wstring err;
+        bool ok = DownloadAndInstallMod(g, file, [&](int pct, const std::wstring& msg) {
+            std::wstring label = msg.empty() ? (pct < 85 ? T("search.downloading") : T("search.installing")) : msg;
+            PostProgressMsg(alive, hwnd, pct, label);
+        }, err);
+        if (!*alive) return;
+
+        auto* res = new InstallWorkerResult();
+        res->gameIndex = idx;
+        res->ok = ok;
+        res->err = std::move(err);
+        if (!PostMessageW(hwnd, WM_SEARCH_INSTALL_DONE, (WPARAM)(ok ? 1 : 0), (LPARAM)res)) {
+            delete res;
+        }
+    }).detach();
+}
+
+void OnInstallSelected(SearchPageState* st) {
+    if (st->busy) {
+        SetStatus(st, T("err.busy"));
+        return;
+    }
+    const auto& games = Games();
+    if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
+    if (st->selectedIdx < 0 || st->selectedIdx >= (int)st->items.size()) return;
+
+    int idx = st->gameIndex;
+    uint64_t gen = st->searchGen;
+    ModSearchItem item = st->items[st->selectedIdx];
+    SetBusy(st, true, T("search.loading_files"));
+
+    auto alive = st->alive;
+    HWND hwnd = st->hwnd;
+
+    std::thread([alive, hwnd, idx, gen, item]() {
+        std::vector<ModFileItem> files;
+        std::wstring err;
+        bool ok = GetModFiles(item, files, err);
+        if (!*alive) return;
+
+        auto* res = new FilesWorkerResult();
+        res->gameIndex = idx;
+        res->gen = gen;
+        res->item = item;
+        res->ok = ok;
+        res->files = std::move(files);
+        res->err = std::move(err);
+        if (!PostMessageW(hwnd, WM_SEARCH_FILES_DONE, 0, (LPARAM)res)) {
+            delete res;
+        }
+    }).detach();
+}
+
+void OnOpenSelectedPage(SearchPageState* st) {
+    if (st->selectedIdx < 0 || st->selectedIdx >= (int)st->items.size()) return;
+    const std::wstring& url = st->items[st->selectedIdx].url;
+    if (!url.empty()) {
+        OpenUrl(url);
+    }
+}
+
+void OnOpenSearchWeb(SearchPageState* st) {
+    const auto& games = Games();
+    if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
+    ModSource src = GetSelectedSource(st);
+    std::wstring query = GetWindowTextStr(st->editQuery);
+    std::wstring url = ModSearchWebUrl(src, games[st->gameIndex], query);
+    if (!url.empty()) {
+        OpenUrl(url);
+    }
+}
+
+LRESULT CALLBACK QueryEditSubclass(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR dwRefData) {
+    if (msg == WM_KEYDOWN && wp == VK_RETURN) {
+        HWND page = reinterpret_cast<HWND>(dwRefData);
+        if (page) {
+            PostMessageW(page, WM_COMMAND, MAKEWPARAM(ID_BTN_SEARCH, BN_CLICKED), 0);
+        }
+        return 0;
+    }
+    if (msg == WM_CHAR && wp == L'\r') {
+        return 0;
+    }
+    if (msg == WM_NCDESTROY) {
+        RemoveWindowSubclass(h, QueryEditSubclass, 10);
+    }
+    return DefSubclassProc(h, msg, wp, lp);
+}
+
+void ApplyThemeAndTexts(SearchPageState* st) {
+    SetFont(st->lblSource, Th().fontSmall);
+    SetFont(st->cmbSource, Th().font);
+    SetFont(st->editQuery, Th().font);
+    SetFont(st->lblPage, Th().fontSmall);
+    SetFont(st->lblStatus, Th().fontSmall);
+
+    SetWindowTextW(st->lblSource, T("search.source"));
+    SendMessageW(st->editQuery, EM_SETCUEBANNER, FALSE, (LPARAM)T("search.query_placeholder"));
+
+    SetRowTitle(st->btnSearch, T("search.btn_search"));
+    SetRowTitle(st->btnOpenWeb, T("search.btn_open_web"));
+    SetRowTitle(st->btnBack, T("search.btn_back"));
+    SetRowTitle(st->btnInstall, T("search.btn_install"));
+    SetRowTitle(st->btnOpenPage, T("search.btn_open_page"));
+    SetRowTitle(st->btnPrev, T("search.prev"));
+    SetRowTitle(st->btnNext, T("search.next"));
+
+    ModSource curSrc = GetSelectedSource(st);
+    PopulateSourcesCombo(st, curSrc);
+
+    ThemeListView(st->lvResults);
+    SetupColumns(st->lvResults);
+    StyleSearchProgressBar(st->progressBar, CurrentGameAccent(st));
+    UpdateControlsState(st);
+    LayoutPage(st);
+    InvalidateRect(st->hwnd, nullptr, TRUE);
+}
+
+LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    SearchPageState* st = GetState(hwnd);
+
+    switch (msg) {
+    case WM_CREATE: {
+        st = new SearchPageState();
+        st->hwnd = hwnd;
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
+
+        st->lblSource = CreateLabel(hwnd, ID_LBL_SOURCE, T("search.source"), Th().fontSmall);
+        st->cmbSource = CreateWindowExW(
+            0, L"COMBOBOX", L"",
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
+            0, 0, 140, 200, hwnd, (HMENU)(INT_PTR)ID_CMB_SOURCE,
+            GetModuleHandleW(nullptr), nullptr);
+        SetFont(st->cmbSource, Th().font);
+
+        st->editQuery = CreateEdit(hwnd, ID_EDIT_QUERY, L"");
+        SendMessageW(st->editQuery, EM_SETCUEBANNER, FALSE, (LPARAM)T("search.query_placeholder"));
+        SetWindowSubclass(st->editQuery, QueryEditSubclass, 10, reinterpret_cast<DWORD_PTR>(hwnd));
+
+        st->btnSearch = CreateRow(hwnd, ID_BTN_SEARCH, RowKind::Button, T("search.btn_search"), L"", true);
+        st->btnOpenWeb = CreateRow(hwnd, ID_BTN_OPEN_WEB, RowKind::Button, T("search.btn_open_web"));
+        st->btnBack = CreateRow(hwnd, ID_BTN_BACK, RowKind::Button, T("search.btn_back"));
+
+        st->lvResults = CreateListView(hwnd, ID_LV_RESULTS, false);
+        SetupColumns(st->lvResults);
+
+        st->btnInstall = CreateRow(hwnd, ID_BTN_INSTALL, RowKind::Button, T("search.btn_install"), L"", true);
+        st->btnOpenPage = CreateRow(hwnd, ID_BTN_OPEN_PAGE, RowKind::Button, T("search.btn_open_page"));
+
+        st->btnPrev = CreateRow(hwnd, ID_BTN_PREV, RowKind::Button, T("search.prev"));
+        st->lblPage = CreateLabel(hwnd, ID_LBL_PAGE, FormatWithInt("search.page", 1), Th().fontSmall);
+        st->btnNext = CreateRow(hwnd, ID_BTN_NEXT, RowKind::Button, T("search.next"));
+
+        st->lblStatus = CreateLabel(hwnd, ID_LBL_STATUS, T("app.ready"), Th().fontSmall);
+        st->progressBar = CreateWindowExW(
+            0, PROGRESS_CLASSW, nullptr,
+            WS_CHILD | WS_VISIBLE | PBS_SMOOTH,
+            0, 0, 150, 14, hwnd, (HMENU)(INT_PTR)ID_PROGRESS,
+            GetModuleHandleW(nullptr), nullptr);
+        SendMessageW(st->progressBar, PBM_SETRANGE, 0, MAKELPARAM(0, 100));
+        StyleSearchProgressBar(st->progressBar, CurrentGameAccent(st));
+
+        UpdateControlsState(st);
+        LayoutPage(st);
+        return 0;
+    }
+
+    case WM_SIZE:
+        if (st) LayoutPage(st);
+        return 0;
+
+    case WM_ERASEBKGND:
+        return 1;
+
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        HDC hdc = BeginPaint(hwnd, &ps);
+        if (st) {
+            RECT rc;
+            GetClientRect(hwnd, &rc);
+            PaintPage(st, hdc, rc);
+        }
+        EndPaint(hwnd, &ps);
+        return 0;
+    }
+
+    case WM_DRAWITEM:
+        if (HandleDrawItem((LPDRAWITEMSTRUCT)lParam)) return TRUE;
+        break;
+
+    case WM_CTLCOLORSTATIC:
+    case WM_CTLCOLOREDIT:
+    case WM_CTLCOLORLISTBOX:
+    case WM_CTLCOLORBTN:
+        return HandleCtlColor(msg, wParam, lParam);
+
+    case WM_YOMI_THEME:
+        if (st) ApplyThemeAndTexts(st);
+        return 0;
+
+    case WM_YOMI_GAMES:
+        if (st) {
+            const auto& games = Games();
+            if (games.empty()) {
+                st->gameIndex = -1;
+                st->gameId.clear();
+                st->items.clear();
+                st->selectedIdx = -1;
+                FreeThumbImage(st);
+                PopulateSourcesCombo(st, st->currentSrc);
+                PopulateResultsListView(st);
+                StyleSearchProgressBar(st->progressBar, Th().accent);
+                UpdateControlsState(st);
+                LayoutPage(st);
+                InvalidateRect(hwnd, nullptr, TRUE);
+                return 0;
+            }
+            int foundIdx = -1;
+            if (!st->gameId.empty()) {
+                for (int i = 0; i < (int)games.size(); ++i) {
+                    if (games[i].id && st->gameId == games[i].id) {
+                        foundIdx = i;
+                        break;
+                    }
+                }
+            }
+            if (foundIdx >= 0) {
+                st->gameIndex = foundIdx;
+                ModSource prevSrc = GetSelectedSource(st);
+                PopulateSourcesCombo(st, prevSrc);
+                StyleSearchProgressBar(st->progressBar, CurrentGameAccent(st));
+                UpdateControlsState(st);
+                LayoutPage(st);
+                InvalidateRect(hwnd, nullptr, TRUE);
+            } else {
+                int clamped = std::max(0, std::min(st->gameIndex, (int)games.size() - 1));
+                SearchPage_SetGame(hwnd, clamped);
+            }
+        }
+        return 0;
+
+    case WM_YOMI_PROGRESS: {
+        std::unique_ptr<std::wstring> txt(reinterpret_cast<std::wstring*>(lParam));
+        if (st) {
+            SetStatus(st, txt ? *txt : st->statusText, (int)wParam);
+        }
+        return 0;
+    }
+
+    case WM_YOMI_SEARCH: {
+        std::unique_ptr<SearchWorkerResult> res(reinterpret_cast<SearchWorkerResult*>(lParam));
+        if (!st || !res) return 0;
+        if (res->gameIndex != st->gameIndex || res->gen != st->searchGen) return 0;
+
+        SetBusy(st, false);
+        if (!res->ok) {
+            std::wstring errText = res->err.empty() ? T("err.network") : res->err;
+            LOGE(L"Mod search failed: %ls", errText.c_str());
+            SetStatus(st, errText, 0);
+
+            bool keyErr = (errText == T("search.cf_key_needed") || errText == T("search.nexus_key_needed"));
+            if (keyErr) {
+                std::wstring prompt = errText + L"\n\n" + T("search.open_web_confirm");
+                if (Msg(hwnd, prompt, MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                    const auto& games = Games();
+                    if (st->gameIndex >= 0 && st->gameIndex < (int)games.size()) {
+                        OpenUrl(ModSearchWebUrl(res->src, games[st->gameIndex], st->lastQuery));
+                    }
+                }
+            } else {
+                Msg(hwnd, errText, MB_OK | MB_ICONWARNING);
+            }
+            return 0;
+        }
+
+        st->page = res->page;
+        st->items = std::move(res->items);
+        PopulateResultsListView(st);
+
+        if (st->items.empty()) {
+            SetStatus(st, T("search.no_results"), 0);
+        } else {
+            SetStatus(st, FormatWithInt("search.results_count", (int)st->items.size()), 0);
+        }
+        return 0;
+    }
+
+    case WM_SEARCH_FILES_DONE: {
+        std::unique_ptr<FilesWorkerResult> res(reinterpret_cast<FilesWorkerResult*>(lParam));
+        if (!st || !res) return 0;
+        if (res->gameIndex != st->gameIndex || res->gen != st->searchGen) {
+            SetBusy(st, false, T("app.ready"));
+            return 0;
+        }
+
+        if (!res->ok) {
+            std::wstring errText = res->err.empty() ? T("err.unknown") : res->err;
+            LOGE(L"GetModFiles failed for %ls: %ls", res->item.name.c_str(), errText.c_str());
+            SetBusy(st, false, errText);
+            if (!res->item.url.empty()) {
+                std::wstring prompt = errText + L"\n\n" + T("search.open_web_confirm");
+                if (Msg(hwnd, prompt, MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                    OpenUrl(res->item.url);
+                }
+            } else {
+                Msg(hwnd, errText, MB_OK | MB_ICONERROR);
+            }
+            return 0;
+        }
+
+        if (res->files.empty()) {
+            LOGE(L"GetModFiles returned 0 files for %ls", res->item.name.c_str());
+            SetBusy(st, false, T("search.no_results"));
+            if (!res->item.url.empty()) {
+                std::wstring prompt = std::wstring(T("search.no_results")) + L"\n\n" + T("search.open_web_confirm");
+                if (Msg(hwnd, prompt, MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                    OpenUrl(res->item.url);
+                }
+            } else {
+                Msg(hwnd, T("search.no_results"), MB_OK | MB_ICONINFORMATION);
+            }
+            return 0;
+        }
+
+        if (res->files.size() == 1) {
+            StartDownloadAndInstall(st, res->files[0]);
+            return 0;
+        }
+
+        HMENU menu = CreatePopupMenu();
+        if (!menu) {
+            SetBusy(st, false, T("err.unknown"));
+            return 0;
+        }
+        size_t maxItems = std::min<size_t>(res->files.size(), 30);
+        for (size_t i = 0; i < maxItems; ++i) {
+            const ModFileItem& f = res->files[i];
+            std::wstring label = f.name + L" (" + FormatSize(f.size) + L")";
+            AppendMenuW(menu, MF_STRING, (UINT_PTR)(i + 1), label.c_str());
+        }
+        SetStatus(st, T("search.choose_file"), 0);
+        RECT btnRc{};
+        GetWindowRect(st->btnInstall, &btnRc);
+        UINT cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_TOPALIGN,
+                                  btnRc.left, btnRc.bottom, 0, hwnd, nullptr);
+        DestroyMenu(menu);
+
+        if (cmd >= 1 && cmd <= maxItems) {
+            StartDownloadAndInstall(st, res->files[cmd - 1]);
+        } else {
+            SetBusy(st, false, T("app.ready"));
+        }
+        return 0;
+    }
+
+    case WM_SEARCH_INSTALL_DONE: {
+        std::unique_ptr<InstallWorkerResult> res(reinterpret_cast<InstallWorkerResult*>(lParam));
+        if (!st || !res) return 0;
+
+        if (res->ok) {
+            SetBusy(st, false, T("search.install_ok"));
+            if (st->progressBar) SendMessageW(st->progressBar, PBM_SETPOS, 100, 0);
+            NotifyGamePageRefresh();
+            Msg(hwnd, T("search.install_ok"), MB_OK | MB_ICONINFORMATION);
+        } else {
+            std::wstring errText = res->err.empty() ? T("search.install_fail") : res->err;
+            LOGE(L"DownloadAndInstallMod failed: %ls", errText.c_str());
+            SetBusy(st, false, errText);
+            if (st->progressBar) SendMessageW(st->progressBar, PBM_SETPOS, 0, 0);
+            std::wstring msgText = std::wstring(T("search.install_fail"));
+            if (!res->err.empty() && res->err != T("search.install_fail")) {
+                msgText += L"\n\n" + res->err;
+            }
+            Msg(hwnd, msgText, MB_OK | MB_ICONERROR);
+        }
+        return 0;
+    }
+
+    case WM_SEARCH_THUMB_DONE: {
+        std::unique_ptr<ThumbWorkerResult> res(reinterpret_cast<ThumbWorkerResult*>(lParam));
+        if (!st || !res) return 0;
+        st->thumbsInFlight.erase(res->url);
+        if (res->ok && st->selectedIdx >= 0 && st->selectedIdx < (int)st->items.size()) {
+            if (st->items[st->selectedIdx].thumbUrl == res->url) {
+                FreeThumbImage(st);
+                st->thumbUrl = res->url;
+                st->thumbLocalPath = res->localPath;
+                st->thumbImg = LoadImageNoLock(res->localPath);
+                InvalidateRect(hwnd, &st->detailRect, FALSE);
+            }
+        }
+        return 0;
+    }
+
+    case WM_COMMAND: {
+        if (!st) break;
+        int id = LOWORD(wParam);
+        int code = HIWORD(wParam);
+
+        if (id == ID_CMB_SOURCE && code == CBN_SELCHANGE) {
+            st->currentSrc = GetSelectedSource(st);
+            return 0;
+        }
+        if (code != BN_CLICKED) break;
+
+        switch (id) {
+        case ID_BTN_SEARCH:
+            StartSearch(st, 1);
+            return 0;
+        case ID_BTN_OPEN_WEB:
+            OnOpenSearchWeb(st);
+            return 0;
+        case ID_BTN_BACK:
+            Navigate(NavTarget::Game, st->gameIndex);
+            return 0;
+        case ID_BTN_INSTALL:
+            OnInstallSelected(st);
+            return 0;
+        case ID_BTN_OPEN_PAGE:
+            OnOpenSelectedPage(st);
+            return 0;
+        case ID_BTN_PREV:
+            if (st->page > 1) StartSearch(st, st->page - 1);
+            return 0;
+        case ID_BTN_NEXT:
+            if (!st->items.empty()) StartSearch(st, st->page + 1);
+            return 0;
+        }
+        break;
+    }
+
+    case WM_NOTIFY: {
+        if (!st) break;
+        NMHDR* hdr = reinterpret_cast<NMHDR*>(lParam);
+        if (!hdr || hdr->idFrom != ID_LV_RESULTS) break;
+
+        if (hdr->code == LVN_ITEMCHANGED) {
+            NMLISTVIEW* nm = reinterpret_cast<NMLISTVIEW*>(lParam);
+            if (!(nm->uChanged & LVIF_STATE)) return 0;
+            UINT diff = nm->uNewState ^ nm->uOldState;
+            if (diff & LVIS_SELECTED) {
+                if (nm->uNewState & LVIS_SELECTED) {
+                    st->selectedIdx = (int)nm->lParam;
+                } else if (ListView_GetNextItem(st->lvResults, -1, LVNI_SELECTED) == -1) {
+                    st->selectedIdx = -1;
+                }
+                UpdateThumbnailForSelection(st);
+                UpdateControlsState(st);
+            }
+            return 0;
+        }
+        if (hdr->code == NM_DBLCLK) {
+            OnOpenSelectedPage(st);
+            return 0;
+        }
+        break;
+    }
+
+    case WM_DESTROY:
+        if (st) {
+            *st->alive = false;
+            FreeThumbImage(st);
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+            delete st;
+        }
+        return 0;
+    }
+
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+} // namespace
+
+void RegisterSearchPageClass(HINSTANCE hi) {
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(wc);
+    wc.style = CS_HREDRAW | CS_VREDRAW;
+    wc.lpfnWndProc = SearchPageProc;
+    wc.hInstance = hi;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hbrBackground = nullptr;
+    wc.lpszClassName = kSearchPageClass;
+    RegisterClassExW(&wc);
+}
+
+HWND CreateSearchPage(HWND parent) {
+    return CreateWindowExW(
+        0, kSearchPageClass, L"",
+        WS_CHILD | WS_CLIPCHILDREN,
+        0, 0, 800, 600,
+        parent, nullptr, GetModuleHandleW(nullptr), nullptr);
+}
+
+void SearchPage_SetGame(HWND page, int gameIndex) {
+    if (!page || !IsWindow(page)) return;
+    SearchPageState* st = GetState(page);
+    if (!st) return;
+
+    const auto& games = Games();
+    if (gameIndex < 0 || gameIndex >= (int)games.size()) {
+        st->gameIndex = -1;
+        st->gameId.clear();
+        st->items.clear();
+        st->selectedIdx = -1;
+        FreeThumbImage(st);
+        PopulateSourcesCombo(st, ModSource::GameBanana);
+        PopulateResultsListView(st);
+        StyleSearchProgressBar(st->progressBar, Th().accent);
+        UpdateControlsState(st);
+        LayoutPage(st);
+        InvalidateRect(page, nullptr, TRUE);
+        return;
+    }
+
+    bool sameGame = (st->gameId == (games[gameIndex].id ? games[gameIndex].id : L"") && st->gameIndex == gameIndex);
+    st->gameIndex = gameIndex;
+    st->gameId = games[gameIndex].id ? games[gameIndex].id : L"";
+
+    if (!sameGame) {
+        ++st->searchGen;
+        st->page = 1;
+        st->items.clear();
+        st->selectedIdx = -1;
+        FreeThumbImage(st);
+        PopulateSourcesCombo(st, ModSource::GameBanana);
+        PopulateResultsListView(st);
+        SetStatus(st, T("app.ready"), 0);
+        // 0.0.2 QA: show the newest mods right away (empty query = newest) instead of an empty list.
+        if (!st->busy && GetSelectedSource(st) == ModSource::GameBanana && GetWindowTextStr(st->editQuery).empty())
+            StartSearch(st, 1);
+    } else {
+        ModSource cur = GetSelectedSource(st);
+        PopulateSourcesCombo(st, cur);
+    }
+
+    StyleSearchProgressBar(st->progressBar, games[gameIndex].accent);
+    UpdateControlsState(st);
+    LayoutPage(st);
+    InvalidateRect(page, nullptr, TRUE);
+}
+
+} // namespace yomi

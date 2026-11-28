@@ -869,6 +869,11 @@ std::vector<std::wstring> AutoDetectGameExe(const GameDef& g) {
 
     ULONGLONG startTick = GetTickCount64();
 
+    // 0. Check installed game launchers (Steam / Epic / HoYoPlay / Kuro)
+    for (const auto& candidate : DetectFromLaunchers(g)) {
+        AddUniqueExe(results, candidate);
+    }
+
     // 1. Scan Registry Uninstall keys (HKLM & HKCU, 64-bit & 32-bit views)
     const HKEY hives[] = {HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER};
     const REGSAM views[] = {KEY_WOW64_64KEY, KEY_WOW64_32KEY};
@@ -936,25 +941,37 @@ bool LaunchGame(const GameDef& g, bool withMods, std::wstring& err) {
         return false;
     }
 
+    std::wstring launchExe = exePath;
+    bool usedFps = false;
+    if (g.fpsUnlock && st.fpsUnlock) {
+        if (!PrepareFpsUnlocker(g, launchExe, err)) {
+            if (err.empty()) err = T("err.launch_failed");
+            LOGE(L"LaunchGame: PrepareFpsUnlocker failed (%ls): %ls", g.id ? g.id : L"?", err.c_str());
+            return false;
+        }
+        usedFps = true;
+    }
+
     if (!withMods) {
-        std::wstring workDir = ParentOf(exePath);
+        std::wstring workDir = ParentOf(launchExe);
+        std::wstring vanillaArgs = usedFps ? std::wstring() : st.launchArgs;
         SHELLEXECUTEINFOW sei = {};
         sei.cbSize = sizeof(sei);
         sei.fMask = SEE_MASK_FLAG_NO_UI;
         sei.lpVerb = nullptr;
-        sei.lpFile = exePath.c_str();
-        sei.lpParameters = st.launchArgs.empty() ? nullptr : st.launchArgs.c_str();
+        sei.lpFile = launchExe.c_str();
+        sei.lpParameters = vanillaArgs.empty() ? nullptr : vanillaArgs.c_str();
         sei.lpDirectory = workDir.empty() ? nullptr : workDir.c_str();
         sei.nShow = SW_SHOWNORMAL;
 
         if (!ShellExecuteExW(&sei)) {
             DWORD gle = GetLastError();
             err = std::wstring(T("err.launch_failed")) + L": " + FormatWin32Error(gle);
-            LOGE(L"LaunchGame (vanilla) failed for %ls: %ls", exePath.c_str(), err.c_str());
+            LOGE(L"LaunchGame (vanilla) failed for %ls: %ls", launchExe.c_str(), err.c_str());
             return false;
         }
 
-        LOGI(L"Launched game without mods: %ls", exePath.c_str());
+        LOGI(L"Launched game without mods: %ls", launchExe.c_str());
         return true;
     }
 
@@ -983,14 +1000,15 @@ bool LaunchGame(const GameDef& g, bool withMods, std::wstring& err) {
     std::wstring xxmiLoaderDll = JoinPath(JoinPath(PackagesDir(), L"XXMI"), L"3dmloader.dll");
     std::wstring logPath = JoinPath(LogsDir(), L"loader.log");
     std::wstring procExe = g.processExe ? g.processExe : L"";
+    std::wstring loaderArgs = usedFps ? std::wstring() : st.launchArgs;
 
     std::wstring cmdArgs = L"--mode ";
     cmdArgs += modeStr;
-    AppendQuotedArg(cmdArgs, L"--exe", exePath);
+    AppendQuotedArg(cmdArgs, L"--exe", launchExe);
     AppendQuotedArg(cmdArgs, L"--process", procExe);
     AppendQuotedArg(cmdArgs, L"--dll", impDll);
     AppendQuotedArg(cmdArgs, L"--loader", xxmiLoaderDll);
-    AppendQuotedArg(cmdArgs, L"--args", st.launchArgs);
+    AppendQuotedArg(cmdArgs, L"--args", loaderArgs);
     AppendQuotedArg(cmdArgs, L"--log", logPath);
 
     std::wstring loaderDir = ExeDir();
@@ -1003,7 +1021,7 @@ bool LaunchGame(const GameDef& g, bool withMods, std::wstring& err) {
     sei.lpDirectory = loaderDir.empty() ? nullptr : loaderDir.c_str();
     sei.nShow = SW_HIDE;
 
-    LOGI(L"Launching %ls (%ls) via %ls", exePath.c_str(), modeStr, loaderExe.c_str());
+    LOGI(L"Launching %ls (%ls) via %ls", launchExe.c_str(), modeStr, loaderExe.c_str());
 
     if (!ShellExecuteExW(&sei)) {
         DWORD gle = GetLastError();

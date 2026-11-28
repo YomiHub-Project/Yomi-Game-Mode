@@ -1,3 +1,5 @@
+// Yomi-Game Mod Launcher - elevated 3Dmigoto loader (owner: Antigravity).
+// Pure Win32 C++17 without <string>/<vector> to keep YomiLoader64.exe tiny (< 80 KB).
 #ifndef UNICODE
 #define UNICODE
 #endif
@@ -17,92 +19,86 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <tlhelp32.h>
+#include <stdarg.h>
 #include <wchar.h>
-#include <string>
-#include <vector>
 
 namespace {
 
 HANDLE g_logFile = INVALID_HANDLE_VALUE;
 
-std::string WideToUtf8(const std::wstring& w) {
-    if (w.empty()) return {};
-    int needed = WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()),
-                                     nullptr, 0, nullptr, nullptr);
-    if (needed <= 0) return {};
-    std::string out(static_cast<size_t>(needed), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()),
-                        &out[0], needed, nullptr, nullptr);
+wchar_t* WHeapAlloc(size_t count) {
+    return static_cast<wchar_t*>(HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, count * sizeof(wchar_t)));
+}
+
+void WFree(void* p) {
+    if (p) HeapFree(GetProcessHeap(), 0, p);
+}
+
+bool IsEmpty(const wchar_t* s) {
+    return !s || !s[0];
+}
+
+const wchar_t* SafeStr(const wchar_t* s) {
+    return s ? s : L"";
+}
+
+wchar_t* ParentOfAlloc(const wchar_t* path) {
+    if (IsEmpty(path)) return nullptr;
+    const wchar_t* lastSlash = nullptr;
+    for (const wchar_t* p = path; *p; ++p) {
+        if (*p == L'\\' || *p == L'/') lastSlash = p;
+    }
+    if (!lastSlash) return nullptr;
+
+    size_t len = static_cast<size_t>(lastSlash - path);
+    if (len == 2 && path[1] == L':') {
+        len = 3;
+    } else if (len == 0) {
+        len = 1;
+    }
+    wchar_t* out = WHeapAlloc(len + 1);
+    if (!out) return nullptr;
+    wmemcpy(out, path, len);
+    out[len] = L'\0';
     return out;
 }
 
-std::wstring Pad2(WORD v) {
-    wchar_t buf[4];
-    buf[0] = static_cast<wchar_t>(L'0' + (v / 10) % 10);
-    buf[1] = static_cast<wchar_t>(L'0' + (v % 10));
-    buf[2] = L'\0';
-    return buf;
-}
-
-std::wstring Pad4(WORD v) {
-    wchar_t buf[8];
-    buf[0] = static_cast<wchar_t>(L'0' + (v / 1000) % 10);
-    buf[1] = static_cast<wchar_t>(L'0' + (v / 100) % 10);
-    buf[2] = static_cast<wchar_t>(L'0' + (v / 10) % 10);
-    buf[3] = static_cast<wchar_t>(L'0' + (v % 10));
-    buf[4] = L'\0';
-    return buf;
-}
-
-std::wstring TimestampNow() {
-    SYSTEMTIME st = {};
-    GetLocalTime(&st);
-    return Pad4(st.wYear) + L"-" + Pad2(st.wMonth) + L"-" + Pad2(st.wDay) + L" " +
-           Pad2(st.wHour) + L":" + Pad2(st.wMinute) + L":" + Pad2(st.wSecond);
-}
-
-std::wstring ParentOf(const std::wstring& path) {
-    size_t pos = path.find_last_of(L"\\/");
-    if (pos == std::wstring::npos) return {};
-    if (pos == 2 && path.size() >= 3 && path[1] == L':') {
-        return path.substr(0, 3);
+const wchar_t* BaseNameOf(const wchar_t* path) {
+    if (IsEmpty(path)) return L"";
+    const wchar_t* base = path;
+    for (const wchar_t* p = path; *p; ++p) {
+        if (*p == L'\\' || *p == L'/') base = p + 1;
     }
-    if (pos == 0) {
-        return path.substr(0, 1);
-    }
-    return path.substr(0, pos);
+    return base;
 }
 
-std::wstring BaseNameOf(const std::wstring& path) {
-    size_t pos = path.find_last_of(L"\\/");
-    if (pos == std::wstring::npos) return path;
-    return path.substr(pos + 1);
-}
-
-void EnsureDirRecursive(const std::wstring& dir) {
-    if (dir.empty()) return;
-    DWORD attr = GetFileAttributesW(dir.c_str());
+void EnsureDirRecursive(const wchar_t* dir) {
+    if (IsEmpty(dir)) return;
+    DWORD attr = GetFileAttributesW(dir);
     if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY)) {
         return;
     }
-    if (dir.size() <= 3 && dir.size() >= 2 && dir[1] == L':') {
+    size_t len = wcslen(dir);
+    if (len <= 3 && len >= 2 && dir[1] == L':') {
         return;
     }
-    std::wstring parent = ParentOf(dir);
-    if (!parent.empty() && parent != dir) {
+    wchar_t* parent = ParentOfAlloc(dir);
+    if (parent && wcscmp(parent, dir) != 0) {
         EnsureDirRecursive(parent);
     }
-    CreateDirectoryW(dir.c_str(), nullptr);
+    WFree(parent);
+    CreateDirectoryW(dir, nullptr);
 }
 
-void OpenLogFile(const std::wstring& logPath) {
-    if (logPath.empty()) return;
-    std::wstring parent = ParentOf(logPath);
-    if (!parent.empty()) {
+void OpenLogFile(const wchar_t* logPath) {
+    if (IsEmpty(logPath)) return;
+    wchar_t* parent = ParentOfAlloc(logPath);
+    if (parent) {
         EnsureDirRecursive(parent);
+        WFree(parent);
     }
     g_logFile = CreateFileW(
-        logPath.c_str(),
+        logPath,
         GENERIC_WRITE,
         FILE_SHARE_READ,
         nullptr,
@@ -119,19 +115,68 @@ void CloseLogFile() {
     }
 }
 
-void LogLine(const std::wstring& msg) {
-    if (g_logFile == INVALID_HANDLE_VALUE) return;
-    std::wstring line = L"[" + TimestampNow() + L"] " + msg + L"\r\n";
-    std::string utf8 = WideToUtf8(line);
-    if (!utf8.empty()) {
-        DWORD written = 0;
-        WriteFile(g_logFile, utf8.data(), static_cast<DWORD>(utf8.size()), &written, nullptr);
-        FlushFileBuffers(g_logFile);
+void WriteUtf8Line(const wchar_t* line, size_t wcharCount) {
+    if (g_logFile == INVALID_HANDLE_VALUE || !line || wcharCount == 0) return;
+    int needed = WideCharToMultiByte(CP_UTF8, 0, line, static_cast<int>(wcharCount),
+                                     nullptr, 0, nullptr, nullptr);
+    if (needed <= 0) return;
+
+    char stackBuf[4096];
+    char* utf8 = (needed <= static_cast<int>(sizeof(stackBuf)))
+        ? stackBuf
+        : static_cast<char*>(HeapAlloc(GetProcessHeap(), 0, static_cast<size_t>(needed)));
+    if (!utf8) return;
+
+    WideCharToMultiByte(CP_UTF8, 0, line, static_cast<int>(wcharCount),
+                        utf8, needed, nullptr, nullptr);
+    DWORD written = 0;
+    WriteFile(g_logFile, utf8, static_cast<DWORD>(needed), &written, nullptr);
+    FlushFileBuffers(g_logFile);
+
+    if (utf8 != stackBuf) {
+        HeapFree(GetProcessHeap(), 0, utf8);
     }
 }
 
-std::wstring FormatWin32Error(DWORD err) {
-    if (err == 0) return L"0";
+void LogFmt(const wchar_t* fmt, ...) {
+    if (g_logFile == INVALID_HANDLE_VALUE || !fmt) return;
+
+    SYSTEMTIME st = {};
+    GetLocalTime(&st);
+
+    wchar_t stackBuf[2048];
+    const size_t cap = sizeof(stackBuf) / sizeof(stackBuf[0]);
+    int prefixLen = swprintf(stackBuf, cap, L"[%04u-%02u-%02u %02u:%02u:%02u] ",
+                             st.wYear, st.wMonth, st.wDay,
+                             st.wHour, st.wMinute, st.wSecond);
+    if (prefixLen < 0) prefixLen = 0;
+
+    va_list ap;
+    va_start(ap, fmt);
+    int msgLen = vswprintf(stackBuf + prefixLen, cap - static_cast<size_t>(prefixLen) - 3, fmt, ap);
+    va_end(ap);
+
+    size_t totalLen = static_cast<size_t>(prefixLen);
+    if (msgLen >= 0) {
+        totalLen += static_cast<size_t>(msgLen);
+    } else {
+        stackBuf[cap - 3] = L'\0';
+        totalLen = wcslen(stackBuf);
+    }
+    stackBuf[totalLen++] = L'\r';
+    stackBuf[totalLen++] = L'\n';
+    stackBuf[totalLen] = L'\0';
+
+    WriteUtf8Line(stackBuf, totalLen);
+}
+
+void FormatWin32Error(DWORD err, wchar_t* out, size_t cap) {
+    if (!out || cap == 0) return;
+    if (err == 0) {
+        swprintf(out, cap, L"0");
+        return;
+    }
+
     LPWSTR buf = nullptr;
     DWORD len = FormatMessageW(
         FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
@@ -141,77 +186,82 @@ std::wstring FormatWin32Error(DWORD err) {
         reinterpret_cast<LPWSTR>(&buf),
         0,
         nullptr);
-    std::wstring text = std::to_wstring(err);
-    if (len > 0 && buf != nullptr) {
-        std::wstring msg(buf, len);
-        while (!msg.empty() && (msg.back() == L'\r' || msg.back() == L'\n' || msg.back() == L' ')) {
-            msg.pop_back();
+
+    if (len > 0 && buf) {
+        while (len > 0 && (buf[len - 1] == L'\r' || buf[len - 1] == L'\n' || buf[len - 1] == L' ')) {
+            buf[--len] = L'\0';
         }
-        if (!msg.empty()) {
-            text += L" (" + msg + L")";
+        if (len > 0) {
+            swprintf(out, cap, L"%lu (%ls)", err, buf);
+        } else {
+            swprintf(out, cap, L"%lu", err);
         }
+    } else {
+        swprintf(out, cap, L"%lu", err);
     }
-    if (buf != nullptr) {
-        LocalFree(buf);
-    }
-    return text;
+
+    if (buf) LocalFree(buf);
 }
 
-bool FileExists(const std::wstring& path) {
-    if (path.empty()) return false;
-    DWORD attr = GetFileAttributesW(path.c_str());
+bool FileExists(const wchar_t* path) {
+    if (IsEmpty(path)) return false;
+    DWORD attr = GetFileAttributesW(path);
     return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
 
-bool LaunchExe(const std::wstring& exe, const std::wstring& args, DWORD& outErr) {
+bool LaunchExe(const wchar_t* exe, const wchar_t* args, DWORD& outErr) {
     outErr = 0;
     if (!FileExists(exe)) {
         outErr = ERROR_FILE_NOT_FOUND;
-        LogLine(L"ERROR: Game executable does not exist: " + exe);
+        LogFmt(L"ERROR: Game executable does not exist: %ls", SafeStr(exe));
         return false;
     }
 
-    std::wstring workDir = ParentOf(exe);
+    wchar_t* workDir = ParentOfAlloc(exe);
     SHELLEXECUTEINFOW sei = {};
     sei.cbSize = sizeof(sei);
     sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI;
     sei.lpVerb = nullptr;
-    sei.lpFile = exe.c_str();
-    sei.lpParameters = args.empty() ? nullptr : args.c_str();
-    sei.lpDirectory = workDir.empty() ? nullptr : workDir.c_str();
+    sei.lpFile = exe;
+    sei.lpParameters = IsEmpty(args) ? nullptr : args;
+    sei.lpDirectory = IsEmpty(workDir) ? nullptr : workDir;
     sei.nShow = SW_SHOWNORMAL;
 
-    LogLine(L"Launching game: exe=\"" + exe + L"\" workDir=\"" + workDir + L"\" args=\"" + args + L"\"");
-    if (!ShellExecuteExW(&sei)) {
+    LogFmt(L"Launching game: exe=\"%ls\" workDir=\"%ls\" args=\"%ls\"",
+           SafeStr(exe), SafeStr(workDir), SafeStr(args));
+    BOOL ok = ShellExecuteExW(&sei);
+    WFree(workDir);
+
+    if (!ok) {
         outErr = GetLastError();
-        LogLine(L"ERROR: ShellExecuteExW failed: " + FormatWin32Error(outErr));
+        wchar_t errBuf[512];
+        FormatWin32Error(outErr, errBuf, 512);
+        LogFmt(L"ERROR: ShellExecuteExW failed: %ls", errBuf);
         return false;
     }
 
-    if (sei.hProcess != nullptr) {
+    if (sei.hProcess) {
         DWORD launchedPid = GetProcessId(sei.hProcess);
-        LogLine(L"ShellExecuteExW succeeded, initial process PID=" + std::to_wstring(launchedPid));
+        LogFmt(L"ShellExecuteExW succeeded, initial process PID=%lu", launchedPid);
         CloseHandle(sei.hProcess);
     } else {
-        LogLine(L"ShellExecuteExW succeeded (no process handle returned)");
+        LogFmt(L"ShellExecuteExW succeeded (no process handle returned)");
     }
     return true;
 }
 
-DWORD FindProcessByName(const std::wstring& procName) {
-    if (procName.empty()) return 0;
-    std::wstring target = BaseNameOf(procName);
+DWORD FindProcessByName(const wchar_t* procName) {
+    if (IsEmpty(procName)) return 0;
+    const wchar_t* target = BaseNameOf(procName);
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snap == INVALID_HANDLE_VALUE) {
-        return 0;
-    }
+    if (snap == INVALID_HANDLE_VALUE) return 0;
 
     PROCESSENTRY32W pe = {};
     pe.dwSize = sizeof(pe);
     DWORD foundPid = 0;
     if (Process32FirstW(snap, &pe)) {
         do {
-            if (_wcsicmp(pe.szExeFile, target.c_str()) == 0) {
+            if (_wcsicmp(pe.szExeFile, target) == 0) {
                 foundPid = pe.th32ProcessID;
                 break;
             }
@@ -231,71 +281,60 @@ void PumpMessages() {
 }
 
 struct LoaderArgs {
-    std::wstring mode;
-    std::wstring exe;
-    std::wstring process;
-    std::wstring dll;
-    std::wstring loader;
-    std::wstring args;
-    std::wstring log;
+    const wchar_t* mode = nullptr;
+    const wchar_t* exe = nullptr;
+    const wchar_t* process = nullptr;
+    const wchar_t* dll = nullptr;
+    const wchar_t* loader = nullptr;
+    const wchar_t* args = nullptr;
+    const wchar_t* log = nullptr;
 };
 
-bool ParseCli(LoaderArgs& out) {
+LPWSTR* ParseCli(LoaderArgs& out) {
     int argc = 0;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv) {
-        return false;
-    }
+    if (!argv) return nullptr;
 
-    std::vector<std::wstring> tokens;
-    tokens.reserve(static_cast<size_t>(argc));
-    for (int i = 0; i < argc; ++i) {
-        tokens.emplace_back(argv[i]);
-    }
-    LocalFree(argv);
-
-    for (size_t i = 1; i < tokens.size(); ++i) {
-        const std::wstring& k = tokens[i];
-        if (i + 1 >= tokens.size()) {
-            break;
-        }
-        if (k == L"--mode") {
-            out.mode = tokens[++i];
-        } else if (k == L"--exe") {
-            out.exe = tokens[++i];
-        } else if (k == L"--process") {
-            out.process = tokens[++i];
-        } else if (k == L"--dll") {
-            out.dll = tokens[++i];
-        } else if (k == L"--loader") {
-            out.loader = tokens[++i];
-        } else if (k == L"--args") {
-            out.args = tokens[++i];
-        } else if (k == L"--log") {
-            out.log = tokens[++i];
+    for (int i = 1; i + 1 < argc; ++i) {
+        const wchar_t* k = argv[i];
+        if (wcscmp(k, L"--mode") == 0) {
+            out.mode = argv[++i];
+        } else if (wcscmp(k, L"--exe") == 0 || wcscmp(k, L"--game") == 0) {
+            out.exe = argv[++i];
+        } else if (wcscmp(k, L"--process") == 0) {
+            out.process = argv[++i];
+        } else if (wcscmp(k, L"--dll") == 0) {
+            out.dll = argv[++i];
+        } else if (wcscmp(k, L"--loader") == 0) {
+            out.loader = argv[++i];
+        } else if (wcscmp(k, L"--args") == 0) {
+            out.args = argv[++i];
+        } else if (wcscmp(k, L"--log") == 0) {
+            out.log = argv[++i];
         }
     }
-    return true;
+    return argv;
 }
 
 int RunHookMode(const LoaderArgs& cfg) {
-    if (cfg.loader.empty() || cfg.dll.empty() || cfg.exe.empty() || cfg.process.empty()) {
-        LogLine(L"ERROR: hook mode missing required arguments (--loader/--dll/--exe/--process)");
+    if (IsEmpty(cfg.loader) || IsEmpty(cfg.dll) || IsEmpty(cfg.exe) || IsEmpty(cfg.process)) {
+        LogFmt(L"ERROR: hook mode missing required arguments (--loader/--dll/--exe/--process)");
         return 2;
     }
     if (!FileExists(cfg.loader)) {
-        LogLine(L"ERROR: 3dmloader DLL not found: " + cfg.loader);
+        LogFmt(L"ERROR: 3dmloader DLL not found: %ls", cfg.loader);
         return 2;
     }
     if (!FileExists(cfg.dll)) {
-        LogLine(L"ERROR: d3d11 DLL not found: " + cfg.dll);
+        LogFmt(L"ERROR: d3d11 DLL not found: %ls", cfg.dll);
         return 2;
     }
 
-    HMODULE hLoader = LoadLibraryW(cfg.loader.c_str());
+    HMODULE hLoader = LoadLibraryW(cfg.loader);
     if (!hLoader) {
-        LogLine(L"ERROR: LoadLibraryW failed for loader \"" + cfg.loader + L"\": " +
-                FormatWin32Error(GetLastError()));
+        wchar_t errBuf[512];
+        FormatWin32Error(GetLastError(), errBuf, 512);
+        LogFmt(L"ERROR: LoadLibraryW failed for loader \"%ls\": %ls", cfg.loader, errBuf);
         return 2;
     }
 
@@ -303,82 +342,88 @@ int RunHookMode(const LoaderArgs& cfg) {
     using FnWaitForInjection = int (*)(LPCWSTR, LPCWSTR, int);
     using FnUnhookLibrary = void (*)(HHOOK*, HANDLE*);
 
-    auto fnHook = reinterpret_cast<FnHookLibrary>(GetProcAddress(hLoader, "HookLibrary"));
-    auto fnWait = reinterpret_cast<FnWaitForInjection>(GetProcAddress(hLoader, "WaitForInjection"));
-    auto fnUnhook = reinterpret_cast<FnUnhookLibrary>(GetProcAddress(hLoader, "UnhookLibrary"));
+    auto fnHook = reinterpret_cast<FnHookLibrary>(reinterpret_cast<void*>(GetProcAddress(hLoader, "HookLibrary")));
+    auto fnWait = reinterpret_cast<FnWaitForInjection>(reinterpret_cast<void*>(GetProcAddress(hLoader, "WaitForInjection")));
+    auto fnUnhook = reinterpret_cast<FnUnhookLibrary>(reinterpret_cast<void*>(GetProcAddress(hLoader, "UnhookLibrary")));
 
     if (!fnHook || !fnWait || !fnUnhook) {
-        LogLine(L"ERROR: Failed to resolve exports from 3dmloader.dll (HookLibrary=" +
-                std::wstring(fnHook ? L"ok" : L"null") + L", WaitForInjection=" +
-                std::wstring(fnWait ? L"ok" : L"null") + L", UnhookLibrary=" +
-                std::wstring(fnUnhook ? L"ok" : L"null") + L"): " +
-                FormatWin32Error(GetLastError()));
+        wchar_t errBuf[512];
+        FormatWin32Error(GetLastError(), errBuf, 512);
+        LogFmt(L"ERROR: Failed to resolve exports from 3dmloader.dll (HookLibrary=%ls, WaitForInjection=%ls, UnhookLibrary=%ls): %ls",
+               fnHook ? L"ok" : L"null",
+               fnWait ? L"ok" : L"null",
+               fnUnhook ? L"ok" : L"null",
+               errBuf);
         FreeLibrary(hLoader);
         return 2;
     }
 
     HHOOK hHook = nullptr;
     HANDLE hMutex = nullptr;
-    LogLine(L"Calling HookLibrary(dll=\"" + cfg.dll + L"\")");
-    int hookRc = fnHook(cfg.dll.c_str(), &hHook, &hMutex);
+    LogFmt(L"Calling HookLibrary(dll=\"%ls\")", cfg.dll);
+    int hookRc = fnHook(cfg.dll, &hHook, &hMutex);
     if (hookRc != 0) {
-        LogLine(L"ERROR: HookLibrary failed with code=" + std::to_wstring(hookRc) +
-                L" (XXMI codes: 100/200/300/400), lastError=" + FormatWin32Error(GetLastError()));
+        wchar_t errBuf[512];
+        FormatWin32Error(GetLastError(), errBuf, 512);
+        LogFmt(L"ERROR: HookLibrary failed with code=%d (XXMI codes: 100/200/300/400), lastError=%ls",
+               hookRc, errBuf);
         FreeLibrary(hLoader);
         return 2;
     }
-    LogLine(L"HookLibrary succeeded");
+    LogFmt(L"HookLibrary succeeded");
 
     DWORD launchErr = 0;
     if (!LaunchExe(cfg.exe, cfg.args, launchErr)) {
-        LogLine(L"Unhooking after launch failure");
+        LogFmt(L"Unhooking after launch failure");
         fnUnhook(&hHook, &hMutex);
         FreeLibrary(hLoader);
         return 3;
     }
 
-    LogLine(L"Calling WaitForInjection(process=\"" + cfg.process + L"\", timeout=60s)");
-    int waitRc = fnWait(cfg.dll.c_str(), cfg.process.c_str(), 60);
+    LogFmt(L"Calling WaitForInjection(process=\"%ls\", timeout=60s)", cfg.process);
+    int waitRc = fnWait(cfg.dll, cfg.process, 60);
 
-    LogLine(L"Calling UnhookLibrary");
+    LogFmt(L"Calling UnhookLibrary");
     fnUnhook(&hHook, &hMutex);
     FreeLibrary(hLoader);
 
     if (waitRc != 0) {
-        LogLine(L"ERROR: WaitForInjection failed/timed out with code=" + std::to_wstring(waitRc));
+        LogFmt(L"ERROR: WaitForInjection failed/timed out with code=%d", waitRc);
         return 4;
     }
 
-    LogLine(L"Hook injection succeeded");
+    LogFmt(L"Hook injection succeeded");
     return 0;
 }
 
 int RunDirectMode(const LoaderArgs& cfg) {
-    if (cfg.loader.empty() || cfg.dll.empty() || cfg.exe.empty() || cfg.process.empty()) {
-        LogLine(L"ERROR: direct mode missing required arguments (--loader/--dll/--exe/--process)");
+    if (IsEmpty(cfg.loader) || IsEmpty(cfg.dll) || IsEmpty(cfg.exe) || IsEmpty(cfg.process)) {
+        LogFmt(L"ERROR: direct mode missing required arguments (--loader/--dll/--exe/--process)");
         return 2;
     }
     if (!FileExists(cfg.loader)) {
-        LogLine(L"ERROR: 3dmloader DLL not found: " + cfg.loader);
+        LogFmt(L"ERROR: 3dmloader DLL not found: %ls", cfg.loader);
         return 2;
     }
     if (!FileExists(cfg.dll)) {
-        LogLine(L"ERROR: d3d11 DLL not found: " + cfg.dll);
+        LogFmt(L"ERROR: d3d11 DLL not found: %ls", cfg.dll);
         return 2;
     }
 
-    HMODULE hLoader = LoadLibraryW(cfg.loader.c_str());
+    HMODULE hLoader = LoadLibraryW(cfg.loader);
     if (!hLoader) {
-        LogLine(L"ERROR: LoadLibraryW failed for loader \"" + cfg.loader + L"\": " +
-                FormatWin32Error(GetLastError()));
+        wchar_t errBuf[512];
+        FormatWin32Error(GetLastError(), errBuf, 512);
+        LogFmt(L"ERROR: LoadLibraryW failed for loader \"%ls\": %ls", cfg.loader, errBuf);
         return 2;
     }
 
     using FnInject = int (*)(DWORD, LPCWSTR, int);
-    auto fnInject = reinterpret_cast<FnInject>(GetProcAddress(hLoader, "Inject"));
+    auto fnInject = reinterpret_cast<FnInject>(reinterpret_cast<void*>(GetProcAddress(hLoader, "Inject")));
     if (!fnInject) {
-        LogLine(L"ERROR: Failed to resolve Inject export from 3dmloader.dll: " +
-                FormatWin32Error(GetLastError()));
+        wchar_t errBuf[512];
+        FormatWin32Error(GetLastError(), errBuf, 512);
+        LogFmt(L"ERROR: Failed to resolve Inject export from 3dmloader.dll: %ls", errBuf);
         FreeLibrary(hLoader);
         return 2;
     }
@@ -389,69 +434,70 @@ int RunDirectMode(const LoaderArgs& cfg) {
         return 3;
     }
 
-    LogLine(L"Polling for process \"" + cfg.process + L"\" (up to 60s)...");
+    LogFmt(L"Polling for process \"%ls\" (up to 60s)...", cfg.process);
     DWORD pid = 0;
     const ULONGLONG startTick = GetTickCount64();
     while (GetTickCount64() - startTick < 60000ULL) {
         pid = FindProcessByName(cfg.process);
-        if (pid != 0) {
-            break;
-        }
+        if (pid != 0) break;
         Sleep(100);
     }
 
     if (pid == 0) {
-        LogLine(L"ERROR: Timed out after 60s waiting for process \"" + cfg.process + L"\"");
+        LogFmt(L"ERROR: Timed out after 60s waiting for process \"%ls\"", cfg.process);
         FreeLibrary(hLoader);
         return 4;
     }
 
-    LogLine(L"Found target process \"" + cfg.process + L"\" PID=" + std::to_wstring(pid) +
-            L", calling Inject(timeout=30s)");
-    int injectRc = fnInject(pid, cfg.dll.c_str(), 30);
+    LogFmt(L"Found target process \"%ls\" PID=%lu, calling Inject(timeout=30s)", cfg.process, pid);
+    int injectRc = fnInject(pid, cfg.dll, 30);
     FreeLibrary(hLoader);
 
     if (injectRc != 0) {
-        LogLine(L"ERROR: Inject failed with code=" + std::to_wstring(injectRc));
+        LogFmt(L"ERROR: Inject failed with code=%d", injectRc);
         return 4;
     }
 
-    LogLine(L"Direct injection succeeded");
+    LogFmt(L"Direct injection succeeded");
     return 0;
 }
 
 int RunCbtMode(const LoaderArgs& cfg) {
-    if (cfg.dll.empty() || cfg.exe.empty() || cfg.process.empty()) {
-        LogLine(L"ERROR: cbt mode missing required arguments (--dll/--exe/--process)");
+    if (IsEmpty(cfg.dll) || IsEmpty(cfg.exe) || IsEmpty(cfg.process)) {
+        LogFmt(L"ERROR: cbt mode missing required arguments (--dll/--exe/--process)");
         return 2;
     }
     if (!FileExists(cfg.dll)) {
-        LogLine(L"ERROR: d3d11 DLL not found: " + cfg.dll);
+        LogFmt(L"ERROR: d3d11 DLL not found: %ls", cfg.dll);
         return 2;
     }
 
-    HMODULE hDll = LoadLibraryW(cfg.dll.c_str());
+    HMODULE hDll = LoadLibraryW(cfg.dll);
     if (!hDll) {
-        LogLine(L"ERROR: LoadLibraryW failed for \"" + cfg.dll + L"\": " +
-                FormatWin32Error(GetLastError()));
+        wchar_t errBuf[512];
+        FormatWin32Error(GetLastError(), errBuf, 512);
+        LogFmt(L"ERROR: LoadLibraryW failed for \"%ls\": %ls", cfg.dll, errBuf);
         return 2;
     }
 
-    HOOKPROC cbtProc = reinterpret_cast<HOOKPROC>(GetProcAddress(hDll, "CBTProc"));
+    HOOKPROC cbtProc = reinterpret_cast<HOOKPROC>(reinterpret_cast<void*>(GetProcAddress(hDll, "CBTProc")));
     if (!cbtProc) {
-        LogLine(L"ERROR: Failed to resolve CBTProc from \"" + cfg.dll + L"\": " +
-                FormatWin32Error(GetLastError()));
+        wchar_t errBuf[512];
+        FormatWin32Error(GetLastError(), errBuf, 512);
+        LogFmt(L"ERROR: Failed to resolve CBTProc from \"%ls\": %ls", cfg.dll, errBuf);
         FreeLibrary(hDll);
         return 2;
     }
 
     HHOOK hHook = SetWindowsHookExW(WH_CBT, cbtProc, hDll, 0);
     if (!hHook) {
-        LogLine(L"ERROR: SetWindowsHookExW(WH_CBT) failed: " + FormatWin32Error(GetLastError()));
+        wchar_t errBuf[512];
+        FormatWin32Error(GetLastError(), errBuf, 512);
+        LogFmt(L"ERROR: SetWindowsHookExW(WH_CBT) failed: %ls", errBuf);
         FreeLibrary(hDll);
         return 2;
     }
-    LogLine(L"SetWindowsHookExW(WH_CBT) installed");
+    LogFmt(L"SetWindowsHookExW(WH_CBT) installed");
 
     DWORD launchErr = 0;
     if (!LaunchExe(cfg.exe, cfg.args, launchErr)) {
@@ -460,7 +506,7 @@ int RunCbtMode(const LoaderArgs& cfg) {
         return 3;
     }
 
-    LogLine(L"Waiting up to 60s for process \"" + cfg.process + L"\" while pumping messages...");
+    LogFmt(L"Waiting up to 60s for process \"%ls\" while pumping messages...", cfg.process);
     const ULONGLONG startTick = GetTickCount64();
     const ULONGLONG maxTotalMs = 60000ULL;
     const ULONGLONG minKeepMs = 15000ULL;
@@ -475,17 +521,17 @@ int RunCbtMode(const LoaderArgs& cfg) {
             if (pid != 0) {
                 foundPid = pid;
                 seenTick = GetTickCount64();
-                LogLine(L"Target process \"" + cfg.process + L"\" appeared PID=" +
-                        std::to_wstring(foundPid) + L"; keeping WH_CBT active for 15s");
+                LogFmt(L"Target process \"%ls\" appeared PID=%lu; keeping WH_CBT active for 15s",
+                       cfg.process, foundPid);
             }
         } else {
             ULONGLONG heldMs = GetTickCount64() - seenTick;
             if (pid == 0) {
-                LogLine(L"Target process exited after " + std::to_wstring(heldMs) + L"ms");
+                LogFmt(L"Target process exited after %llums", heldMs);
                 break;
             }
             if (heldMs >= minKeepMs) {
-                LogLine(L"WH_CBT held for " + std::to_wstring(heldMs) + L"ms; unhooking");
+                LogFmt(L"WH_CBT held for %llums; unhooking", heldMs);
                 break;
             }
         }
@@ -496,11 +542,11 @@ int RunCbtMode(const LoaderArgs& cfg) {
     FreeLibrary(hDll);
 
     if (foundPid == 0) {
-        LogLine(L"ERROR: Process \"" + cfg.process + L"\" did not appear within 60s");
+        LogFmt(L"ERROR: Process \"%ls\" did not appear within 60s", cfg.process);
         return 4;
     }
 
-    LogLine(L"CBT hook session completed");
+    LogFmt(L"CBT hook session completed");
     return 0;
 }
 
@@ -508,30 +554,30 @@ int RunCbtMode(const LoaderArgs& cfg) {
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     LoaderArgs cfg;
-    if (!ParseCli(cfg)) {
+    LPWSTR* argv = ParseCli(cfg);
+    if (!argv) {
         return 1;
     }
 
     OpenLogFile(cfg.log);
-    LogLine(L"YomiLoader64 started: mode=" + cfg.mode +
-            L" exe=\"" + cfg.exe +
-            L"\" process=\"" + cfg.process +
-            L"\" dll=\"" + cfg.dll +
-            L"\" loader=\"" + cfg.loader + L"\"");
+    LogFmt(L"YomiLoader64 started: mode=%ls exe=\"%ls\" process=\"%ls\" dll=\"%ls\" loader=\"%ls\"",
+           SafeStr(cfg.mode), SafeStr(cfg.exe), SafeStr(cfg.process),
+           SafeStr(cfg.dll), SafeStr(cfg.loader));
 
     int rc = 1;
-    if (_wcsicmp(cfg.mode.c_str(), L"hook") == 0) {
+    if (!IsEmpty(cfg.mode) && _wcsicmp(cfg.mode, L"hook") == 0) {
         rc = RunHookMode(cfg);
-    } else if (_wcsicmp(cfg.mode.c_str(), L"direct") == 0) {
+    } else if (!IsEmpty(cfg.mode) && _wcsicmp(cfg.mode, L"direct") == 0) {
         rc = RunDirectMode(cfg);
-    } else if (_wcsicmp(cfg.mode.c_str(), L"cbt") == 0) {
+    } else if (!IsEmpty(cfg.mode) && _wcsicmp(cfg.mode, L"cbt") == 0) {
         rc = RunCbtMode(cfg);
     } else {
-        LogLine(L"ERROR: Unknown or missing --mode: \"" + cfg.mode + L"\"");
+        LogFmt(L"ERROR: Unknown or missing --mode: \"%ls\"", SafeStr(cfg.mode));
         rc = 2;
     }
 
-    LogLine(L"YomiLoader64 exiting with code=" + std::to_wstring(rc));
+    LogFmt(L"YomiLoader64 exiting with code=%d", rc);
     CloseLogFile();
+    LocalFree(argv);
     return rc;
 }

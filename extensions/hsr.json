@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "hsr",
+  "version": "1.0.0",
+  "name": {
+    "vi": "Honkai: Star Rail",
+    "en": "Honkai: Star Rail"
+  },
+  "description": {
+    "vi": "Bộ cài mod SRMI (3Dmigoto) cho Honkai: Star Rail",
+    "en": "SRMI (3Dmigoto) mod tool for Honkai: Star Rail"
+  },
+  "minAppVersion": "0.0.2",
+  "repo": "YomiHub-Project/Honkai-Star-Rail-Mod-Tool-Yomi",
+  "importer": "SRMI",
+  "package": {
+    "owner": "SpectrumQT",
+    "repo": "SRMI-Package",
+    "asset": "SRMI"
+  },
+  "xxmiLibs": true,
+  "exe": [
+    "StarRail.exe"
+  ],
+  "process": "StarRail.exe",
+  "folderHints": [
+    "Star Rail Games",
+    "Star Rail",
+    "Honkai Star Rail",
+    "StarRail"
+  ],
+  "inject": "hook",
+  "accent": "#8B6CF0",
+  "pakSubdir": null,
+  "fpsUnlock": false,
+  "search": {
+    "gamebanana": 18366,
+    "nexus": "honkaistarrail",
+    "curseforge": 0
+  },
+  "steamAppIds": [],
+  "epicAppNames": []
+}

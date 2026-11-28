@@ -478,16 +478,10 @@ bool ImportModArchive(const GameDef& g, const std::wstring& archivePath, std::ws
 
     std::wstring fileName = FileNameOf(archivePath);
     size_t dotPos = fileName.rfind(L'.');
-    std::wstring ext = (dotPos != std::wstring::npos) ? fileName.substr(dotPos) : L"";
 
-    if (IEquals(ext, L".7z") || IEquals(ext, L".rar")) {
+    if (!IsArchiveFile(archivePath)) {
         err = T("err.archive_unsupported");
         LOGE(L"ImportModArchive: unsupported archive format: %s", archivePath.c_str());
-        return false;
-    }
-    if (!IEquals(ext, L".zip")) {
-        err = T("err.extract_failed");
-        LOGE(L"ImportModArchive: expected .zip archive: %s", archivePath.c_str());
         return false;
     }
 
@@ -505,11 +499,11 @@ bool ImportModArchive(const GameDef& g, const std::wstring& archivePath, std::ws
         return false;
     }
 
-    if (!ExtractZip(archivePath, tempExtract, err)) {
+    if (!ExtractArchive(archivePath, tempExtract, err)) {
         if (err.empty()) {
             err = T("err.extract_failed");
         }
-        LOGE(L"ImportModArchive: ExtractZip failed for %s: %s", archivePath.c_str(), err.c_str());
+        LOGE(L"ImportModArchive: ExtractArchive failed for %s: %s", archivePath.c_str(), err.c_str());
         DeleteDirRecursive(tempExtract);
         return false;
     }

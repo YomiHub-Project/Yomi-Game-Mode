@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "id": "hi3",
+  "version": "1.0.0",
+  "name": {
+    "vi": "Honkai Impact 3rd",
+    "en": "Honkai Impact 3rd"
+  },
+  "description": {
+    "vi": "Bộ cài mod HIMI (3Dmigoto) cho Honkai Impact 3rd",
+    "en": "HIMI (3Dmigoto) mod tool for Honkai Impact 3rd"
+  },
+  "minAppVersion": "0.0.2",
+  "repo": "YomiHub-Project/Honkai-Impact-Mod-Tool-Yomi",
+  "importer": "HIMI",
+  "package": {
+    "owner": "leotorrez",
+    "repo": "HIMI-Package",
+    "asset": "HIMI-PACKAGE"
+  },
+  "xxmiLibs": true,
+  "exe": [
+    "BH3.exe"
+  ],
+  "process": "BH3.exe",
+  "folderHints": [
+    "Honkai Impact 3rd game",
+    "Honkai Impact 3rd",
+    "Honkai Impact 3"
+  ],
+  "inject": "hook",
+  "accent": "#E5527A",
+  "pakSubdir": null,
+  "fpsUnlock": false,
+  "search": {
+    "gamebanana": 10349,
+    "nexus": null,
+    "curseforge": 0
+  },
+  "steamAppIds": [
+    "1671200"
+  ],
+  "epicAppNames": []
+}

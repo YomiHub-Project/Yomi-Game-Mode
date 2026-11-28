@@ -78,6 +78,14 @@ HWND CreateSettingsPage(HWND parent);            // ui_settings.cpp (General + A
 void ShowLogViewer(HWND owner);                  // ui_settings.cpp (modeless window: refresh/copy/clear/export/open folder)
 void ShowProjectsDialog(HWND owner);             // ui_settings.cpp (list of GitHub projects used, double-click opens URL)
 void RegisterPageClasses(HINSTANCE hi);          // ui_game.cpp + ui_settings.cpp register their window classes here
+                                                 // 0.0.2: also registers the search page class (RegisterSearchPageClass in ui_search.cpp)
+// ---- 0.0.2 pages
+HWND CreateSearchPage(HWND parent);              // ui_search.cpp (Antigravity): online mod search GameBanana/Nexus/ModDB/CurseForge
+void SearchPage_SetGame(HWND page, int gameIndex);
+void ShowExtensionsDialog(HWND owner);           // ui_settings.cpp (Antigravity): manage extensions (also reachable from Settings)
+// Main window navigation (main.cpp, Claude). Pages may ask the main window to switch view:
+enum class NavTarget { Game = 0, Search = 1, Settings = 2 };
+void Navigate(NavTarget t, int gameIndex = -1);   // gameIndex -1 = keep current game
 
 // Main window helpers (main.cpp, Claude)
 HWND MainWindow();

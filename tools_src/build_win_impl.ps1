@@ -1,0 +1,165 @@
+﻿param(
+    [Parameter(Mandatory=$true)][string]$Root,
+    [string]$Mode = 'all',
+    [string]$VsBuild = '',
+    [string]$Objdump = ''
+)
+$ErrorActionPreference = 'Stop'
+
+Write-Output '==== Yomi-Game Mod Launcher 0.0.2 Windows Build ===='
+Write-Output ("Date: " + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
+Write-Output ("Mode: " + $Mode)
+Write-Output ("Toolchain: MSVC Build Tools ($VsBuild) with static CRT (/MT)")
+Write-Output 'Note: Machine has D:\yhmingw64 (UCRT x64-only, no x86/ARM64); MSVC /MT produces x86/x64 without ucrtbase/api-ms-win DLL imports plus native ARM64.'
+Write-Output ''
+
+function Invoke-BuildTarget([string]$arch, [string]$vcvarsName, [string]$subVer) {
+    $obj = Join-Path $Root "build\obj-$arch"
+    New-Item -ItemType Directory -Force -Path $obj | Out-Null
+    Get-ChildItem $obj -Include *.obj, *.res -ErrorAction SilentlyContinue | Remove-Item -Force
+    $vcvars = Join-Path $VsBuild $vcvarsName
+    if (-not (Test-Path $vcvars)) { throw "Missing $vcvars" }
+    Write-Output "== [$arch] Initializing $vcvars =="
+
+    $lzmaList = @('7zAlloc','7zArcIn','7zBuf','7zCrc','7zCrcOpt','7zDec','7zStream','Bcj2','Bra','Bra86','BraIA64','CpuArch','Delta','Lzma2Dec','LzmaDec','Ppmd7','Ppmd7Dec')
+    $cppList = @('main','ui','games','config','util','log','net','i18n','mods','packages','ui_game','ui_settings','extensions','archive','platforms','fps','search','ui_search','pakmods')
+    $lzmaCmds = ($lzmaList | ForEach-Object { "cl %CFLAGS_LZMA% /Fo`"$obj\lz_$_.obj`" `"$Root\third_party\lzma\$_.c`" || exit /b 1" }) -join "`r`n"
+    $cppFiles = ($cppList | ForEach-Object { "`"$Root\src\$_.cpp`"" }) -join ' '
+
+    $tmpBat = Join-Path $env:TEMP "yomi_build_$arch.bat"
+    $script = @"
+@echo off
+call "$vcvars" || exit /b 1
+set CFLAGS_MINIZ=/nologo /c /TC /O1 /Os /Gy /GF /GL /MT /DNDEBUG /DMINIZ_NO_STDIO /DMINIZ_NO_TIME /DMINIZ_NO_ZLIB_COMPATIBLE_NAMES
+set CFLAGS_LZMA=/nologo /c /TC /O1 /Os /Gy /GF /GL /MT /DNDEBUG /D_7ZIP_ST /D_WIN32_WINNT=0x0601
+set CXXFLAGS=/nologo /c /std:c++17 /utf-8 /W3 /O1 /Os /Gy /GF /GL /MT /EHsc /DNDEBUG /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0601 /DWINVER=0x0601 /DNOMINMAX /I"$Root\src" /I"$Root\third_party\miniz" /I"$Root\third_party\lzma"
+cl %CFLAGS_MINIZ% /Fo"$obj\miniz.obj" "$Root\third_party\miniz\miniz_all.c" || exit /b 1
+$lzmaCmds
+cl %CXXFLAGS% /Fo"$obj\\" $cppFiles || exit /b 1
+pushd "$Root\res"
+rc /nologo /fo "$obj\app.res" app.rc || (popd & exit /b 1)
+popd
+link /nologo /LTCG /OPT:REF /OPT:ICF /MANIFEST:NO /SUBSYSTEM:WINDOWS$subVer /OUT:"$Root\build\YomiGameModLauncher-$arch.exe" "$obj\*.obj" "$obj\app.res" crypt32.lib comctl32.lib gdiplus.lib winhttp.lib uxtheme.lib dwmapi.lib shlwapi.lib ole32.lib oleaut32.lib comdlg32.lib shell32.lib gdi32.lib user32.lib advapi32.lib kernel32.lib || exit /b 1
+"@ -replace "`r?`n", "`r`n"
+    [System.IO.File]::WriteAllText($tmpBat, $script, [System.Text.Encoding]::ASCII)
+    try {
+        & cmd.exe /c "`"$tmpBat`"" 2>&1 | ForEach-Object { "$_" }
+        if ($LASTEXITCODE -ne 0) { throw "Build failed for $arch (exit $LASTEXITCODE)" }
+    } finally {
+        Remove-Item $tmpBat -Force -ErrorAction SilentlyContinue
+    }
+    $exe = Get-Item (Join-Path $Root "build\YomiGameModLauncher-$arch.exe")
+    Write-Output "[$arch] Built $($exe.Name) ($($exe.Length) bytes)"
+}
+
+function Invoke-BuildLoader() {
+    $obj = Join-Path $Root 'build\obj-loader'
+    New-Item -ItemType Directory -Force -Path $obj | Out-Null
+    Get-ChildItem $obj -Include *.obj, *.res -ErrorAction SilentlyContinue | Remove-Item -Force
+    $vcvars = Join-Path $VsBuild 'vcvars64.bat'
+    Write-Output "== [loader x64] Initializing $vcvars =="
+    $tmpBat = Join-Path $env:TEMP 'yomi_build_loader.bat'
+    $script = @"
+@echo off
+call "$vcvars" || exit /b 1
+cl /nologo /c /std:c++17 /utf-8 /W3 /O1 /Os /Gy /GF /GL /MT /DNDEBUG /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0601 /DWINVER=0x0601 /DNOMINMAX /Fo"$obj\yomiloader.obj" "$Root\loader\yomiloader.cpp" || exit /b 1
+pushd "$Root\res"
+rc /nologo /fo "$obj\loader.res" loader.rc || (popd & exit /b 1)
+popd
+link /nologo /LTCG /OPT:REF /OPT:ICF /MANIFEST:NO /SUBSYSTEM:WINDOWS,6.01 /OUT:"$Root\build\YomiLoader64.exe" "$obj\yomiloader.obj" "$obj\loader.res" shell32.lib user32.lib advapi32.lib kernel32.lib || exit /b 1
+"@ -replace "`r?`n", "`r`n"
+    [System.IO.File]::WriteAllText($tmpBat, $script, [System.Text.Encoding]::ASCII)
+    try {
+        & cmd.exe /c "`"$tmpBat`"" 2>&1 | ForEach-Object { "$_" }
+        if ($LASTEXITCODE -ne 0) { throw "Loader build failed (exit $LASTEXITCODE)" }
+    } finally {
+        Remove-Item $tmpBat -Force -ErrorAction SilentlyContinue
+    }
+    $exe = Get-Item (Join-Path $Root 'build\YomiLoader64.exe')
+    Write-Output "[loader] Built $($exe.Name) ($($exe.Length) bytes)"
+}
+
+if ($Mode -ne 'package') {
+    Invoke-BuildTarget 'x86' 'vcvarsamd64_x86.bat' ',6.01'
+    Invoke-BuildTarget 'x64' 'vcvars64.bat' ',6.01'
+    Invoke-BuildTarget 'arm64' 'vcvarsamd64_arm64.bat' ''
+    Invoke-BuildLoader
+
+    Write-Output ''
+    Write-Output '== DLL Import Audit =='
+    $bad = $false
+    foreach ($b in @('YomiGameModLauncher-x86.exe','YomiGameModLauncher-x64.exe','YomiLoader64.exe')) {
+        Write-Output "--- $b ---"
+        $lines = & $Objdump -p (Join-Path $Root "build\$b") | Select-String 'DLL Name:' | ForEach-Object { $_.Line.Trim() }
+        $lines | ForEach-Object { Write-Output $_ }
+        if ($lines | Where-Object { $_ -match 'api-ms-win|ucrtbase' }) {
+            Write-Output "[WARN] $b imports api-ms-win or ucrtbase!"
+            $bad = $true
+        }
+    }
+    Write-Output '--- YomiGameModLauncher-arm64.exe (via dumpbin /imports) ---'
+    $tmpDb = Join-Path $env:TEMP 'yomi_db.bat'
+    [System.IO.File]::WriteAllText($tmpDb, ("@echo off`r`ncall `"$VsBuild\vcvars64.bat`" >nul`r`ndumpbin /nologo /imports `"$Root\build\YomiGameModLauncher-arm64.exe`"`r`n"), [System.Text.Encoding]::ASCII)
+    & cmd.exe /c "`"$tmpDb`"" | Select-String '\.dll' | ForEach-Object { $_.Line.Trim() }
+    Remove-Item $tmpDb -Force -ErrorAction SilentlyContinue
+    if (-not $bad) { Write-Output '[OK] Zero api-ms-win-* or ucrtbase.dll imports in x86/x64/loader.' }
+
+    Write-Output ''
+    Write-Output '== Selftest =='
+    $p64 = Start-Process -FilePath (Join-Path $Root 'build\YomiGameModLauncher-x64.exe') -ArgumentList '--selftest --exit' -Wait -PassThru
+    Write-Output "[selftest-x64] exit=$($p64.ExitCode)"
+    $p86 = Start-Process -FilePath (Join-Path $Root 'build\YomiGameModLauncher-x86.exe') -ArgumentList '--selftest --exit' -Wait -PassThru
+    Write-Output "[selftest-x86] exit=$($p86.ExitCode)"
+    $logFile = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'YomiGameModLauncher\Logs\yomi-*.log') | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($logFile) {
+        Get-Content $logFile.FullName -Encoding UTF8 | Select-String 'SELFTEST|Extensions:' | Select-Object -Last 45 | ForEach-Object { $_.Line }
+    }
+    if ($p64.ExitCode -ne 0 -or $p86.ExitCode -ne 0) { throw "Selftest failed (x64=$($p64.ExitCode), x86=$($p86.ExitCode))" }
+}
+
+if ($Mode -ne 'build') {
+    Write-Output ''
+    Write-Output '== Packaging 0.0.2 =='
+    $oldDir = Join-Path $Root 'Output\old_0.0.1'
+    New-Item -ItemType Directory -Force -Path $oldDir | Out-Null
+    Get-ChildItem (Join-Path $Root 'Output') -File | Where-Object { $_.Name -like '*0.0.1*' } | ForEach-Object {
+        Move-Item -Force $_.FullName $oldDir
+        Write-Output "[archive-old] Moved $($_.Name) -> Output\old_0.0.1\"
+    }
+
+    $makensis = @(
+        'C:\Program Files (x86)\NSIS\makensis.exe',
+        'C:\Program Files\NSIS\makensis.exe',
+        (Join-Path $Root 'tools\nsis\makensis.exe')
+    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $makensis) { throw 'makensis.exe not found' }
+    Write-Output "[nsis] Using $makensis"
+    Push-Location (Join-Path $Root 'installer')
+    & $makensis -V2 YomiGameModLauncher.nsi 2>&1 | ForEach-Object { "$_" }
+    $nsisRc = $LASTEXITCODE
+    Pop-Location
+    if ($nsisRc -ne 0) { throw "NSIS failed ($nsisRc)" }
+    $setupInfo = Get-Item (Join-Path $Root 'Output\YomiGameModLauncher-0.0.2-Setup.exe')
+    Write-Output "[nsis] Built $($setupInfo.Name) ($($setupInfo.Length) bytes)"
+
+    & (Join-Path $Root 'tools_src\package_win.ps1') -Root $Root
+
+    foreach ($a in @('x86','x64','arm64')) {
+        Copy-Item -Force (Join-Path $Root "build\YomiGameModLauncher-$a.exe") (Join-Path $Root "appx\stage\$a\YomiGameModLauncher.exe")
+        Copy-Item -Force (Join-Path $Root 'build\YomiLoader64.exe') (Join-Path $Root "appx\stage\$a\YomiLoader64.exe")
+    }
+    & cmd.exe /c "`"$Root\appx\BUILD_APPXBUNDLE.bat`"" 2>&1 | ForEach-Object { "$_" }
+    Get-Content (Join-Path $Root 'appx\build_appx_log.txt') | ForEach-Object { $_ }
+    $bundlePath = Join-Path $Root 'Output\YomiGameModLauncher-0.0.2.appxbundle'
+    if (-not (Test-Path $bundlePath)) { throw 'Missing .appxbundle' }
+
+    Write-Output ''
+    Write-Output '== Output 0.0.2 Checksums =='
+    Get-ChildItem (Join-Path $Root 'Output') -File | Sort-Object Name | ForEach-Object {
+        $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+        Write-Output ("{0} | {1} bytes | {2}" -f $_.Name, $_.Length, $h)
+    }
+}
+
+Write-Output ''
+Write-Output '==== BUILD_WIN_0.0.2 COMPLETED SUCCESSFULLY ===='

@@ -1,0 +1,37 @@
+param(
+    [string]$Root = (Split-Path -Parent $PSScriptRoot)
+)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+
+$V = '0.0.2'
+$readme = @"
+Yomi-Game Mod Launcher $V - Ban portable / Portable edition
+- Giai nen ra mot thu muc bat ky roi chay YomiGameModLauncher.exe (khong can cai dat).
+- Du lieu (mod, preset, nhat ky) luu trong thu muc Data ben canh file exe (vi co file portable.txt).
+- Extract anywhere and run YomiGameModLauncher.exe. Data is stored next to the exe (portable.txt).
+- Windows 7 SP1+ (x86/x64), Windows 10/11 ARM64. https://github.com/YomiHub-Project/Yomi-Game-Mode
+"@ -replace "`r?`n", "`r`n"
+
+foreach ($arch in @('x86', 'x64', 'arm64')) {
+    $zipPath = Join-Path $Root "Output\YomiGameModLauncher-$V-Portable-$arch.zip"
+    if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
+    $z = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $dir = "YomiGameModLauncher-$V-$arch/"
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, (Join-Path $Root "build\YomiGameModLauncher-$arch.exe"), $dir + 'YomiGameModLauncher.exe', [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, (Join-Path $Root 'build\YomiLoader64.exe'), $dir + 'YomiLoader64.exe', [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, (Join-Path $Root 'LICENSE'), $dir + 'LICENSE', [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        $e1 = $z.CreateEntry($dir + 'portable.txt', [System.IO.Compression.CompressionLevel]::Optimal)
+        $sw1 = New-Object System.IO.StreamWriter($e1.Open(), [System.Text.Encoding]::ASCII)
+        $sw1.Write("portable`r`n")
+        $sw1.Close()
+        $e2 = $z.CreateEntry($dir + 'README_PORTABLE.txt', [System.IO.Compression.CompressionLevel]::Optimal)
+        $sw2 = New-Object System.IO.StreamWriter($e2.Open(), [System.Text.Encoding]::ASCII)
+        $sw2.Write($readme)
+        $sw2.Close()
+    } finally {
+        $z.Dispose()
+    }
+    Write-Output ("[portable] $zipPath (" + (Get-Item $zipPath).Length + " bytes)")
+}

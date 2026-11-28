@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "id": "ef",
+  "version": "1.0.0",
+  "name": {
+    "vi": "Arknights: Endfield",
+    "en": "Arknights: Endfield"
+  },
+  "description": {
+    "vi": "Bộ cài mod EFMI (3Dmigoto) cho Arknights: Endfield",
+    "en": "EFMI (3Dmigoto) mod tool for Arknights: Endfield"
+  },
+  "minAppVersion": "0.0.2",
+  "repo": "YomiHub-Project/Arknight-Endfield-Mod-Tool-Yomi",
+  "importer": "EFMI",
+  "package": {
+    "owner": "SpectrumQT",
+    "repo": "EFMI-Package",
+    "asset": "EFMI-PACKAGE"
+  },
+  "xxmiLibs": true,
+  "exe": [
+    "Endfield.exe"
+  ],
+  "process": "Endfield.exe",
+  "folderHints": [
+    "EndField Game",
+    "Arknights Endfield",
+    "Endfield"
+  ],
+  "inject": "direct",
+  "accent": "#F06A2C",
+  "pakSubdir": null,
+  "fpsUnlock": false,
+  "search": {
+    "gamebanana": 21842,
+    "nexus": null,
+    "curseforge": 0
+  },
+  "steamAppIds": [],
+  "epicAppNames": []
+}

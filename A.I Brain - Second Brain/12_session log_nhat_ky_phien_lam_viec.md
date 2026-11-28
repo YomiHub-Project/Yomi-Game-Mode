@@ -26,3 +26,14 @@
 - Đồng bộ toàn bộ thay đổi lên GitHub `main` và phát hành Release `v0.0.1` với đủ 6 tệp asset.
 
 - 2026-11-28 00:21 (Claude): Xác minh Release v0.0.1: đủ 6 asset, 6 link README trả HTTP 200, SHA-256 khớp. Rà commit `a884d0f`: không có bí mật (`cert.pem` chỉ là chứng chỉ công khai). **Phiên 0.0.1 hoàn tất.**
+
+
+## 2026-11-28 10:34 → ~11:35 — Phiên tiếp nối 0.0.2 (Claude + Antigravity `/swarm`)
+- 10:34–10:40: Đọc 2 sheet + Google Doc "Update 0.0.2" + A.I Brain + TECHNICAL_UPDATE_NOTES + PROGRESS. Xác định: mã nguồn 0.0.2 xong, còn tích hợp/build/kiểm thử/phát hành. Phát hiện phần nâng phiên bản của phiên trước chưa lưu xuống D: → làm lại.
+- Cấp quyền: push 8 repo GitHub, computer use (Antigravity, Explorer, GitHub Desktop, VS Code, PowerShell, Notepad, Photos, WMP, Yomi), clipboard đọc/ghi; sau đó thêm WebView2, cmd, exe portable/cài đặt.
+- 10:39: Chủ dự án quy định **mọi lệnh gửi Antigravity phải dùng `/swarm`** (ghi vào 00, 09, AGENTS.md).
+- 10:45–10:54: Antigravity build MSVC `/MT` 3 kiến trúc + loader, selftest ALL PASSED, đóng gói 6 tệp. 10:50: đẩy 7 extension lên 7 repo.
+- 10:50: About GitHub bị proxy chặn → soạn `docs/GITHUB_ABOUT_0.0.2.md`.
+- 11:02–11:13: Kiểm thử UI Portable x64 (video 17 phút). 3 lỗi → sửa (ui_search, i18n, util, ui_settings) → Antigravity build lại 11:15 → xác minh lại đạt.
+- 11:19–11:23: Chủ dự án bấm UAC; Setup.exe nâng cấp + MSIX 0.0.2.0 cài OK; chạy thử cả 2 bản.
+- 11:25+: Lưu 50 ảnh vào `Output/QA/0.0.2_screenshots`, cập nhật README/RELEASE_NOTES/TECHNICAL_UPDATE_NOTES/A.I Brain, đẩy GitHub, tạo Release v0.0.2.

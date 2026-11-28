@@ -1,23 +1,33 @@
-// Yomi-Game Mod Launcher - Settings page (Aniyomi/Mangayomi/Nekoyomi style), Log Viewer, Projects Dialog.
+// Yomi-Game Mod Launcher - Settings page (Aniyomi/Mangayomi/Nekoyomi style), Extensions Dialog, Log Viewer, Projects Dialog.
 // Owner: Antigravity (ui_settings.cpp)
 #include "ui.h"
+#include <uxtheme.h>
+#include <commctrl.h>
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <cwchar>
+#include <cwctype>
+#include <memory>
+#include <thread>
+#include <vector>
 
 namespace yomi {
 
 extern void RegisterGamePageClass(HINSTANCE hi);
+extern void RegisterSearchPageClass(HINSTANCE hi);
 
 namespace {
 
 HINSTANCE g_hInst = nullptr;
 HWND      g_logWnd = nullptr;
 HWND      g_projWnd = nullptr;
+HWND      g_extWnd = nullptr;
 
-constexpr wchar_t kSettingsClass[] = L"YomiSettingsPage";
-constexpr wchar_t kLogViewerClass[] = L"YomiLogViewer";
-constexpr wchar_t kProjectsClass[]  = L"YomiProjectsDialog";
+constexpr wchar_t kSettingsClass[]   = L"YomiSettingsPage";
+constexpr wchar_t kLogViewerClass[]  = L"YomiLogViewer";
+constexpr wchar_t kProjectsClass[]   = L"YomiProjectsDialog";
+constexpr wchar_t kExtensionsClass[] = L"YomiExtensionsDialog";
 
 enum SettingsControlId {
     ID_HDR_GENERAL = 1001,
@@ -27,9 +37,25 @@ enum SettingsControlId {
     ID_SET_DATA_DIR,
     ID_SET_MODE,
 
+    ID_HDR_EXT,
+    ID_EXT_MANAGE,
+    ID_EXT_ADD_REPO,
+    ID_EXT_CHECK,
+
+    ID_HDR_STORAGE,
+    ID_STORAGE_DIR,
+    ID_STORAGE_CHANGE,
+    ID_STORAGE_RESET,
+
+    ID_HDR_SEARCH,
+    ID_SEARCH_NEXUS_KEY,
+    ID_SEARCH_CF_KEY,
+    ID_SEARCH_KEY_GUIDE,
+
     ID_HDR_ABOUT,
     ID_ABOUT_VERSION,
     ID_ABOUT_CHECK_START,
+    ID_ABOUT_AUTO_UPDATE,
     ID_ABOUT_CHECK_NOW,
     ID_ABOUT_PROJECTS,
     ID_ABOUT_REPORT_BUG,
@@ -41,7 +67,16 @@ enum SettingsControlId {
 
     ID_SHARE_COPY = 1101,
     ID_SHARE_EXPORT,
-    ID_SHARE_FOLDER
+    ID_SHARE_FOLDER,
+
+    ID_KEYGUIDE_NEXUS = 1110,
+    ID_KEYGUIDE_CF
+};
+
+enum SettingsPrivateMsg : UINT {
+    WM_SETTINGS_EXT_CHECK_DONE   = WM_APP + 20,
+    WM_SETTINGS_STORAGE_PROGRESS = WM_APP + 21,
+    WM_SETTINGS_STORAGE_DONE     = WM_APP + 22
 };
 
 enum LogViewerControlId {
@@ -58,6 +93,23 @@ enum ProjectsControlId {
     ID_LV_PROJ = 3001,
     ID_PROJ_OPEN,
     ID_PROJ_CLOSE
+};
+
+enum ExtensionsControlId {
+    ID_LV_EXT = 4001,
+    ID_EXT_BTN_INSTALL,
+    ID_EXT_BTN_TOGGLE,
+    ID_EXT_BTN_UNINSTALL,
+    ID_EXT_BTN_ADD,
+    ID_EXT_BTN_CHECK,
+    ID_EXT_BTN_CLOSE,
+    ID_EXT_STATUS,
+    ID_EXT_PROGRESS
+};
+
+enum ExtensionsPrivateMsg : UINT {
+    WM_EXT_CHECK_DONE   = WM_APP + 30,
+    WM_EXT_INSTALL_DONE = WM_APP + 31
 };
 
 static HINSTANCE AppInstance() {
@@ -133,6 +185,28 @@ static int MeasureButtonWidth(HWND hwnd, const wchar_t* text, int minWidth) {
     return (std::max)(minWidth, static_cast<int>(sz.cx) + S(28));
 }
 
+static std::wstring TrimWS(const std::wstring& s) {
+    size_t b = 0;
+    while (b < s.size() && iswspace(s[b])) ++b;
+    size_t e = s.size();
+    while (e > b && iswspace(s[e - 1])) --e;
+    return s.substr(b, e - b);
+}
+
+static std::wstring NormalizePathNoSlash(std::wstring p) {
+    p = TrimWS(p);
+    while (p.size() > 3 && (p.back() == L'\\' || p.back() == L'/')) {
+        p.pop_back();
+    }
+    return p;
+}
+
+static std::wstring MaskApiKey(const std::wstring& key) {
+    if (key.empty()) return T("search.key_unset");
+    if (key.size() <= 4) return L"••••";
+    return std::wstring(L"••••") + key.substr(key.size() - 4);
+}
+
 static std::wstring BuildBugReportUrl() {
     std::wstring title = std::wstring(L"[Bug] ") + YOMI_APP_NAME + L" v" + YOMI_VERSION;
     std::wstring body;
@@ -160,6 +234,10 @@ static std::wstring BuildBugReportUrl() {
 
 struct SettingsState {
     VStack stack;
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
+    bool busy = false;
+    bool isResettingStorage = false;
+
     HWND hdrGeneral     = nullptr;
     HWND rLang          = nullptr;
     HWND rTheme         = nullptr;
@@ -167,9 +245,25 @@ struct SettingsState {
     HWND rDataDir       = nullptr;
     HWND rMode          = nullptr;
 
+    HWND hdrExt         = nullptr;
+    HWND rExtManage     = nullptr;
+    HWND rExtAddRepo    = nullptr;
+    HWND rExtCheck      = nullptr;
+
+    HWND hdrStorage     = nullptr;
+    HWND rStorageDir    = nullptr;
+    HWND rStorageChange = nullptr;
+    HWND rStorageReset  = nullptr;
+
+    HWND hdrSearch      = nullptr;
+    HWND rNexusKey      = nullptr;
+    HWND rCfKey         = nullptr;
+    HWND rKeyGuide      = nullptr;
+
     HWND hdrAbout       = nullptr;
     HWND rVersion       = nullptr;
     HWND rCheckStart    = nullptr;
+    HWND rAutoUpdate    = nullptr;
     HWND rCheckNow      = nullptr;
     HWND rProjects      = nullptr;
     HWND rReportBug     = nullptr;
@@ -186,6 +280,16 @@ static const wchar_t* ThemeValueText() {
         case 2:  return T("settings.theme_dark");
         default: return T("settings.theme_system");
     }
+}
+
+static void SetSettingsBusy(SettingsState* st, bool busy) {
+    if (!st) return;
+    st->busy = busy;
+    bool en = !busy;
+    SetRowEnabled(st->rExtAddRepo, en);
+    SetRowEnabled(st->rExtCheck, en);
+    SetRowEnabled(st->rStorageChange, en);
+    SetRowEnabled(st->rStorageReset, en);
 }
 
 static void RefreshSettingsRows(SettingsState* st) {
@@ -212,6 +316,41 @@ static void RefreshSettingsRows(SettingsState* st) {
     SetRowSubtitle(st->rMode, T("settings.mode_sub"));
     SetRowValue(st->rMode, IsPortable() ? T("app.portable") : T("app.installed"));
 
+    SetRowTitle(st->hdrExt, T("ext.header"));
+
+    SetRowTitle(st->rExtManage, T("ext.manage"));
+    SetRowSubtitle(st->rExtManage, T("ext.manage_sub"));
+
+    SetRowTitle(st->rExtAddRepo, T("ext.add_repo"));
+    SetRowSubtitle(st->rExtAddRepo, T("ext.add_repo_sub"));
+
+    SetRowTitle(st->rExtCheck, T("ext.check_updates"));
+    SetRowSubtitle(st->rExtCheck, T("ext.check_updates_sub"));
+
+    SetRowTitle(st->hdrStorage, T("storage.header"));
+
+    SetRowTitle(st->rStorageDir, T("storage.dir"));
+    SetRowSubtitle(st->rStorageDir, StorageDir());
+
+    SetRowTitle(st->rStorageChange, T("storage.change"));
+    SetRowSubtitle(st->rStorageChange, T("storage.change_sub"));
+
+    SetRowTitle(st->rStorageReset, T("storage.reset"));
+    SetRowSubtitle(st->rStorageReset, T("storage.reset_sub"));
+
+    SetRowTitle(st->hdrSearch, T("search.settings_header"));
+
+    SetRowTitle(st->rNexusKey, T("search.nexus_key"));
+    SetRowSubtitle(st->rNexusKey, T("search.nexus_key_sub"));
+    SetRowValue(st->rNexusKey, MaskApiKey(Cfg().nexusApiKey));
+
+    SetRowTitle(st->rCfKey, T("search.cf_key"));
+    SetRowSubtitle(st->rCfKey, T("search.cf_key_sub"));
+    SetRowValue(st->rCfKey, MaskApiKey(Cfg().curseforgeApiKey));
+
+    SetRowTitle(st->rKeyGuide, T("search.key_guide"));
+    SetRowSubtitle(st->rKeyGuide, T("search.key_guide_sub"));
+
     SetRowTitle(st->hdrAbout, T("about.header"));
 
     SetRowTitle(st->rVersion, T("about.version"));
@@ -221,6 +360,10 @@ static void RefreshSettingsRows(SettingsState* st) {
     SetRowTitle(st->rCheckStart, T("about.check_start"));
     SetRowSubtitle(st->rCheckStart, T("about.check_start_sub"));
     SetRowToggle(st->rCheckStart, Cfg().checkUpdateOnStart);
+
+    SetRowTitle(st->rAutoUpdate, T("settings.auto_update"));
+    SetRowSubtitle(st->rAutoUpdate, T("settings.auto_update_sub"));
+    SetRowToggle(st->rAutoUpdate, Cfg().autoUpdate);
 
     SetRowTitle(st->rCheckNow, T("about.check_now"));
     SetRowSubtitle(st->rCheckNow, std::wstring(T("about.check_now_sub")) + L" — " + YOMI_RELEASES_URL);
@@ -270,9 +413,25 @@ static void LayoutSettingsPage(HWND hwnd, SettingsState* st) {
     st->stack.Add(st->rDataDir,       hAction, gap);
     st->stack.Add(st->rMode,          hValue,  S(16));
 
+    st->stack.Add(st->hdrExt,         hHeader, gap);
+    st->stack.Add(st->rExtManage,     hAction, gap);
+    st->stack.Add(st->rExtAddRepo,    hAction, gap);
+    st->stack.Add(st->rExtCheck,      hAction, S(16));
+
+    st->stack.Add(st->hdrStorage,     hHeader, gap);
+    st->stack.Add(st->rStorageDir,    hAction, gap);
+    st->stack.Add(st->rStorageChange, hAction, gap);
+    st->stack.Add(st->rStorageReset,  hAction, S(16));
+
+    st->stack.Add(st->hdrSearch,      hHeader, gap);
+    st->stack.Add(st->rNexusKey,      hValue,  gap);
+    st->stack.Add(st->rCfKey,         hValue,  gap);
+    st->stack.Add(st->rKeyGuide,      hAction, S(16));
+
     st->stack.Add(st->hdrAbout,       hHeader, gap);
     st->stack.Add(st->rVersion,       hValue,  gap);
     st->stack.Add(st->rCheckStart,    hToggle, gap);
+    st->stack.Add(st->rAutoUpdate,    hToggle, gap);
     st->stack.Add(st->rCheckNow,      hAction, gap);
     st->stack.Add(st->rProjects,      hAction, gap);
     st->stack.Add(st->rReportBug,     hAction, gap);
@@ -294,6 +453,55 @@ static void LayoutSettingsPage(HWND hwnd, SettingsState* st) {
     if (x < padX) x = padX;
 
     st->stack.Layout(hwnd, x, padY, contentW, clientH);
+}
+
+static void HandleKeyGuideMenu(HWND hwnd, SettingsState* st) {
+    HMENU hMenu = CreatePopupMenu();
+    if (!hMenu) return;
+
+    AppendMenuW(hMenu, MF_STRING, ID_KEYGUIDE_NEXUS, L"Nexus Mods API (nexusmods.com/users/myaccount?tab=api)");
+    AppendMenuW(hMenu, MF_STRING, ID_KEYGUIDE_CF,    L"CurseForge API (console.curseforge.com)");
+
+    POINT pt{};
+    GetCursorPos(&pt);
+    RECT rcRow{};
+    if (st->rKeyGuide && GetWindowRect(st->rKeyGuide, &rcRow)) {
+        if (!PtInRect(&rcRow, pt)) {
+            pt.x = rcRow.left + S(16);
+            pt.y = rcRow.bottom;
+        }
+    }
+
+    SetForegroundWindow(hwnd);
+    UINT cmd = TrackPopupMenu(hMenu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, nullptr);
+    DestroyMenu(hMenu);
+
+    if (cmd == ID_KEYGUIDE_NEXUS) {
+        OpenUrl(L"https://www.nexusmods.com/users/myaccount?tab=api");
+    } else if (cmd == ID_KEYGUIDE_CF) {
+        OpenUrl(L"https://console.curseforge.com/");
+    }
+}
+
+static void StartStorageMoveWorker(HWND hwnd, SettingsState* st, const std::wstring& targetDir, bool isReset) {
+    SetSettingsBusy(st, true);
+    st->isResettingStorage = isReset;
+    SetRowSubtitle(isReset ? st->rStorageReset : st->rStorageChange, T("storage.moving"));
+
+    auto alive = st->alive;
+    std::thread([hwnd, alive, targetDir]() {
+        std::wstring err;
+        bool ok = MoveStorage(targetDir, [hwnd, alive](int pct, const std::wstring& msg) {
+            if (*alive) {
+                auto* txt = new std::wstring(msg);
+                PostMessageW(hwnd, WM_SETTINGS_STORAGE_PROGRESS, static_cast<WPARAM>(pct), reinterpret_cast<LPARAM>(txt));
+            }
+        }, err);
+        if (*alive) {
+            auto* res = new std::wstring(err);
+            PostMessageW(hwnd, WM_SETTINGS_STORAGE_DONE, ok ? 1 : 0, reinterpret_cast<LPARAM>(res));
+        }
+    }).detach();
 }
 
 static void HandleShareLogsMenu(HWND hwnd, SettingsState* st) {
@@ -358,9 +566,25 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             st->rDataDir       = CreateRow(hwnd, ID_SET_DATA_DIR,       RowKind::Action, L"");
             st->rMode          = CreateRow(hwnd, ID_SET_MODE,           RowKind::Value,  L"");
 
+            st->hdrExt         = CreateRow(hwnd, ID_HDR_EXT,            RowKind::Header, L"");
+            st->rExtManage     = CreateRow(hwnd, ID_EXT_MANAGE,         RowKind::Action, L"");
+            st->rExtAddRepo    = CreateRow(hwnd, ID_EXT_ADD_REPO,       RowKind::Action, L"");
+            st->rExtCheck      = CreateRow(hwnd, ID_EXT_CHECK,          RowKind::Action, L"");
+
+            st->hdrStorage     = CreateRow(hwnd, ID_HDR_STORAGE,        RowKind::Header, L"");
+            st->rStorageDir    = CreateRow(hwnd, ID_STORAGE_DIR,        RowKind::Action, L"");
+            st->rStorageChange = CreateRow(hwnd, ID_STORAGE_CHANGE,     RowKind::Action, L"");
+            st->rStorageReset  = CreateRow(hwnd, ID_STORAGE_RESET,      RowKind::Action, L"");
+
+            st->hdrSearch      = CreateRow(hwnd, ID_HDR_SEARCH,         RowKind::Header, L"");
+            st->rNexusKey      = CreateRow(hwnd, ID_SEARCH_NEXUS_KEY,   RowKind::Value,  L"");
+            st->rCfKey         = CreateRow(hwnd, ID_SEARCH_CF_KEY,      RowKind::Value,  L"");
+            st->rKeyGuide      = CreateRow(hwnd, ID_SEARCH_KEY_GUIDE,   RowKind::Action, L"");
+
             st->hdrAbout       = CreateRow(hwnd, ID_HDR_ABOUT,          RowKind::Header, L"");
             st->rVersion       = CreateRow(hwnd, ID_ABOUT_VERSION,      RowKind::Value,  L"");
             st->rCheckStart    = CreateRow(hwnd, ID_ABOUT_CHECK_START,  RowKind::Toggle, L"");
+            st->rAutoUpdate    = CreateRow(hwnd, ID_ABOUT_AUTO_UPDATE,  RowKind::Toggle, L"");
             st->rCheckNow      = CreateRow(hwnd, ID_ABOUT_CHECK_NOW,    RowKind::Action, L"");
             st->rProjects      = CreateRow(hwnd, ID_ABOUT_PROJECTS,     RowKind::Action, L"");
             st->rReportBug     = CreateRow(hwnd, ID_ABOUT_REPORT_BUG,   RowKind::Action, L"");
@@ -382,6 +606,70 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             LayoutSettingsPage(hwnd, st);
             InvalidateRect(hwnd, nullptr, TRUE);
             return 0;
+        case WM_SETTINGS_EXT_CHECK_DONE: {
+            auto* errPtr = reinterpret_cast<std::wstring*>(lParam);
+            std::wstring err = errPtr ? *errPtr : L"";
+            delete errPtr;
+            if (!st) return 0;
+            SetSettingsBusy(st, false);
+            RefreshSettingsRows(st);
+            HWND mainWnd = MainWindow() ? MainWindow() : hwnd;
+            if (wParam) {
+                bool hasUpdate = false;
+                for (const auto& ext : ListExtensions()) {
+                    if (ext.updateAvailable) {
+                        hasUpdate = true;
+                        break;
+                    }
+                }
+                if (g_extWnd && IsWindow(g_extWnd)) {
+                    PostMessageW(g_extWnd, WM_YOMI_GAMES, 0, 0);
+                }
+                Msg(mainWnd, T("ext.check_done"));
+                if (hasUpdate) {
+                    ShowExtensionsDialog(mainWnd);
+                }
+            } else {
+                LOGE(L"RefreshExtensionCatalog failed: %ls", err.c_str());
+                Msg(mainWnd, err.empty() ? T("err.network") : err, MB_OK | MB_ICONERROR);
+            }
+            return 0;
+        }
+        case WM_SETTINGS_STORAGE_PROGRESS: {
+            auto* msgPtr = reinterpret_cast<std::wstring*>(lParam);
+            std::wstring status = msgPtr ? *msgPtr : L"";
+            delete msgPtr;
+            if (!st) return 0;
+            int pct = static_cast<int>(wParam);
+            std::wstring sub = status.empty()
+                ? (std::wstring(T("storage.moving")) + L" (" + std::to_wstring(pct) + L"%)")
+                : (status + L" (" + std::to_wstring(pct) + L"%)");
+            SetRowSubtitle(st->isResettingStorage ? st->rStorageReset : st->rStorageChange, sub);
+            return 0;
+        }
+        case WM_SETTINGS_STORAGE_DONE: {
+            auto* errPtr = reinterpret_cast<std::wstring*>(lParam);
+            std::wstring err = errPtr ? *errPtr : L"";
+            delete errPtr;
+            if (!st) return 0;
+            bool wasReset = st->isResettingStorage;
+            st->isResettingStorage = false;
+            SetSettingsBusy(st, false);
+            HWND mainWnd = MainWindow() ? MainWindow() : hwnd;
+            if (wParam) {
+                if (wasReset) {
+                    Cfg().storageDir.clear();
+                }
+                SaveConfig();
+                RefreshSettingsRows(st);
+                Msg(mainWnd, T("storage.move_ok"));
+            } else {
+                LOGE(L"MoveStorage failed: %ls", err.c_str());
+                RefreshSettingsRows(st);
+                Msg(mainWnd, err.empty() ? T("err.unknown") : err, MB_OK | MB_ICONERROR);
+            }
+            return 0;
+        }
         case WM_VSCROLL:
         case WM_MOUSEWHEEL:
             if (st && st->stack.HandleScroll(hwnd, msg, wParam, lParam)) return 0;
@@ -434,8 +722,114 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
                     EnsureDir(DataDir());
                     OpenInExplorer(DataDir());
                     return 0;
+                case ID_EXT_MANAGE:
+                    ShowExtensionsDialog(mainWnd);
+                    return 0;
+                case ID_EXT_ADD_REPO: {
+                    std::wstring repo;
+                    if (InputBox(mainWnd, T("ext.add_repo"), T("ext.add_repo_prompt"), repo)) {
+                        repo = TrimWS(repo);
+                        if (!repo.empty()) {
+                            std::wstring err;
+                            if (AddExtensionRepo(repo, err)) {
+                                SaveConfig();
+                                ReloadGames();
+                                if (g_extWnd && IsWindow(g_extWnd)) {
+                                    PostMessageW(g_extWnd, WM_YOMI_GAMES, 0, 0);
+                                }
+                                Msg(mainWnd, T("ext.added"));
+                            } else {
+                                LOGE(L"AddExtensionRepo failed: %ls", err.c_str());
+                                Msg(mainWnd, err.empty() ? T("err.invalid_name") : err, MB_OK | MB_ICONERROR);
+                            }
+                        }
+                    }
+                    return 0;
+                }
+                case ID_EXT_CHECK: {
+                    if (st->busy) {
+                        Msg(mainWnd, T("err.busy"), MB_OK | MB_ICONWARNING);
+                        return 0;
+                    }
+                    SetSettingsBusy(st, true);
+                    SetRowSubtitle(st->rExtCheck, T("ext.checking"));
+                    auto alive = st->alive;
+                    std::thread([hwnd, alive]() {
+                        std::wstring err;
+                        bool ok = RefreshExtensionCatalog(err);
+                        if (*alive) {
+                            auto* res = new std::wstring(err);
+                            PostMessageW(hwnd, WM_SETTINGS_EXT_CHECK_DONE, ok ? 1 : 0, reinterpret_cast<LPARAM>(res));
+                        }
+                    }).detach();
+                    return 0;
+                }
+                case ID_STORAGE_DIR:
+                    EnsureDir(StorageDir());
+                    OpenInExplorer(StorageDir());
+                    return 0;
+                case ID_STORAGE_CHANGE: {
+                    if (st->busy) {
+                        Msg(mainWnd, T("err.busy"), MB_OK | MB_ICONWARNING);
+                        return 0;
+                    }
+                    std::wstring picked = StorageDir(); // 0.0.2 QA: open the picker at the current storage folder
+                    if (!PickFolder(mainWnd, T("storage.pick_title"), picked)) {
+                        return 0;
+                    }
+                    picked = NormalizePathNoSlash(picked);
+                    if (picked.empty()) return 0;
+                    if (IEquals(picked, NormalizePathNoSlash(StorageDir()))) {
+                        Msg(mainWnd, T("storage.same_dir"));
+                        return 0;
+                    }
+                    if (Msg(mainWnd, T("storage.move_confirm"), MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                        StartStorageMoveWorker(hwnd, st, picked, false);
+                    }
+                    return 0;
+                }
+                case ID_STORAGE_RESET: {
+                    if (st->busy) {
+                        Msg(mainWnd, T("err.busy"), MB_OK | MB_ICONWARNING);
+                        return 0;
+                    }
+                    std::wstring defDir = NormalizePathNoSlash(DataDir());
+                    if (Cfg().storageDir.empty() || IEquals(NormalizePathNoSlash(StorageDir()), defDir)) {
+                        Msg(mainWnd, T("storage.same_dir"));
+                        return 0;
+                    }
+                    if (Msg(mainWnd, T("storage.reset_confirm"), MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                        StartStorageMoveWorker(hwnd, st, defDir, true);
+                    }
+                    return 0;
+                }
+                case ID_SEARCH_NEXUS_KEY: {
+                    std::wstring val = Cfg().nexusApiKey;
+                    if (InputBox(mainWnd, T("search.nexus_key"), T("search.key_prompt"), val)) {
+                        Cfg().nexusApiKey = TrimWS(val);
+                        SaveConfig();
+                        RefreshSettingsRows(st);
+                    }
+                    return 0;
+                }
+                case ID_SEARCH_CF_KEY: {
+                    std::wstring val = Cfg().curseforgeApiKey;
+                    if (InputBox(mainWnd, T("search.cf_key"), T("search.key_prompt"), val)) {
+                        Cfg().curseforgeApiKey = TrimWS(val);
+                        SaveConfig();
+                        RefreshSettingsRows(st);
+                    }
+                    return 0;
+                }
+                case ID_SEARCH_KEY_GUIDE:
+                    HandleKeyGuideMenu(hwnd, st);
+                    return 0;
                 case ID_ABOUT_CHECK_START:
                     Cfg().checkUpdateOnStart = GetRowToggle(st->rCheckStart);
+                    SaveConfig();
+                    return 0;
+                case ID_ABOUT_AUTO_UPDATE:
+                    Cfg().autoUpdate = GetRowToggle(st->rAutoUpdate);
                     SaveConfig();
                     return 0;
                 case ID_ABOUT_CHECK_NOW:
@@ -466,8 +860,11 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             break;
         }
         case WM_DESTROY:
-            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
-            delete st;
+            if (st) {
+                *st->alive = false;
+                SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+                delete st;
+            }
             return 0;
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
@@ -691,10 +1088,11 @@ struct ProjectEntry {
 };
 
 static const ProjectEntry kProjects[] = {
-    // Genshin Impact (7)
+    // Genshin Impact (8)
     { L"Genshin Impact", L"SilentNightSound/GI-Model-Importer" },
     { L"Genshin Impact", L"SpectrumQT/GIMI-TEST" },
     { L"Genshin Impact", L"SpectrumQT/GI-FPS-Unlocker-Package" },
+    { L"Genshin Impact", L"34736384/genshin-fps-unlock" },
     { L"Genshin Impact", L"traveling-lumine/genshin_mod_manager" },
     { L"Genshin Impact", L"leotorrez/GI-Model-Importer-Assets" },
     { L"Genshin Impact", L"leotorrez/GI-Model-Importer" },
@@ -712,7 +1110,7 @@ static const ProjectEntry kProjects[] = {
     { L"Wuthering Waves", L"SpectrumQT/WWMI-Package" },
     { L"Wuthering Waves", L"JiuYue-sky/dsh-ww-auto-model-extractor" },
     { L"Wuthering Waves", L"FateRiddle/wuwa-mod" },
-    // Zenless Zone Zero (4)
+    // Zenless Zone Zero (3)
     { L"Zenless Zone Zero", L"leotorrez/ZZ-Model-Importer" },
     { L"Zenless Zone Zero", L"Tian-W001/PeakyModManager_v3" },
     { L"Zenless Zone Zero", L"leotorrez/ZZ-Model-Importer-Assets" },
@@ -722,7 +1120,7 @@ static const ProjectEntry kProjects[] = {
     { L"Arknights: Endfield", L"wakka810/3dmigoto-arknights-endfield" },
     { L"Arknights: Endfield", L"jing-hy/EndfieldModController" },
     { L"Arknights: Endfield", L"SpectrumQT/EFMI-Package" },
-    // Tower of Fantasy (3)
+    // Tower of Fantasy (2)
     { L"Tower of Fantasy", L"tadeoabbruzzese/TowerOfFantasy-Project" },
     { L"Tower of Fantasy", L"Julienraptor01/OLD-ToF-Input-Patcher" },
     // Launcher & Mod Managers (8)
@@ -734,6 +1132,24 @@ static const ProjectEntry kProjects[] = {
     { L"Launcher & Mod Managers", L"Nexus-Mods/NexusMods.App" },
     { L"Launcher & Mod Managers", L"SilvVF/HoyoModManagerGo" },
     { L"Launcher & Mod Managers", L"bo3b/3Dmigoto" },
+    // Archives & Compression (1)
+    { L"Archives & Compression", L"ip7z/7zip" },
+    // Mod Websites & APIs (7)
+    { L"Mod Websites & APIs", L"banana-org/Modboy" },
+    { L"Mod Websites & APIs", L"banana-org/GB.Net" },
+    { L"Mod Websites & APIs", L"Nexus-Mods/node-nexus-api" },
+    { L"Mod Websites & APIs", L"superstormer/cf-search" },
+    { L"Mod Websites & APIs", L"dartraiden/curseforge-launcher" },
+    { L"Mod Websites & APIs", L"ClementJ18/moddb" },
+    { L"Mod Websites & APIs", L"EpicMorg/modDB_downloader" },
+    // YomiHub Extensions (7)
+    { L"YomiHub Extensions", L"YomiHub-Project/Genshin-Impact-Mod-Tool-Yomi" },
+    { L"YomiHub Extensions", L"YomiHub-Project/Honkai-Impact-Mod-Tool-Yomi" },
+    { L"YomiHub Extensions", L"YomiHub-Project/Honkai-Star-Rail-Mod-Tool-Yomi" },
+    { L"YomiHub Extensions", L"YomiHub-Project/Wuthering-Waves-Mod-Tool-Yomi" },
+    { L"YomiHub Extensions", L"YomiHub-Project/Zenless-Zone-Zero-Mod-Tool-Yomi" },
+    { L"YomiHub Extensions", L"YomiHub-Project/Arknight-Endfield-Mod-Tool-Yomi" },
+    { L"YomiHub Extensions", L"YomiHub-Project/Tower-Of-Fantasy-Mod-Tool-Yomi" },
     // Settings UX & Libraries (4)
     { L"Settings UX & Libraries", L"aniyomiorg/aniyomi" },
     { L"Settings UX & Libraries", L"kodjodevf/mangayomi" },
@@ -953,6 +1369,523 @@ static LRESULT CALLBACK ProjectsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
+// ============================================================================
+// Extensions Dialog (YomiExtensionsDialog)
+// ============================================================================
+
+struct ExtensionsState {
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
+    std::vector<ExtensionInfo> items;
+    bool busy = false;
+    int progressPct = 0;
+    std::wstring statusText;
+
+    HWND lv           = nullptr;
+    HWND btnInstall   = nullptr;
+    HWND btnToggle    = nullptr;
+    HWND btnUninstall = nullptr;
+    HWND btnAdd       = nullptr;
+    HWND btnCheck     = nullptr;
+    HWND btnClose     = nullptr;
+    HWND lblStatus    = nullptr;
+    HWND progress     = nullptr;
+};
+
+static void StyleExtProgressBar(HWND pb) {
+    if (!pb) return;
+    SetWindowTheme(pb, L"", L"");
+    SendMessageW(pb, PBM_SETBKCOLOR, 0, static_cast<LPARAM>(Th().panel));
+    SendMessageW(pb, PBM_SETBARCOLOR, 0, static_cast<LPARAM>(Th().accent));
+}
+
+static int SelectedExtIndex(ExtensionsState* st) {
+    if (!st || !st->lv) return -1;
+    int row = ListView_GetNextItem(st->lv, -1, LVNI_SELECTED);
+    if (row < 0) return -1;
+    LVITEMW item{};
+    item.mask = LVIF_PARAM;
+    item.iItem = row;
+    if (!ListView_GetItem(st->lv, &item)) return -1;
+    int idx = static_cast<int>(item.lParam);
+    if (idx < 0 || idx >= static_cast<int>(st->items.size())) return -1;
+    return idx;
+}
+
+static void UpdateExtensionsButtons(ExtensionsState* st) {
+    if (!st) return;
+    int idx = SelectedExtIndex(st);
+    bool hasSel = (idx >= 0);
+    bool installed = hasSel && st->items[idx].installed;
+    bool en = !st->busy;
+
+    SetRowEnabled(st->btnInstall,   en && hasSel);
+    SetRowEnabled(st->btnToggle,    en && installed);
+    SetRowEnabled(st->btnUninstall, en && installed);
+    SetRowEnabled(st->btnAdd,       en);
+    SetRowEnabled(st->btnCheck,     en);
+}
+
+static void InitExtensionsColumns(ExtensionsState* st) {
+    if (!st || !st->lv) return;
+    LVCOLUMNW col{};
+    col.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+
+    col.cx = S(190);
+    col.pszText = const_cast<LPWSTR>(T("ext.col_name"));
+    col.iSubItem = 0;
+    ListView_InsertColumn(st->lv, 0, &col);
+
+    col.cx = S(90);
+    col.pszText = const_cast<LPWSTR>(T("ext.col_ver"));
+    col.iSubItem = 1;
+    ListView_InsertColumn(st->lv, 1, &col);
+
+    col.cx = S(90);
+    col.pszText = const_cast<LPWSTR>(T("ext.col_latest"));
+    col.iSubItem = 2;
+    ListView_InsertColumn(st->lv, 2, &col);
+
+    col.cx = S(260);
+    col.pszText = const_cast<LPWSTR>(T("ext.col_repo"));
+    col.iSubItem = 3;
+    ListView_InsertColumn(st->lv, 3, &col);
+
+    col.cx = S(130);
+    col.pszText = const_cast<LPWSTR>(T("ext.col_status"));
+    col.iSubItem = 4;
+    ListView_InsertColumn(st->lv, 4, &col);
+}
+
+static void PopulateExtensionsList(ExtensionsState* st) {
+    if (!st || !st->lv) return;
+
+    std::wstring prevId;
+    int prevIdx = SelectedExtIndex(st);
+    if (prevIdx >= 0) prevId = st->items[prevIdx].id;
+
+    st->items = ListExtensions();
+    ListView_DeleteAllItems(st->lv);
+
+    int restoreRow = -1;
+    for (int i = 0; i < static_cast<int>(st->items.size()); ++i) {
+        const auto& e = st->items[i];
+        std::wstring name = (Cfg().lang == 0 && !e.nameVi.empty())
+            ? e.nameVi
+            : (!e.nameEn.empty() ? e.nameEn : e.id);
+        std::wstring curVer = (e.installed && !e.version.empty()) ? e.version : L"-";
+        std::wstring latVer = e.latestVersion.empty() ? L"-" : e.latestVersion;
+        std::wstring repo = e.repo;
+        if (e.builtin) {
+            repo = repo.empty()
+                ? std::wstring(T("ext.builtin"))
+                : (repo + L" [" + T("ext.builtin") + L"]");
+        }
+        std::wstring status;
+        if (!e.installed) {
+            status = T("ext.status_not_installed");
+        } else if (e.updateAvailable) {
+            status = T("ext.status_update");
+        } else if (e.enabled) {
+            status = T("ext.status_enabled");
+        } else {
+            status = T("ext.status_disabled");
+        }
+
+        LVITEMW lvi{};
+        lvi.mask = LVIF_TEXT | LVIF_PARAM;
+        lvi.iItem = i;
+        lvi.pszText = const_cast<LPWSTR>(name.c_str());
+        lvi.lParam = static_cast<LPARAM>(i);
+        int row = ListView_InsertItem(st->lv, &lvi);
+        if (row >= 0) {
+            ListView_SetItemText(st->lv, row, 1, const_cast<LPWSTR>(curVer.c_str()));
+            ListView_SetItemText(st->lv, row, 2, const_cast<LPWSTR>(latVer.c_str()));
+            ListView_SetItemText(st->lv, row, 3, const_cast<LPWSTR>(repo.c_str()));
+            ListView_SetItemText(st->lv, row, 4, const_cast<LPWSTR>(status.c_str()));
+            if (!prevId.empty() && IEquals(e.id, prevId)) {
+                restoreRow = row;
+            }
+        }
+    }
+
+    if (restoreRow < 0 && !st->items.empty()) restoreRow = 0;
+    if (restoreRow >= 0) {
+        ListView_SetItemState(st->lv, restoreRow, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    }
+    UpdateExtensionsButtons(st);
+}
+
+static void RefreshExtensionsTheme(HWND hwnd, ExtensionsState* st) {
+    if (!st) return;
+    SetWindowTextW(hwnd, T("ext.title"));
+    SetRowTitle(st->btnInstall,   T("ext.btn_install"));
+    SetRowTitle(st->btnToggle,    T("ext.btn_toggle"));
+    SetRowTitle(st->btnUninstall, T("ext.btn_uninstall"));
+    SetRowTitle(st->btnAdd,       T("ext.btn_add"));
+    SetRowTitle(st->btnCheck,     T("ext.btn_check"));
+    SetRowTitle(st->btnClose,     T("app.close"));
+
+    if (st->lblStatus) {
+        SetFont(st->lblStatus, Th().fontSmall);
+        SetWindowTextW(st->lblStatus, st->statusText.empty() ? T("app.ready") : st->statusText.c_str());
+    }
+    StyleExtProgressBar(st->progress);
+
+    if (st->lv) {
+        ThemeListView(st->lv);
+        LVCOLUMNW col{};
+        col.mask = LVCF_TEXT;
+        col.pszText = const_cast<LPWSTR>(T("ext.col_name"));
+        ListView_SetColumn(st->lv, 0, &col);
+        col.pszText = const_cast<LPWSTR>(T("ext.col_ver"));
+        ListView_SetColumn(st->lv, 1, &col);
+        col.pszText = const_cast<LPWSTR>(T("ext.col_latest"));
+        ListView_SetColumn(st->lv, 2, &col);
+        col.pszText = const_cast<LPWSTR>(T("ext.col_repo"));
+        ListView_SetColumn(st->lv, 3, &col);
+        col.pszText = const_cast<LPWSTR>(T("ext.col_status"));
+        ListView_SetColumn(st->lv, 4, &col);
+    }
+}
+
+static void LayoutExtensionsDialog(HWND hwnd, ExtensionsState* st) {
+    if (!st) return;
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    int cw = static_cast<int>(rc.right - rc.left);
+    int ch = static_cast<int>(rc.bottom - rc.top);
+
+    int pad  = S(12);
+    int gap  = S(8);
+    int btnH = S(34);
+    int botH = S(22);
+
+    int lvW = (std::max)(S(240), cw - pad * 2);
+    int lvH = (std::max)(S(120), ch - pad * 4 - btnH - botH);
+    MoveWindow(st->lv, pad, pad, lvW, lvH, TRUE);
+
+    int col0 = S(180);
+    int col1 = S(86);
+    int col2 = S(86);
+    int col4 = S(124);
+    int col3 = (std::max)(S(160), lvW - col0 - col1 - col2 - col4 - S(24));
+    ListView_SetColumnWidth(st->lv, 0, col0);
+    ListView_SetColumnWidth(st->lv, 1, col1);
+    ListView_SetColumnWidth(st->lv, 2, col2);
+    ListView_SetColumnWidth(st->lv, 3, col3);
+    ListView_SetColumnWidth(st->lv, 4, col4);
+
+    int wInstall   = MeasureButtonWidth(hwnd, T("ext.btn_install"),   S(110));
+    int wToggle    = MeasureButtonWidth(hwnd, T("ext.btn_toggle"),    S(86));
+    int wUninstall = MeasureButtonWidth(hwnd, T("ext.btn_uninstall"), S(92));
+    int wAdd       = MeasureButtonWidth(hwnd, T("ext.btn_add"),       S(96));
+    int wCheck     = MeasureButtonWidth(hwnd, T("ext.btn_check"),     S(120));
+    int wClose     = MeasureButtonWidth(hwnd, T("app.close"),         S(80));
+
+    int by = pad * 2 + lvH;
+    int x = pad;
+    MoveWindow(st->btnInstall,   x, by, wInstall,   btnH, TRUE); x += wInstall + gap;
+    MoveWindow(st->btnToggle,    x, by, wToggle,    btnH, TRUE); x += wToggle + gap;
+    MoveWindow(st->btnUninstall, x, by, wUninstall, btnH, TRUE); x += wUninstall + gap;
+    MoveWindow(st->btnAdd,       x, by, wAdd,       btnH, TRUE); x += wAdd + gap;
+    MoveWindow(st->btnCheck,     x, by, wCheck,     btnH, TRUE);
+
+    int closeX = (std::max)(x + wCheck + gap, cw - pad - wClose);
+    MoveWindow(st->btnClose, closeX, by, wClose, btnH, TRUE);
+
+    int sy = by + btnH + pad;
+    int progW = S(200);
+    int progH = S(16);
+    int lblW = (std::max)(S(120), cw - pad * 2 - progW - gap);
+    MoveWindow(st->lblStatus, pad, sy + S(2), lblW, botH, TRUE);
+    MoveWindow(st->progress, cw - pad - progW, sy + S(3), progW, progH, TRUE);
+}
+
+static void StartExtInstallWorker(HWND hwnd, ExtensionsState* st, const std::wstring& repoOrId) {
+    if (!st || st->busy || repoOrId.empty()) return;
+    st->busy = true;
+    st->statusText = T("ext.installing");
+    st->progressPct = 0;
+    SetWindowTextW(st->lblStatus, st->statusText.c_str());
+    SendMessageW(st->progress, PBM_SETPOS, 0, 0);
+    UpdateExtensionsButtons(st);
+
+    auto alive = st->alive;
+    std::thread([hwnd, alive, repoOrId]() {
+        std::wstring err;
+        bool ok = InstallExtension(repoOrId, [hwnd, alive](int pct, const std::wstring& msg) {
+            if (*alive) {
+                auto* txt = new std::wstring(msg);
+                PostMessageW(hwnd, WM_YOMI_PROGRESS, static_cast<WPARAM>(pct), reinterpret_cast<LPARAM>(txt));
+            }
+        }, err);
+        if (*alive) {
+            auto* res = new std::wstring(err);
+            PostMessageW(hwnd, WM_EXT_INSTALL_DONE, ok ? 1 : 0, reinterpret_cast<LPARAM>(res));
+        }
+    }).detach();
+}
+
+static void StartExtCheckWorker(HWND hwnd, ExtensionsState* st) {
+    if (!st || st->busy) return;
+    st->busy = true;
+    st->statusText = T("ext.checking");
+    st->progressPct = 20;
+    SetWindowTextW(st->lblStatus, st->statusText.c_str());
+    SendMessageW(st->progress, PBM_SETPOS, 20, 0);
+    UpdateExtensionsButtons(st);
+
+    auto alive = st->alive;
+    std::thread([hwnd, alive]() {
+        std::wstring err;
+        bool ok = RefreshExtensionCatalog(err);
+        if (*alive) {
+            auto* res = new std::wstring(err);
+            PostMessageW(hwnd, WM_EXT_CHECK_DONE, ok ? 1 : 0, reinterpret_cast<LPARAM>(res));
+        }
+    }).detach();
+}
+
+static LRESULT CALLBACK ExtensionsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    auto* st = reinterpret_cast<ExtensionsState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+
+    switch (msg) {
+        case WM_CREATE: {
+            st = new ExtensionsState();
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
+
+            st->lv           = CreateListView(hwnd, ID_LV_EXT, false);
+            st->btnInstall   = CreateRow(hwnd, ID_EXT_BTN_INSTALL,   RowKind::Button, L"", L"", true);
+            st->btnToggle    = CreateRow(hwnd, ID_EXT_BTN_TOGGLE,    RowKind::Button, L"");
+            st->btnUninstall = CreateRow(hwnd, ID_EXT_BTN_UNINSTALL, RowKind::Button, L"");
+            st->btnAdd       = CreateRow(hwnd, ID_EXT_BTN_ADD,       RowKind::Button, L"");
+            st->btnCheck     = CreateRow(hwnd, ID_EXT_BTN_CHECK,     RowKind::Button, L"");
+            st->btnClose     = CreateRow(hwnd, ID_EXT_BTN_CLOSE,     RowKind::Button, L"");
+            st->lblStatus    = CreateLabel(hwnd, ID_EXT_STATUS, T("app.ready"), Th().fontSmall);
+            st->progress     = CreateWindowExW(
+                0, PROGRESS_CLASSW, L"", WS_CHILD | WS_VISIBLE,
+                0, 0, 100, 16, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_EXT_PROGRESS)),
+                AppInstance(), nullptr);
+            SendMessageW(st->progress, PBM_SETRANGE32, 0, 100);
+            SendMessageW(st->progress, PBM_SETPOS, 0, 0);
+
+            InitExtensionsColumns(st);
+            RefreshExtensionsTheme(hwnd, st);
+            PopulateExtensionsList(st);
+            LayoutExtensionsDialog(hwnd, st);
+            return 0;
+        }
+        case WM_GETMINMAXINFO: {
+            auto* mmi = reinterpret_cast<MINMAXINFO*>(lParam);
+            mmi->ptMinTrackSize.x = S(780);
+            mmi->ptMinTrackSize.y = S(420);
+            return 0;
+        }
+        case WM_SIZE:
+            LayoutExtensionsDialog(hwnd, st);
+            return 0;
+        case WM_YOMI_THEME:
+            RefreshExtensionsTheme(hwnd, st);
+            PopulateExtensionsList(st);
+            LayoutExtensionsDialog(hwnd, st);
+            InvalidateRect(hwnd, nullptr, TRUE);
+            return 0;
+        case WM_YOMI_GAMES:
+            PopulateExtensionsList(st);
+            return 0;
+        case WM_YOMI_PROGRESS: {
+            auto* msgPtr = reinterpret_cast<std::wstring*>(lParam);
+            std::wstring text = msgPtr ? *msgPtr : L"";
+            delete msgPtr;
+            if (!st) return 0;
+            st->progressPct = (std::max)(0, (std::min)(100, static_cast<int>(wParam)));
+            SendMessageW(st->progress, PBM_SETPOS, static_cast<WPARAM>(st->progressPct), 0);
+            if (!text.empty()) {
+                st->statusText = text;
+                SetWindowTextW(st->lblStatus, st->statusText.c_str());
+            }
+            return 0;
+        }
+        case WM_EXT_INSTALL_DONE: {
+            auto* errPtr = reinterpret_cast<std::wstring*>(lParam);
+            std::wstring err = errPtr ? *errPtr : L"";
+            delete errPtr;
+            if (!st) return 0;
+            st->busy = false;
+            if (wParam) {
+                ReloadGames();
+                PopulateExtensionsList(st);
+                st->statusText = T("ext.install_ok");
+                st->progressPct = 100;
+                SetWindowTextW(st->lblStatus, st->statusText.c_str());
+                SendMessageW(st->progress, PBM_SETPOS, 100, 0);
+            } else {
+                LOGE(L"InstallExtension failed: %ls", err.c_str());
+                st->statusText = err.empty() ? T("err.unknown") : err;
+                SetWindowTextW(st->lblStatus, st->statusText.c_str());
+                SendMessageW(st->progress, PBM_SETPOS, 0, 0);
+                UpdateExtensionsButtons(st);
+                Msg(hwnd, st->statusText, MB_OK | MB_ICONERROR);
+            }
+            return 0;
+        }
+        case WM_EXT_CHECK_DONE: {
+            auto* errPtr = reinterpret_cast<std::wstring*>(lParam);
+            std::wstring err = errPtr ? *errPtr : L"";
+            delete errPtr;
+            if (!st) return 0;
+            st->busy = false;
+            PopulateExtensionsList(st);
+            if (wParam) {
+                st->statusText = T("ext.check_done");
+                SetWindowTextW(st->lblStatus, st->statusText.c_str());
+                SendMessageW(st->progress, PBM_SETPOS, 100, 0);
+            } else {
+                LOGE(L"RefreshExtensionCatalog failed: %ls", err.c_str());
+                st->statusText = err.empty() ? T("err.network") : err;
+                SetWindowTextW(st->lblStatus, st->statusText.c_str());
+                SendMessageW(st->progress, PBM_SETPOS, 0, 0);
+                Msg(hwnd, st->statusText, MB_OK | MB_ICONERROR);
+            }
+            return 0;
+        }
+        case WM_ERASEBKGND: {
+            RECT rc{};
+            GetClientRect(hwnd, &rc);
+            FillRect(reinterpret_cast<HDC>(wParam), &rc, Th().bgBrush);
+            return 1;
+        }
+        case WM_DRAWITEM:
+            if (HandleDrawItem(reinterpret_cast<LPDRAWITEMSTRUCT>(lParam))) return TRUE;
+            break;
+        case WM_CTLCOLORSTATIC:
+        case WM_CTLCOLOREDIT:
+        case WM_CTLCOLORLISTBOX:
+        case WM_CTLCOLORBTN:
+            return HandleCtlColor(msg, wParam, lParam);
+        case WM_NOTIFY: {
+            if (!st) break;
+            auto* nm = reinterpret_cast<LPNMHDR>(lParam);
+            if (nm && nm->idFrom == ID_LV_EXT) {
+                if (nm->code == LVN_ITEMCHANGED) {
+                    UpdateExtensionsButtons(st);
+                    return 0;
+                }
+                if (nm->code == NM_DBLCLK && !st->busy) {
+                    int idx = SelectedExtIndex(st);
+                    if (idx >= 0) {
+                        const auto& e = st->items[idx];
+                        if (!e.installed || e.updateAvailable) {
+                            StartExtInstallWorker(hwnd, st, e.repo.empty() ? e.id : e.repo);
+                        } else {
+                            SendMessageW(hwnd, WM_COMMAND, ID_EXT_BTN_TOGGLE, 0);
+                        }
+                    }
+                    return 0;
+                }
+            }
+            break;
+        }
+        case WM_KEYDOWN:
+            if (wParam == VK_ESCAPE) {
+                DestroyWindow(hwnd);
+                return 0;
+            }
+            break;
+        case WM_COMMAND: {
+            if (!st) break;
+            int id = LOWORD(wParam);
+            if (id != IDCANCEL && HIWORD(wParam) != BN_CLICKED && HIWORD(wParam) != 0) break;
+            switch (id) {
+                case ID_EXT_BTN_INSTALL: {
+                    int idx = SelectedExtIndex(st);
+                    if (idx >= 0 && !st->busy) {
+                        const auto& e = st->items[idx];
+                        StartExtInstallWorker(hwnd, st, e.repo.empty() ? e.id : e.repo);
+                    }
+                    return 0;
+                }
+                case ID_EXT_BTN_TOGGLE: {
+                    int idx = SelectedExtIndex(st);
+                    if (idx >= 0 && !st->busy && st->items[idx].installed) {
+                        std::wstring err;
+                        if (SetExtensionEnabled(st->items[idx].id, !st->items[idx].enabled, err)) {
+                            ReloadGames();
+                            PopulateExtensionsList(st);
+                        } else {
+                            LOGE(L"SetExtensionEnabled failed: %ls", err.c_str());
+                            Msg(hwnd, err.empty() ? T("err.unknown") : err, MB_OK | MB_ICONERROR);
+                        }
+                    }
+                    return 0;
+                }
+                case ID_EXT_BTN_UNINSTALL: {
+                    int idx = SelectedExtIndex(st);
+                    if (idx >= 0 && !st->busy && st->items[idx].installed) {
+                        if (Msg(hwnd, T("ext.uninstall_confirm"), MB_YESNO | MB_ICONWARNING) == IDYES) {
+                            std::wstring err;
+                            if (UninstallExtension(st->items[idx].id, err)) {
+                                ReloadGames();
+                                PopulateExtensionsList(st);
+                            } else {
+                                LOGE(L"UninstallExtension failed: %ls", err.c_str());
+                                Msg(hwnd, err.empty() ? T("err.unknown") : err, MB_OK | MB_ICONERROR);
+                            }
+                        }
+                    }
+                    return 0;
+                }
+                case ID_EXT_BTN_ADD: {
+                    if (st->busy) return 0;
+                    std::wstring repo;
+                    if (InputBox(hwnd, T("ext.add_repo"), T("ext.add_repo_prompt"), repo)) {
+                        repo = TrimWS(repo);
+                        if (!repo.empty()) {
+                            std::wstring err;
+                            if (AddExtensionRepo(repo, err)) {
+                                SaveConfig();
+                                ReloadGames();
+                                PopulateExtensionsList(st);
+                                std::wstring prompt = std::wstring(T("ext.added")) + L"\n" + T("ext.btn_install") + L"?";
+                                if (Msg(hwnd, prompt, MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                                    StartExtInstallWorker(hwnd, st, repo);
+                                }
+                            } else {
+                                LOGE(L"AddExtensionRepo failed: %ls", err.c_str());
+                                Msg(hwnd, err.empty() ? T("err.invalid_name") : err, MB_OK | MB_ICONERROR);
+                            }
+                        }
+                    }
+                    return 0;
+                }
+                case ID_EXT_BTN_CHECK:
+                    StartExtCheckWorker(hwnd, st);
+                    return 0;
+                case ID_EXT_BTN_CLOSE:
+                case IDCANCEL:
+                    DestroyWindow(hwnd);
+                    return 0;
+                default:
+                    break;
+            }
+            break;
+        }
+        case WM_CLOSE:
+            DestroyWindow(hwnd);
+            return 0;
+        case WM_DESTROY:
+            if (HWND mw = MainWindow()) SetForegroundWindow(mw);
+            if (st) {
+                *st->alive = false;
+                SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+                delete st;
+            }
+            g_extWnd = nullptr;
+            return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
 } // namespace
 
 // ============================================================================
@@ -962,6 +1895,7 @@ static LRESULT CALLBACK ProjectsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
 void RegisterPageClasses(HINSTANCE hi) {
     g_hInst = hi ? hi : GetModuleHandleW(nullptr);
     RegisterGamePageClass(g_hInst);
+    RegisterSearchPageClass(g_hInst);
 
     HICON appIcon = LoadIconW(g_hInst, MAKEINTRESOURCEW(1));
     if (!appIcon) appIcon = LoadIconW(nullptr, IDI_APPLICATION);
@@ -986,6 +1920,10 @@ void RegisterPageClasses(HINSTANCE hi) {
 
     wc.lpfnWndProc = ProjectsWndProc;
     wc.lpszClassName = kProjectsClass;
+    RegisterClassExW(&wc);
+
+    wc.lpfnWndProc = ExtensionsWndProc;
+    wc.lpszClassName = kExtensionsClass;
     RegisterClassExW(&wc);
 }
 
@@ -1036,6 +1974,26 @@ void ShowProjectsDialog(HWND owner) {
         CenterWindowOverOwner(g_projWnd, owner);
         ShowWindow(g_projWnd, SW_SHOW);
         UpdateWindow(g_projWnd);
+    }
+}
+
+void ShowExtensionsDialog(HWND owner) {
+    if (g_extWnd && IsWindow(g_extWnd)) {
+        if (IsIconic(g_extWnd)) ShowWindow(g_extWnd, SW_RESTORE);
+        ShowWindow(g_extWnd, SW_SHOW);
+        SetForegroundWindow(g_extWnd);
+        return;
+    }
+
+    g_extWnd = CreateWindowExW(
+        0, kExtensionsClass, T("ext.title"),
+        WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+        CW_USEDEFAULT, CW_USEDEFAULT, S(860), S(540),
+        owner, nullptr, AppInstance(), nullptr);
+    if (g_extWnd) {
+        CenterWindowOverOwner(g_extWnd, owner);
+        ShowWindow(g_extWnd, SW_SHOW);
+        UpdateWindow(g_extWnd);
     }
 }
 

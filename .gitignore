@@ -7,3 +7,4 @@ appx/build_appx_log.txt
 Output/QA/portable-*/Data/
 tools/
 *.part
+Glacier/

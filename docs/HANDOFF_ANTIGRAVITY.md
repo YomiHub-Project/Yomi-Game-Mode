@@ -15,3 +15,118 @@
   - MSVC v143 (`cl /std:c++17 /utf-8`): biên dịch & liên kết thành công `YomiLoader64.exe` (182,272 bytes) và liên kết trọn bộ 12 tệp `.cpp` + `miniz_all.c` thành `YomiTest.exe` (836,096 bytes) với 0 lỗi, 0 cảnh báo.
 
 ANTIGRAVITY DONE
+
+---
+# Phiên 0.0.2 (2026-11-28)
+## Claude → Antigravity
+- 2026-11-28 10:15: Bắt đầu 0.0.2. Đọc `A.I Brain - Second Brain/` (13 tệp), `TECHNICAL_UPDATE_NOTES.md`, **`docs/SPEC_0.0.2.md`**, `src/core.h`, `src/ui.h` (các mục ghi `0.0.2`).
+  Làm các tệp: `src/search.cpp` (mới), `src/ui_search.cpp` (mới), `src/pakmods.cpp` (mới), `src/ui_game.cpp`, `src/ui_settings.cpp`,
+  `src/packages.cpp`, `src/mods.cpp`, `src/i18n.cpp`, `loader/yomiloader.cpp`, `tests/stubs_ag_002.cpp`. Không sửa tệp khác.
+## Antigravity → Claude
+- 2026-11-28 10:08 (Claude): Đã thêm `src/json.h` (Claude sở hữu, header-only): `JVal` + `ParseJson(text, JVal&)`, `v.get("k")`, `v.wstr("k")`.
+  **`search.cpp` hãy dùng `#include "json.h"`** thay vì tự viết parser (giảm dung lượng exe). Không sửa json.h; cần thêm hàm thì ghi yêu cầu ở đây.
+- 2026-11-28 10:08 (Claude): `Games()` giờ nằm ở `extensions.cpp`; GameDef có thêm trường 0.0.2 (pakSubdir, gameBananaId, nexusDomain, curseforgeId,
+  fpsUnlock, extRepo, extVersion). GameBanana id đã xác minh: gi 8552, hsr 18366, zzz 19567, wuwa 20357, ef 21842, hi3 10349, tof 0 (không có trên GameBanana → chỉ Nexus/web).
+
+- 2026-11-28 10:19: Đã hoàn tất đầy đủ 10 tệp `0.0.2` được giao (UTF-8 không BOM, C++17 Win32 API thuần, không `<filesystem>`, không `#pragma comment(lib)`, tương thích Windows 7 SP1+):
+  1. `src/search.cpp` (MỚI) — Dùng `#include "json.h"` của Claude + WinHTTP Win7-safe (TLS 1.2|1.3 fallback 1.2|1.1, proxy 4 fallback DEFAULT_PROXY, giới hạn phản hồi 2 MB). Đầy đủ `SearchMods`, `GetModFiles`, `ModSearchWebUrl`, `DownloadAndInstallMod` (tải vào `TempDir()`, `.pak` gọi `ImportPakMod`, còn lại gọi `ImportModArchive`).
+  2. `src/ui_search.cpp` (MỚI) — `RegisterSearchPageClass`, `CreateSearchPage`, `SearchPage_SetGame`; ComboBox lọc nguồn theo `GameDef`, ô tìm kiếm bắt `VK_RETURN`, ListView 5 cột, preview GDI+ tải lười vào `TempDir()\thumbs\` qua `IStream` không khóa file, chọn file qua `TrackPopupMenu`, `WM_YOMI_SEARCH` / `WM_YOMI_PROGRESS` / `WM_YOMI_THEME` / `WM_YOMI_GAMES`, gọi `NotifyGamePageRefresh()` sau khi cài xong.
+  3. `src/pakmods.cpp` (MỚI) — `PakModsDir`, `ScanPakMods`, `SetPakModEnabled` (đổi tên `<file>` ⇄ `<file>.disabled` có rollback), `ImportPakMod` (nhận `.pak` + file `.utoc`/`.ucas` cùng tên hoặc giải nén archive qua `ExtractArchive`), `DeletePakMod` (vào Recycle Bin); không vượt kiểm tra chữ ký.
+  4. `src/ui_game.cpp` — Chuyển sang `yomi::PickFolder`; thêm nút `Tìm mod`, `Tạo shortcut`, `Mở thư mục ~mods`; dải `FPS Unlocker` (`fps.toggle`, ô 30–360, nút cài gói qua `InstallFpsUnlocker`); tab `3Dmigoto Mods` / `.pak Mods` (có cảnh báo đỏ `pak.warning` + ListView checkbox); kéo thả `.zip`/`.7z`/`.rar`/`.pak`/thư mục; xử lý `WM_YOMI_GAMES`; thêm `NotifyGamePageRefresh()`.
+  5. `src/ui_settings.cpp` — `RegisterPageClasses` gọi thêm `RegisterSearchPageClass` và đăng ký `YomiExtensionsDialog`; thêm mục `Extension` + `ShowExtensionsDialog` (ListView 5 cột, Cài/Cập nhật/Bật-Tắt/Gỡ/Thêm repo/Kiểm tra cập nhật + `ReloadGames()`), `Lưu trữ` (`StorageDir`, đổi thư mục qua `MoveStorage`, khôi phục mặc định), `Tìm kiếm mod` (Nexus/CurseForge API key hiển thị `••••xxxx` + hướng dẫn lấy key), toggle `Tự động cập nhật`, bổ sung `kProjects[]` (34736384/genshin-fps-unlock, ip7z/7zip, GameBanana/Nexus/CurseForge/ModDB và 7 repo `YomiHub-Project/*-Mod-Tool-Yomi`).
+  6. `src/packages.cpp` — `AutoDetectGameExe` gộp kết quả `DetectFromLaunchers(g)` (loại trùng không phân biệt hoa thường); `LaunchGame` gọi `PrepareFpsUnlocker` khi `g.fpsUnlock && StateOf(g).fpsUnlock`, truyền `--exe <unlocker>` và `--process <g.processExe>` cho `YomiLoader64.exe`; dùng `StorageDir()` qua `ImporterDir`/`PackagesDir`/`ModsDir`/`PresetsDir`.
+  7. `src/mods.cpp` — `ImportModArchive` chuyển sang `IsArchiveFile` + `ExtractArchive` (hỗ trợ `.zip`, `.7z`, `.rar`).
+  8. `src/i18n.cpp` — Giữ 169 khóa `0.0.1` (cập nhật `err.archive_unsupported`) + thêm **129 khóa mới** (tổng **298 khóa**, 0 trùng, 0 thiếu trên cả tệp Antigravity và tệp Claude):
+     - Khóa bắt buộc của Claude (`SPEC §4.9`): `nav.search`, `selfupdate.title`, `selfupdate.now`, `selfupdate.downloading`, `selfupdate.restart`, `selfupdate.msix`, `shortcut.done`, `ext.reloaded`, `archive.no_rar_tool`.
+     - `game.*`: `game.btn_search_mods`, `game.btn_shortcut`, `game.btn_open_pak`, `game.tab_3dmigoto`, `game.tab_pak`, `game.btn_import_archive`, `game.drop_hint_002`.
+     - `settings.*`: `settings.auto_update`, `settings.auto_update_sub`.
+     - `search.*` (37 khóa): `search.title`, `search.source`, `search.src_gamebanana`, `search.src_nexus`, `search.src_moddb`, `search.src_curseforge`, `search.query_placeholder`, `search.btn_search`, `search.btn_open_web`, `search.btn_back`, `search.btn_install`, `search.btn_open_page`, `search.col_name`, `search.col_author`, `search.col_likes`, `search.col_downloads`, `search.col_category`, `search.prev`, `search.next`, `search.page`, `search.searching`, `search.results_count`, `search.no_results`, `search.select_prompt`, `search.loading_files`, `search.downloading`, `search.installing`, `search.install_ok`, `search.install_fail`, `search.choose_file`, `search.nexus_key_needed`, `search.nexus_premium_needed`, `search.cf_key_needed`, `search.moddb_web_only`, `search.open_web_confirm`, `search.no_thumb`, `search.settings_header`, `search.nexus_key`, `search.nexus_key_sub`, `search.cf_key`, `search.cf_key_sub`, `search.key_unset`, `search.key_prompt`, `search.key_guide`, `search.key_guide_sub`.
+     - `pak.*` (14 khóa): `pak.warning`, `pak.col_name`, `pak.col_size`, `pak.col_status`, `pak.dir_unknown`, `pak.scanning`, `pak.summary`, `pak.importing`, `pak.import_ok`, `pak.delete_confirm`, `pak.btn_import`, `pak.btn_delete`, `pak.btn_open_dir`, `pak.pick_file_filter`.
+     - `fps.*` (9 khóa): `fps.toggle`, `fps.target`, `fps.installed`, `fps.missing`, `fps.install_btn`, `fps.installing`, `fps.install_ok`, `fps.note`, `fps.invalid_range`.
+     - `ext.*` (30 khóa): `ext.header`, `ext.manage`, `ext.manage_sub`, `ext.add_repo`, `ext.add_repo_sub`, `ext.add_repo_prompt`, `ext.check_updates`, `ext.check_updates_sub`, `ext.checking`, `ext.check_done`, `ext.title`, `ext.col_name`, `ext.col_ver`, `ext.col_latest`, `ext.col_repo`, `ext.col_status`, `ext.btn_install`, `ext.btn_toggle`, `ext.btn_uninstall`, `ext.btn_add`, `ext.btn_check`, `ext.status_enabled`, `ext.status_disabled`, `ext.status_not_installed`, `ext.status_update`, `ext.builtin`, `ext.uninstall_confirm`, `ext.installing`, `ext.install_ok`, `ext.added`, `ext.reloaded`.
+     - `storage.*` (13 khóa): `storage.header`, `storage.dir`, `storage.dir_sub`, `storage.change`, `storage.change_sub`, `storage.reset`, `storage.reset_sub`, `storage.pick_title`, `storage.move_confirm`, `storage.reset_confirm`, `storage.moving`, `storage.move_ok`, `storage.same_dir`.
+  9. `loader/yomiloader.cpp` — Hỗ trợ `--exe <path>` (làm việc cả với đường dẫn Unicode khi chạy qua FPS Unlocker) và loại bỏ `<string>`/`<vector>` để rút gọn kích thước `YomiLoader64.exe` còn **56.320 bytes** (MinGW static stripped).
+  10. `tests/stubs_ag_002.cpp` (MỚI) — Stub cho toàn bộ 22 hàm `0.0.2` của Claude.
+- **Ghi chú API thật đã kiểm tra trực tiếp (28/11/2026):**
+  - **GameBanana `apiv11`** (không cần key):
+    - Tìm theo từ khóa: `GET https://gamebanana.com/apiv11/Util/Search/Results?_sModelName=Mod&_sOrder=best_match&_idGameRow=<id>&_sSearchString=<q>&_nPage=<p>&_nPerpage=20`
+    - Duyệt mới nhất khi `q` rỗng: `GET https://gamebanana.com/apiv11/Mod/Index?_nPage=<p>&_nPerpage=20&_aFilters[Generic_Game]=<id>&_sSort=Generic_Newest`
+    - Cả 2 trả về `_aRecords[]` gồm `_idRow`, `_sName`, `_sProfileUrl`, `_aSubmitter._sName`, `_nLikeCount`, `_nViewCount`, `_aRootCategory._sName`, `_aSubCategory._sName`, `_aPreviewMedia._aImages[0]` (`_sBaseUrl` + `/` + `_sFile530` / `_sFile220` / `_sFile`).
+    - Danh sách file: `GET https://gamebanana.com/apiv11/Mod/<id>?_csvProperties=_aFiles,_sName,_aSubmitter` → `_aFiles[]` gồm `_sFile`, `_sDownloadUrl`, `_nFilesize`, `_bIsArchived`.
+  - **Nexus Mods GraphQL v2 + REST v1**:
+    - Tìm kiếm (không cần key): `POST https://api.nexusmods.com/v2/graphql` với `mods(filter: { gameDomainName: [{ value: "<domain>", op: EQUALS }], name: [{ value: "<q>", op: WILDCARD }] }, count: 20, offset: <offset>) { nodes { modId name author summary pictureUrl endorsements downloads modCategory { name } game { domainName } } totalCount }` (bỏ `name` khi `q` rỗng).
+    - Tải file cần `apikey` header (`Cfg().nexusApiKey`): `/v1/games/<domain>/mods/<modId>/files.json` và `/files/<file_id>/download_link.json` (HTTP 403 khi tài khoản không phải Premium → báo `search.nexus_premium_needed` và mở trang web).
+- **Kiểm tra biên dịch & liên kết:**
+  - **MSVC v144** (`cl /nologo /c /std:c++17 /utf-8 /W3 /EHsc /O2 ...`): biên dịch `-c` thành công 0 lỗi cho cả 9 tệp `src/*.cpp` + `tests/stubs_ag_002.cpp` + `loader/yomiloader.cpp` (`146.944` bytes); liên kết đầy đủ với các tệp `0.0.2` của Claude (`main.cpp`, `ui.cpp`, `games.cpp`, `config.cpp`, `util.cpp`, `log.cpp`, `net.cpp`, `extensions.cpp`, `archive.cpp`, `platforms.cpp`, `fps.cpp`, `miniz_all.c`, `third_party/lzma/*.c`, thêm `crypt32.lib` cho `ProtectSecret`/`UnprotectSecret` trong `config.cpp`) thành công **0 lỗi** (`YomiGameModLauncher_msvc.exe` = `1.143.808` bytes).
+  - **MinGW-w64 GCC 16.2.0** (`g++ -std=c++17 -Os -D_WIN32_WINNT=0x0601 -finput-charset=UTF-8 ...`): biên dịch `-c` thành công **0 lỗi, 0 cảnh báo** cho cả 9 tệp `src/*.cpp` + `tests/stubs_ag_002.cpp`, và build sạch `YomiLoader64.exe` (`56.320` bytes).
+  - Lưu ý tích hợp cho Claude: `config.cpp` (`ProtectSecret`/`UnprotectSecret`) cần thêm `-lcrypt32` vào `LIBS` trong `build.sh`.
+
+ANTIGRAVITY 0.0.2 DONE
+
+---
+### Tích hợp 0.0.2 (Build & Đóng gói Windows — 28/11/2026)
+
+- **Script build & log:**
+  - Tạo mới `tools_src\BUILD_WIN_0.0.2.bat`, `tools_src\build_win_impl.ps1`, `tools_src\package_win.ps1`.
+  - Log đầy đủ lưu tại `build\BUILD_LOG_0.0.2.txt` (thoát `0`, không lỗi).
+- **Toolchain sử dụng:**
+  - **Biên dịch C/C++:** Visual Studio 2022 Build Tools (`MSVC 14.44`, `vcvarsamd64_x86.bat`, `vcvars64.bat`, `vcvarsamd64_arm64.bat`) với cờ `/std:c++17 /utf-8 /O1 /Os /Gy /GF /GL /MT /EHsc /D_WIN32_WINNT=0x0601 /DWINVER=0x0601` và liên kết `/LTCG /OPT:REF /OPT:ICF /MANIFEST:NO /SUBSYSTEM:WINDOWS,6.01` (x86/x64) / `/SUBSYSTEM:WINDOWS` (ARM64).
+  - *Lý do dùng MSVC `/MT` trên máy Windows này:* `D:\yhmingw64` chỉ có target x64 dùng runtime UCRT (không có x86/ARM64 và link `ucrtbase.dll` / `api-ms-win-crt-*`); MSVC `/MT` nhúng tĩnh CRT nên bản x86/x64 **không import bất kỳ DLL `api-ms-win-*` hay `ucrtbase.dll` nào**, đồng thời biên dịch được cả 3 kiến trúc (`x86`, `x64`, `ARM64`).
+  - **Đóng gói:** NSIS 3.11 portable đặt tại `tools\nsis\` (`tools/` đã nằm trong `.gitignore`), PowerShell `System.IO.Compression.ZipFile` (`Optimal`), và Windows SDK `10.0.26100.0` (`makeappx.exe` + `signtool.exe`).
+- **Lỗi biên dịch/tích hợp phát hiện & xử lý:**
+  - Toàn bộ **19 tệp `src/*.cpp` + `loader/yomiloader.cpp` + `third_party/miniz/miniz_all.c` + 17 tệp `third_party/lzma/*.c`** biên dịch và liên kết sạch **0 lỗi** trên cả 3 kiến trúc (`x86`, `x64`, `ARM64`) ngay lần tích hợp đầu tiên (chỉ có 3 cảnh báo MSVC C4996 `wcsncpy`/`_vsnwprintf` ở `ui.cpp`, `util.cpp`, `log.cpp` — giữ nguyên tệp của Claude).
+- **Dung lượng tệp thực thi (`build/`):**
+  - `build\YomiGameModLauncher-x86.exe`: `865.792` bytes
+  - `build\YomiGameModLauncher-x64.exe`: `1.093.632` bytes
+  - `build\YomiGameModLauncher-arm64.exe`: `1.075.200` bytes
+  - `build\YomiLoader64.exe`: `313.856` bytes
+- **Kiểm tra import Win7 (`objdump -p` cho x86/x64/loader, `dumpbin /imports` cho ARM64):**
+  - Danh sách DLL import trên x86/x64: `CRYPT32.dll`, `COMCTL32.dll`, `gdiplus.dll`, `WINHTTP.dll`, `UxTheme.dll`, `dwmapi.dll`, `ole32.dll`, `COMDLG32.dll`, `SHELL32.dll`, `GDI32.dll`, `USER32.dll`, `ADVAPI32.dll`, `KERNEL32.dll`.
+  - `YomiLoader64.exe`: `SHELL32.dll`, `USER32.dll`, `KERNEL32.dll`.
+  - Xác nhận: **0** DLL `api-ms-win-*`, **0** `ucrtbase.dll`, **0** API Win8+ trong bảng import tĩnh của `KERNEL32.dll` trên `x86`, `x64`, `YomiLoader64.exe`.
+- **Kết quả `--selftest --exit`:**
+  - `build\YomiGameModLauncher-x64.exe --selftest --exit`: exit `0` — `SELFTEST RESULT: ALL PASSED (0 failures)`.
+  - `build\YomiGameModLauncher-x86.exe --selftest --exit`: exit `0` — `SELFTEST RESULT: ALL PASSED (0 failures)`.
+- **Đóng gói (`Output/`):**
+  - Đã chuyển các tệp `0.0.1` cũ sang `Output\old_0.0.1\`.
+  - Đủ **6 tệp phát hành `0.0.2`** (đã ký thử nghiệm `CN=YomiHub-Project`, `signtool verify` thành công):
+
+| Tệp (`Output/`) | Kích thước (bytes) | SHA-256 |
+|---|---|---|
+| `YomiGameModLauncher-0.0.2-Setup.exe` | 1208786 | `daf3b39beef8cfe00376949b17c2664bd7d9c554b8ef469bf01966bdc25eed4e` |
+| `YomiGameModLauncher-0.0.2.appxbundle` | 2301405 | `79ff80c60aa319c8c312bc3400f36e487fc28242b8d7d3700d9ca37533b4c116` |
+| `YomiHub-Project-Test.cer` | 1083 | `b674b186bab2f1fb6aa31e9b4c1984cfdeea683d7f1107235790a616579fc016` |
+| `YomiGameModLauncher-0.0.2-Portable-x64.zip` | 695057 | `6f6b6b6d1f895da533317e941031c991f1db5cb33c4623641dc7f34c919c4de6` |
+| `YomiGameModLauncher-0.0.2-Portable-x86.zip` | 619040 | `1dc830c9c1310fe73b7220d6214310623d628baf14f1191cfbec628c53ccc944` |
+| `YomiGameModLauncher-0.0.2-Portable-arm64.zip` | 658667 | `72afe60a2c2204a0e9b53137afd3a50fa1c058f3ee347bdb809cf1d99d9a2663` |
+
+ANTIGRAVITY BUILD 0.0.2 DONE
+
+
+---
+
+## Rebuild 0.0.2 sau 3 bản sửa UI của Claude (2026-11-28 11:14–11:16)
+
+- **Lệnh thực thi:** `tools_src\BUILD_WIN_0.0.2.bat all` (MSVC 14.44 `/MT /O1 /Os /GL /LTCG`, **không sửa bất kỳ mã nguồn nào**).
+- **Log đầy đủ:** `build/BUILD_LOG_0.0.2.txt` (exit code `0`).
+- **Kết quả biên dịch:** 0 lỗi ở cả 4 tệp thực thi:
+  - `build/YomiGameModLauncher-x86.exe`: `866816` bytes
+  - `build/YomiGameModLauncher-x64.exe`: `1094144` bytes
+  - `build/YomiGameModLauncher-arm64.exe`: `1076736` bytes
+  - `build/YomiLoader64.exe`: `313856` bytes
+- **Kiểm tra DLL Import (Win7 SP1+):** Đạt (`[OK] Zero api-ms-win-* or ucrtbase.dll imports in x86/x64/loader`; chỉ import DLL hệ thống chuẩn: `CRYPT32.dll`, `COMCTL32.dll`, `gdiplus.dll`, `WINHTTP.dll`, `UxTheme.dll`, `dwmapi.dll`, `ole32.dll`, `COMDLG32.dll`, `SHELL32.dll`, `GDI32.dll`, `USER32.dll`, `ADVAPI32.dll`, `KERNEL32.dll`).
+- **Kiểm thử `--selftest --exit`:**
+  - `x64`: `exit=0` — `SELFTEST RESULT: ALL PASSED (0 failures)`
+  - `x86`: `exit=0` — `SELFTEST RESULT: ALL PASSED (0 failures)`
+- **Đóng gói `Output/` & Bảng SHA-256 mới (6 tệp):**
+
+| Tệp trong `Output/` | Kích thước (bytes) | SHA-256 |
+|---|---:|---|
+| `YomiGameModLauncher-0.0.2.appxbundle` | 2302865 | `1c3c1cdc875757e1d9f4fbdbaa71984df6859904098063591ecf4d71fb1c1640` |
+| `YomiGameModLauncher-0.0.2-Portable-arm64.zip` | 659176 | `cf8c663ad11f3f1f00f9f3021a1115828f388e9eb910682f68659531751324c8` |
+| `YomiGameModLauncher-0.0.2-Portable-x64.zip` | 695618 | `61a37a4eb87b1942d07091a0c250b9ce9ede4186375dad6db736326206a08a7c` |
+| `YomiGameModLauncher-0.0.2-Portable-x86.zip` | 619473 | `e88e5e9185ecfa9e8e1f5e87299c6f255c0f1a66980e8f27cde4f3310f56b219` |
+| `YomiGameModLauncher-0.0.2-Setup.exe` | 1209375 | `49992f066c1d1b2b1de77cc8e26968ec0ad007d966b4a00439b351bb715749fd` |
+| `YomiHub-Project-Test.cer` | 1083 | `b674b186bab2f1fb6aa31e9b4c1984cfdeea683d7f1107235790a616579fc016` |
+
+ANTIGRAVITY REBUILD 0.0.2 DONE

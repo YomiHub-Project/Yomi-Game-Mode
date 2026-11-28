@@ -27,3 +27,10 @@
 - **Màn hình bảo mật UAC làm ffmpeg gdigrab dừng quay.** Phải bắt đầu quay lại **sau** khi đã bấm UAC.
 - App MSIX không cấp quyền computer use được: cửa sổ bị che, tên hiện "(name withheld)". Muốn kiểm chứng thì chạy `QA/7b_XAC_MINH_BAN_CAI.bat` (Get-Process Path, Get-AppxPackage) và dùng video ghi màn hình thật.
 - Shortcut Start Menu mới cài chưa xuất hiện ngay trong danh sách app của computer use. Hãy chạy exe bằng `.bat` rồi xin quyền theo tên process (`yomigamemodlauncher.exe`, bundleId là đường dẫn Program Files).
+
+
+## Danh sách kiểm thử 0.0.2 (bổ sung)
+- `--selftest --exit` x86/x64 (24 mục). Quét import bằng trình đọc PE (subsystem 6.1, không API Win8+).
+- Portable x64 (Explorer → `QA\1_BAT_DAU_QUAY_VIDEO.bat`, `QA\3_CHAY_PORTABLE.bat`): Tìm mod GameBanana (tự hiện mới nhất, ảnh, cột Lượt tải/xem), Tải & cài (mod nhiều tệp → menu chọn; .rar), FPS Unlocker bật + cài, game giả `Output\QA\fakegame\Tower of Fantasy\Hotta\Binaries\Win64\QRSL.exe` → tab .pak nhập/tắt (.disabled), nhập .7z (tạo từ `src/selftest_7z.inc`), Tạo shortcut, Extension (kiểm tra cập nhật / tắt-bật), Đổi thư mục lưu trữ → `Output\QA\Kho mod mới` + Khôi phục mặc định, Kiểm tra cập nhật, Dự án GitHub.
+- Bản cài: `QA\4_CAI_DAT_SETUP_VA_APPX_ADMIN.bat` (chủ dự án bấm UAC) → `6_`, `7_`, `7b_`, `8_`, `9_`. MSIX: kiểm tra Tìm mod Nexus (ToF).
+- Hộp thoại file trong app: chỉ gõ được ở ô **File name**; ô "Folder" và thanh địa chỉ bị chặn → điều hướng bằng nút Up + chọn thư mục.

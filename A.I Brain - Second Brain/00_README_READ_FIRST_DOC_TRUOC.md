@@ -7,7 +7,7 @@ Mọi phiên làm việc (Claude, Antigravity, Copilot, Codex…) **phải đọ
 - Repo: https://github.com/YomiHub-Project/Yomi-Game-Mode (bản phát hành nằm ở Releases).
 - Thư mục trên máy chủ dự án: `D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\`
 - Yêu cầu lấy từ Google Sheets "Project - Yomi-Game Mod Launcher" (Feature Check → Update → Website Update) và "Project GitHub" (mục XXV).
-- Phiên bản hiện tại: **0.0.1** (27/11/2026).
+- Phiên bản hiện tại: **0.0.2** (28/11/2026). Mỗi game là 1 extension, nằm ở 7 repo `YomiHub-Project/*-Mod-Tool-Yomi`.
 
 ## Thứ tự đọc nhanh
 01 kiến trúc → 02 quy trình → 03 build/phát hành → 04 bài học → 05 kiểm thử → 06 công cụ → 07 quy tắc hiệu năng → 08 mẹo phiên AI → 09 điều phối tác nhân → 10 cấu trúc thư mục → 11 bàn giao → 12 nhật ký phiên.
@@ -19,3 +19,4 @@ Mọi phiên làm việc (Claude, Antigravity, Copilot, Codex…) **phải đọ
 4. Không tích hợp cheat hay mod menu can thiệp gameplay. Chỉ làm mod hình ảnh kiểu 3Dmigoto.
 5. Không đưa `appx/cert/*.pfx` và mật khẩu lên GitHub.
 6. **Các tác nhân A.I (Claude, Antigravity, Copilot, Codex…) được chủ dự án cấp quyền tải toàn bộ mã nguồn, tài liệu, tệp trong `Output/` và tạo/tải tệp lên GitHub Releases của kho `https://github.com/YomiHub-Project/Yomi-Game-Mode` (trừ chứng chỉ bí mật `appx/cert/*.pfx`, mật khẩu và video/ảnh chụp màn hình cá nhân).**
+7. **Mọi lệnh/yêu cầu gửi cho Antigravity phải bắt đầu bằng `/swarm`.**

@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "gi",
+  "version": "1.0.0",
+  "name": {
+    "vi": "Genshin Impact",
+    "en": "Genshin Impact"
+  },
+  "description": {
+    "vi": "Bộ cài mod GIMI (3Dmigoto) cho Genshin Impact, kèm GI FPS Unlocker",
+    "en": "GIMI (3Dmigoto) mod tool for Genshin Impact with GI FPS Unlocker"
+  },
+  "minAppVersion": "0.0.2",
+  "repo": "YomiHub-Project/Genshin-Impact-Mod-Tool-Yomi",
+  "importer": "GIMI",
+  "package": {
+    "owner": "SilentNightSound",
+    "repo": "GIMI-Package",
+    "asset": "GIMI-PACKAGE"
+  },
+  "xxmiLibs": true,
+  "exe": [
+    "GenshinImpact.exe",
+    "YuanShen.exe"
+  ],
+  "process": "GenshinImpact.exe",
+  "folderHints": [
+    "Genshin Impact Game",
+    "Genshin Impact",
+    "GenshinImpact"
+  ],
+  "inject": "hook",
+  "accent": "#E8B04B",
+  "pakSubdir": null,
+  "fpsUnlock": true,
+  "search": {
+    "gamebanana": 8552,
+    "nexus": "genshinimpact",
+    "curseforge": 0
+  },
+  "steamAppIds": [],
+  "epicAppNames": []
+}

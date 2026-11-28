@@ -23,7 +23,7 @@
 #include <map>
 #include <functional>
 
-#define YOMI_VERSION      L"0.0.1"
+#define YOMI_VERSION      L"0.0.2"
 #define YOMI_APP_NAME     L"Yomi-Game Mod Launcher"
 #define YOMI_REPO_OWNER   L"YomiHub-Project"
 #define YOMI_REPO_NAME    L"Yomi-Game-Mode"
@@ -37,6 +37,8 @@
 #define WM_YOMI_PROGRESS  (WM_APP + 2)  // worker progress. wParam = percent (0..100), lParam = std::wstring* (heap, receiver deletes) or 0.
 #define WM_YOMI_DONE      (WM_APP + 3)  // worker finished. wParam = 1 ok / 0 fail, lParam = std::wstring* message (heap, receiver deletes) or 0.
 #define WM_YOMI_UPDATE    (WM_APP + 4)  // update-check result (main window). lParam = ReleaseResult* (heap).
+#define WM_YOMI_GAMES     (WM_APP + 5)  // 0.0.2: Games() changed (extension installed/removed/enabled). Main window rebuilds sidebar + pages.
+#define WM_YOMI_SEARCH    (WM_APP + 6)  // 0.0.2: search worker result for ui_search.cpp. lParam = page-defined heap object (receiver deletes).
 
 namespace yomi {
 
@@ -57,7 +59,19 @@ struct GameDef {
     InjectMode     inject;
     COLORREF       accent;        // per-game accent so games are never confused visually
     bool           usesXxmiLibs;  // true: needs SpectrumQT/XXMI-Libs-Package (d3d11.dll, d3dcompiler_47.dll, 3dmloader.dll)
+    // ---- 0.0.2 (filled from the game's extension manifest; all strings stay valid for the process lifetime)
+    const wchar_t* pakSubdir = nullptr;    // Unreal Engine .pak skin-mod folder relative to the game root
+                                           // (ToF: L"Hotta\\Content\\Paks\\~mods", WuWa: L"Client\\Content\\Paks\\~mod"). nullptr = no .pak tab
+    int            gameBananaId = 0;       // GameBanana game id used by the mod search (0 = not on GameBanana)
+    const wchar_t* nexusDomain = nullptr;  // Nexus Mods game domain, e.g. L"genshinimpact" (nullptr = none)
+    int            curseforgeId = 0;       // CurseForge game id (0 = none)
+    bool           fpsUnlock = false;      // supports SpectrumQT/GI-FPS-Unlocker-Package (Genshin only)
+    const wchar_t* extRepo = nullptr;      // extension repo "owner/name" this game came from
+    const wchar_t* extVersion = nullptr;   // installed extension version, e.g. L"1.0.0"
 };
+// Games() now returns the games of all ENABLED, INSTALLED extensions (extensions.cpp keeps the storage alive).
+// The 7 official extensions are built in and installed on first run, so the app works offline.
+// After ReloadGames() indices can change: pages must re-read Games() when they receive WM_YOMI_GAMES.
 const std::vector<GameDef>& Games();
 const GameDef* FindGame(const std::wstring& id);
 // Icon of the user's own installed game exe (extracted at runtime, never bundled). nullptr if exe unknown. Cached; do not destroy.
@@ -68,6 +82,8 @@ struct GameState {
     std::wstring exePath;       // full path to the game exe chosen/detected
     std::wstring launchArgs;    // extra command line
     std::wstring lastPreset;
+    bool fpsUnlock = false;     // 0.0.2: launch through GI FPS Unlocker (only if GameDef::fpsUnlock)
+    int  fpsTarget = 120;       // 0.0.2: FPS target written to fps_config.json (30..360)
 };
 struct AppConfig {
     int  lang = 0;                  // 0 = Tieng Viet, 1 = English
@@ -77,6 +93,13 @@ struct AppConfig {
     bool confirmDelete = true;
     int  lastGame = 0;
     std::map<std::wstring, GameState> games;  // key = GameDef::id
+    // ---- 0.0.2
+    std::wstring storageDir;          // user-chosen root for Importers/Mods/Presets/Packages ("" = DataDir()). Settings > Storage
+    bool autoUpdate = false;          // download + install app updates automatically when found at startup
+    std::wstring nexusApiKey;         // optional, user's personal Nexus Mods API key (search + download through API)
+    std::wstring curseforgeApiKey;    // optional, user's CurseForge API key
+    std::vector<std::wstring> extRepos;   // extra extension repos added by the user ("owner/name")
+    std::vector<std::wstring> extDisabled;// ids of installed extensions the user disabled
 };
 AppConfig& Cfg();
 void LoadConfig();
@@ -85,11 +108,14 @@ GameState& StateOf(const GameDef& g);
 
 bool         IsPortable();          // "portable.txt" next to the exe
 std::wstring ExeDir();              // folder of the running exe, no trailing slash
-std::wstring DataDir();             // portable ? ExeDir()\Data : %LOCALAPPDATA%\YomiGameModLauncher
-std::wstring PackagesDir();         // DataDir()\Packages           (XXMI libs live in PackagesDir()\XXMI)
-std::wstring ImporterDir(const GameDef& g); // DataDir()\Importers\<importer>
+std::wstring DataDir();             // portable ? ExeDir()\Data : %LOCALAPPDATA%\YomiGameModLauncher  (config.ini, Logs, Temp, Extensions)
+std::wstring StorageDir();          // 0.0.2: Cfg().storageDir if set and writable, else DataDir()
+std::wstring PackagesDir();         // StorageDir()\Packages        (XXMI libs live in PackagesDir()\XXMI, FPS unlocker in PackagesDir()\GI-FPS-Unlocker)
+std::wstring ImporterDir(const GameDef& g); // StorageDir()\Importers\<importer>
 std::wstring ModsDir(const GameDef& g);     // ImporterDir(g)\Mods
-std::wstring PresetsDir(const GameDef& g);  // DataDir()\Presets\<id>
+std::wstring PresetsDir(const GameDef& g);  // StorageDir()\Presets\<id>
+// 0.0.2: moves Importers/Presets/Packages from the current StorageDir() to newDir (worker thread), then sets Cfg().storageDir.
+bool MoveStorage(const std::wstring& newDir, std::function<void(int, const std::wstring&)> progress, std::wstring& err);
 std::wstring LogsDir();             // DataDir()\Logs
 std::wstring TempDir();             // DataDir()\Temp
 
@@ -138,6 +164,45 @@ bool CopyTextToClipboard(HWND owner, const std::wstring& text);
 bool PickFile(HWND owner, const wchar_t* filter, std::wstring& out); // filter like L"Game (*.exe)\0*.exe\0"
 bool PickSaveFile(HWND owner, const wchar_t* filter, const wchar_t* defName, std::wstring& out);
 bool ExtractZip(const std::wstring& zipPath, const std::wstring& destDir, std::wstring& err, std::function<void(int)> pct = nullptr);
+bool PickFolder(HWND owner, const std::wstring& title, std::wstring& out);              // 0.0.2 (SHBrowseForFolder, Win7-safe)
+std::wstring GameRootDir(const GameDef& g);   // 0.0.2: folder of the game exe walked up until pakSubdir's first segment exists ("" if unknown)
+// 0.0.2: Desktop shortcut "<game name> (Yomi)" -> this exe with "--launch <id>" (+ " --mods" when withMods). Icon = game exe icon.
+bool CreateGameShortcut(const GameDef& g, bool withMods, std::wstring& err);
+
+// ---------------------------------------------------------------- archives (archive.cpp, owner: Claude) — 0.0.2
+bool IsArchiveFile(const std::wstring& path);       // .zip / .7z / .rar (case-insensitive)
+// .zip: miniz; .7z: embedded LZMA SDK decoder (LZMA/LZMA2/BCJ/BCJ2/Delta); .rar: external 7-Zip (7z.exe), WinRAR (UnRAR.exe)
+// or Windows tar.exe (libarchive, Win10 1803+) when found. Zip-slip safe. Unicode paths. err is user-readable.
+bool ExtractArchive(const std::wstring& archive, const std::wstring& destDir, std::wstring& err, std::function<void(int)> pct = nullptr);
+
+// ---------------------------------------------------------------- launchers / platforms (platforms.cpp, owner: Claude) — 0.0.2
+// Steam (libraryfolders.vdf + appmanifest_*.acf), Epic (ProgramData\Epic\EpicGamesLauncher\Data\Manifests\*.item),
+// HoYoPlay / Kuro launcher registry + config. Returns existing exe paths matching g.exeNames. Never blocks > 2 s.
+std::vector<std::wstring> DetectFromLaunchers(const GameDef& g);
+
+// ---------------------------------------------------------------- extensions (extensions.cpp, owner: Claude) — 0.0.2
+// An extension = one game definition, stored as <repo>/extension.json (schema in docs/SPEC_0.0.2.md §3).
+struct ExtensionInfo {
+    std::wstring id, nameVi, nameEn, version, latestVersion, repo /* owner/name */, description;
+    bool installed = false, builtin = false, enabled = true, updateAvailable = false;
+};
+std::wstring ExtensionsDir();                            // DataDir()\Extensions\<id>.json
+std::vector<ExtensionInfo> ListExtensions();             // installed + known catalog (official 7 + Cfg().extRepos). Local only, fast.
+bool RefreshExtensionCatalog(std::wstring& err);         // worker thread: fetches each repo's extension.json -> latestVersion/updateAvailable
+bool InstallExtension(const std::wstring& repoOrUrl, std::function<void(int, const std::wstring&)> progress, std::wstring& err); // install or update
+bool UninstallExtension(const std::wstring& id, std::wstring& err);   // removes the definition only; mods/importer files are kept
+bool SetExtensionEnabled(const std::wstring& id, bool enabled, std::wstring& err);
+bool AddExtensionRepo(const std::wstring& repoOrUrl, std::wstring& err); // validates + stores in Cfg().extRepos
+void ReloadGames();                                      // rebuilds Games(); then posts WM_YOMI_GAMES to MainWindow()
+
+// ---------------------------------------------------------------- GI FPS Unlocker (fps.cpp, owner: Claude) — 0.0.2
+// Same model as XXMI Launcher: SpectrumQT/GI-FPS-Unlocker-Package (asset GENSHIN-FPS-UNLOCK-PACKAGE-v*.zip) in
+// PackagesDir()\GI-FPS-Unlocker. The app never writes game memory itself; unlockfps_nc.exe starts the game.
+struct FpsUnlockerStatus { bool installed = false; std::wstring version; };
+FpsUnlockerStatus GetFpsUnlockerStatus();
+bool InstallFpsUnlocker(std::function<void(int, const std::wstring&)> progress, std::wstring& err);
+// Writes fps_config.json (GamePath, FPSTarget, AdditionalCommandLine) and returns the exe to start instead of the game.
+bool PrepareFpsUnlocker(const GameDef& g, std::wstring& unlockerExe, std::wstring& err);
 std::wstring OsDescription();      // e.g. "Windows 10.0.19045 x64"
 std::wstring NowStamp();           // "2026-11-27 23:05:01"
 
@@ -151,7 +216,14 @@ bool GetLatestRelease(const std::wstring& owner, const std::wstring& repo, Relea
 int  CompareVersions(const std::wstring& a, const std::wstring& b); // "v0.0.2" vs "0.0.1" -> 1
 struct ReleaseResult { bool ok; bool newer; ReleaseInfo info; std::wstring err; bool silent; };
 void CheckAppUpdateAsync(HWND notify, bool silent);  // posts WM_YOMI_UPDATE with ReleaseResult* to notify
-void ShowUpdateResult(HWND owner, ReleaseResult* r); // shows dialog, deletes r
+void ShowUpdateResult(HWND owner, ReleaseResult* r); // shows dialog (0.0.2: offers "Update now"), deletes r
+// 0.0.2 self-update
+enum class InstallKind { Portable, Setup, Msix };
+InstallKind CurrentInstallKind();   // portable.txt -> Portable; running from WindowsApps -> Msix; else Setup
+// Portable: downloads the matching Portable-<arch>.zip, replaces files after exit via a tiny cmd script, restarts.
+// Setup: downloads Setup.exe and runs it with /S /UPDATE, then restarts. Msix: opens the Releases page (returns false, err empty).
+// Returns true when the app must exit now (caller: PostMessage(MainWindow(), WM_CLOSE)).
+bool DownloadAndApplyUpdate(const ReleaseInfo& rel, std::function<void(int, const std::wstring&)> progress, std::wstring& err);
 
 // ---------------------------------------------------------------- mods (mods.cpp, owner: Antigravity)
 struct ModInfo {
@@ -168,7 +240,7 @@ struct ModInfo {
 };
 std::vector<ModInfo> ScanMods(const GameDef& g);   // never throws; logs problems with LOGW/LOGE
 bool SetModEnabled(const GameDef& g, ModInfo& m, bool enable, std::wstring& err); // rename with/without "DISABLED " prefix
-bool ImportModArchive(const GameDef& g, const std::wstring& archivePath, std::wstring& err); // .zip (7z/rar -> roadmap)
+bool ImportModArchive(const GameDef& g, const std::wstring& archivePath, std::wstring& err); // 0.0.2: .zip/.7z/.rar via ExtractArchive
 bool ImportModFolder(const GameDef& g, const std::wstring& folderPath, std::wstring& err);
 bool DeleteMod(const GameDef& g, const ModInfo& m, std::wstring& err); // to Recycle Bin
 std::vector<std::wstring> ListPresets(const GameDef& g);
@@ -186,8 +258,40 @@ ImporterStatus GetImporterStatus(const GameDef& g);
 // Runs on a worker thread. Calls progress(pct, statusText). Downloads latest release assets from GitHub,
 // extracts into ImporterDir(g) (keeps Mods/ and user d3dx.ini values), deploys XXMI libs, writes [Loader] target.
 bool InstallOrUpdateImporter(const GameDef& g, std::function<void(int, const std::wstring&)> progress, std::wstring& err);
-std::vector<std::wstring> AutoDetectGameExe(const GameDef& g);   // registry uninstall keys + common folders + HoYoPlay
-bool LaunchGame(const GameDef& g, bool withMods, std::wstring& err); // withMods: runs ExeDir()\YomiLoader64.exe
+std::vector<std::wstring> AutoDetectGameExe(const GameDef& g);   // registry uninstall keys + common folders + HoYoPlay + 0.0.2: DetectFromLaunchers(g)
+// withMods: runs ExeDir()\YomiLoader64.exe. 0.0.2: if g.fpsUnlock && StateOf(g).fpsUnlock -> PrepareFpsUnlocker() and start that exe
+// instead of the game exe (loader: "--exe <unlocker>"), still injecting into g.processExe.
+bool LaunchGame(const GameDef& g, bool withMods, std::wstring& err);
 bool UpdateD3dxLoaderSection(const std::wstring& d3dxIniPath, const std::wstring& target, const std::wstring& loader, std::wstring& err);
+
+// ---------------------------------------------------------------- Unreal .pak skin mods (pakmods.cpp, owner: Antigravity) — 0.0.2
+// For games with GameDef::pakSubdir (ToF, WuWa). Pure file management in the game's own ~mods folder; no signature bypass.
+struct PakMod {
+    std::wstring name;                 // base name without extension
+    std::vector<std::wstring> files;   // full paths of .pak/.utoc/.ucas (+ ".disabled" when off) belonging to this mod
+    ULONGLONG size = 0;
+    bool enabled = true;
+};
+std::wstring PakModsDir(const GameDef& g);     // JoinPath(GameRootDir(g), g.pakSubdir) or "" when unknown
+std::vector<PakMod> ScanPakMods(const GameDef& g);
+bool SetPakModEnabled(const GameDef& g, PakMod& m, bool enable, std::wstring& err);   // rename <file> <-> <file>.disabled
+bool ImportPakMod(const GameDef& g, const std::wstring& pathOrArchive, std::wstring& err); // .pak(+utoc/ucas siblings) or archive
+bool DeletePakMod(const GameDef& g, const PakMod& m, std::wstring& err);               // to Recycle Bin
+
+// ---------------------------------------------------------------- online mod search (search.cpp, owner: Antigravity) — 0.0.2
+enum class ModSource { GameBanana = 0, Nexus = 1, ModDB = 2, CurseForge = 3 };
+struct ModSearchItem {
+    ModSource src = ModSource::GameBanana;
+    std::wstring id, name, author, url /* web page */, thumbUrl, summary, category;
+    ULONGLONG likes = 0, downloads = 0, views = 0;
+};
+struct ModFileItem { std::wstring name, url; ULONGLONG size = 0; };
+// GameBanana: public API apiv11. Nexus: GraphQL v2 (+ API key for downloads). CurseForge: needs Cfg().curseforgeApiKey.
+// ModDB: no API -> returns false with err empty and callers open ModSearchWebUrl(). Runs on worker threads only.
+bool SearchMods(ModSource src, const GameDef& g, const std::wstring& query, int page, std::vector<ModSearchItem>& out, std::wstring& err);
+bool GetModFiles(const ModSearchItem& item, std::vector<ModFileItem>& out, std::wstring& err);
+std::wstring ModSearchWebUrl(ModSource src, const GameDef& g, const std::wstring& query);
+// Downloads file into TempDir() and imports it (ImportModArchive or ImportPakMod for .pak). Worker thread.
+bool DownloadAndInstallMod(const GameDef& g, const ModFileItem& f, std::function<void(int, const std::wstring&)> progress, std::wstring& err);
 
 } // namespace yomi

@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "id": "tof",
+  "version": "1.0.0",
+  "name": {
+    "vi": "Tower of Fantasy",
+    "en": "Tower of Fantasy"
+  },
+  "description": {
+    "vi": "3Dmigoto (bo3b) + quản lý mod skin .pak cho Tower of Fantasy",
+    "en": "3Dmigoto (bo3b) + .pak skin mod manager for Tower of Fantasy"
+  },
+  "minAppVersion": "0.0.2",
+  "repo": "YomiHub-Project/Tower-Of-Fantasy-Mod-Tool-Yomi",
+  "importer": "3DMIGOTO",
+  "package": {
+    "owner": "bo3b",
+    "repo": "3Dmigoto",
+    "asset": "3Dmigoto-"
+  },
+  "xxmiLibs": false,
+  "exe": [
+    "QRSL.exe",
+    "tof_launcher.exe"
+  ],
+  "process": "QRSL.exe",
+  "folderHints": [
+    "Tower of Fantasy",
+    "Tower Of Fantasy",
+    "ToF"
+  ],
+  "inject": "cbt",
+  "accent": "#3D8BE8",
+  "pakSubdir": "Hotta\\Content\\Paks\\~mods",
+  "fpsUnlock": false,
+  "search": {
+    "gamebanana": 0,
+    "nexus": "toweroffantasy",
+    "curseforge": 0
+  },
+  "steamAppIds": [
+    "2064650"
+  ],
+  "epicAppNames": []
+}

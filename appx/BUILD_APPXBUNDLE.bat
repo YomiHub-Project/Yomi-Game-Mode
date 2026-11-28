@@ -1,6 +1,6 @@
 @echo off
-rem Yomi-Game Mod Launcher 0.0.1 - build + sign .appxbundle with the Windows SDK (makeappx/signtool).
-rem Run by double-click. Output: ..\Output\YomiGameModLauncher-0.0.1.appxbundle  Log: build_appx_log.txt
+rem Yomi-Game Mod Launcher 0.0.2 - build + sign .appxbundle with the Windows SDK (makeappx/signtool).
+rem Run by double-click. Output: ..\Output\YomiGameModLauncher-0.0.2.appxbundle  Log: build_appx_log.txt
 setlocal
 cd /d "%~dp0"
 set SDK=C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64
@@ -11,15 +11,15 @@ if not exist out mkdir out
 del /q out\*.appx >nul 2>&1
 for %%a in (x86 x64 arm64) do (
   echo [pack %%a] >> "%LOG%"
-  "%SDK%\makeappx.exe" pack /o /d "stage\%%a" /p "out\YomiGameModLauncher_0.0.1.0_%%a.appx" >> "%LOG%" 2>&1
+  "%SDK%\makeappx.exe" pack /o /d "stage\%%a" /p "out\YomiGameModLauncher_0.0.2.0_%%a.appx" >> "%LOG%" 2>&1
 )
 echo [bundle] >> "%LOG%"
-"%SDK%\makeappx.exe" bundle /o /bv 0.0.1.0 /d out /p "..\Output\YomiGameModLauncher-0.0.1.appxbundle" >> "%LOG%" 2>&1
+"%SDK%\makeappx.exe" bundle /o /bv 0.0.2.0 /d out /p "..\Output\YomiGameModLauncher-0.0.2.appxbundle" >> "%LOG%" 2>&1
 set /p PASS=<cert\pfx_password.txt
 echo [sign] >> "%LOG%"
-"%SDK%\signtool.exe" sign /fd SHA256 /f "cert\YomiHub-Project-Test.pfx" /p %PASS% "..\Output\YomiGameModLauncher-0.0.1.appxbundle" >> "%LOG%" 2>&1
+"%SDK%\signtool.exe" sign /fd SHA256 /f "cert\YomiHub-Project-Test.pfx" /p %PASS% "..\Output\YomiGameModLauncher-0.0.2.appxbundle" >> "%LOG%" 2>&1
 echo [verify] >> "%LOG%"
-"%SDK%\signtool.exe" verify /pa /v "..\Output\YomiGameModLauncher-0.0.1.appxbundle" >> "%LOG%" 2>&1
+"%SDK%\signtool.exe" verify /pa /v "..\Output\YomiGameModLauncher-0.0.2.appxbundle" >> "%LOG%" 2>&1
 copy /y "cert\YomiHub-Project-Test.cer" "..\Output\YomiHub-Project-Test.cer" >> "%LOG%"
 echo ==== DONE >> "%LOG%"
 endlocal
