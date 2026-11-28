@@ -353,6 +353,79 @@ constexpr I18nEntry kEntries[] = {
     {"storage.moving",        L"Đang di chuyển dữ liệu lưu trữ…",                                            L"Moving storage data…"},
     {"storage.move_ok",       L"Đã di chuyển thư mục lưu trữ thành công.",                                   L"Storage folder moved successfully."},
     {"storage.same_dir",      L"Thư mục được chọn trùng với thư mục lưu trữ hiện tại.",                      L"The selected folder is already the current storage directory."},
+    {"storage.inside",        L"Thư mục mới không được nằm trong thư mục cũ.",                               L"The new folder cannot be inside the current one."},
+    {"storage.cannot_create", L"Không tạo được thư mục:",                                                    L"Cannot create folder:"},
+    {"storage.not_writable",  L"Không ghi được vào thư mục:",                                                L"Folder is not writable:"},
+    {"storage.exists",        L"Thư mục đích đã có dữ liệu:",                                                L"Destination already has data:"},
+    {"storage.copy_failed",   L"Sao chép thất bại:",                                                         L"Copy failed:"},
+
+    // settings.* additions (0.0.3)
+    {"settings.sources",        L"Nguồn mod",                                                                L"Mod sources"},
+    {"settings.src_gamebanana", L"Nguồn GameBanana",                                                         L"GameBanana source"},
+    {"settings.src_nexus",      L"Nguồn Nexus Mods",                                                         L"Nexus Mods source"},
+    {"settings.src_moddb",      L"Nguồn ModDB",                                                              L"ModDB source"},
+    {"settings.src_curseforge", L"Nguồn CurseForge",                                                         L"CurseForge source"},
+    {"settings.show_nsfw",      L"Hiện nội dung NSFW (18+)",                                                 L"Show NSFW (18+) content"},
+    {"settings.show_nsfw_sub",  L"Mặc định tắt. Chỉ dành cho người đủ 18 tuổi.",                             L"Off by default. Adults (18+) only."},
+    {"settings.nsfw_confirm",   L"Nội dung NSFW chỉ dành cho người từ 18 tuổi trở lên. Bạn xác nhận mình đủ 18 tuổi và muốn hiện nội dung này?", L"NSFW content is for adults (18+) only. Confirm you are 18 or older and want to show it?"},
+    {"settings.modmenu",        L"Mod Menu (skin)",                                                          L"Mod Menu (skin)"},
+    {"settings.mod_autoreload", L"Tự nạp lại mod (F10) khi thay đổi",                                        L"Auto reload mods (F10) on change"},
+    {"settings.preset_hotkeys", L"Phím nóng đổi preset (Ctrl+Alt+PageDown / PageUp)",                        L"Preset hotkeys (Ctrl+Alt+PageDown / PageUp)"},
+    {"settings.hotkey_failed",  L"Không đăng ký được phím nóng (ứng dụng khác đang dùng).",                  L"Cannot register the hotkey (used by another app)."},
+
+    // search.* additions (0.0.3)
+    {"search.source_disabled",  L"Nguồn này đang tắt trong Cài đặt Extension.",                              L"This source is disabled in Extension settings."},
+    {"search.all_sources_off",  L"Tất cả nguồn mod đang tắt. Hãy bật ít nhất 1 nguồn trong Cài đặt.",        L"All mod sources are off. Enable at least one in Settings."},
+    {"search.nsfw_badge",       L"18+",                                                                      L"18+"},
+    {"search.no_image",         L"Không có ảnh",                                                             L"No image"},
+
+    // modmenu.* (0.0.3)
+    {"modmenu.title",       L"Mod Menu (skin) — chỉ cài đặt skin, không can thiệp gameplay",                 L"Mod Menu (skin) — skin settings only, no gameplay changes"},
+    {"modmenu.col_section", L"Mục",                                                                          L"Section"},
+    {"modmenu.col_key",     L"Phím",                                                                         L"Key"},
+    {"modmenu.col_type",    L"Kiểu",                                                                         L"Type"},
+    {"modmenu.col_values",  L"Biến thể",                                                                     L"Variants"},
+    {"modmenu.col_default", L"Mặc định",                                                                     L"Default"},
+    {"modmenu.change_key",  L"Đổi phím…",                                                                    L"Change key…"},
+    {"modmenu.press_key",   L"Nhấn phím muốn gán…",                                                          L"Press the key to assign…"},
+    {"modmenu.set_default", L"Đặt mặc định",                                                                 L"Set default"},
+    {"modmenu.restore",     L"Khôi phục bản gốc",                                                            L"Restore original"},
+    {"modmenu.none",        L"Mod này không có phím đổi skin.",                                              L"This mod has no skin keys."},
+    {"modmenu.bad_key",     L"Phím không hợp lệ.",                                                           L"Invalid key."},
+    {"modmenu.saved",       L"Đã lưu. Nhấn F10 trong game để nạp lại (hoặc bật tự nạp lại).",                L"Saved. Press F10 in game to reload (or enable auto reload)."},
+    {"modmenu.restored",    L"Đã khôi phục bản gốc.",                                                        L"Original restored."},
+
+    // game.* additions (0.0.3)
+    {"game.reload_mods",        L"Nạp lại mod (F10)",                                                        L"Reload mods (F10)"},
+    {"game.reload_not_running", L"Game chưa chạy.",                                                          L"The game is not running."},
+    {"game.conflicts",          L"⚠ %d xung đột giữa các mod đang bật",                                      L"⚠ %d conflicts between enabled mods"},
+    {"game.conflict_detail",    L"Các mod sau cùng ghi đè hash %s:",                                         L"These mods override the same hash %s:"},
+    {"game.integrity",          L"Kiểm tra toàn vẹn",                                                        L"Check integrity"},
+    {"game.integrity_ok",       L"Importer đầy đủ, không thiếu tệp.",                                        L"Importer is complete."},
+    {"game.integrity_missing",  L"Thiếu tệp:",                                                               L"Missing files:"},
+    {"game.integrity_fix",      L"Sửa (cài lại)",                                                            L"Repair (reinstall)"},
+
+    // preset.* (0.0.3)
+    {"preset.applied_hotkey",   L"Đã áp dụng preset: %s",                                                    L"Preset applied: %s"},
+
+    // archive.* & shortcut.* (0.0.3, aligned with archive.cpp & util.cpp TT() fallbacks)
+    {"archive.7z_unsupported",    L"Tệp .7z dùng mật khẩu hoặc kiểu nén chưa hỗ trợ. Hãy giải nén bằng 7-Zip rồi nhập thư mục.", L"The .7z is password-protected or uses an unsupported method. Extract it with 7-Zip and import the folder."},
+    {"archive.7z_mem",            L"Không đủ bộ nhớ để giải nén tệp .7z.",                                   L"Not enough memory to extract the .7z."},
+    {"archive.damaged",           L"Tệp nén bị hỏng hoặc tải về chưa đủ. Hãy tải lại.",                      L"The archive is damaged or incomplete. Please download it again."},
+    {"archive.not_archive",       L"Tệp không phải là tệp nén hợp lệ.",                                      L"The file is not a valid archive."},
+    {"archive.read_error",        L"Không đọc được tệp nén (ổ đĩa lỗi hoặc tệp đang bị chiếm).",             L"Cannot read the archive (disk error or file in use)."},
+    {"archive.unknown",           L"Giải nén thất bại vì lỗi không xác định.",                               L"Extraction failed with an unknown error."},
+    {"archive.cannot_open",       L"Không mở được tệp: ",                                                    L"Cannot open file: "},
+    {"archive.cannot_create",     L"Không tạo được tệp (thiếu quyền ghi?): ",                                L"Cannot create file (no write permission?): "},
+    {"archive.cannot_create_dir", L"Không tạo được thư mục: ",                                               L"Cannot create folder: "},
+    {"archive.write_failed",      L"Ghi tệp thất bại (ổ đĩa đầy?): ",                                        L"Write failed (disk full?): "},
+    {"archive.cannot_start",      L"Không chạy được công cụ giải nén: ",                                     L"Cannot start the extractor: "},
+    {"archive.timeout",           L"Giải nén quá 10 phút nên đã bị dừng.",                                   L"Extraction took more than 10 minutes and was stopped."},
+    {"archive.rar_failed",        L"Tệp .rar hỏng, có mật khẩu hoặc không được hỗ trợ.",                     L"The .rar is damaged, password-protected or unsupported."},
+    {"archive.unsupported",       L"Định dạng không hỗ trợ (chỉ .zip, .7z, .rar).",                          L"Unsupported format (only .zip, .7z, .rar)."},
+    {"shortcut.no_desktop",       L"Không tìm thấy thư mục Desktop.",                                        L"Desktop folder not found."},
+    {"shortcut.failed",           L"Không tạo được shortcut.",                                               L"Cannot create the shortcut."},
+    {"shortcut.cannot_save",      L"Không lưu được shortcut: ",                                              L"Cannot save shortcut: "},
 };
 
 const std::vector<I18nEntry>& SortedEntries() {

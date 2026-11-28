@@ -80,22 +80,24 @@ static SRes HSeek(ISeekInStreamPtr pp, Int64* pos, ESzSeek origin) {
     return SZ_OK;
 }
 
+// 0.0.3: user-readable, translated (vi/en) archive errors. Technical detail stays in the log.
 static const wchar_t* SzErr(SRes r) {
     switch (r) {
-    case SZ_ERROR_UNSUPPORTED: return L"7z: unsupported method (encrypted or unknown codec)";
-    case SZ_ERROR_MEM:         return L"7z: out of memory";
-    case SZ_ERROR_CRC:         return L"7z: CRC error (damaged archive)";
-    case SZ_ERROR_DATA:        return L"7z: data error (damaged archive)";
-    case SZ_ERROR_NO_ARCHIVE:  return L"7z: not a 7z archive";
-    case SZ_ERROR_ARCHIVE:     return L"7z: archive header error";
-    case SZ_ERROR_READ:        return L"7z: read error";
-    default:                   return L"7z: error";
+    case SZ_ERROR_UNSUPPORTED: return TT("archive.7z_unsupported", L"Tệp .7z dùng mật khẩu hoặc kiểu nén chưa hỗ trợ. Hãy giải nén bằng 7-Zip rồi nhập thư mục.",
+                                         L"The .7z is password-protected or uses an unsupported method. Extract it with 7-Zip and import the folder.");
+    case SZ_ERROR_MEM:         return TT("archive.7z_mem", L"Không đủ bộ nhớ để giải nén tệp .7z.", L"Not enough memory to extract the .7z.");
+    case SZ_ERROR_CRC:
+    case SZ_ERROR_DATA:        return TT("archive.damaged", L"Tệp nén bị hỏng hoặc tải về chưa đủ. Hãy tải lại.", L"The archive is damaged or incomplete. Please download it again.");
+    case SZ_ERROR_NO_ARCHIVE:
+    case SZ_ERROR_ARCHIVE:     return TT("archive.not_archive", L"Tệp không phải là tệp nén hợp lệ.", L"The file is not a valid archive.");
+    case SZ_ERROR_READ:        return TT("archive.read_error", L"Không đọc được tệp nén (ổ đĩa lỗi hoặc tệp đang bị chiếm).", L"Cannot read the archive (disk error or file in use).");
+    default:                   return TT("archive.unknown", L"Giải nén thất bại vì lỗi không xác định.", L"Extraction failed with an unknown error.");
     }
 }
 
 static bool Extract7z(const std::wstring& archive, const std::wstring& destDir, std::wstring& err, std::function<void(int)> pct) {
     HANDLE h = CreateFileW(archive.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-    if (h == INVALID_HANDLE_VALUE) { err = L"Cannot open " + archive; return false; }
+    if (h == INVALID_HANDLE_VALUE) { err = std::wstring(TT("archive.cannot_open", L"Không mở được tệp: ", L"Cannot open file: ")) + archive; return false; }
     static const ISzAlloc alloc = { SzAlloc, SzFree };
     static bool crcInit = false;
     if (!crcInit) { CrcGenerateTable(); crcInit = true; }
@@ -137,7 +139,7 @@ static bool Extract7z(const std::wstring& archive, const std::wstring& destDir, 
             if (res != SZ_OK) { err = SzErr(res); ok = false; break; }
             EnsureDir(ParentOf(target));
             HANDLE o = CreateFileW(target.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-            if (o == INVALID_HANDLE_VALUE) { err = L"Cannot create " + target; ok = false; break; }
+            if (o == INVALID_HANDLE_VALUE) { err = std::wstring(TT("archive.cannot_create", L"Không tạo được tệp (thiếu quyền ghi?): ", L"Cannot create file (no write permission?): ")) + target; ok = false; break; }
             const Byte* p = outBuf + offset; size_t left = processed; bool wok = true;
             while (left) {
                 DWORD n = (DWORD)std::min<size_t>(left, 1u << 20), w = 0;
@@ -149,7 +151,7 @@ static bool Extract7z(const std::wstring& archive, const std::wstring& destDir, 
                 SetFileTime(o, nullptr, nullptr, &ft);
             }
             CloseHandle(o);
-            if (!wok) { err = L"Write failed: " + target + L" (disk full?)"; ok = false; break; }
+            if (!wok) { err = std::wstring(TT("archive.write_failed", L"Ghi tệp thất bại (ổ đĩa đầy?): ", L"Write failed (disk full?): ")) + target; ok = false; break; }
             if (pct && db.NumFiles) pct((int)((i + 1) * 100ull / db.NumFiles));
         }
         ISzAlloc_Free(&alloc, outBuf);
@@ -214,10 +216,10 @@ static bool RunHidden(const std::wstring& cmdline, const std::wstring& cwd, DWOR
     PROCESS_INFORMATION pi{};
     std::vector<wchar_t> buf(cmdline.begin(), cmdline.end()); buf.push_back(0);
     if (!CreateProcessW(nullptr, buf.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, cwd.empty() ? nullptr : cwd.c_str(), &si, &pi)) {
-        err = L"Cannot start: " + cmdline; return false;
+        err = std::wstring(TT("archive.cannot_start", L"Không chạy được công cụ giải nén: ", L"Cannot start the extractor: ")) + cmdline; return false;
     }
     DWORD w = WaitForSingleObject(pi.hProcess, timeoutMs);
-    if (w == WAIT_TIMEOUT) { TerminateProcess(pi.hProcess, 1); err = L"Extraction timed out"; }
+    if (w == WAIT_TIMEOUT) { TerminateProcess(pi.hProcess, 1); err = TT("archive.timeout", L"Giải nén quá 10 phút nên đã bị dừng.", L"Extraction took more than 10 minutes and was stopped."); }
     GetExitCodeProcess(pi.hProcess, &exitCode);
     CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     return w == WAIT_OBJECT_0;
@@ -241,8 +243,8 @@ static bool ExtractRar(const std::wstring& archive, const std::wstring& destDir,
     DWORD code = 1;
     if (!RunHidden(cmd, destDir, 10 * 60 * 1000, code, err)) { LOGE(L"Extract rar %ls: %ls", archive.c_str(), err.c_str()); return false; }
     if (code != 0) {
-        err = L"Extractor exit code " + std::to_wstring(code) + L" (" + FileNameOf(t.exe) + L"). " +
-              TT("archive.rar_failed", L"Tệp .rar hỏng, có mật khẩu hoặc không được hỗ trợ.", L"The .rar is damaged, password-protected or unsupported.");
+        LOGW(L"Extractor %ls exit code %lu", FileNameOf(t.exe).c_str(), code);
+        err = TT("archive.rar_failed", L"Tệp .rar hỏng, có mật khẩu hoặc không được hỗ trợ.", L"The .rar is damaged, password-protected or unsupported.");
         LOGE(L"Extract rar %ls: %ls", archive.c_str(), err.c_str());
         return false;
     }
@@ -254,7 +256,7 @@ bool ExtractArchive(const std::wstring& archive, const std::wstring& destDir, st
     std::wstring e = Ext(archive);
     DWORD t0 = GetTickCount();
     bool ok;
-    if (!EnsureDir(destDir)) { err = L"Cannot create " + destDir; LOGE(L"%ls", err.c_str()); return false; }
+    if (!EnsureDir(destDir)) { err = std::wstring(TT("archive.cannot_create_dir", L"Không tạo được thư mục: ", L"Cannot create folder: ")) + destDir; LOGE(L"%ls", err.c_str()); return false; }
     if (e == L".zip")      ok = ExtractZip(archive, destDir, err, pct);
     else if (e == L".7z")  ok = Extract7z(archive, destDir, err, pct);
     else if (e == L".rar") ok = ExtractRar(archive, destDir, err, pct);

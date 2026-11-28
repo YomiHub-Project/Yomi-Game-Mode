@@ -3,7 +3,7 @@
 # The .appxbundle itself is produced on Windows by appx/BUILD_APPXBUNDLE.bat (makeappx + signtool, Windows SDK).
 set -euo pipefail
 cd "$(dirname "$0")"
-V=0.0.2
+V=0.0.3
 mkdir -p Output
 # 1) NSIS installer (x86 + x64 + ARM64 in one setup)
 (cd installer && makensis -V2 YomiGameModLauncher.nsi)

@@ -16,6 +16,8 @@ namespace yomi {
 
 extern void RegisterGamePageClass(HINSTANCE hi);
 extern void RegisterSearchPageClass(HINSTANCE hi);
+extern bool SyncPresetHotkeys();
+extern void NotifySearchPageRefresh();
 
 namespace {
 
@@ -41,6 +43,12 @@ enum SettingsControlId {
     ID_EXT_MANAGE,
     ID_EXT_ADD_REPO,
     ID_EXT_CHECK,
+    ID_HDR_SOURCES,
+    ID_SRC_GAMEBANANA,
+    ID_SRC_NEXUS,
+    ID_SRC_MODDB,
+    ID_SRC_CURSEFORGE,
+    ID_SET_SHOW_NSFW,
 
     ID_HDR_STORAGE,
     ID_STORAGE_DIR,
@@ -51,6 +59,10 @@ enum SettingsControlId {
     ID_SEARCH_NEXUS_KEY,
     ID_SEARCH_CF_KEY,
     ID_SEARCH_KEY_GUIDE,
+
+    ID_HDR_MODMENU,
+    ID_MOD_AUTORELOAD,
+    ID_MOD_PRESET_HOTKEYS,
 
     ID_HDR_ABOUT,
     ID_ABOUT_VERSION,
@@ -249,6 +261,12 @@ struct SettingsState {
     HWND rExtManage     = nullptr;
     HWND rExtAddRepo    = nullptr;
     HWND rExtCheck      = nullptr;
+    HWND hdrSources     = nullptr;
+    HWND rSrcGameBanana = nullptr;
+    HWND rSrcNexus      = nullptr;
+    HWND rSrcModDB      = nullptr;
+    HWND rSrcCurseForge = nullptr;
+    HWND rShowNsfw      = nullptr;
 
     HWND hdrStorage     = nullptr;
     HWND rStorageDir    = nullptr;
@@ -259,6 +277,10 @@ struct SettingsState {
     HWND rNexusKey      = nullptr;
     HWND rCfKey         = nullptr;
     HWND rKeyGuide      = nullptr;
+
+    HWND hdrModMenu     = nullptr;
+    HWND rModAutoReload = nullptr;
+    HWND rPresetHotkeys = nullptr;
 
     HWND hdrAbout       = nullptr;
     HWND rVersion       = nullptr;
@@ -327,6 +349,24 @@ static void RefreshSettingsRows(SettingsState* st) {
     SetRowTitle(st->rExtCheck, T("ext.check_updates"));
     SetRowSubtitle(st->rExtCheck, T("ext.check_updates_sub"));
 
+    SetRowTitle(st->hdrSources, T("settings.sources"));
+
+    SetRowTitle(st->rSrcGameBanana, T("settings.src_gamebanana"));
+    SetRowToggle(st->rSrcGameBanana, IsSourceEnabled(static_cast<int>(ModSource::GameBanana)));
+
+    SetRowTitle(st->rSrcNexus, T("settings.src_nexus"));
+    SetRowToggle(st->rSrcNexus, IsSourceEnabled(static_cast<int>(ModSource::Nexus)));
+
+    SetRowTitle(st->rSrcModDB, T("settings.src_moddb"));
+    SetRowToggle(st->rSrcModDB, IsSourceEnabled(static_cast<int>(ModSource::ModDB)));
+
+    SetRowTitle(st->rSrcCurseForge, T("settings.src_curseforge"));
+    SetRowToggle(st->rSrcCurseForge, IsSourceEnabled(static_cast<int>(ModSource::CurseForge)));
+
+    SetRowTitle(st->rShowNsfw, T("settings.show_nsfw"));
+    SetRowSubtitle(st->rShowNsfw, T("settings.show_nsfw_sub"));
+    SetRowToggle(st->rShowNsfw, Cfg().showNsfw);
+
     SetRowTitle(st->hdrStorage, T("storage.header"));
 
     SetRowTitle(st->rStorageDir, T("storage.dir"));
@@ -350,6 +390,14 @@ static void RefreshSettingsRows(SettingsState* st) {
 
     SetRowTitle(st->rKeyGuide, T("search.key_guide"));
     SetRowSubtitle(st->rKeyGuide, T("search.key_guide_sub"));
+
+    SetRowTitle(st->hdrModMenu, T("settings.modmenu"));
+
+    SetRowTitle(st->rModAutoReload, T("settings.mod_autoreload"));
+    SetRowToggle(st->rModAutoReload, Cfg().modAutoReload);
+
+    SetRowTitle(st->rPresetHotkeys, T("settings.preset_hotkeys"));
+    SetRowToggle(st->rPresetHotkeys, Cfg().presetHotkeys);
 
     SetRowTitle(st->hdrAbout, T("about.header"));
 
@@ -416,7 +464,14 @@ static void LayoutSettingsPage(HWND hwnd, SettingsState* st) {
     st->stack.Add(st->hdrExt,         hHeader, gap);
     st->stack.Add(st->rExtManage,     hAction, gap);
     st->stack.Add(st->rExtAddRepo,    hAction, gap);
-    st->stack.Add(st->rExtCheck,      hAction, S(16));
+    st->stack.Add(st->rExtCheck,      hAction, S(12));
+
+    st->stack.Add(st->hdrSources,     hHeader, gap);
+    st->stack.Add(st->rSrcGameBanana, hToggle, gap);
+    st->stack.Add(st->rSrcNexus,      hToggle, gap);
+    st->stack.Add(st->rSrcModDB,      hToggle, gap);
+    st->stack.Add(st->rSrcCurseForge, hToggle, gap);
+    st->stack.Add(st->rShowNsfw,      hToggle, S(16));
 
     st->stack.Add(st->hdrStorage,     hHeader, gap);
     st->stack.Add(st->rStorageDir,    hAction, gap);
@@ -427,6 +482,10 @@ static void LayoutSettingsPage(HWND hwnd, SettingsState* st) {
     st->stack.Add(st->rNexusKey,      hValue,  gap);
     st->stack.Add(st->rCfKey,         hValue,  gap);
     st->stack.Add(st->rKeyGuide,      hAction, S(16));
+
+    st->stack.Add(st->hdrModMenu,     hHeader, gap);
+    st->stack.Add(st->rModAutoReload, hToggle, gap);
+    st->stack.Add(st->rPresetHotkeys, hToggle, S(16));
 
     st->stack.Add(st->hdrAbout,       hHeader, gap);
     st->stack.Add(st->rVersion,       hValue,  gap);
@@ -570,6 +629,12 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             st->rExtManage     = CreateRow(hwnd, ID_EXT_MANAGE,         RowKind::Action, L"");
             st->rExtAddRepo    = CreateRow(hwnd, ID_EXT_ADD_REPO,       RowKind::Action, L"");
             st->rExtCheck      = CreateRow(hwnd, ID_EXT_CHECK,          RowKind::Action, L"");
+            st->hdrSources     = CreateRow(hwnd, ID_HDR_SOURCES,        RowKind::Header, L"");
+            st->rSrcGameBanana = CreateRow(hwnd, ID_SRC_GAMEBANANA,     RowKind::Toggle, L"");
+            st->rSrcNexus      = CreateRow(hwnd, ID_SRC_NEXUS,          RowKind::Toggle, L"");
+            st->rSrcModDB      = CreateRow(hwnd, ID_SRC_MODDB,          RowKind::Toggle, L"");
+            st->rSrcCurseForge = CreateRow(hwnd, ID_SRC_CURSEFORGE,     RowKind::Toggle, L"");
+            st->rShowNsfw      = CreateRow(hwnd, ID_SET_SHOW_NSFW,      RowKind::Toggle, L"");
 
             st->hdrStorage     = CreateRow(hwnd, ID_HDR_STORAGE,        RowKind::Header, L"");
             st->rStorageDir    = CreateRow(hwnd, ID_STORAGE_DIR,        RowKind::Action, L"");
@@ -580,6 +645,10 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             st->rNexusKey      = CreateRow(hwnd, ID_SEARCH_NEXUS_KEY,   RowKind::Value,  L"");
             st->rCfKey         = CreateRow(hwnd, ID_SEARCH_CF_KEY,      RowKind::Value,  L"");
             st->rKeyGuide      = CreateRow(hwnd, ID_SEARCH_KEY_GUIDE,   RowKind::Action, L"");
+
+            st->hdrModMenu     = CreateRow(hwnd, ID_HDR_MODMENU,        RowKind::Header, L"");
+            st->rModAutoReload = CreateRow(hwnd, ID_MOD_AUTORELOAD,     RowKind::Toggle, L"");
+            st->rPresetHotkeys = CreateRow(hwnd, ID_MOD_PRESET_HOTKEYS, RowKind::Toggle, L"");
 
             st->hdrAbout       = CreateRow(hwnd, ID_HDR_ABOUT,          RowKind::Header, L"");
             st->rVersion       = CreateRow(hwnd, ID_ABOUT_VERSION,      RowKind::Value,  L"");
@@ -764,6 +833,41 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
                     }).detach();
                     return 0;
                 }
+                case ID_SRC_GAMEBANANA:
+                case ID_SRC_NEXUS:
+                case ID_SRC_MODDB:
+                case ID_SRC_CURSEFORGE: {
+                    struct SrcMap { int id; ModSource src; HWND row; };
+                    const SrcMap map[] = {
+                        { ID_SRC_GAMEBANANA, ModSource::GameBanana, st->rSrcGameBanana },
+                        { ID_SRC_NEXUS,      ModSource::Nexus,      st->rSrcNexus      },
+                        { ID_SRC_MODDB,      ModSource::ModDB,      st->rSrcModDB      },
+                        { ID_SRC_CURSEFORGE, ModSource::CurseForge, st->rSrcCurseForge },
+                    };
+                    for (const auto& entry : map) {
+                        if (entry.id == id) {
+                            SetSourceEnabled(static_cast<int>(entry.src), GetRowToggle(entry.row));
+                            SaveConfig();
+                            NotifySearchPageRefresh();
+                            break;
+                        }
+                    }
+                    return 0;
+                }
+                case ID_SET_SHOW_NSFW: {
+                    bool want = GetRowToggle(st->rShowNsfw);
+                    if (want && !Cfg().showNsfw) {
+                        if (Msg(mainWnd, T("settings.nsfw_confirm"), MB_YESNO | MB_ICONWARNING) != IDYES) {
+                            SetRowToggle(st->rShowNsfw, false);
+                            Cfg().showNsfw = false;
+                            return 0;
+                        }
+                    }
+                    Cfg().showNsfw = want;
+                    SaveConfig();
+                    NotifySearchPageRefresh();
+                    return 0;
+                }
                 case ID_STORAGE_DIR:
                     EnsureDir(StorageDir());
                     OpenInExplorer(StorageDir());
@@ -824,6 +928,20 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
                 case ID_SEARCH_KEY_GUIDE:
                     HandleKeyGuideMenu(hwnd, st);
                     return 0;
+                case ID_MOD_AUTORELOAD:
+                    Cfg().modAutoReload = GetRowToggle(st->rModAutoReload);
+                    SaveConfig();
+                    return 0;
+                case ID_MOD_PRESET_HOTKEYS: {
+                    bool on = GetRowToggle(st->rPresetHotkeys);
+                    Cfg().presetHotkeys = on;
+                    SaveConfig();
+                    bool ok = SyncPresetHotkeys();
+                    if (on && !ok) {
+                        Msg(mainWnd, T("settings.hotkey_failed"), MB_OK | MB_ICONWARNING);
+                    }
+                    return 0;
+                }
                 case ID_ABOUT_CHECK_START:
                     Cfg().checkUpdateOnStart = GetRowToggle(st->rCheckStart);
                     SaveConfig();
@@ -911,6 +1029,7 @@ static void RefreshLogContents(LogViewerState* st) {
         int len = GetWindowTextLengthW(st->edit);
         SendMessageW(st->edit, EM_SETSEL, len, len);
         SendMessageW(st->edit, EM_SCROLLCARET, 0, 0);
+        SendMessageW(st->edit, WM_VSCROLL, SB_BOTTOM, 0);
     }
 }
 
@@ -978,8 +1097,8 @@ static LRESULT CALLBACK LogViewerWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPA
 
             RebuildLogFont(st);
             RefreshLogLabels(hwnd, st);
-            RefreshLogContents(st);
             LayoutLogViewer(hwnd, st);
+            RefreshLogContents(st);
             return 0;
         }
         case WM_GETMINMAXINFO: {
@@ -1954,6 +2073,13 @@ void ShowLogViewer(HWND owner) {
         CenterWindowOverOwner(g_logWnd, owner);
         ShowWindow(g_logWnd, SW_SHOW);
         UpdateWindow(g_logWnd);
+        auto* st = reinterpret_cast<LogViewerState*>(GetWindowLongPtrW(g_logWnd, GWLP_USERDATA));
+        if (st && st->edit) {
+            int len = GetWindowTextLengthW(st->edit);
+            SendMessageW(st->edit, EM_SETSEL, len, len);
+            SendMessageW(st->edit, EM_SCROLLCARET, 0, 0);
+            SendMessageW(st->edit, WM_VSCROLL, SB_BOTTOM, 0);
+        }
     }
 }
 

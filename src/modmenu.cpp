@@ -1,0 +1,935 @@
+// Yomi-Game Mod Launcher - 0.0.3 Mod Menu (skin-only), F10 reload, conflicts, integrity (owner: Antigravity).
+#include "core.h"
+
+#include <tlhelp32.h>
+#include <algorithm>
+#include <cwctype>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace yomi {
+namespace {
+
+std::wstring TrimW(const std::wstring& s) {
+    size_t a = 0;
+    while (a < s.size() && (s[a] == L' ' || s[a] == L'\t' || s[a] == L'\r' || s[a] == L'\n')) {
+        ++a;
+    }
+    size_t b = s.size();
+    while (b > a && (s[b - 1] == L' ' || s[b - 1] == L'\t' || s[b - 1] == L'\r' || s[b - 1] == L'\n')) {
+        --b;
+    }
+    return s.substr(a, b - a);
+}
+
+std::wstring ToLowerW(std::wstring s) {
+    if (!s.empty()) {
+        CharLowerBuffW(&s[0], static_cast<DWORD>(s.size()));
+    }
+    return s;
+}
+
+std::wstring ToUpperW(std::wstring s) {
+    if (!s.empty()) {
+        CharUpperBuffW(&s[0], static_cast<DWORD>(s.size()));
+    }
+    return s;
+}
+
+int ICompareW(const std::wstring& a, const std::wstring& b) {
+    int cmp = CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE);
+    if (cmp == 0) {
+        std::wstring la = ToLowerW(a);
+        std::wstring lb = ToLowerW(b);
+        return (la < lb) ? -1 : (la > lb ? 1 : 0);
+    }
+    return cmp - 2;
+}
+
+bool EndsWithI(const std::wstring& s, const std::wstring& suffix) {
+    if (s.size() < suffix.size()) return false;
+    return IEquals(s.substr(s.size() - suffix.size()), suffix);
+}
+
+bool IsValidUtf8Bytes(const std::string& s) {
+    if (s.empty()) return true;
+    int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.data(), static_cast<int>(s.size()), nullptr, 0);
+    return n > 0;
+}
+
+enum class TextEncoding {
+    Utf8NoBom,
+    Utf8Bom,
+    Utf16LeBom,
+    Acp
+};
+
+bool DecodeBytesToWide(const std::string& raw, std::wstring& outText, TextEncoding& outEnc, std::string& outTailByte) {
+    outText.clear();
+    outTailByte.clear();
+
+    if (raw.size() >= 2 &&
+        static_cast<unsigned char>(raw[0]) == 0xFF &&
+        static_cast<unsigned char>(raw[1]) == 0xFE) {
+        outEnc = TextEncoding::Utf16LeBom;
+        size_t payloadBytes = raw.size() - 2;
+        size_t wcount = payloadBytes / 2;
+        outText.resize(wcount);
+        for (size_t i = 0; i < wcount; ++i) {
+            unsigned char lo = static_cast<unsigned char>(raw[2 + i * 2]);
+            unsigned char hi = static_cast<unsigned char>(raw[2 + i * 2 + 1]);
+            outText[i] = static_cast<wchar_t>(lo | (hi << 8));
+        }
+        if ((payloadBytes % 2) != 0) {
+            outTailByte.push_back(raw.back());
+        }
+        return true;
+    }
+
+    if (raw.size() >= 3 &&
+        static_cast<unsigned char>(raw[0]) == 0xEF &&
+        static_cast<unsigned char>(raw[1]) == 0xBB &&
+        static_cast<unsigned char>(raw[2]) == 0xBF) {
+        outEnc = TextEncoding::Utf8Bom;
+        std::string payload = raw.substr(3);
+        if (IsValidUtf8Bytes(payload)) {
+            outText = Utf8ToW(payload);
+            return true;
+        }
+        outEnc = TextEncoding::Acp;
+        int n = MultiByteToWideChar(CP_ACP, 0, raw.data(), static_cast<int>(raw.size()), nullptr, 0);
+        outText.assign(static_cast<size_t>(n), L'\0');
+        if (n > 0) {
+            MultiByteToWideChar(CP_ACP, 0, raw.data(), static_cast<int>(raw.size()), &outText[0], n);
+        }
+        return true;
+    }
+
+    if (IsValidUtf8Bytes(raw)) {
+        outEnc = TextEncoding::Utf8NoBom;
+        outText = Utf8ToW(raw);
+        return true;
+    }
+
+    outEnc = TextEncoding::Acp;
+    if (!raw.empty()) {
+        int n = MultiByteToWideChar(CP_ACP, 0, raw.data(), static_cast<int>(raw.size()), nullptr, 0);
+        outText.assign(static_cast<size_t>(n), L'\0');
+        if (n > 0) {
+            MultiByteToWideChar(CP_ACP, 0, raw.data(), static_cast<int>(raw.size()), &outText[0], n);
+        }
+    }
+    return true;
+}
+
+std::string EncodeWideToBytes(const std::wstring& text, TextEncoding enc, const std::string& tailByte) {
+    std::string out;
+    if (enc == TextEncoding::Utf16LeBom) {
+        out.reserve(2 + text.size() * 2 + tailByte.size());
+        out.push_back(static_cast<char>(0xFF));
+        out.push_back(static_cast<char>(0xFE));
+        for (wchar_t wc : text) {
+            out.push_back(static_cast<char>(wc & 0xFF));
+            out.push_back(static_cast<char>((wc >> 8) & 0xFF));
+        }
+        out += tailByte;
+        return out;
+    }
+    if (enc == TextEncoding::Utf8Bom) {
+        out.push_back(static_cast<char>(0xEF));
+        out.push_back(static_cast<char>(0xBB));
+        out.push_back(static_cast<char>(0xBF));
+        out += WToUtf8(text);
+        return out;
+    }
+    if (enc == TextEncoding::Utf8NoBom) {
+        return WToUtf8(text);
+    }
+    if (!text.empty()) {
+        int n = WideCharToMultiByte(CP_ACP, 0, text.data(), static_cast<int>(text.size()), nullptr, 0, nullptr, nullptr);
+        if (n > 0) {
+            out.assign(static_cast<size_t>(n), '\0');
+            WideCharToMultiByte(CP_ACP, 0, text.data(), static_cast<int>(text.size()), &out[0], n, nullptr, nullptr);
+        }
+    }
+    return out;
+}
+
+struct WideLine {
+    std::wstring text;
+    std::wstring eol;
+};
+
+std::vector<WideLine> SplitLinesPreserveEol(const std::wstring& text) {
+    std::vector<WideLine> lines;
+    size_t pos = 0;
+    while (pos < text.size()) {
+        size_t i = pos;
+        while (i < text.size() && text[i] != L'\r' && text[i] != L'\n') {
+            ++i;
+        }
+        std::wstring lineText = text.substr(pos, i - pos);
+        std::wstring eol;
+        if (i < text.size()) {
+            if (text[i] == L'\r') {
+                if (i + 1 < text.size() && text[i + 1] == L'\n') {
+                    eol = L"\r\n";
+                    pos = i + 2;
+                } else {
+                    eol = L"\r";
+                    pos = i + 1;
+                }
+            } else {
+                eol = L"\n";
+                pos = i + 1;
+            }
+        } else {
+            pos = i;
+        }
+        lines.push_back({std::move(lineText), std::move(eol)});
+    }
+    return lines;
+}
+
+std::wstring StripCommentAndTrim(const std::wstring& line) {
+    size_t semi = line.find(L';');
+    std::wstring active = (semi == std::wstring::npos) ? line : line.substr(0, semi);
+    return TrimW(active);
+}
+
+bool TryParseSectionHeader(const std::wstring& activeTrimmed, std::wstring& outName) {
+    if (activeTrimmed.size() >= 2 && activeTrimmed.front() == L'[' && activeTrimmed.back() == L']') {
+        outName = TrimW(activeTrimmed.substr(1, activeTrimmed.size() - 2));
+        return true;
+    }
+    return false;
+}
+
+bool TryParseGlobalVarLine(const std::wstring& activeTrimmed, std::wstring& outVar, std::wstring& outVal) {
+    if (!IStartsWith(activeTrimmed, L"global")) return false;
+    if (activeTrimmed.size() <= 6 || (activeTrimmed[6] != L' ' && activeTrimmed[6] != L'\t')) {
+        return false;
+    }
+    size_t pos = 6;
+    while (pos < activeTrimmed.size() && (activeTrimmed[pos] == L' ' || activeTrimmed[pos] == L'\t')) {
+        ++pos;
+    }
+    std::wstring rest = activeTrimmed.substr(pos);
+    if (IStartsWith(rest, L"persist") && rest.size() > 7 && (rest[7] == L' ' || rest[7] == L'\t')) {
+        size_t p = 7;
+        while (p < rest.size() && (rest[p] == L' ' || rest[p] == L'\t')) {
+            ++p;
+        }
+        rest = rest.substr(p);
+    }
+
+    size_t eq = rest.find(L'=');
+    if (eq == std::wstring::npos) return false;
+    std::wstring lhs = TrimW(rest.substr(0, eq));
+    if (lhs.size() < 2 || lhs[0] != L'$') return false;
+    outVar = lhs;
+    outVal = TrimW(rest.substr(eq + 1));
+    return true;
+}
+
+void CollectActiveIniFiles(const std::wstring& dir, int depth, int maxDepth, std::vector<std::wstring>& out) {
+    if (dir.empty() || !IsDir(dir)) return;
+
+    WIN32_FIND_DATAW fd = {};
+    HANDLE h = FindFirstFileW(JoinPath(dir, L"*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+
+    std::vector<std::wstring> subdirs;
+    do {
+        if (lstrcmpW(fd.cFileName, L".") == 0 || lstrcmpW(fd.cFileName, L"..") == 0) {
+            continue;
+        }
+        if (fd.cFileName[0] == L'.') {
+            continue;
+        }
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+            continue;
+        }
+        std::wstring name = fd.cFileName;
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            if (depth < maxDepth) {
+                subdirs.push_back(JoinPath(dir, name));
+            }
+        } else {
+            if (EndsWithI(name, L".ini") &&
+                !IStartsWith(name, L"DISABLED") &&
+                !IEquals(name, L"desktop.ini")) {
+                out.push_back(JoinPath(dir, name));
+            }
+        }
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+
+    std::sort(subdirs.begin(), subdirs.end(), [](const std::wstring& a, const std::wstring& b) {
+        return ICompareW(a, b) < 0;
+    });
+    for (const auto& sd : subdirs) {
+        CollectActiveIniFiles(sd, depth + 1, maxDepth, out);
+    }
+}
+
+void CollectBakFiles(const std::wstring& dir, int depth, int maxDepth, std::vector<std::wstring>& out) {
+    if (dir.empty() || !IsDir(dir)) return;
+
+    WIN32_FIND_DATAW fd = {};
+    HANDLE h = FindFirstFileW(JoinPath(dir, L"*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+
+    do {
+        if (lstrcmpW(fd.cFileName, L".") == 0 || lstrcmpW(fd.cFileName, L"..") == 0) {
+            continue;
+        }
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+            continue;
+        }
+        std::wstring name = fd.cFileName;
+        std::wstring full = JoinPath(dir, name);
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            if (depth < maxDepth) {
+                CollectBakFiles(full, depth + 1, maxDepth, out);
+            }
+        } else if (EndsWithI(name, L".ini.yomi.bak")) {
+            out.push_back(full);
+        }
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+}
+
+bool IsValid3DmigotoKeyToken(const std::wstring& tok) {
+    if (tok.empty()) return false;
+    std::wstring u = ToUpperW(tok);
+
+    if (u.size() > 3 && u.compare(0, 3, L"VK_") == 0) {
+        for (size_t i = 3; i < u.size(); ++i) {
+            wchar_t c = u[i];
+            bool ok = (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9') || (c == L'_');
+            if (!ok) return false;
+        }
+        return true;
+    }
+
+    if (u.size() == 1) {
+        wchar_t c = u[0];
+        return (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9');
+    }
+
+    if (u[0] == L'F' && (u.size() == 2 || u.size() == 3)) {
+        bool allDigits = true;
+        int num = 0;
+        for (size_t i = 1; i < u.size(); ++i) {
+            if (u[i] < L'0' || u[i] > L'9') {
+                allDigits = false;
+                break;
+            }
+            num = num * 10 + (u[i] - L'0');
+        }
+        if (allDigits && num >= 1 && num <= 24) {
+            return true;
+        }
+    }
+
+    static const wchar_t* const kKnownTokens[] = {
+        L"NO_MODIFIERS", L"NO_CTRL", L"NO_ALT", L"NO_SHIFT",
+        L"CTRL", L"ALT", L"SHIFT",
+        L"LCTRL", L"RCTRL", L"LALT", L"RALT", L"LSHIFT", L"RSHIFT",
+        L"SPACE", L"RETURN", L"ENTER", L"TAB", L"ESC", L"ESCAPE", L"BACK", L"BACKSPACE",
+        L"UP", L"DOWN", L"LEFT", L"RIGHT",
+        L"INSERT", L"DELETE", L"HOME", L"END", L"PGUP", L"PGDN", L"PRIOR", L"NEXT",
+        L"NUMPAD0", L"NUMPAD1", L"NUMPAD2", L"NUMPAD3", L"NUMPAD4",
+        L"NUMPAD5", L"NUMPAD6", L"NUMPAD7", L"NUMPAD8", L"NUMPAD9"
+    };
+    for (const wchar_t* known : kKnownTokens) {
+        if (u == known) return true;
+    }
+    return false;
+}
+
+bool Validate3DmigotoKey(const std::wstring& keySpec) {
+    for (wchar_t c : keySpec) {
+        if (static_cast<unsigned int>(c) < 32u || static_cast<unsigned int>(c) >= 127u) {
+            return false;
+        }
+    }
+
+    std::vector<std::wstring> tokens;
+    size_t i = 0;
+    const size_t n = keySpec.size();
+    while (i < n) {
+        while (i < n && (keySpec[i] == L' ' || keySpec[i] == L'\t')) ++i;
+        if (i >= n) break;
+        size_t start = i;
+        while (i < n && keySpec[i] != L' ' && keySpec[i] != L'\t') ++i;
+        tokens.push_back(keySpec.substr(start, i - start));
+    }
+    if (tokens.empty()) return false;
+
+    for (const auto& tok : tokens) {
+        if (!IsValid3DmigotoKeyToken(tok)) return false;
+    }
+    return true;
+}
+
+std::wstring ReplaceValueAfterEquals(const std::wstring& origLine, const std::wstring& newVal) {
+    size_t semi = origLine.find(L';');
+    std::wstring codePart = (semi == std::wstring::npos) ? origLine : origLine.substr(0, semi);
+    std::wstring commentPart = (semi == std::wstring::npos) ? L"" : origLine.substr(semi);
+
+    size_t eq = codePart.find(L'=');
+    if (eq == std::wstring::npos) return origLine;
+
+    size_t valStart = eq + 1;
+    while (valStart < codePart.size() && (codePart[valStart] == L' ' || codePart[valStart] == L'\t')) {
+        ++valStart;
+    }
+    std::wstring prefix = codePart.substr(0, valStart);
+    if (valStart == eq + 1) {
+        // Keep exact spacing if original had no space after '=' unless we want as-is
+    }
+
+    std::wstring trailingWs;
+    if (!commentPart.empty()) {
+        size_t ws = codePart.size();
+        while (ws > valStart && (codePart[ws - 1] == L' ' || codePart[ws - 1] == L'\t')) {
+            --ws;
+        }
+        trailingWs = (ws < codePart.size()) ? codePart.substr(ws) : L" ";
+    }
+
+    return prefix + TrimW(newVal) + trailingWs + commentPart;
+}
+
+std::vector<DWORD> FindGamePids(const GameDef& g) {
+    std::vector<std::wstring> targets;
+    if (g.processExe && g.processExe[0]) {
+        targets.push_back(FileNameOf(g.processExe));
+    }
+    std::wstring stateExe = FileNameOf(StateOf(g).exePath);
+    if (!stateExe.empty()) {
+        bool dup = false;
+        for (const auto& t : targets) {
+            if (IEquals(t, stateExe)) {
+                dup = true;
+                break;
+            }
+        }
+        if (!dup) targets.push_back(stateExe);
+    }
+
+    std::vector<DWORD> pids;
+    if (targets.empty()) return pids;
+
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return pids;
+
+    PROCESSENTRY32W pe = {};
+    pe.dwSize = sizeof(pe);
+    if (Process32FirstW(snap, &pe)) {
+        do {
+            for (const auto& t : targets) {
+                if (IEquals(pe.szExeFile, t)) {
+                    pids.push_back(pe.th32ProcessID);
+                    break;
+                }
+            }
+        } while (Process32NextW(snap, &pe));
+    }
+    CloseHandle(snap);
+    return pids;
+}
+
+struct EnumGameWindowCtx {
+    const std::vector<DWORD>* pids = nullptr;
+    HWND primaryWnd = nullptr;
+    DWORD primaryPid = 0;
+    HWND fallbackWnd = nullptr;
+    DWORD fallbackPid = 0;
+};
+
+BOOL CALLBACK EnumGameWindowProc(HWND hwnd, LPARAM lParam) {
+    auto* ctx = reinterpret_cast<EnumGameWindowCtx*>(lParam);
+    if (!IsWindowVisible(hwnd)) return TRUE;
+
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid == 0) return TRUE;
+
+    bool match = false;
+    for (DWORD p : *ctx->pids) {
+        if (p == pid) {
+            match = true;
+            break;
+        }
+    }
+    if (!match) return TRUE;
+
+    if (GetWindow(hwnd, GW_OWNER) == nullptr) {
+        ctx->primaryWnd = hwnd;
+        ctx->primaryPid = pid;
+        return FALSE;
+    }
+    if (!ctx->fallbackWnd) {
+        ctx->fallbackWnd = hwnd;
+        ctx->fallbackPid = pid;
+    }
+    return TRUE;
+}
+
+} // namespace
+
+std::vector<ModKeyBind> ReadModKeyBinds(const ModInfo& m) {
+    std::vector<ModKeyBind> result;
+    if (m.path.empty() || !IsDir(m.path)) {
+        return result;
+    }
+
+    std::vector<std::wstring> iniFiles;
+    CollectActiveIniFiles(m.path, 0, 4, iniFiles);
+    std::sort(iniFiles.begin(), iniFiles.end(), [](const std::wstring& a, const std::wstring& b) {
+        return ICompareW(a, b) < 0;
+    });
+
+    for (const auto& iniPath : iniFiles) {
+        std::wstring text;
+        if (!ReadTextFile(iniPath, text)) {
+            LOGW(L"ReadModKeyBinds: failed to read %ls", iniPath.c_str());
+            continue;
+        }
+
+        std::map<std::wstring, std::wstring> constants;
+        struct RawKeySection {
+            std::wstring section;
+            std::wstring key;
+            std::wstring type;
+            std::wstring varName;
+            std::wstring values;
+            bool hasKey = false;
+        };
+        std::vector<RawKeySection> keySections;
+
+        std::wstring currentSec;
+        RawKeySection* curKeySec = nullptr;
+
+        auto lines = SplitLinesPreserveEol(text);
+        for (const auto& l : lines) {
+            std::wstring active = StripCommentAndTrim(l.text);
+            if (active.empty()) continue;
+
+            std::wstring secName;
+            if (TryParseSectionHeader(active, secName)) {
+                currentSec = secName;
+                curKeySec = nullptr;
+                if (IStartsWith(secName, L"Key")) {
+                    keySections.push_back(RawKeySection{secName, L"", L"", L"", L"", false});
+                    curKeySec = &keySections.back();
+                }
+                continue;
+            }
+
+            if (IEquals(currentSec, L"Constants")) {
+                std::wstring varName, val;
+                if (TryParseGlobalVarLine(active, varName, val)) {
+                    constants[ToLowerW(varName)] = val;
+                }
+                continue;
+            }
+
+            if (curKeySec) {
+                size_t eq = active.find(L'=');
+                if (eq == std::wstring::npos) continue;
+                std::wstring lhs = TrimW(active.substr(0, eq));
+                std::wstring rhs = TrimW(active.substr(eq + 1));
+
+                if (IEquals(lhs, L"key")) {
+                    curKeySec->key = rhs;
+                    curKeySec->hasKey = true;
+                } else if (IEquals(lhs, L"type")) {
+                    curKeySec->type = ToLowerW(rhs);
+                } else if (curKeySec->varName.empty() && lhs.size() >= 2 && lhs[0] == L'$') {
+                    curKeySec->varName = lhs;
+                    curKeySec->values = rhs;
+                }
+            }
+        }
+
+        for (auto& ks : keySections) {
+            if (ks.varName.empty() || !ks.hasKey) {
+                continue;
+            }
+            if (ks.type.empty()) {
+                ks.type = (ks.values.find(L',') != std::wstring::npos) ? L"cycle" : L"activate";
+            }
+            ModKeyBind b;
+            b.iniPath = iniPath;
+            b.section = ks.section;
+            b.key = ks.key;
+            b.type = ks.type;
+            b.varName = ks.varName;
+            b.values = ks.values;
+            auto it = constants.find(ToLowerW(ks.varName));
+            if (it != constants.end()) {
+                b.defaultValue = it->second;
+            }
+            result.push_back(std::move(b));
+        }
+    }
+
+    return result;
+}
+
+bool WriteModKeyBind(const ModKeyBind& b, const std::wstring& newKey, const std::wstring& newDefault, std::wstring& err) {
+    err.clear();
+
+    if (!newKey.empty() && !Validate3DmigotoKey(newKey)) {
+        err = T("modmenu.bad_key");
+        LOGW(L"WriteModKeyBind: rejected invalid key '%ls' for %ls", newKey.c_str(), b.iniPath.c_str());
+        return false;
+    }
+
+    if (!newDefault.empty()) {
+        for (wchar_t c : newDefault) {
+            if (static_cast<unsigned int>(c) < 32u) {
+                err = T("err.invalid_name");
+                LOGW(L"WriteModKeyBind: rejected invalid default value for %ls", b.iniPath.c_str());
+                return false;
+            }
+        }
+    }
+
+    std::string raw;
+    if (!ReadFileBytes(b.iniPath, raw)) {
+        err = T("err.not_found");
+        LOGE(L"WriteModKeyBind: failed to read %ls", b.iniPath.c_str());
+        return false;
+    }
+
+    if (newKey.empty() && (newDefault.empty() || b.varName.empty())) {
+        return true;
+    }
+
+    std::wstring wText;
+    TextEncoding enc = TextEncoding::Utf8NoBom;
+    std::string tailByte;
+    DecodeBytesToWide(raw, wText, enc, tailByte);
+
+    std::vector<WideLine> lines = SplitLinesPreserveEol(wText);
+    std::wstring currentSec;
+    bool editedKey = false;
+
+    for (auto& l : lines) {
+        std::wstring active = StripCommentAndTrim(l.text);
+        if (active.empty()) continue;
+
+        std::wstring secName;
+        if (TryParseSectionHeader(active, secName)) {
+            currentSec = secName;
+            continue;
+        }
+
+        if (!newKey.empty() && !editedKey && IEquals(currentSec, b.section)) {
+            size_t eq = active.find(L'=');
+            if (eq != std::wstring::npos && IEquals(TrimW(active.substr(0, eq)), L"key")) {
+                l.text = ReplaceValueAfterEquals(l.text, newKey);
+                editedKey = true;
+            }
+        } else if (!newDefault.empty() && !b.varName.empty() && IEquals(currentSec, L"Constants")) {
+            std::wstring varName, oldVal;
+            if (TryParseGlobalVarLine(active, varName, oldVal) && IEquals(varName, b.varName)) {
+                l.text = ReplaceValueAfterEquals(l.text, newDefault);
+            }
+        }
+    }
+
+    std::wstring outW;
+    outW.reserve(wText.size() + 64);
+    for (const auto& l : lines) {
+        outW += l.text;
+        outW += l.eol;
+    }
+
+    std::string outBytes = EncodeWideToBytes(outW, enc, tailByte);
+    if (outBytes == raw) {
+        return true;
+    }
+
+    std::wstring bakPath = b.iniPath + L".yomi.bak";
+    if (!PathExists(bakPath)) {
+        if (!CopyFileReplace(b.iniPath, bakPath)) {
+            err = T("err.access_denied");
+            LOGE(L"WriteModKeyBind: failed to create backup %ls", bakPath.c_str());
+            return false;
+        }
+    }
+
+    if (!WriteFileBytes(b.iniPath, outBytes)) {
+        err = T("err.access_denied");
+        LOGE(L"WriteModKeyBind: failed to write %ls", b.iniPath.c_str());
+        return false;
+    }
+
+    LOGI(L"WriteModKeyBind: updated [%ls] in %ls", b.section.c_str(), b.iniPath.c_str());
+    return true;
+}
+
+bool RestoreModIniBackup(const ModInfo& m, std::wstring& err) {
+    err.clear();
+    if (m.path.empty() || !IsDir(m.path)) {
+        err = T("err.not_found");
+        LOGE(L"RestoreModIniBackup: mod path missing: %ls", m.path.c_str());
+        return false;
+    }
+
+    std::vector<std::wstring> baks;
+    CollectBakFiles(m.path, 0, 6, baks);
+    if (baks.empty()) {
+        err = T("err.not_found");
+        LOGW(L"RestoreModIniBackup: no .yomi.bak found in %ls", m.path.c_str());
+        return false;
+    }
+
+    const size_t kBakSuffixLen = 9; // L".yomi.bak"
+    int restored = 0;
+    for (const auto& bakPath : baks) {
+        if (bakPath.size() <= kBakSuffixLen) continue;
+        std::wstring origPath = bakPath.substr(0, bakPath.size() - kBakSuffixLen);
+        if (!CopyFileReplace(bakPath, origPath)) {
+            err = T("err.access_denied");
+            LOGE(L"RestoreModIniBackup: failed to restore %ls -> %ls", bakPath.c_str(), origPath.c_str());
+            return false;
+        }
+        if (!DeleteFileW(bakPath.c_str())) {
+            LOGW(L"RestoreModIniBackup: restored %ls but failed to delete backup %ls",
+                 origPath.c_str(), bakPath.c_str());
+        }
+        ++restored;
+    }
+
+    if (restored == 0) {
+        err = T("err.not_found");
+        return false;
+    }
+    LOGI(L"RestoreModIniBackup: restored %d ini file(s) in %ls", restored, m.path.c_str());
+    return true;
+}
+
+bool IsGameRunning(const GameDef& g) {
+    return !FindGamePids(g).empty();
+}
+
+bool SendReloadKey(const GameDef& g) {
+    std::vector<DWORD> pids = FindGamePids(g);
+    if (pids.empty()) {
+        return false;
+    }
+
+    EnumGameWindowCtx ctx;
+    ctx.pids = &pids;
+    EnumWindows(EnumGameWindowProc, reinterpret_cast<LPARAM>(&ctx));
+
+    HWND targetWnd = ctx.primaryWnd ? ctx.primaryWnd : ctx.fallbackWnd;
+    DWORD targetPid = ctx.primaryWnd ? ctx.primaryPid : ctx.fallbackPid;
+    if (!targetWnd || targetPid == 0) {
+        LOGW(L"SendReloadKey(%ls): game running (pid=%lu) but no visible top-level window",
+             g.id ? g.id : L"?", pids[0]);
+        return false;
+    }
+
+    AllowSetForegroundWindow(targetPid);
+    if (IsIconic(targetWnd)) {
+        ShowWindow(targetWnd, SW_RESTORE);
+    }
+
+    HWND fg = GetForegroundWindow();
+    if (fg != targetWnd) {
+        DWORD fgThread = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
+        DWORD curThread = GetCurrentThreadId();
+        bool attached = false;
+        if (fgThread != 0 && fgThread != curThread) {
+            attached = (AttachThreadInput(curThread, fgThread, TRUE) != FALSE);
+        }
+        BringWindowToTop(targetWnd);
+        SetForegroundWindow(targetWnd);
+        if (attached) {
+            AttachThreadInput(curThread, fgThread, FALSE);
+        }
+    }
+
+    Sleep(150);
+
+    WORD vsc = static_cast<WORD>(MapVirtualKeyW(VK_F10, MAPVK_VK_TO_VSC));
+    INPUT inputs[2] = {};
+    inputs[0].type = INPUT_KEYBOARD;
+    inputs[0].ki.wVk = VK_F10;
+    inputs[0].ki.wScan = vsc;
+    inputs[0].ki.dwFlags = 0;
+
+    inputs[1].type = INPUT_KEYBOARD;
+    inputs[1].ki.wVk = VK_F10;
+    inputs[1].ki.wScan = vsc;
+    inputs[1].ki.dwFlags = KEYEVENTF_KEYUP;
+
+    UINT sent = SendInput(2, inputs, sizeof(INPUT));
+    LOGI(L"SendReloadKey(%ls): sent F10 to hwnd=0x%p (pid=%lu, sent=%u)",
+         g.id ? g.id : L"?", targetWnd, targetPid, sent);
+    return sent == 2;
+}
+
+std::vector<ModConflict> FindModConflicts(const GameDef& g) {
+    std::vector<ModConflict> result;
+    std::vector<ModInfo> mods = ScanMods(g);
+    std::map<std::wstring, std::vector<std::wstring>> hashToMods;
+
+    for (const auto& m : mods) {
+        if (!m.enabled) continue;
+        std::vector<std::wstring> iniFiles;
+        CollectActiveIniFiles(m.path, 0, 4, iniFiles);
+
+        for (const auto& iniPath : iniFiles) {
+            std::wstring text;
+            if (!ReadTextFile(iniPath, text)) continue;
+
+            bool inOverrideSec = false;
+            auto lines = SplitLinesPreserveEol(text);
+            for (const auto& l : lines) {
+                std::wstring active = StripCommentAndTrim(l.text);
+                if (active.empty()) continue;
+
+                std::wstring secName;
+                if (TryParseSectionHeader(active, secName)) {
+                    inOverrideSec = IStartsWith(secName, L"TextureOverride") ||
+                                    IStartsWith(secName, L"ShaderOverride");
+                    continue;
+                }
+
+                if (!inOverrideSec) continue;
+                size_t eq = active.find(L'=');
+                if (eq == std::wstring::npos) continue;
+
+                std::wstring lhs = TrimW(active.substr(0, eq));
+                if (!IEquals(lhs, L"hash")) continue;
+
+                std::wstring hashVal = ToLowerW(TrimW(active.substr(eq + 1)));
+                if (hashVal.empty()) continue;
+
+                auto& modList = hashToMods[hashVal];
+                bool dup = false;
+                for (const auto& existing : modList) {
+                    if (IEquals(existing, m.displayName)) {
+                        dup = true;
+                        break;
+                    }
+                }
+                if (!dup) {
+                    modList.push_back(m.displayName);
+                }
+            }
+        }
+    }
+
+    for (auto& kv : hashToMods) {
+        if (kv.second.size() >= 2) {
+            ModConflict c;
+            c.hash = kv.first;
+            c.mods = std::move(kv.second);
+            result.push_back(std::move(c));
+        }
+    }
+    return result;
+}
+
+IntegrityReport CheckImporterIntegrity(const GameDef& g) {
+    IntegrityReport rep;
+    std::wstring impDir = ImporterDir(g);
+    std::wstring impName = g.importer ? g.importer : L"";
+
+    std::wstring d3dxPath = JoinPath(impDir, L"d3dx.ini");
+    if (!PathExists(d3dxPath) || IsDir(d3dxPath)) {
+        rep.missing.push_back(L"d3dx.ini");
+    }
+    if (!IsDir(JoinPath(impDir, L"Mods"))) {
+        rep.missing.push_back(L"Mods\\");
+    }
+    if (!IsDir(JoinPath(impDir, L"ShaderFixes"))) {
+        rep.missing.push_back(L"ShaderFixes\\");
+    }
+
+    if (!impName.empty() && !IEquals(impName, L"3DMIGOTO")) {
+        std::wstring coreSub = JoinPath(JoinPath(impDir, L"Core"), impName);
+        if (IEquals(impName, L"WWMI")) {
+            std::wstring wwmiMain = JoinPath(coreSub, L"WuWa-Model-Importer.ini");
+            std::wstring fallbackMain = JoinPath(coreSub, L"main.ini");
+            if (!PathExists(wwmiMain) && !PathExists(fallbackMain)) {
+                rep.missing.push_back(L"Core\\WWMI\\WuWa-Model-Importer.ini");
+            }
+        } else {
+            std::wstring mainIni = JoinPath(coreSub, L"main.ini");
+            std::wstring altIni = JoinPath(coreSub, impName + L".ini");
+            if (!PathExists(mainIni) && !PathExists(altIni)) {
+                rep.missing.push_back(L"Core\\" + impName + L"\\main.ini");
+            }
+        }
+    }
+
+    if (g.usesXxmiLibs) {
+        std::wstring xxmiDir = JoinPath(PackagesDir(), L"XXMI");
+        if (!PathExists(JoinPath(impDir, L"d3d11.dll")) &&
+            !PathExists(JoinPath(xxmiDir, L"d3d11.dll"))) {
+            rep.missing.push_back(L"d3d11.dll");
+        }
+        if (!PathExists(JoinPath(impDir, L"d3dcompiler_47.dll")) &&
+            !PathExists(JoinPath(xxmiDir, L"d3dcompiler_47.dll"))) {
+            rep.missing.push_back(L"d3dcompiler_47.dll");
+        }
+        if (!PathExists(JoinPath(xxmiDir, L"3dmloader.dll"))) {
+            rep.missing.push_back(L"Packages\\XXMI\\3dmloader.dll");
+        }
+    } else {
+        if (!PathExists(JoinPath(impDir, L"d3d11.dll"))) {
+            rep.missing.push_back(L"d3d11.dll");
+        }
+    }
+
+    rep.ok = rep.missing.empty();
+    return rep;
+}
+
+bool CyclePreset(const GameDef& g, int dir, std::wstring& outName, std::wstring& err) {
+    outName.clear();
+    err.clear();
+
+    std::vector<std::wstring> presets = ListPresets(g);
+    if (presets.empty()) {
+        err = T("err.not_found");
+        return false;
+    }
+
+    std::wstring cur = StateOf(g).lastPreset;
+    int curIdx = -1;
+    for (int i = 0; i < static_cast<int>(presets.size()); ++i) {
+        if (IEquals(presets[static_cast<size_t>(i)], cur)) {
+            curIdx = i;
+            break;
+        }
+    }
+
+    int n = static_cast<int>(presets.size());
+    int step = (dir >= 0) ? 1 : -1;
+    int nextIdx = (curIdx < 0) ? ((step > 0) ? 0 : (n - 1)) : ((curIdx + step + n) % n);
+
+    const std::wstring& next = presets[static_cast<size_t>(nextIdx)];
+    if (!ApplyPreset(g, next, err)) {
+        return false;
+    }
+
+    StateOf(g).lastPreset = next;
+    SaveConfig();
+    outName = next;
+    return true;
+}
+
+} // namespace yomi

@@ -981,6 +981,19 @@ bool LaunchGame(const GameDef& g, bool withMods, std::wstring& err) {
         return false;
     }
 
+    IntegrityReport rep = CheckImporterIntegrity(g);
+    if (!rep.ok) {
+        std::wstring missingList;
+        for (size_t i = 0; i < rep.missing.size(); ++i) {
+            if (i > 0) missingList += L", ";
+            missingList += rep.missing[i];
+        }
+        err = std::wstring(T("game.integrity_missing")) + L" " + missingList;
+        LOGE(L"LaunchGame (+mods) failed (%ls): importer integrity check failed (%ls)",
+             g.id ? g.id : L"?", missingList.c_str());
+        return false;
+    }
+
     std::wstring loaderExe = JoinPath(ExeDir(), YOMI_LOADER_EXE);
     if (!PathExists(loaderExe) || IsDir(loaderExe)) {
         err = T("err.loader_missing");

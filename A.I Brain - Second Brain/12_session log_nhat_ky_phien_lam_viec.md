@@ -37,3 +37,13 @@
 - 11:02–11:13: Kiểm thử UI Portable x64 (video 17 phút). 3 lỗi → sửa (ui_search, i18n, util, ui_settings) → Antigravity build lại 11:15 → xác minh lại đạt.
 - 11:19–11:23: Chủ dự án bấm UAC; Setup.exe nâng cấp + MSIX 0.0.2.0 cài OK; chạy thử cả 2 bản.
 - 11:25+: Lưu 50 ảnh vào `Output/QA/0.0.2_screenshots`, cập nhật README/RELEASE_NOTES/TECHNICAL_UPDATE_NOTES/A.I Brain, đẩy GitHub, tạo Release v0.0.2.
+
+
+## 2026-11-28 12:02 → ~13:50 — Phiên 0.0.3 (Claude + Antigravity `/swarm`)
+- 12:04–12:09: Đọc 2 sheet (Feature Check → Update 23 dòng, Website Update/Game Mod), Project GitHub mục XXV, A.I Brain, TECHNICAL_UPDATE_NOTES; tóm tắt yêu cầu, chủ dự án xác nhận: giữ mod menu **chỉ phần skin**, giao Antigravity, xin đủ quyền.
+- 12:10–12:26: git clone repo, đối chiếu D: (khớp); phát hiện 0.0.2 thiếu bật/tắt nguồn + NSFW; viết `core.h` 0.0.3, `config.cpp`, Việt hoá lỗi giải nén, nâng 0.0.3, `docs/SPEC_0.0.3.md`; cấp quyền computer use (Antigravity, Explorer, GitHub Desktop, VS Code, VS Installer, PowerShell, cmd, Notepad, Photos, clipboard).
+- 12:26–12:30: Antigravity 4 worker viết 10 tệp + build MSVC + selftest ALL PASSED + đóng gói.
+- 12:34–13:12: Claude kiểm thử UI Portable x64 (video 38 phút): mọi mục A–J đạt; 4 lỗi UI nhỏ → Antigravity sửa + build lại 12:52; loader 281 → 122 KB (icon riêng).
+- 12:51: Chủ dự án thêm yêu cầu **Publisher = Yomi-Project, Windows phải nhận diện**. Claude đổi rc/NSIS/MSIX; Antigravity tạo chứng chỉ `CN=Yomi-Project` + ký Authenticode toàn bộ (Antigravity hết credit 1 lần, chủ dự án đổi model và gửi tiếp).
+- 13:18–13:35: Chủ dự án bấm UAC (lần đầu UAC hết giờ): cài chứng chỉ, Setup 0.0.3 + MSIX 0.0.3 (Publisher CN=Yomi-Project, Status Ok), Authenticode Valid, Apps & Features Publisher Yomi-Project; phát hiện shortcut per-user → sửa NSIS `SetShellVarContext all`, đóng gói lại, cài lại xác minh OK.
+- 13:35+: 118 ảnh + 3 video QA; TECHNICAL_UPDATE_NOTES, README, RELEASE_NOTES_v0.0.3, A.I Brain; đẩy GitHub + Release v0.0.3.

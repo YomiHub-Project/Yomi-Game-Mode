@@ -7,7 +7,8 @@ Mọi phiên làm việc (Claude, Antigravity, Copilot, Codex…) **phải đọ
 - Repo: https://github.com/YomiHub-Project/Yomi-Game-Mode (bản phát hành nằm ở Releases).
 - Thư mục trên máy chủ dự án: `D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\`
 - Yêu cầu lấy từ Google Sheets "Project - Yomi-Game Mod Launcher" (Feature Check → Update → Website Update) và "Project GitHub" (mục XXV).
-- Phiên bản hiện tại: **0.0.2** (28/11/2026). Mỗi game là 1 extension, nằm ở 7 repo `YomiHub-Project/*-Mod-Tool-Yomi`.
+- Phiên bản hiện tại: **0.0.3** (28/11/2026). Mỗi game là 1 extension, nằm ở 7 repo `YomiHub-Project/*-Mod-Tool-Yomi`.
+- Nhà phát hành (Publisher): **Yomi-Project** — mọi exe/Setup/MSIX ký số bằng chứng chỉ `CN=Yomi-Project` (xem 03). Tổ chức GitHub vẫn là `YomiHub-Project` (không đổi URL).
 
 ## Thứ tự đọc nhanh
 01 kiến trúc → 02 quy trình → 03 build/phát hành → 04 bài học → 05 kiểm thử → 06 công cụ → 07 quy tắc hiệu năng → 08 mẹo phiên AI → 09 điều phối tác nhân → 10 cấu trúc thư mục → 11 bàn giao → 12 nhật ký phiên.
@@ -16,7 +17,7 @@ Mọi phiên làm việc (Claude, Antigravity, Copilot, Codex…) **phải đọ
 1. Mọi cập nhật phải ghi vào `TECHNICAL_UPDATE_NOTES.md` đủ 6 mục: hạng mục sửa, lỗi phát hiện, dòng lệnh đã sửa, công cụ, kết quả kiểm thử, ngày.
 2. Không đổi chữ ký hàm trong `src/core.h` / `src/ui.h` khi chưa cập nhật `docs/SPEC_*.md`.
 3. Không đóng gói logo hoặc tài sản thương hiệu của bên thứ ba. Icon game được lấy lúc chạy từ file exe game người dùng đã cài.
-4. Không tích hợp cheat hay mod menu can thiệp gameplay. Chỉ làm mod hình ảnh kiểu 3Dmigoto.
-5. Không đưa `appx/cert/*.pfx` và mật khẩu lên GitHub.
+4. Không tích hợp cheat hay cài đặt can thiệp gameplay. Chỉ làm mod hình ảnh kiểu 3Dmigoto. "Mod Menu" (0.0.3) **chỉ chứa cài đặt skin** (phím đổi skin/biến thể trong INI, F10, preset).
+5. Không đưa `appx/cert/*.pfx`, `pfx_password*.txt` và mật khẩu lên GitHub.
 6. **Các tác nhân A.I (Claude, Antigravity, Copilot, Codex…) được chủ dự án cấp quyền tải toàn bộ mã nguồn, tài liệu, tệp trong `Output/` và tạo/tải tệp lên GitHub Releases của kho `https://github.com/YomiHub-Project/Yomi-Game-Mode` (trừ chứng chỉ bí mật `appx/cert/*.pfx`, mật khẩu và video/ảnh chụp màn hình cá nhân).**
 7. **Mọi lệnh/yêu cầu gửi cho Antigravity phải bắt đầu bằng `/swarm`.**

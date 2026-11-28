@@ -1,4 +1,4 @@
-; Yomi-Game Mod Launcher 0.0.2 - NSIS installer (owner: Claude)
+; Yomi-Game Mod Launcher 0.0.3 - NSIS installer (owner: Claude)
 ; One setup.exe for x86 / x64 / ARM64: picks the native build at install time. Works on Windows 7 SP1+.
 Unicode true
 SetCompressor /SOLID lzma
@@ -7,8 +7,8 @@ ManifestSupportedOS all
 
 !define APPNAME   "Yomi-Game Mod Launcher"
 !define APPEXE    "YomiGameModLauncher.exe"
-!define VERSION   "0.0.2"
-!define PUBLISHER "YomiHub-Project"
+!define VERSION   "0.0.3"
+!define PUBLISHER "Yomi-Project"
 !define URL       "https://github.com/YomiHub-Project/Yomi-Game-Mode"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\YomiGameModLauncher"
 !ifndef BUILD
@@ -20,11 +20,15 @@ ManifestSupportedOS all
 
 Name "${APPNAME} ${VERSION}"
 OutFile "${OUTFILE}"
+!ifdef SIGN_SCRIPT
+  !finalize 'powershell -NoProfile -ExecutionPolicy Bypass -File "${SIGN_SCRIPT}" -File "%1"' = 0
+  !uninstfinalize 'powershell -NoProfile -ExecutionPolicy Bypass -File "${SIGN_SCRIPT}" -File "%1"' = 0
+!endif
 InstallDir "$PROGRAMFILES\${APPNAME}"
 InstallDirRegKey HKLM "${UNINSTKEY}" "InstallLocation"
 RequestExecutionLevel admin
 BrandingText "${APPNAME} ${VERSION} - ${PUBLISHER}"
-VIProductVersion "0.0.2.0"
+VIProductVersion "0.0.3.0"
 VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "FileDescription" "${APPNAME} Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
@@ -97,6 +101,13 @@ Section "!$(SecApp)" SEC_APP
   File "${BUILD}\YomiLoader64.exe"
   File "..\LICENSE"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
+  ; 0.0.3: per-machine install -> shortcuts for all users. Remove per-user shortcuts left by 0.0.1/0.0.2.
+  SetShellVarContext current
+  Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
+  Delete "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
+  RMDir "$SMPROGRAMS\${APPNAME}"
+  Delete "$DESKTOP\${APPNAME}.lnk"
+  SetShellVarContext all
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
   CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${APPEXE}"
   CreateShortCut "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\Uninstall.exe"
@@ -115,6 +126,7 @@ Section "!$(SecApp)" SEC_APP
 SectionEnd
 
 Section "$(SecDesk)" SEC_DESK
+  SetShellVarContext all
   CreateShortCut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${APPEXE}"
 SectionEnd
 
@@ -126,6 +138,12 @@ Section "un.!$(SecApp)" UNSEC_APP
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
+  SetShellVarContext all
+  Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
+  Delete "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
+  RMDir "$SMPROGRAMS\${APPNAME}"
+  Delete "$DESKTOP\${APPNAME}.lnk"
+  SetShellVarContext current
   Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
   Delete "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
   RMDir "$SMPROGRAMS\${APPNAME}"

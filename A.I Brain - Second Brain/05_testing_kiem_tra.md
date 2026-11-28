@@ -34,3 +34,12 @@
 - Portable x64 (Explorer → `QA\1_BAT_DAU_QUAY_VIDEO.bat`, `QA\3_CHAY_PORTABLE.bat`): Tìm mod GameBanana (tự hiện mới nhất, ảnh, cột Lượt tải/xem), Tải & cài (mod nhiều tệp → menu chọn; .rar), FPS Unlocker bật + cài, game giả `Output\QA\fakegame\Tower of Fantasy\Hotta\Binaries\Win64\QRSL.exe` → tab .pak nhập/tắt (.disabled), nhập .7z (tạo từ `src/selftest_7z.inc`), Tạo shortcut, Extension (kiểm tra cập nhật / tắt-bật), Đổi thư mục lưu trữ → `Output\QA\Kho mod mới` + Khôi phục mặc định, Kiểm tra cập nhật, Dự án GitHub.
 - Bản cài: `QA\4_CAI_DAT_SETUP_VA_APPX_ADMIN.bat` (chủ dự án bấm UAC) → `6_`, `7_`, `7b_`, `8_`, `9_`. MSIX: kiểm tra Tìm mod Nexus (ToF).
 - Hộp thoại file trong app: chỉ gõ được ở ô **File name**; ô "Folder" và thanh địa chỉ bị chặn → điều hướng bằng nút Up + chọn thư mục.
+
+## Danh sách kiểm thử 0.0.3 (bổ sung)
+- `--selftest --exit` x86/x64 + bản cài (27 mục). Kiểm tra chữ ký bằng trình đọc PE (Security Directory có `Yomi-Project` + DigiCert) và `Get-AuthenticodeSignature` (Status=Valid sau khi cài `.cer`).
+- Mod mẫu 0.0.3: `Output/QA/testmods_003/` — `Skin Menu Test - Áo Hè.zip` (KeySwapOutfit cycle, KeyHat toggle, KeyRunOnly phải bị loại), `Xung đột A/B.zip` (hash `deadbeef`/`DEADBEEF`), `hong_7z_loi.7z`.
+- Portable x64: Kiểm tra toàn vẹn (ẩn `d3dx.ini` của HIMI để thử nhánh thiếu + Sửa) → Mod Menu (đổi phím bằng PageDown → `VK_NEXT`, đặt mặc định, khôi phục; `diff` ini trên đĩa) → xung đột → .7z hỏng → Cài đặt: Nguồn mod (tắt Nexus), NSFW (No/Yes, nhãn 18+, 20→18 kết quả) → ảnh Nexus → `QA\10_GIA_LAP_GAME_GI.bat` → nút F10 + Ctrl+Alt+PageDown (Preset QA 1 ↔ QA 2) → hồi quy (cập nhật, nhật ký, dự án GitHub, extension, tải & cài GameBanana, tab .pak ToF).
+- Bản cài: `QA\11_CAI_CHUNG_CHI_YOMI_ADMIN.bat` (UAC) → `QA\4_...` (UAC) → `1_` quay lại video → `6_` (selftest bản cài) → `7_` (MSIX, tự dò PFN) → `7b_` (Authenticode + Apps & Features Publisher + shortcut ProgramData) → `8_` → `9_`.
+- **UAC tự huỷ sau ~2 phút** nếu chủ dự án không bấm: hỏi chủ dự án "sẵn sàng" (AskUserQuestion) rồi mới mở script cần UAC.
+- Video 0.0.3: `Output/QA/video/0.0.3_1_portable_x64_tat_ca_tinh_nang.mkv`, `0.0.3_2_cai_setup_msix_chung_chi.mkv`, `0.0.3_3_cai_lai_setup_cuoi.mkv`; ảnh trích (ffmpeg `fps=1/30`) ở `Output/QA/0.0.3_screenshots/` (118 ảnh). Video có cả cửa sổ chat của chủ dự án → **không** đưa lên GitHub.
+- Thiết bị ngoài: kiểm tra Explorer (thanh bên) + `adb devices`. 28/11/2026 chỉ có điện thoại Android Xiaomi 15T (MTP) → không chạy được app Windows, ghi rõ trong báo cáo.

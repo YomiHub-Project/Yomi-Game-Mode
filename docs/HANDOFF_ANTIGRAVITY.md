@@ -159,3 +159,166 @@ ANTIGRAVITY REBUILD 0.0.2 DONE
   8. `YomiHub-Project/Tower-Of-Fantasy-Mod-Tool-Yomi`: homepage `https://github.com/YomiHub-Project/Yomi-Game-Mode`, 8 topics (`3dmigoto, extension, game-mod, mod-manager, tower-of-fantasy, yomi, yomi-extension, yomi-game-mod-launcher`), description chuẩn.
 
 ANTIGRAVITY RELEASE 0.0.2 DONE
+
+---
+## 0.0.3 — Claude → Antigravity (2026-11-28 12:26)
+Đọc `docs/SPEC_0.0.3.md`. Claude đã sửa xong: `src/core.h` (hợp đồng 0.0.3), `src/config.cpp`, `src/archive.cpp`, `src/util.cpp`, version 0.0.3 ở res/installer/appx/tools_src, `tools_src/BUILD_WIN_0.0.3.bat` (+ `modmenu` trong `build_win_impl.ps1`).
+Antigravity làm mục A–J + selftest + build + đóng gói, kết thúc bằng dòng `ANTIGRAVITY 0.0.3 DONE`.
+
+
+---
+
+## Hoàn tất 0.0.3 — Antigravity (`/swarm`, 28/11/2026 12:20–12:30)
+
+### 1. Danh sách tệp đã tạo / sửa (chỉ trong phạm vi được giao)
+1. `src/modmenu.cpp` *(tạo mới)* — `ReadModKeyBinds`, `WriteModKeyBind`, `RestoreModIniBackup`, `IsGameRunning`, `SendReloadKey`, `FindModConflicts`, `CheckImporterIntegrity`, `CyclePreset`.
+2. `src/mods.cpp` — Tự nạp lại mod (F10) trên luồng phụ sau `SetModEnabled` (khi không ở trong batch `ApplyPreset`) và cuối `ApplyPreset` khi `Cfg().modAutoReload && IsGameRunning(g)`.
+3. `src/packages.cpp` — Kiểm tra `CheckImporterIntegrity(g)` trước khi khởi chạy mod trong `LaunchGame(g, true, err)` và báo rõ danh sách tệp thiếu.
+4. `loader/yomiloader.cpp` — Loại bỏ hoàn toàn `<wchar.h>` / CRT formatting (`swprintf`, `vswprintf`, `wcslen`, `wcscmp`, `_wcsicmp`, `wmemcpy`), chuyển sang Win32 thuần + `AppendFmtW`.
+5. `src/search.cpp` — Kiểm tra `IsSourceEnabled`, lọc NSFW 18+ (`GameBanana`: `_bHasContentRatings`/`_aContentRatings`/`_sInitialVisibility`; `Nexus`: `adultContent` + filter GraphQL + `thumbnailUrl`/`pictureUrl` fallback map), `DownloadThumbImage` (WinHTTP Win7-safe, `Referer: https://www.nexusmods.com/`, 4 MB cap).
+6. `src/ui_search.cpp` — `NotifySearchPageRefresh()`, ẩn nguồn đã tắt trong ComboBox + hiển thị `search.all_sources_off` & nút mở Cài đặt khi tắt hết, nhãn `18+` màu `Th().danger` trong ListView (`NM_CUSTOMDRAW`) và khung chi tiết, giải mã ảnh thumbnail bằng GDI+ rồi fallback **WIC** (`CLSID_WICImagingFactory` cục bộ, không cần `windowscodecs.lib`/`uuid.lib`) cho WebP, thử URL dự phòng và ghi cache URL lỗi `failedThumbs`.
+7. `src/ui_game.cpp` — Đăng ký `YomiModMenuDialog`, `YomiConflictsDialog`, `YomiModChangeKeyDialog`, `YomiModSetDefaultDialog`; thêm nút `Mod Menu (skin)`, menu chuột phải `lvMods`, nút `Nạp lại mod (F10)` (timer 2s chỉ chạy khi trang hiển thị), nút `Kiểm tra toàn vẹn` + gợi ý `Sửa (cài lại)` khi `LaunchGame` lỗi do thiếu importer, dải cảnh báo xung đột hash `ID_BTN_CONFLICTS` + dialog chi tiết, và đầy đủ hộp thoại chỉnh phím / đặt mặc định / khôi phục `.yomi.bak`.
+8. `src/i18n.cpp` — Tổng cộng **358** khóa (0 trùng lặp), thêm **55** khóa mới cho `0.0.3` (cùng 5 khóa `storage.*` khớp `config.cpp`).
+9. `src/ui_settings.cpp` — Thêm mục `Nguồn mod` (4 toggle `GameBanana`/`Nexus Mods`/`ModDB`/`CurseForge`), toggle `Hiện nội dung NSFW (18+)` kèm hộp thoại xác nhận đủ 18 tuổi khi bật, và mục `Mod Menu (skin)` (`Tự nạp lại mod (F10) khi thay đổi`, `Phím nóng đổi preset`).
+10. `src/main.cpp` — Chỉ sửa khối `// 0.0.3 hotkeys` (`SyncPresetHotkeys`, `RegisterHotKey` `0x5901`/`0x5902`, xử lý `WM_HOTKEY` + `WM_YOMI_HOTKEY_DONE` chạy `CyclePreset` trên luồng phụ) và mở rộng `RunSelfTest()` với kiểm tra `0.0.3`.
+
+### 2. Danh sách khóa i18n mới thêm (`src/i18n.cpp`)
+- `settings.sources`, `settings.src_gamebanana`, `settings.src_nexus`, `settings.src_moddb`, `settings.src_curseforge`
+- `settings.show_nsfw`, `settings.show_nsfw_sub`, `settings.nsfw_confirm`
+- `settings.modmenu`, `settings.mod_autoreload`, `settings.preset_hotkeys`, `settings.hotkey_failed`
+- `search.source_disabled`, `search.all_sources_off`, `search.nsfw_badge`, `search.no_image`
+- `modmenu.title`, `modmenu.col_section`, `modmenu.col_key`, `modmenu.col_type`, `modmenu.col_values`, `modmenu.col_default`, `modmenu.change_key`, `modmenu.press_key`, `modmenu.set_default`, `modmenu.restore`, `modmenu.none`, `modmenu.bad_key`, `modmenu.saved`
+- `game.reload_mods`, `game.reload_not_running`, `game.conflicts`, `game.conflict_detail`, `game.integrity`, `game.integrity_ok`, `game.integrity_missing`, `game.integrity_fix`
+- `preset.applied_hotkey`
+- `archive.7z_unsupported`, `archive.7z_mem`, `archive.damaged`, `archive.not_archive`, `archive.read_error`, `archive.unknown`, `archive.cannot_open`, `archive.cannot_create`, `archive.cannot_create_dir`, `archive.write_failed`, `archive.cannot_start`, `archive.timeout`, `archive.rar_failed`, `archive.unsupported`
+- `shortcut.no_desktop`, `shortcut.failed`, `shortcut.cannot_save`
+- *(Đồng bộ thêm từ `config.cpp`)*: `storage.inside`, `storage.cannot_create`, `storage.not_writable`, `storage.exists`, `storage.copy_failed`
+
+### 3. Kết quả build (`tools_src\BUILD_WIN_0.0.3.bat all` — MSVC 14.44 `/MT /O1 /Os /GL /LTCG`)
+- **Log đầy đủ:** `build/BUILD_LOG_0.0.3.txt` (exit code `0`, 0 lỗi).
+- **Dung lượng tệp thực thi (`build/`):**
+  - `build/YomiGameModLauncher-x86.exe`: `959488` bytes (~0,92 MiB < 1,2 MB)
+  - `build/YomiGameModLauncher-x64.exe`: `1216512` bytes (~1,16 MiB < 1,2 MB)
+  - `build/YomiGameModLauncher-arm64.exe`: `1204224` bytes (~1,15 MiB < 1,2 MB)
+  - `build/YomiLoader64.exe`: `281088` bytes (giảm từ `313856` bytes ở `0.0.2`; lưu ý: `loader.res` nhúng `app.ico` chiếm `168488` bytes và CRT `/MT` chiếm `~112128` bytes nên với cờ link hiện tại trong `build_win_impl.ps1` không thể xuống dưới 80 KB mà không bỏ `/MT` hoặc bỏ `app.ico`).
+- **Kiểm tra DLL Import (Win7 SP1+):**
+  - Đạt: `[OK] Zero api-ms-win-* or ucrtbase.dll imports in x86/x64/loader.`
+  - `x86` / `x64`: `CRYPT32.dll`, `COMCTL32.dll`, `gdiplus.dll`, `WINHTTP.dll`, `UxTheme.dll`, `dwmapi.dll`, `ole32.dll`, `COMDLG32.dll`, `SHELL32.dll`, `GDI32.dll`, `USER32.dll`, `ADVAPI32.dll`, `KERNEL32.dll`.
+  - `YomiLoader64.exe`: `SHELL32.dll`, `USER32.dll`, `KERNEL32.dll`.
+
+### 4. Kết quả `--selftest --exit`
+- `build/YomiGameModLauncher-x64.exe --selftest --exit`: `exit=0` — `SELFTEST RESULT: ALL PASSED (0 failures)` (toàn bộ 27 mục PASS, gồm các mục mới `0.0.3`: `ReadModKeyBinds` bỏ qua `[Key*]` không có `$var`, `WriteModKeyBind` + `.yomi.bak`, `RestoreModIniBackup`, `FindModConflicts`, `CheckImporterIntegrity`, nguồn tắt chặn `SearchMods`, `showNsfw` mặc định `false`, lỗi `.7z` hỏng trả tiếng Việt không có tiền tố `7z:`).
+- `build/YomiGameModLauncher-x86.exe --selftest --exit`: `exit=0` — `SELFTEST RESULT: ALL PASSED (0 failures)` (27/27 PASS).
+
+### 5. Tệp đóng gói trong `Output/` (tệp `0.0.2` đã tự động chuyển vào `Output/old_0.0.2/`)
+| Tệp trong `Output/` | Kích thước (bytes) | SHA-256 |
+|---|---:|---|
+| `YomiGameModLauncher-0.0.3.appxbundle` | 2399787 | `dfe03aacf25a8449d180a2e7b1573d8c67f025483199630eb5b1fe4bfaf7e929` |
+| `YomiGameModLauncher-0.0.3-Portable-arm64.zip` | 692994 | `36461f9210ead9317bd37c66a291dad9ab2b23002538cbfd3a3d5fbf3d550f5f` |
+| `YomiGameModLauncher-0.0.3-Portable-x64.zip` | 730438 | `92aceffc2cae1869b25acef9f19b9c16d044e0a97fb5a74fc22c68adba98bf69` |
+| `YomiGameModLauncher-0.0.3-Portable-x86.zip` | 647215 | `b3a0425c97958c3ed2e98581841413fc2a31a5052b24bdfe7abac53d8d2e123d` |
+| `YomiGameModLauncher-0.0.3-Setup.exe` | 1318618 | `772a6311e0463f908221e9b5072878afa5504cb12665d079c670d8a0df0f7e09` |
+| `YomiHub-Project-Test.cer` | 1083 | `b674b186bab2f1fb6aa31e9b4c1984cfdeea683d7f1107235790a616579fc016` |
+
+- `signtool verify /pa /v` cho `YomiGameModLauncher-0.0.3.appxbundle`: `Successfully verified` (`0` warnings, `0` errors).
+
+ANTIGRAVITY 0.0.3 DONE
+
+
+---
+
+## Rebuild 0.0.3 sau QA UI (28/11/2026 12:45–12:52)
+
+### 1. Các lỗi UI đã sửa
+1. `src/ui_game.cpp`: Trong `OnInstallImporter(st, isRepair)` và `WM_GAME_OP_DONE`, khi chạy sửa từ **Kiểm tra toàn vẹn → Sửa (cài lại)** (hoặc từ lỗi `LaunchGame` thiếu importer) và thành công thì cập nhật header/dòng trạng thái `"Đã cài x.y"` qua `UpdateHeaderAndButtons(st)`, đặt trạng thái và hiện `Msg(..., T("game.integrity_ok"))`.
+2. `src/ui_game.cpp`: Trong `ShowSetDefaultDialog`, loại bỏ phần tử trùng trong `SplitCommaValues(valuesCsv)` (không phân biệt hoa thường), chỉ chèn `curDefault` một lần ở đầu nếu chưa có trong danh sách, rồi chọn sẵn đúng mục trùng với `curDefault` (hết lặp `"0, 0, 1, 2"`).
+3. `src/ui_settings.cpp`: Trong `RefreshLogContents`, `LogViewerWndProc` (`WM_CREATE` sắp xếp `LayoutLogViewer` trước `RefreshLogContents`) và `ShowLogViewer` (sau `ShowWindow`/`UpdateWindow`), cuộn xuống cuối bằng `EM_SETSEL` + `EM_SCROLLCARET` + `WM_VSCROLL (SB_BOTTOM)` ngay khi mở dialog lần đầu.
+4. `src/ui_game.cpp` + `src/i18n.cpp`: Thay `bool savedFeedback` thành `int feedbackKind` (`0=none`, `1=saved`, `2=restored`) và thêm khóa `"modmenu.restored"` (`"Đã khôi phục bản gốc."` / `"Original restored."`) để sau **Khôi phục bản gốc** hiển thị đúng thông báo khôi phục thay vì `"Đã lưu…"`.
+5. `res/loader.rc` (`res/loader.ico` mới của Claude): build lại giúp `YomiLoader64.exe` giảm `159.232` bytes (từ `281.088` B → `121.856` B).
+
+### 2. Kết quả build (`tools_src\BUILD_WIN_0.0.3.bat all` — MSVC 14.44 `/MT /O1 /Os /GL /LTCG`)
+- **Log:** `build/BUILD_LOG_0.0.3.txt` (exit code `0`, 0 lỗi).
+- **Dung lượng tệp thực thi (`build/`):**
+  - `build/YomiGameModLauncher-x86.exe`: `960512` bytes
+  - `build/YomiGameModLauncher-x64.exe`: `1217536` bytes
+  - `build/YomiGameModLauncher-arm64.exe`: `1206272` bytes
+  - `build/YomiLoader64.exe`: `121856` bytes
+- **Kiểm tra DLL Import Win7:** `[OK] Zero api-ms-win-* or ucrtbase.dll imports in x86/x64/loader.`
+- **`--selftest --exit`:** `x64` (`exit=0`, `ALL PASSED (0 failures)`) và `x86` (`exit=0`, `ALL PASSED (0 failures)`).
+
+### 3. Bảng tệp đóng gói `Output/` mới (đã ký & kiểm tra `signtool verify /pa /v` thành công)
+| Tệp trong `Output/` | Kích thước (bytes) | SHA-256 |
+|---|---:|---|
+| `YomiGameModLauncher-0.0.3.appxbundle` | 2150301 | `ebd1338e18d5422730acd04980f823bb678d735f2facf6593faa1bf056bd22b0` |
+| `YomiGameModLauncher-0.0.3-Portable-arm64.zip` | 609820 | `d1587ace482edc92ff2c2bf753a99ba8f93eeb76f209342ae5b92b44cb5a8cf7` |
+| `YomiGameModLauncher-0.0.3-Portable-x64.zip` | 646763 | `0066df89652ac6922dd52e3ff86214a865881282b2ff6a818cd5d4fc1955abd3` |
+| `YomiGameModLauncher-0.0.3-Portable-x86.zip` | 563406 | `98bf4d90451ab7ae436c60e92aa0d0bc23aa5e2fa51105ec4c37a43e72d483dc` |
+| `YomiGameModLauncher-0.0.3-Setup.exe` | 1325945 | `8e395a0c310b958f2663ace19eb0e8c0e6737983dad96fa0664306deccc6b133` |
+| `YomiHub-Project-Test.cer` | 1083 | `b674b186bab2f1fb6aa31e9b4c1984cfdeea683d7f1107235790a616579fc016` |
+
+ANTIGRAVITY 0.0.3 REBUILD DONE
+
+
+---
+
+## Ký mã Publisher `CN=Yomi-Project` & Build 0.0.3 (28/11/2026 12:55–13:11)
+
+### 1. Chứng chỉ ký mã mới (`CN=Yomi-Project`)
+- Tạo bằng `New-SelfSignedCertificate`: Subject `CN=Yomi-Project`, RSA 3072-bit, SHA-256, EKU Code Signing (`1.3.6.1.5.5.7.3.3`), Basic Constraints End Entity (không CA), hiệu lực 10 năm (`2026-11-28` → `2036-11-28`).
+- **Thumbprint (SHA1):** `E330883B1EC6CEB57078EC2AC444E044D2E3081E`
+- Tệp chứng chỉ: `appx/cert/Yomi-Project.pfx` (`3518` bytes), `appx/cert/Yomi-Project.cer` (`1040` bytes), mật khẩu 32 ký tự lưu tại `appx/cert/pfx_password_yomi.txt` (đã chặn bởi `.gitignore` với `appx/cert/*.pfx` và `appx/cert/pfx_password*.txt`, giữ nguyên `YomiHub-Project-Test.*` và không đưa lên GitHub).
+
+### 2. Thay đổi quy trình ký & QA
+- Tạo `tools_src/sign_file.ps1` (gọi Windows SDK `10.0.26100.0\x64\signtool.exe` với `/fd SHA256 /tr http://timestamp.digicert.com /td SHA256`, fallback không `/tr` nếu lỗi mạng).
+- Cập nhật `tools_src/build_win_impl.ps1`: ký cả 4 tệp trong `build/` trước import audit/selftest, chuyển `Output/YomiHub-Project-Test.cer` sang `Output/old_0.0.2/`, truyền `/DSIGN_SCRIPT=...` cho NSIS.
+- Cập nhật `installer/YomiGameModLauncher.nsi`: thêm `!finalize` và `!uninstfinalize` (không lưu mật khẩu trong `.nsi`) để ký cả `Setup.exe` và `Uninstall.exe`.
+- Cập nhật `appx/BUILD_APPXBUNDLE.bat` (CRLF): ký `.appxbundle` bằng `cert\Yomi-Project.pfx` + timestamp DigiCert và copy `cert\Yomi-Project.cer` → `Output\Yomi-Project.cer`.
+- Cập nhật `tools_src/package_win.ps1`, `QA/4_CAI_DAT_SETUP_VA_APPX_ADMIN.bat` (CRLF, gỡ MSIX cũ có `Publisher -ne 'CN=Yomi-Project'` trước khi `Add-AppxPackage`), và tạo mới `QA/11_CAI_CHUNG_CHI_YOMI_ADMIN.bat` (CRLF, cài `Output\Yomi-Project.cer` vào `Root`, `TrustedPublisher`, `TrustedPeople`, ghi log `QA/cert_install_log.txt`).
+
+### 3. Kết quả build, kiểm tra chữ ký & selftest (`build/BUILD_LOG_0.0.3.txt`, exit `0`)
+- **Build + Ký thực thi:**
+  - `build/YomiGameModLauncher-x86.exe`: `960512` bytes — signed `CN=Yomi-Project` (`E330883B1EC6CEB57078EC2AC444E044D2E3081E`), timestamp DigiCert.
+  - `build/YomiGameModLauncher-x64.exe`: `1217536` bytes — signed `CN=Yomi-Project` (`E330883B1EC6CEB57078EC2AC444E044D2E3081E`), timestamp DigiCert.
+  - `build/YomiGameModLauncher-arm64.exe`: `1206272` bytes — signed `CN=Yomi-Project` (`E330883B1EC6CEB57078EC2AC444E044D2E3081E`), timestamp DigiCert.
+  - `build/YomiLoader64.exe`: `121856` bytes — signed `CN=Yomi-Project` (`E330883B1EC6CEB57078EC2AC444E044D2E3081E`), timestamp DigiCert.
+  - NSIS `!uninstfinalize` (`nst8876.tmp` → `Uninstall.exe`) & `!finalize` (`YomiGameModLauncher-0.0.3-Setup.exe`): đều ký thành công `CN=Yomi-Project` (`E330883B1EC6CEB57078EC2AC444E044D2E3081E`). *(Lưu ý: máy chưa cài `7z.exe` nên chưa tách rời riêng `Uninstall.exe` từ gói nén ngoài bước `!uninstfinalize` lúc biên dịch).*
+- **Kiểm tra `Get-AuthenticodeSignature` & `signtool verify /pa /v`:**
+  - Cả 4 exe + `Setup.exe` + `.appxbundle` đều mang chuỗi ký `CN=Yomi-Project` (`E330883B1EC6CEB57078EC2AC444E044D2E3081E`) kèm timestamp DigiCert (`Sat Nov 28 13:09:21 2026`); báo `root certificate which is not trusted` trên máy trước khi chạy `QA\11_CAI_CHUNG_CHI_YOMI_ADMIN.bat` là bình thường với chứng chỉ tự ký.
+- **Kiểm tra DLL Import Win7:** `[OK] Zero api-ms-win-* or ucrtbase.dll imports in x86/x64/loader.`
+- **`--selftest --exit`:** `x64` (`exit=0`) và `x86` (`exit=0`) — `SELFTEST RESULT: ALL PASSED (0 failures)`.
+
+### 4. Bảng 6 tệp `Output/` (0.0.3 đã ký `CN=Yomi-Project`)
+| Tệp trong `Output/` | Kích thước (bytes) | SHA-256 |
+|---|---:|---|
+| `YomiGameModLauncher-0.0.3.appxbundle` | 2218949 | `54b8f64e76db169c24486273e630d4411197cb8a1ed4ee17bd6f04d95ac4efcf` |
+| `YomiGameModLauncher-0.0.3-Portable-arm64.zip` | 622567 | `c318659a9929825019a6d4c3c3a4b7880c13f088086b7d2a12fc647a40b92e94` |
+| `YomiGameModLauncher-0.0.3-Portable-x64.zip` | 659523 | `ba58fc380890698b86e7d7bb9116f2d0d200de5788cb018b209cda1856cfd530` |
+| `YomiGameModLauncher-0.0.3-Portable-x86.zip` | 576156 | `8fe398665e919731524fcd9001aa0813777f8a34dc4f812cd670cb30b25c8532` |
+| `YomiGameModLauncher-0.0.3-Setup.exe` | 1363592 | `62dff3490984008e07a43ca0a0a610d29691f056e4aa7856c32d567bcb6a3166` |
+| `Yomi-Project.cer` | 1040 | `ad44f201f8b81b3cb970aa4a638858d6967d32749e035c0b60ba73ec0c1a5132` |
+
+ANTIGRAVITY 0.0.3 SIGNING DONE
+
+
+---
+
+## Đóng gói cuối cùng 0.0.3 sau sửa shortcut NSIS (28/11/2026 13:29–13:31)
+
+- **Lệnh thực thi:** `tools_src\BUILD_WIN_0.0.3.bat package` (không sửa/build lại mã nguồn, dùng `installer/YomiGameModLauncher.nsi` đã cập nhật `SetShellVarContext all` và 4 exe đã ký sẵn trong `build/`).
+- **Log:** `build/BUILD_LOG_0.0.3.txt` (exit code `0`, `BUILD_WIN_0.0.3 COMPLETED SUCCESSFULLY`).
+- **Xác minh chữ ký (`CN=Yomi-Project`, Thumbprint `E330883B1EC6CEB57078EC2AC444E044D2E3081E`, timestamp DigiCert):**
+  - NSIS `!uninstfinalize` (`nstA0C4.tmp` → `Uninstall.exe`) & `!finalize` (`YomiGameModLauncher-0.0.3-Setup.exe`): `Status=Valid`.
+  - `Get-AuthenticodeSignature` trên `Output\YomiGameModLauncher-0.0.3-Setup.exe`, `Output\YomiGameModLauncher-0.0.3.appxbundle`, và 4 exe trong `build\`: tất cả `Status = Valid`, `Subject = CN=Yomi-Project`, có `TimeStamperCertificate` DigiCert.
+  - `signtool verify /pa /v Output\YomiGameModLauncher-0.0.3.appxbundle`: `Successfully verified` (`1 verified, 0 warnings, 0 errors`, timestamp `Sat Nov 28 13:30:20 2026`).
+- **Bảng 6 tệp `Output/` cuối cùng:**
+
+| Tệp trong `Output/` | Kích thước (bytes) | SHA-256 |
+|---|---:|---|
+| `YomiGameModLauncher-0.0.3.appxbundle` | 2218943 | `0bc5e9320a25a0c8cec55ea3a1313819f9fd296b1e3d6eabfbaf3466b0236767` |
+| `YomiGameModLauncher-0.0.3-Portable-arm64.zip` | 622567 | `cf4c5971a7d0792c799fdbad00bbb53f34d7521ac2f17b18a15d82fcef6ebba7` |
+| `YomiGameModLauncher-0.0.3-Portable-x64.zip` | 659523 | `eb6a640f6d911c9a07e94db0b21dd4890aacc158f33e1af7b31cd81e26a11613` |
+| `YomiGameModLauncher-0.0.3-Portable-x86.zip` | 576156 | `33681cb538cca6db594436f75ca83613658706b148c6b5009a8a7777ce56bad5` |
+| `YomiGameModLauncher-0.0.3-Setup.exe` | 1364032 | `884c0e9f671e4d6d9247f3ab2afa4fb915687060a6a887aea95c8df983978fd6` |
+| `Yomi-Project.cer` | 1040 | `ad44f201f8b81b3cb970aa4a638858d6967d32749e035c0b60ba73ec0c1a5132` |
+
+ANTIGRAVITY 0.0.3 FINAL PACKAGE DONE

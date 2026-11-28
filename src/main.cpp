@@ -4,10 +4,13 @@
 #include <shellapi.h>
 #include <windowsx.h>
 #include <algorithm>
+#include <atomic>
+#include <thread>
 
 namespace yomi {
 void StartupGdip();
 void ShutdownGdip();
+extern void NotifyGamePageRefresh();
 
 static HWND g_main = nullptr, g_gamePage = nullptr, g_settingsPage = nullptr, g_searchPage = nullptr;
 static int  g_sel = 0;              // 0..N-1 = game, N = mod search (0.0.2), N+1 = settings
@@ -17,8 +20,33 @@ static std::wstring g_gameId;       // id of g_game, survives Games() rebuilds
 static int  g_hover = -1;
 static bool g_tracking = false;
 static HICON g_iconLarge = nullptr, g_iconSmall = nullptr;
+static std::atomic<bool> g_mainAlive{true};
 
 HWND MainWindow() { return g_main; }
+
+// 0.0.3 hotkeys
+constexpr int  kHotkeyNextPreset   = 0x5901;
+constexpr int  kHotkeyPrevPreset   = 0x5902;
+constexpr UINT WM_YOMI_HOTKEY_DONE = WM_APP + 7;
+
+bool SyncPresetHotkeys() {
+    if (g_main) {
+        UnregisterHotKey(g_main, kHotkeyNextPreset);
+        UnregisterHotKey(g_main, kHotkeyPrevPreset);
+    }
+    if (!Cfg().presetHotkeys) return true;
+    if (!g_main) return false;
+    bool ok1 = RegisterHotKey(g_main, kHotkeyNextPreset, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, VK_NEXT) != FALSE;
+    bool ok2 = RegisterHotKey(g_main, kHotkeyPrevPreset, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, VK_PRIOR) != FALSE;
+    if (!ok1 || !ok2) {
+        LOGW(L"RegisterHotKey failed (next=%d prev=%d err=%lu)", ok1 ? 1 : 0, ok2 ? 1 : 0, GetLastError());
+        UnregisterHotKey(g_main, kHotkeyNextPreset);
+        UnregisterHotKey(g_main, kHotkeyPrevPreset);
+        return false;
+    }
+    LOGI(L"Global preset hotkeys registered (Ctrl+Alt+PageDown/PageUp)");
+    return true;
+}
 
 static int SidebarWidth() { return S(236); }
 static int ItemHeight()   { return S(46); }
@@ -224,6 +252,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_CREATE: {
         g_main = h;
+        g_mainAlive.store(true);
         SetDarkTitleBar(h);
         g_gamePage = CreateGamePage(h);
         g_searchPage = CreateSearchPage(h);
@@ -232,6 +261,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         if (Games().empty()) Select(SettingsIndex());
         else Select(std::max(0, std::min(Cfg().lastGame, (int)Games().size() - 1)));
         DragAcceptFiles(h, FALSE);
+        SyncPresetHotkeys();
         return 0;
     }
     case WM_SIZE:
@@ -282,6 +312,52 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_YOMI_UPDATE:
         ShowUpdateResult(h, (ReleaseResult*)lp);
         return 0;
+    case WM_HOTKEY: {
+        int dir = (wp == kHotkeyNextPreset) ? 1 : (wp == kHotkeyPrevPreset) ? -1 : 0;
+        if (dir != 0) {
+            std::vector<GameDef> games = Games();
+            HWND targetWnd = h;
+            std::thread([targetWnd, games, dir]() {
+                for (const auto& g : games) {
+                    if (IsGameRunning(g)) {
+                        std::wstring outName, err;
+                        bool ok = CyclePreset(g, dir, outName, err);
+                        std::wstring msg;
+                        if (ok) {
+                            std::wstring tmpl = T("preset.applied_hotkey");
+                            size_t pos = tmpl.find(L"%s");
+                            msg = (pos != std::wstring::npos) ? (tmpl.substr(0, pos) + outName + tmpl.substr(pos + 2))
+                                                              : (tmpl + L" " + outName);
+                            LOGI(L"Hotkey preset (%ls): %ls", g.nameEn, msg.c_str());
+                        } else {
+                            msg = err;
+                            LOGW(L"Hotkey preset failed (%ls): %ls", g.nameEn, err.c_str());
+                        }
+                        if (g_mainAlive.load()) {
+                            auto* payload = new std::wstring(std::move(msg));
+                            if (!PostMessageW(targetWnd, WM_YOMI_HOTKEY_DONE, ok ? 1 : 0, reinterpret_cast<LPARAM>(payload))) {
+                                delete payload;
+                            }
+                        }
+                        break;
+                    }
+                }
+            }).detach();
+        }
+        return 0;
+    }
+    case WM_YOMI_HOTKEY_DONE: {
+        auto* msg = reinterpret_cast<std::wstring*>(lp);
+        if (msg) {
+            if (!msg->empty()) {
+                LOGI(L"Hotkey result: %ls", msg->c_str());
+            }
+            delete msg;
+        }
+        FlashWindow(h, TRUE);
+        NotifyGamePageRefresh();
+        return 0;
+    }
     case WM_SETTINGCHANGE:
         if (Cfg().theme == 0 && lp && !lstrcmpiW((LPCWSTR)lp, L"ImmersiveColorSet")) BroadcastTheme();
         break;
@@ -294,6 +370,9 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         DestroyWindow(h);
         return 0;
     case WM_DESTROY:
+        g_mainAlive.store(false);
+        UnregisterHotKey(h, kHotkeyNextPreset);
+        UnregisterHotKey(h, kHotkeyPrevPreset);
         LOGI(L"Main window closed");
         PostQuitMessage(0);
         return 0;
@@ -344,7 +423,107 @@ static int RunSelfTest() {
         DeleteFileW(a.c_str()); DeleteDirRecursive(d);
     }
     check(!StorageDir().empty() && IsDir(StorageDir()), L"StorageDir available");
-    check(!CompareVersions(YOMI_VERSION, L"0.0.2"), L"version 0.0.2");
+    check(!CompareVersions(YOMI_VERSION, L"0.0.3"), L"version 0.0.3");
+    // ---- 0.0.3 selftests (SPEC §4.3)
+    {
+        std::wstring modDir = JoinPath(TempDir(), L"selftest_modmenu");
+        DeleteDirRecursive(modDir);
+        EnsureDir(modDir);
+        std::wstring iniPath = JoinPath(modDir, L"test_skin.ini");
+        std::string iniData =
+            "[Constants]\r\n"
+            "global persist $swapvar = 0\r\n"
+            "global $hair = 1\r\n"
+            "\r\n"
+            "[KeySwapOutfit]\r\n"
+            "key = VK_F5\r\n"
+            "type = cycle\r\n"
+            "$swapvar = 0,1,2\r\n"
+            "\r\n"
+            "[KeyToggleHair]\r\n"
+            "key = ctrl 1\r\n"
+            "$hair = 0,1\r\n"
+            "\r\n"
+            "[KeyNoVar]\r\n"
+            "key = VK_F6\r\n"
+            "run = CommandListFoo\r\n";
+        WriteFileBytes(iniPath, iniData);
+        ModInfo m;
+        m.folderName = L"selftest_modmenu";
+        m.displayName = m.folderName;
+        m.path = modDir;
+        m.enabled = true;
+        auto binds = ReadModKeyBinds(m);
+        check(binds.size() == 2, L"ReadModKeyBinds skips [Key*] without $var");
+        if (binds.size() == 2) {
+            std::wstring err;
+            bool wOk = WriteModKeyBind(binds[0], L"VK_F7", L"2", err);
+            check(wOk && PathExists(iniPath + L".yomi.bak"), L"WriteModKeyBind edits ini & creates .yomi.bak");
+            auto afterWrite = ReadModKeyBinds(m);
+            check(!afterWrite.empty() && afterWrite[0].key == L"VK_F7" && afterWrite[0].defaultValue == L"2",
+                  L"WriteModKeyBind persists key and default");
+            bool rOk = RestoreModIniBackup(m, err);
+            auto afterRestore = ReadModKeyBinds(m);
+            check(rOk && !afterRestore.empty() && afterRestore[0].key == L"VK_F5" && afterRestore[0].defaultValue == L"0",
+                  L"RestoreModIniBackup restores original ini");
+        }
+        DeleteDirRecursive(modDir);
+    }
+    const GameDef* gi = FindGame(L"gi");
+    if (!gi && !Games().empty()) gi = &Games()[0];
+    if (gi) {
+        std::wstring m1 = JoinPath(ModsDir(*gi), L"__selftest_conflict_1");
+        std::wstring m2 = JoinPath(ModsDir(*gi), L"__selftest_conflict_2");
+        DeleteDirRecursive(m1); DeleteDirRecursive(m2);
+        EnsureDir(m1); EnsureDir(m2);
+        WriteFileBytes(JoinPath(m1, L"a.ini"), "[TextureOverrideTest]\r\nhash = deadbeef\r\n");
+        WriteFileBytes(JoinPath(m2, L"b.ini"), "[TextureOverrideTest]\r\nhash = deadbeef\r\n");
+        auto conflicts = FindModConflicts(*gi);
+        bool foundConflict = false;
+        for (const auto& c : conflicts) {
+            if (IEquals(c.hash, L"deadbeef") && c.mods.size() >= 2) {
+                foundConflict = true;
+                break;
+            }
+        }
+        DeleteDirRecursive(m1); DeleteDirRecursive(m2);
+        check(foundConflict, L"FindModConflicts detects duplicate hash");
+
+        IntegrityReport rep = CheckImporterIntegrity(*gi);
+        check(rep.ok == rep.missing.empty(), L"CheckImporterIntegrity returns valid report");
+
+        bool prevGb = IsSourceEnabled(static_cast<int>(ModSource::GameBanana));
+        SetSourceEnabled(static_cast<int>(ModSource::GameBanana), false);
+        std::vector<ModSearchItem> searchOut;
+        std::wstring searchErr;
+        bool sOk = SearchMods(ModSource::GameBanana, *gi, L"", 1, searchOut, searchErr);
+        check(!sOk && searchErr == T("search.source_disabled"), L"disabled source blocks SearchMods");
+        SetSourceEnabled(static_cast<int>(ModSource::GameBanana), prevGb);
+    } else {
+        check(false, L"0.0.3 game lookup for selftest");
+    }
+    {
+        AppConfig defCfg;
+        bool prevNsfw = Cfg().showNsfw;
+        Cfg().showNsfw = false;
+        check(!defCfg.showNsfw && !Cfg().showNsfw, L"showNsfw defaults to false");
+        Cfg().showNsfw = prevNsfw;
+    }
+    {
+        int prevLang = Cfg().lang;
+        Cfg().lang = 0;
+        std::wstring bad7z = JoinPath(TempDir(), L"selftest_bad.7z");
+        std::wstring badOut = JoinPath(TempDir(), L"selftest_bad7z_out");
+        DeleteDirRecursive(badOut);
+        WriteFileBytes(bad7z, "not_a_valid_7z_archive");
+        std::wstring err;
+        bool ok = ExtractArchive(bad7z, badOut, err);
+        check(!ok && !err.empty() && err.find(L"7z:") == std::wstring::npos,
+              L"ExtractArchive bad .7z returns Vietnamese error without raw 7z: prefix");
+        DeleteFileW(bad7z.c_str());
+        DeleteDirRecursive(badOut);
+        Cfg().lang = prevLang;
+    }
     for (int i = 0; i < (int)Games().size(); ++i) Select(i);
     Select(SearchIndex());
     Select(SettingsIndex());

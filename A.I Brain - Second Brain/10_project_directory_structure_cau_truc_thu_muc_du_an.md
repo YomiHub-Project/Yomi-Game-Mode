@@ -20,3 +20,10 @@ A.I Project - Game Mode/
    ├─ Output/         Setup.exe, .appxbundle, .cer, 3 Portable zip, QA/{video,screenshots,testmods,portable-*}
    ├─ build.sh, package.sh, README.md, LICENSE (GPL-3.0), TECHNICAL_UPDATE_NOTES.md, AGENTS.md, PROGRESS_TIEN_DO.md
 ```
+
+
+## Bổ sung 0.0.3
+- `src/modmenu.cpp`, `res/loader.ico`, `docs/SPEC_0.0.3.md`, `tools_src/BUILD_WIN_0.0.3.bat`, `tools_src/sign_file.ps1`.
+- `appx/cert/Yomi-Project.cer` (công khai), `Yomi-Project.pfx` + `pfx_password_yomi.txt` (bí mật, gitignore).
+- `QA/10_GIA_LAP_GAME_GI.bat`, `QA/11_CAI_CHUNG_CHI_YOMI_ADMIN.bat`; `Output/QA/testmods_003/`, `Output/QA/0.0.3_screenshots/`, `Output/QA/video/0.0.3_*.mkv` (cục bộ).
+- `Output/old_0.0.1/`, `Output/old_0.0.2/`: bản cũ (script build tự chuyển, không commit).

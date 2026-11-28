@@ -17,14 +17,30 @@
 #include <vector>
 
 #include <ole2.h>
+#include <wincodec.h>
 namespace Gdiplus { using std::min; using std::max; }
 #include <gdiplus.h>
 
 namespace yomi {
 
 extern void NotifyGamePageRefresh();
+extern bool DownloadThumbImage(const std::wstring& url, const std::wstring& destPath, DWORD& outStatus, std::wstring& err);
+extern std::wstring LookupThumbFallbackUrl(const std::wstring& url);
 
 namespace {
+
+HWND g_searchPageHwnd = nullptr;
+
+// Local GUIDs so ui_search.cpp never requires linking windowscodecs.lib or uuid.lib.
+const GUID kCLSID_WICImagingFactory = {
+    0xcacaf262, 0x9370, 0x4615, { 0xa1, 0x3b, 0x9f, 0x55, 0x39, 0xda, 0x4c, 0x0a }
+};
+const GUID kIID_IWICImagingFactory = {
+    0xec5ec8a9, 0xc395, 0x4314, { 0x9c, 0x77, 0x54, 0xd7, 0xa9, 0x35, 0xff, 0x70 }
+};
+const GUID kGUID_WICPixelFormat32bppPBGRA = {
+    0x6fddc324, 0x4e03, 0x4bfe, { 0xb1, 0x85, 0x3d, 0x77, 0x76, 0x8d, 0xc9, 0x10 }
+};
 
 constexpr wchar_t kSearchPageClass[] = L"YomiSearchPage";
 
@@ -42,7 +58,8 @@ enum ControlId {
     ID_LBL_PAGE,
     ID_BTN_NEXT,
     ID_PROGRESS,
-    ID_LBL_STATUS
+    ID_LBL_STATUS,
+    ID_BTN_OPEN_SETTINGS
 };
 
 enum PrivateMsg : UINT {
@@ -79,6 +96,7 @@ struct InstallWorkerResult {
 struct ThumbWorkerResult {
     std::wstring url;
     std::wstring localPath;
+    DWORD status = 0;
     bool ok = false;
 };
 
@@ -89,6 +107,7 @@ struct SearchPageState {
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
     uint64_t searchGen = 0;
     bool busy = false;
+    bool hasEnabledSource = true;
 
     ModSource currentSrc = ModSource::GameBanana;
     int page = 1;
@@ -102,7 +121,9 @@ struct SearchPageState {
     Gdiplus::Image* thumbImg = nullptr;
     std::wstring thumbUrl;
     std::wstring thumbLocalPath;
+    bool thumbFailed = false;
     std::set<std::wstring> thumbsInFlight;
+    std::set<std::wstring> failedThumbs;
 
     RECT headerRect{};
     RECT detailRect{};
@@ -118,6 +139,7 @@ struct SearchPageState {
     HWND lvResults = nullptr;
     HWND btnInstall = nullptr;
     HWND btnOpenPage = nullptr;
+    HWND btnOpenSettings = nullptr;
 
     HWND btnPrev = nullptr;
     HWND lblPage = nullptr;
@@ -212,6 +234,74 @@ void FreeThumbImage(SearchPageState* st) {
     }
     st->thumbUrl.clear();
     st->thumbLocalPath.clear();
+    st->thumbFailed = false;
+}
+
+Gdiplus::Image* LoadImageWithWic(const std::string& bytes) {
+    if (bytes.empty() || bytes.size() > 4u * 1024u * 1024u) return nullptr;
+
+    HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    bool shouldUninit = (hrCo == S_OK || hrCo == S_FALSE);
+
+    Gdiplus::Bitmap* result = nullptr;
+    IWICImagingFactory* factory = nullptr;
+    IWICStream* wicStream = nullptr;
+    IWICBitmapDecoder* decoder = nullptr;
+    IWICBitmapFrameDecode* frame = nullptr;
+    IWICFormatConverter* converter = nullptr;
+
+    HRESULT hr = CoCreateInstance(kCLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                                  kIID_IWICImagingFactory, reinterpret_cast<void**>(&factory));
+    if (SUCCEEDED(hr) && factory) {
+        hr = factory->CreateStream(&wicStream);
+        if (SUCCEEDED(hr) && wicStream) {
+            hr = wicStream->InitializeFromMemory(
+                reinterpret_cast<BYTE*>(const_cast<char*>(bytes.data())),
+                static_cast<DWORD>(bytes.size()));
+            if (SUCCEEDED(hr)) {
+                hr = factory->CreateDecoderFromStream(wicStream, nullptr, WICDecodeMetadataCacheOnDemand, &decoder);
+                if (SUCCEEDED(hr) && decoder) {
+                    hr = decoder->GetFrame(0, &frame);
+                    if (SUCCEEDED(hr) && frame) {
+                        hr = factory->CreateFormatConverter(&converter);
+                        if (SUCCEEDED(hr) && converter) {
+                            hr = converter->Initialize(
+                                frame, kGUID_WICPixelFormat32bppPBGRA,
+                                WICBitmapDitherTypeNone, nullptr, 0.0, WICBitmapPaletteTypeCustom);
+                            UINT w = 0, h = 0;
+                            if (SUCCEEDED(hr) && SUCCEEDED(converter->GetSize(&w, &h)) &&
+                                w > 0 && h > 0 && w <= 8192 && h <= 8192) {
+                                auto* bmp = new Gdiplus::Bitmap(static_cast<INT>(w), static_cast<INT>(h), PixelFormat32bppPARGB);
+                                if (bmp->GetLastStatus() == Gdiplus::Ok) {
+                                    Gdiplus::BitmapData bd{};
+                                    Gdiplus::Rect rect(0, 0, static_cast<INT>(w), static_cast<INT>(h));
+                                    if (bmp->LockBits(&rect, Gdiplus::ImageLockModeWrite, PixelFormat32bppPARGB, &bd) == Gdiplus::Ok) {
+                                        UINT stride = static_cast<UINT>(bd.Stride);
+                                        HRESULT hrCopy = converter->CopyPixels(
+                                            nullptr, stride, stride * h, static_cast<BYTE*>(bd.Scan0));
+                                        bmp->UnlockBits(&bd);
+                                        if (SUCCEEDED(hrCopy)) {
+                                            result = bmp;
+                                            bmp = nullptr;
+                                        }
+                                    }
+                                }
+                                delete bmp;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (converter) converter->Release();
+    if (frame) frame->Release();
+    if (decoder) decoder->Release();
+    if (wicStream) wicStream->Release();
+    if (factory) factory->Release();
+    if (shouldUninit) CoUninitialize();
+    return result;
 }
 
 Gdiplus::Image* LoadImageNoLock(const std::wstring& path) {
@@ -220,28 +310,29 @@ Gdiplus::Image* LoadImageNoLock(const std::wstring& path) {
     if (!ReadFileBytes(path, bytes) || bytes.empty()) return nullptr;
 
     HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes.size());
-    if (!hMem) return nullptr;
-    void* ptr = GlobalLock(hMem);
-    if (!ptr) {
-        GlobalFree(hMem);
-        return nullptr;
-    }
-    memcpy(ptr, bytes.data(), bytes.size());
-    GlobalUnlock(hMem);
+    if (hMem) {
+        void* ptr = GlobalLock(hMem);
+        if (!ptr) {
+            GlobalFree(hMem);
+        } else {
+            memcpy(ptr, bytes.data(), bytes.size());
+            GlobalUnlock(hMem);
 
-    IStream* stream = nullptr;
-    if (FAILED(CreateStreamOnHGlobal(hMem, TRUE, &stream)) || !stream) {
-        GlobalFree(hMem);
-        return nullptr;
+            IStream* stream = nullptr;
+            if (SUCCEEDED(CreateStreamOnHGlobal(hMem, TRUE, &stream)) && stream) {
+                Gdiplus::Image* img = Gdiplus::Image::FromStream(stream);
+                stream->Release();
+                if (img && img->GetLastStatus() == Gdiplus::Ok && img->GetWidth() > 0 && img->GetHeight() > 0) {
+                    return img;
+                }
+                delete img;
+            } else {
+                GlobalFree(hMem);
+            }
+        }
     }
 
-    Gdiplus::Image* img = Gdiplus::Image::FromStream(stream);
-    stream->Release();
-    if (!img || img->GetLastStatus() != Gdiplus::Ok || img->GetWidth() == 0 || img->GetHeight() == 0) {
-        delete img;
-        return nullptr;
-    }
-    return img;
+    return LoadImageWithWic(bytes);
 }
 
 void SetStatus(SearchPageState* st, const std::wstring& msg, int pct = -1) {
@@ -264,10 +355,15 @@ ModSource GetSelectedSource(const SearchPageState* st) {
     return static_cast<ModSource>(data);
 }
 
+void PopulateResultsListView(SearchPageState* st);
+
 void PopulateSourcesCombo(SearchPageState* st, ModSource preferred) {
     SendMessageW(st->cmbSource, CB_RESETCONTENT, 0, 0);
     const auto& games = Games();
-    if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
+    if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) {
+        st->hasEnabledSource = false;
+        return;
+    }
     const GameDef& g = games[st->gameIndex];
 
     auto addSrc = [&](ModSource src, const char* key) {
@@ -277,12 +373,33 @@ void PopulateSourcesCombo(SearchPageState* st, ModSource preferred) {
         }
     };
 
-    if (g.gameBananaId > 0) addSrc(ModSource::GameBanana, "search.src_gamebanana");
-    if (g.nexusDomain && g.nexusDomain[0]) addSrc(ModSource::Nexus, "search.src_nexus");
-    if (g.curseforgeId > 0) addSrc(ModSource::CurseForge, "search.src_curseforge");
-    addSrc(ModSource::ModDB, "search.src_moddb");
+    if (g.gameBananaId > 0 && IsSourceEnabled(static_cast<int>(ModSource::GameBanana))) {
+        addSrc(ModSource::GameBanana, "search.src_gamebanana");
+    }
+    if (g.nexusDomain && g.nexusDomain[0] && IsSourceEnabled(static_cast<int>(ModSource::Nexus))) {
+        addSrc(ModSource::Nexus, "search.src_nexus");
+    }
+    if (g.curseforgeId > 0 && IsSourceEnabled(static_cast<int>(ModSource::CurseForge))) {
+        addSrc(ModSource::CurseForge, "search.src_curseforge");
+    }
+    if (IsSourceEnabled(static_cast<int>(ModSource::ModDB))) {
+        addSrc(ModSource::ModDB, "search.src_moddb");
+    }
 
     int count = (int)SendMessageW(st->cmbSource, CB_GETCOUNT, 0, 0);
+    if (count <= 0) {
+        st->hasEnabledSource = false;
+        st->items.clear();
+        st->selectedIdx = -1;
+        FreeThumbImage(st);
+        PopulateResultsListView(st);
+        SetStatus(st, TT("search.all_sources_off",
+                         L"Tất cả nguồn mod đang tắt. Hãy bật ít nhất 1 nguồn trong Cài đặt.",
+                         L"All mod sources are off. Enable at least one in Settings."), 0);
+        return;
+    }
+
+    st->hasEnabledSource = true;
     int selectIdx = 0;
     for (int i = 0; i < count; ++i) {
         if ((ModSource)SendMessageW(st->cmbSource, CB_GETITEMDATA, (WPARAM)i, 0) == preferred) {
@@ -290,31 +407,42 @@ void PopulateSourcesCombo(SearchPageState* st, ModSource preferred) {
             break;
         }
     }
-    if (count > 0) {
-        SendMessageW(st->cmbSource, CB_SETCURSEL, (WPARAM)selectIdx, 0);
-        st->currentSrc = GetSelectedSource(st);
+    SendMessageW(st->cmbSource, CB_SETCURSEL, (WPARAM)selectIdx, 0);
+    st->currentSrc = GetSelectedSource(st);
+    if (st->statusText == TT("search.all_sources_off",
+                             L"Tất cả nguồn mod đang tắt. Hãy bật ít nhất 1 nguồn trong Cài đặt.",
+                             L"All mod sources are off. Enable at least one in Settings.")) {
+        SetStatus(st, T("app.ready"), 0);
     }
 }
 
 void UpdateControlsState(SearchPageState* st) {
     bool validGame = (st->gameIndex >= 0 && st->gameIndex < (int)Games().size());
-    bool hasSel = validGame && (st->selectedIdx >= 0 && st->selectedIdx < (int)st->items.size());
+    bool hasSrc = validGame && st->hasEnabledSource && (SendMessageW(st->cmbSource, CB_GETCOUNT, 0, 0) > 0);
+    bool hasSel = hasSrc && (st->selectedIdx >= 0 && st->selectedIdx < (int)st->items.size());
     COLORREF acc = CurrentGameAccent(st);
 
     SetRowAccent(st->btnSearch, acc);
     SetRowAccent(st->btnInstall, acc);
+    if (st->btnOpenSettings) SetRowAccent(st->btnOpenSettings, acc);
 
-    EnableWindow(st->cmbSource, !st->busy && validGame);
-    EnableWindow(st->editQuery, !st->busy && validGame);
-    SetRowEnabled(st->btnSearch, !st->busy && validGame);
-    SetRowEnabled(st->btnOpenWeb, !st->busy && validGame);
+    EnableWindow(st->cmbSource, !st->busy && hasSrc);
+    EnableWindow(st->editQuery, !st->busy && hasSrc);
+    SetRowEnabled(st->btnSearch, !st->busy && hasSrc);
+    SetRowEnabled(st->btnOpenWeb, !st->busy && hasSrc);
     SetRowEnabled(st->btnBack, validGame);
 
     SetRowEnabled(st->btnInstall, !st->busy && hasSel);
     SetRowEnabled(st->btnOpenPage, hasSel && !st->items[st->selectedIdx].url.empty());
 
-    SetRowEnabled(st->btnPrev, !st->busy && validGame && st->page > 1);
-    SetRowEnabled(st->btnNext, !st->busy && validGame && !st->items.empty());
+    SetRowEnabled(st->btnPrev, !st->busy && hasSrc && st->page > 1);
+    SetRowEnabled(st->btnNext, !st->busy && hasSrc && !st->items.empty());
+
+    if (st->btnOpenSettings) {
+        bool showSettings = (validGame && !hasSrc);
+        ShowWindow(st->btnOpenSettings, showSettings ? SW_SHOW : SW_HIDE);
+        SetRowEnabled(st->btnOpenSettings, showSettings);
+    }
 
     SetWindowTextW(st->lblPage, FormatWithInt("search.page", st->page).c_str());
     InvalidateRect(st->hwnd, &st->headerRect, FALSE);
@@ -342,13 +470,20 @@ void UpdateThumbnailForSelection(SearchPageState* st) {
         return;
     }
 
-    if (desiredUrl == st->thumbUrl && st->thumbImg) {
+    if (desiredUrl == st->thumbUrl && (st->thumbImg || st->thumbFailed)) {
         InvalidateRect(st->hwnd, &st->detailRect, FALSE);
         return;
     }
 
     FreeThumbImage(st);
     st->thumbUrl = desiredUrl;
+
+    if (st->failedThumbs.find(desiredUrl) != st->failedThumbs.end()) {
+        st->thumbFailed = true;
+        InvalidateRect(st->hwnd, &st->detailRect, FALSE);
+        return;
+    }
+
     std::wstring localPath = ThumbCachePath(desiredUrl);
     st->thumbLocalPath = localPath;
 
@@ -358,6 +493,7 @@ void UpdateThumbnailForSelection(SearchPageState* st) {
             InvalidateRect(st->hwnd, &st->detailRect, FALSE);
             return;
         }
+        DeleteFileW(localPath.c_str());
     }
 
     InvalidateRect(st->hwnd, &st->detailRect, FALSE);
@@ -370,25 +506,55 @@ void UpdateThumbnailForSelection(SearchPageState* st) {
     auto alive = st->alive;
     HWND hwnd = st->hwnd;
     std::thread([alive, hwnd, desiredUrl, localPath]() {
-        bool ok = false;
-        if (!localPath.empty()) {
-            EnsureDir(ParentOf(localPath));
-            std::wstring partPath = localPath + L".part";
-            std::wstring err;
-            if (HttpDownloadFile(desiredUrl, partPath, err)) {
-                if (MoveFileExW(partPath.c_str(), localPath.c_str(), MOVEFILE_REPLACE_EXISTING)) {
-                    ok = true;
-                } else {
-                    DeleteFileW(partPath.c_str());
+        auto tryDownloadAndDecode = [](const std::wstring& tryUrl, const std::wstring& cachePath, DWORD& outStatus) -> bool {
+            outStatus = 0;
+            if (cachePath.empty()) return false;
+            if (PathExists(cachePath)) {
+                Gdiplus::Image* cachedImg = LoadImageNoLock(cachePath);
+                if (cachedImg) {
+                    delete cachedImg;
+                    return true;
                 }
-            } else {
-                DeleteFileW(partPath.c_str());
+                DeleteFileW(cachePath.c_str());
+            }
+            std::wstring err;
+            if (!DownloadThumbImage(tryUrl, cachePath, outStatus, err)) {
+                return false;
+            }
+            Gdiplus::Image* decoded = LoadImageNoLock(cachePath);
+            if (decoded) {
+                delete decoded;
+                return true;
+            }
+            DeleteFileW(cachePath.c_str());
+            return false;
+        };
+
+        DWORD status = 0;
+        std::wstring finalPath = localPath;
+        bool ok = tryDownloadAndDecode(desiredUrl, localPath, status);
+        if (!ok) {
+            std::wstring fallbackUrl = LookupThumbFallbackUrl(desiredUrl);
+            if (!fallbackUrl.empty() && fallbackUrl != desiredUrl) {
+                DWORD fbStatus = 0;
+                std::wstring fbPath = ThumbCachePath(fallbackUrl);
+                if (tryDownloadAndDecode(fallbackUrl, fbPath, fbStatus)) {
+                    ok = true;
+                    finalPath = fbPath;
+                } else if (fbStatus != 0) {
+                    status = fbStatus;
+                }
             }
         }
+        if (!ok) {
+            LOGW(L"Thumb load failed (HTTP %lu): %ls", status, desiredUrl.c_str());
+        }
+
         if (!*alive) return;
         auto* res = new ThumbWorkerResult();
         res->url = desiredUrl;
-        res->localPath = localPath;
+        res->localPath = finalPath;
+        res->status = status;
         res->ok = ok;
         if (!PostMessageW(hwnd, WM_SEARCH_THUMB_DONE, 0, (LPARAM)res)) {
             delete res;
@@ -431,6 +597,7 @@ void PopulateResultsListView(SearchPageState* st) {
 
     for (int i = 0; i < (int)st->items.size(); ++i) {
         const ModSearchItem& m = st->items[i];
+        std::wstring dispName = m.nsfw ? (L"[18+] " + m.name) : m.name;
         std::wstring likesStr = std::to_wstring(m.likes);
         std::wstring dlStr = std::to_wstring(m.downloads ? m.downloads : m.views); // GameBanana search has no download count -> show views
 
@@ -438,7 +605,7 @@ void PopulateResultsListView(SearchPageState* st) {
         lv.mask = LVIF_TEXT | LVIF_PARAM;
         lv.iItem = i;
         lv.iSubItem = 0;
-        lv.pszText = const_cast<wchar_t*>(m.name.c_str());
+        lv.pszText = const_cast<wchar_t*>(dispName.c_str());
         lv.lParam = (LPARAM)i;
         int row = ListView_InsertItem(st->lvResults, &lv);
         if (row >= 0) {
@@ -567,6 +734,15 @@ void LayoutPage(SearchPageState* st) {
     MoveWindow(st->btnInstall, st->detailRect.left + inPad, btnAreaTop, detailInnerW, btnH, TRUE);
     MoveWindow(st->btnOpenPage, st->detailRect.left + inPad, btnAreaTop + btnH + btnGap, detailInnerW, btnH, TRUE);
 
+    if (st->btnOpenSettings) {
+        int ph = st->detailRect.bottom - st->detailRect.top;
+        int btnsAreaH = 2 * btnH + btnGap + inPad;
+        int availH = std::max(S(60), ph - inPad - btnsAreaH);
+        int imgBoxH = std::max(S(80), std::min(S(155), (availH * 42) / 100));
+        int settingsBtnY = std::min<int>(btnAreaTop - btnH - btnGap, (int)st->detailRect.top + inPad + imgBoxH + S(12));
+        MoveWindow(st->btnOpenSettings, st->detailRect.left + inPad, settingsBtnY, detailInnerW, btnH, TRUE);
+    }
+
     // Adjust col 0 width gently to fill available ListView space
     int fixedCols = S(115) + S(68) + S(82) + S(115) + S(24);
     int col0 = std::max(S(160), lvW - fixedCols);
@@ -669,7 +845,11 @@ void PaintPage(SearchPageState* st, HDC hdc, const RECT& rc) {
                 } else {
                     SetTextColor(drawDC, Th().subtext);
                     HFONT oldTf = (HFONT)SelectObject(drawDC, Th().fontSmall);
-                    DrawTextW(drawDC, T("search.no_thumb"), -1, &imgRc, DT_CENTER | DT_VCENTER | DT_WORDBREAK);
+                    const wchar_t* noImgTxt = (m.thumbUrl.empty() || st->thumbFailed ||
+                                               st->failedThumbs.find(m.thumbUrl) != st->failedThumbs.end())
+                                              ? TT("search.no_image", L"Không có ảnh", L"No image")
+                                              : T("search.no_thumb");
+                    DrawTextW(drawDC, noImgTxt, -1, &imgRc, DT_CENTER | DT_VCENTER | DT_WORDBREAK);
                     SelectObject(drawDC, oldTf);
                 }
 
@@ -688,7 +868,51 @@ void PaintPage(SearchPageState* st, HDC hdc, const RECT& rc) {
                     infoTop += used + S(4);
                 };
 
-                drawWrapped(m.name, Th().fontBold, Th().text, S(40));
+                if (m.nsfw && infoTop < infoBottom) {
+                    const wchar_t* badgeTxt = TT("search.nsfw_badge", L"18+", L"18+");
+                    HFONT badgeFont = Th().fontBold ? Th().fontBold : Th().font;
+                    HFONT oldBf = (HFONT)SelectObject(drawDC, badgeFont);
+                    SIZE bsz{};
+                    GetTextExtentPoint32W(drawDC, badgeTxt, (int)wcslen(badgeTxt), &bsz);
+                    SelectObject(drawDC, oldBf);
+
+                    int pillW = bsz.cx + S(12);
+                    int pillH = std::max<int>(S(18), (int)bsz.cy + S(4));
+                    int nameMaxR = std::max(infoL + S(40), infoR - pillW - S(6));
+
+                    HFONT nameFont = Th().fontBold ? Th().fontBold : Th().font;
+                    HFONT oldNf = (HFONT)SelectObject(drawDC, nameFont);
+                    SIZE nsz{};
+                    GetTextExtentPoint32W(drawDC, m.name.c_str(), (int)m.name.size(), &nsz);
+                    RECT nameRc = { infoL, infoTop, nameMaxR, std::min(infoBottom, infoTop + S(40)) };
+                    SetTextColor(drawDC, Th().text);
+                    int used = DrawTextW(drawDC, m.name.c_str(), -1, &nameRc, DT_LEFT | DT_WORDBREAK | DT_END_ELLIPSIS | DT_NOPREFIX);
+                    SelectObject(drawDC, oldNf);
+
+                    int pillX = (nsz.cx <= (nameMaxR - infoL)) ? (infoL + (int)nsz.cx + S(6)) : (infoR - pillW);
+                    int pillY = infoTop;
+                    Gdiplus::Color dngCol(255, GetRValue(Th().danger), GetGValue(Th().danger), GetBValue(Th().danger));
+                    Gdiplus::SolidBrush dngBrush(dngCol);
+                    Gdiplus::GraphicsPath pillPath;
+                    int d = std::min(S(8), std::min(pillW, pillH));
+                    if (d < 2) d = 2;
+                    pillPath.AddArc(pillX, pillY, d, d, 180, 90);
+                    pillPath.AddArc(pillX + pillW - d, pillY, d, d, 270, 90);
+                    pillPath.AddArc(pillX + pillW - d, pillY + pillH - d, d, d, 0, 90);
+                    pillPath.AddArc(pillX, pillY + pillH - d, d, d, 90, 90);
+                    pillPath.CloseFigure();
+                    gfx.FillPath(&dngBrush, &pillPath);
+
+                    RECT pillRc = { pillX, pillY, pillX + pillW, pillY + pillH };
+                    SetTextColor(drawDC, RGB(255, 255, 255));
+                    oldBf = (HFONT)SelectObject(drawDC, badgeFont);
+                    DrawTextW(drawDC, badgeTxt, -1, &pillRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+                    SelectObject(drawDC, oldBf);
+
+                    infoTop += std::max(used, pillH) + S(4);
+                } else {
+                    drawWrapped(m.name, Th().fontBold, Th().text, S(40));
+                }
                 if (!m.author.empty()) {
                     drawWrapped(m.author, Th().fontSmall, Th().subtext, S(20));
                 }
@@ -706,7 +930,13 @@ void PaintPage(SearchPageState* st, HDC hdc, const RECT& rc) {
             } else {
                 SetTextColor(drawDC, Th().subtext);
                 HFONT oldSf = (HFONT)SelectObject(drawDC, Th().font);
-                DrawTextW(drawDC, T("search.select_prompt"), -1, &imgRc, DT_CENTER | DT_VCENTER | DT_WORDBREAK);
+                bool validGame = (st->gameIndex >= 0 && st->gameIndex < (int)Games().size());
+                const wchar_t* promptTxt = (validGame && !st->hasEnabledSource)
+                    ? TT("search.all_sources_off",
+                         L"Tất cả nguồn mod đang tắt. Hãy bật ít nhất 1 nguồn trong Cài đặt.",
+                         L"All mod sources are off. Enable at least one in Settings.")
+                    : T("search.select_prompt");
+                DrawTextW(drawDC, promptTxt, -1, &imgRc, DT_CENTER | DT_VCENTER | DT_WORDBREAK);
                 SelectObject(drawDC, oldSf);
             }
         }
@@ -884,6 +1114,7 @@ void ApplyThemeAndTexts(SearchPageState* st) {
     SetRowTitle(st->btnBack, T("search.btn_back"));
     SetRowTitle(st->btnInstall, T("search.btn_install"));
     SetRowTitle(st->btnOpenPage, T("search.btn_open_page"));
+    if (st->btnOpenSettings) SetRowTitle(st->btnOpenSettings, T("nav.settings"));
     SetRowTitle(st->btnPrev, T("search.prev"));
     SetRowTitle(st->btnNext, T("search.next"));
 
@@ -905,6 +1136,7 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
     case WM_CREATE: {
         st = new SearchPageState();
         st->hwnd = hwnd;
+        g_searchPageHwnd = hwnd;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
 
         st->lblSource = CreateLabel(hwnd, ID_LBL_SOURCE, T("search.source"), Th().fontSmall);
@@ -928,6 +1160,8 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         st->btnInstall = CreateRow(hwnd, ID_BTN_INSTALL, RowKind::Button, T("search.btn_install"), L"", true);
         st->btnOpenPage = CreateRow(hwnd, ID_BTN_OPEN_PAGE, RowKind::Button, T("search.btn_open_page"));
+        st->btnOpenSettings = CreateRow(hwnd, ID_BTN_OPEN_SETTINGS, RowKind::Button, T("nav.settings"), L"", true);
+        ShowWindow(st->btnOpenSettings, SW_HIDE);
 
         st->btnPrev = CreateRow(hwnd, ID_BTN_PREV, RowKind::Button, T("search.prev"));
         st->lblPage = CreateLabel(hwnd, ID_LBL_PAGE, FormatWithInt("search.page", 1), Th().fontSmall);
@@ -1162,12 +1396,26 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         std::unique_ptr<ThumbWorkerResult> res(reinterpret_cast<ThumbWorkerResult*>(lParam));
         if (!st || !res) return 0;
         st->thumbsInFlight.erase(res->url);
-        if (res->ok && st->selectedIdx >= 0 && st->selectedIdx < (int)st->items.size()) {
-            if (st->items[st->selectedIdx].thumbUrl == res->url) {
+        if (res->ok) {
+            if (st->selectedIdx >= 0 && st->selectedIdx < (int)st->items.size() &&
+                st->items[st->selectedIdx].thumbUrl == res->url) {
                 FreeThumbImage(st);
                 st->thumbUrl = res->url;
                 st->thumbLocalPath = res->localPath;
                 st->thumbImg = LoadImageNoLock(res->localPath);
+                if (!st->thumbImg) {
+                    st->thumbFailed = true;
+                    st->failedThumbs.insert(res->url);
+                }
+                InvalidateRect(hwnd, &st->detailRect, FALSE);
+            }
+        } else {
+            st->failedThumbs.insert(res->url);
+            if (st->selectedIdx >= 0 && st->selectedIdx < (int)st->items.size() &&
+                st->items[st->selectedIdx].thumbUrl == res->url) {
+                FreeThumbImage(st);
+                st->thumbUrl = res->url;
+                st->thumbFailed = true;
                 InvalidateRect(hwnd, &st->detailRect, FALSE);
             }
         }
@@ -1201,6 +1449,9 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         case ID_BTN_OPEN_PAGE:
             OnOpenSelectedPage(st);
             return 0;
+        case ID_BTN_OPEN_SETTINGS:
+            Navigate(NavTarget::Settings);
+            return 0;
         case ID_BTN_PREV:
             if (st->page > 1) StartSearch(st, st->page - 1);
             return 0;
@@ -1216,6 +1467,21 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         NMHDR* hdr = reinterpret_cast<NMHDR*>(lParam);
         if (!hdr || hdr->idFrom != ID_LV_RESULTS) break;
 
+        if (hdr->code == NM_CUSTOMDRAW) {
+            NMLVCUSTOMDRAW* cd = reinterpret_cast<NMLVCUSTOMDRAW*>(lParam);
+            if (cd->nmcd.dwDrawStage == CDDS_PREPAINT) {
+                return CDRF_NOTIFYITEMDRAW;
+            }
+            if (cd->nmcd.dwDrawStage == CDDS_ITEMPREPAINT) {
+                int idx = static_cast<int>(cd->nmcd.lItemlParam);
+                if (idx >= 0 && idx < (int)st->items.size() && st->items[idx].nsfw) {
+                    cd->clrText = Th().danger;
+                    return CDRF_NEWFONT;
+                }
+                return CDRF_DODEFAULT;
+            }
+            return CDRF_DODEFAULT;
+        }
         if (hdr->code == LVN_ITEMCHANGED) {
             NMLISTVIEW* nm = reinterpret_cast<NMLISTVIEW*>(lParam);
             if (!(nm->uChanged & LVIF_STATE)) return 0;
@@ -1239,6 +1505,7 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
     }
 
     case WM_DESTROY:
+        if (g_searchPageHwnd == hwnd) g_searchPageHwnd = nullptr;
         if (st) {
             *st->alive = false;
             FreeThumbImage(st);
@@ -1252,6 +1519,36 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 }
 
 } // namespace
+
+void NotifySearchPageRefresh() {
+    if (!g_searchPageHwnd || !IsWindow(g_searchPageHwnd)) return;
+    SearchPageState* st = GetState(g_searchPageHwnd);
+    if (!st) return;
+
+    ModSource prevSrc = GetSelectedSource(st);
+    PopulateSourcesCombo(st, prevSrc);
+
+    if (!Cfg().showNsfw && !st->items.empty()) {
+        size_t before = st->items.size();
+        st->items.erase(std::remove_if(st->items.begin(), st->items.end(),
+                                       [](const ModSearchItem& m) { return m.nsfw; }),
+                        st->items.end());
+        if (st->items.size() != before) {
+            PopulateResultsListView(st);
+            if (st->hasEnabledSource) {
+                if (st->items.empty()) {
+                    SetStatus(st, T("search.no_results"), 0);
+                } else {
+                    SetStatus(st, FormatWithInt("search.results_count", (int)st->items.size()), 0);
+                }
+            }
+        }
+    }
+
+    UpdateControlsState(st);
+    LayoutPage(st);
+    InvalidateRect(g_searchPageHwnd, nullptr, TRUE);
+}
 
 void RegisterSearchPageClass(HINSTANCE hi) {
     WNDCLASSEXW wc{};
@@ -1306,10 +1603,17 @@ void SearchPage_SetGame(HWND page, int gameIndex) {
         FreeThumbImage(st);
         PopulateSourcesCombo(st, ModSource::GameBanana);
         PopulateResultsListView(st);
-        SetStatus(st, T("app.ready"), 0);
+        if (st->hasEnabledSource) {
+            SetStatus(st, T("app.ready"), 0);
+        }
         // 0.0.2 QA: show the newest mods right away (empty query = newest) instead of an empty list.
-        if (!st->busy && GetSelectedSource(st) == ModSource::GameBanana && GetWindowTextStr(st->editQuery).empty())
+        if (!st->busy &&
+            IsSourceEnabled(static_cast<int>(ModSource::GameBanana)) &&
+            SendMessageW(st->cmbSource, CB_GETCOUNT, 0, 0) > 0 &&
+            GetSelectedSource(st) == ModSource::GameBanana &&
+            GetWindowTextStr(st->editQuery).empty()) {
             StartSearch(st, 1);
+        }
     } else {
         ModSource cur = GetSelectedSource(st);
         PopulateSourcesCombo(st, cur);

@@ -23,3 +23,16 @@
 18. **Proxy GitHub của phiên Claude** cho push git nhưng **chặn ghi cài đặt repo** (description/topics/About) và có thể chặn tạo Release → giao Antigravity (`/swarm`, dùng `gh`) hoặc chủ dự án.
 19. **Antigravity UI dùng WebView2:** nếu khung chat thành ô xám thì cần cấp quyền computer use cho `msedgewebview2.exe`; cửa sổ cmd riêng của chủ dự án ("YomiHub - tác vụ nhanh") có thể đè lên — không gõ vào đó.
 20. **Glacier** (ToF) chỉ có exe đóng gói, không có mã nguồn → không tích hợp; thay bằng quản lý mod `.pak` tự viết.
+
+## Bài học 0.0.3 (28/11/2026)
+21. **Rà lại sheet Update mỗi phiên dù sheet không đổi.** Sheet 0.0.3 giống hệt 0.0.2, nhưng grep mã nguồn (`nsfw`, `IsSourceEnabled`) cho thấy 0.0.2 bỏ sót "bật/tắt nguồn + NSFW 18+" (dòng 16). Luôn đối chiếu từng dòng sheet với code thật, không tin báo cáo phiên trước.
+22. **Repo trong sheet có thể đã bị xoá** (zenless-zone-zero-mod-menu → 404). Khi đó tự thiết kế theo mô hình an toàn đã biết và ghi rõ vào SPEC.
+23. **"Mod menu" = chỉ cài đặt skin** (quyết định chủ dự án 12:09): chỉ đọc/ghi section `[Key*]` có ghi biến `$` + giá trị khởi tạo trong `[Constants]`; section không ghi `$` (chỉ `run =`) bị bỏ qua. Không bao giờ thêm tuỳ chọn gameplay.
+24. **Ghi INI của mod phải "phẫu thuật"**: chỉ thay đúng dòng, giữ BOM/CRLF/chú thích/thứ tự, sao lưu `*.ini.yomi.bak` lần đầu. Kiểm chứng bằng `diff` trên đĩa sau khi bấm UI.
+25. **Dung lượng exe nhỏ: kiểm tra tài nguyên nhúng trước khi tối ưu code.** YomiLoader64 bỏ STL vẫn 281 KB vì nhúng `app.ico` 166 KB (9 kích cỡ) → icon riêng 16/32/48 px (6,9 KB) → 122 KB.
+26. **"Unknown publisher" chỉ hết khi tệp được KÝ Authenticode** bằng chứng chỉ mà máy tin cậy. Đổi CompanyName/PublisherDisplayName là chưa đủ. Chứng chỉ tự ký (`New-SelfSignedCertificate`, EKU 1.3.6.1.5.5.7.3.3) chỉ được tin trên máy đã cài `.cer` vào Root + TrustedPublisher; muốn mọi máy tin cần chứng chỉ OV/EV hoặc Azure Trusted Signing (chủ dự án tự xác minh danh tính).
+27. **Ký cả trình gỡ cài đặt NSIS** bằng `!uninstfinalize` (NSIS 3.08+), Setup bằng `!finalize`; luôn `/tr http://timestamp.digicert.com /td SHA256` để chữ ký còn hiệu lực sau khi chứng chỉ hết hạn.
+28. **Đổi Publisher của MSIX = đổi danh tính gói** (PublisherId mới, ví dụ `s2nzpqhm4qvqm` → `wga08xepayj4j`): bản MSIX cũ không tự nâng cấp, phải gỡ; mọi script dùng `shell:AppsFolder\<PFN>!App` phải tự dò `(Get-AppxPackage <Name>).PackageFamilyName`, không ghi cứng.
+29. **NSIS cài per-machine phải `SetShellVarContext all`** trước khi tạo shortcut, nếu không shortcut chỉ nằm trong Start Menu của tài khoản chạy bộ cài.
+30. **Thử F10 / phím nóng không cần game thật:** chép `charmap.exe` **kèm `en-US\charmap.exe.mui`** thành `GenshinImpact.exe` (`QA\10_GIA_LAP_GAME_GI.bat`) — thiếu tệp MUI thì bản sao tự thoát ngay.
+31. **Hết credit Antigravity giữa chừng** ("AI credits balance is too low"): chủ dự án đổi model (Gemini 4 Hydrogen High) rồi gửi `/swarm tiếp tục đi`; Claude kiểm tra tệp trên đĩa (cert, Output, log build) để biết việc đã làm tới đâu thay vì giả định.

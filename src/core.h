@@ -23,7 +23,7 @@
 #include <map>
 #include <functional>
 
-#define YOMI_VERSION      L"0.0.2"
+#define YOMI_VERSION      L"0.0.3"
 #define YOMI_APP_NAME     L"Yomi-Game Mod Launcher"
 #define YOMI_REPO_OWNER   L"YomiHub-Project"
 #define YOMI_REPO_NAME    L"Yomi-Game-Mode"
@@ -100,6 +100,12 @@ struct AppConfig {
     std::wstring curseforgeApiKey;    // optional, user's CurseForge API key
     std::vector<std::wstring> extRepos;   // extra extension repos added by the user ("owner/name")
     std::vector<std::wstring> extDisabled;// ids of installed extensions the user disabled
+    // ---- 0.0.3 (Settings > Extensions)
+    bool showNsfw = false;            // show NSFW (18+) mods in search results. Default OFF; turning on needs an 18+ confirmation dialog
+    std::vector<std::wstring> srcDisabled; // disabled mod sources by key: "gamebanana" | "nexus" | "moddb" | "curseforge"
+    // ---- 0.0.3 (Settings > Mod Menu, skin-only)
+    bool modAutoReload = true;        // after enabling/disabling a mod or editing a skin key while the game runs -> SendReloadKey(g)
+    bool presetHotkeys = false;       // global hotkeys Ctrl+Alt+PageDown / Ctrl+Alt+PageUp = next / previous preset of the running game
 };
 AppConfig& Cfg();
 void LoadConfig();
@@ -118,6 +124,11 @@ std::wstring PresetsDir(const GameDef& g);  // StorageDir()\Presets\<id>
 bool MoveStorage(const std::wstring& newDir, std::function<void(int, const std::wstring&)> progress, std::wstring& err);
 std::wstring LogsDir();             // DataDir()\Logs
 std::wstring TempDir();             // DataDir()\Temp
+
+// 0.0.3: mod sources on/off (config.cpp, Claude)
+const wchar_t* ModSourceKey(int src);          // 0..3 -> L"gamebanana", L"nexus", L"moddb", L"curseforge"
+bool IsSourceEnabled(int src);                 // !in Cfg().srcDisabled
+void SetSourceEnabled(int src, bool on);       // edits Cfg().srcDisabled (caller saves)
 
 // ---------------------------------------------------------------- logging (log.cpp, owner: Claude)
 enum class LogLevel { Info, Warn, Error };
@@ -284,6 +295,7 @@ struct ModSearchItem {
     ModSource src = ModSource::GameBanana;
     std::wstring id, name, author, url /* web page */, thumbUrl, summary, category;
     ULONGLONG likes = 0, downloads = 0, views = 0;
+    bool nsfw = false;   // 0.0.3: GameBanana _aContentRatings/_sInitialVisibility, Nexus adultContent. Hidden unless Cfg().showNsfw
 };
 struct ModFileItem { std::wstring name, url; ULONGLONG size = 0; };
 // GameBanana: public API apiv11. Nexus: GraphQL v2 (+ API key for downloads). CurseForge: needs Cfg().curseforgeApiKey.
@@ -293,5 +305,39 @@ bool GetModFiles(const ModSearchItem& item, std::vector<ModFileItem>& out, std::
 std::wstring ModSearchWebUrl(ModSource src, const GameDef& g, const std::wstring& query);
 // Downloads file into TempDir() and imports it (ImportModArchive or ImportPakMod for .pak). Worker thread.
 bool DownloadAndInstallMod(const GameDef& g, const ModFileItem& f, std::function<void(int, const std::wstring&)> progress, std::wstring& err);
+
+// ---------------------------------------------------------------- 0.0.3 Mod Menu (skin only) + tools (modmenu.cpp, owner: Antigravity)
+// Skin-only "mod menu": reads 3Dmigoto [Key*] sections of a mod's .ini files (the keys mod authors give to switch skin
+// variants / outfits / accessories). The user can rebind the key and choose the default variant ($var in [Constants]).
+// NO gameplay settings: sections that do not write a $variable, and any non-[Key*] section, are never shown or edited.
+struct ModKeyBind {
+    std::wstring iniPath;        // full path of the .ini
+    std::wstring section;        // e.g. L"KeySwapOutfit" (without brackets)
+    std::wstring key;            // current "key = " value, e.g. L"VK_UP", L"ctrl alt 1"
+    std::wstring type;           // "cycle" | "toggle" | "hold" | "activate" (3Dmigoto default when absent)
+    std::wstring varName;        // first $variable the section writes, e.g. L"$swapvar"
+    std::wstring values;         // its value list as written, e.g. L"0,1,2"
+    std::wstring defaultValue;   // value in [Constants] "global persist $swapvar = 0" ("" if not found)
+};
+std::vector<ModKeyBind> ReadModKeyBinds(const ModInfo& m);
+// Rewrites only the "key =" line of b.section and the "$var =" initialiser in [Constants]. Keeps encoding/BOM/line endings.
+// Creates "<ini>.yomi.bak" once before the first edit. Empty newKey/newDefault = keep.
+bool WriteModKeyBind(const ModKeyBind& b, const std::wstring& newKey, const std::wstring& newDefault, std::wstring& err);
+bool RestoreModIniBackup(const ModInfo& m, std::wstring& err);   // copies every *.ini.yomi.bak back
+bool IsGameRunning(const GameDef& g);                            // process g.processExe exists (Toolhelp32)
+// Focuses the game window and sends F10 (3Dmigoto "reload_fixes") with SendInput; returns false if the game is not running.
+bool SendReloadKey(const GameDef& g);
+
+// Enabled mods that override the same 3Dmigoto hash (TextureOverride*/ShaderOverride* "hash =") -> skins fighting each other.
+struct ModConflict { std::wstring hash; std::vector<std::wstring> mods; /* displayName */ };
+std::vector<ModConflict> FindModConflicts(const GameDef& g);
+
+// Importer integrity (XXMI style): d3dx.ini, d3d11.dll (or 3dmloader/XXMI libs), Core/<importer>/main.ini, ShaderFixes/, Mods/.
+struct IntegrityReport { bool ok = false; std::vector<std::wstring> missing; /* relative paths */ };
+IntegrityReport CheckImporterIntegrity(const GameDef& g);
+
+// Preset cycling for the global hotkeys: applies the next (dir=+1) / previous (dir=-1) preset of g in alphabetical order,
+// stores it in StateOf(g).lastPreset, then SendReloadKey(g) when Cfg().modAutoReload. outName = applied preset.
+bool CyclePreset(const GameDef& g, int dir, std::wstring& outName, std::wstring& err);
 
 } // namespace yomi

@@ -7,4 +7,6 @@
 - Vẽ tay: dùng double-buffer (memory DC), `WM_ERASEBKGND` trả 1 để chống nhấp nháy.
 - Watchdog treo: `SendMessageTimeout(WM_NULL, 5 s)`. Nếu UI không phản hồi thì ghi `HANG` vào Nhật ký.
 - Đọc tệp lớn theo khối 1 MB. Tải xuống theo khối 256 KB vào tệp `.part`, xong mới đổi tên.
-- YomiLoader64 hiện nặng 388 KB vì link tĩnh libstdc++. Bản sau có thể bỏ `std::wstring` để giảm xuống khoảng 50 KB.
+- YomiLoader64: 0.0.3 bỏ STL + icon riêng `res/loader.ico` (16/32/48 px) → 121 856 B (129 656 B khi đã ký). Phần còn lại chủ yếu là CRT `/MT` (~112 KB); muốn nhỏ hơn nữa phải bỏ CRT (`/NODEFAULTLIB` + entry tự viết).
+- Trước khi tối ưu code, xem tài nguyên nhúng (`.rsrc`) — icon nhiều kích cỡ có thể chiếm hơn nửa exe nhỏ.
+- Mục tiêu 0.0.3 (đã đạt): exe < 1,2 MB/kiến trúc (x64 đã ký 1 225 336 B), Setup < 2 MB (1 364 032 B).

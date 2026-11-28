@@ -161,6 +161,10 @@ void LoadConfig() {
         else if (k == L"curseforgeApiKey") g_cfg.curseforgeApiKey = UnprotectSecret(v);
         else if (k == L"extRepos") g_cfg.extRepos = SplitList(v);
         else if (k == L"extDisabled") g_cfg.extDisabled = SplitList(v);
+        else if (k == L"showNsfw") g_cfg.showNsfw = v == L"1";                       // 0.0.3
+        else if (k == L"srcDisabled") g_cfg.srcDisabled = SplitList(v);              // 0.0.3
+        else if (k == L"modAutoReload") g_cfg.modAutoReload = v == L"1";             // 0.0.3
+        else if (k == L"presetHotkeys") g_cfg.presetHotkeys = v == L"1";             // 0.0.3
         else if (k.compare(0, 5, L"game.") == 0) {
             // game.<id>.<field>
             size_t d = k.find(L'.', 5);
@@ -179,6 +183,25 @@ void LoadConfig() {
     if (g_cfg.lastGame < 0 || g_cfg.lastGame >= (int)Games().size()) g_cfg.lastGame = 0;
 }
 
+// ---------------------------------------------------------------- 0.0.3 mod sources on/off
+const wchar_t* ModSourceKey(int src) {
+    static const wchar_t* k[] = { L"gamebanana", L"nexus", L"moddb", L"curseforge" };
+    return (src >= 0 && src < 4) ? k[src] : L"";
+}
+bool IsSourceEnabled(int src) {
+    const wchar_t* k = ModSourceKey(src);
+    for (const auto& d : g_cfg.srcDisabled) if (IEquals(d, k)) return false;
+    return src >= 0 && src < 4;
+}
+void SetSourceEnabled(int src, bool on) {
+    const wchar_t* k = ModSourceKey(src);
+    if (!*k) return;
+    auto& v = g_cfg.srcDisabled;
+    for (size_t i = 0; i < v.size();) { if (IEquals(v[i], k)) v.erase(v.begin() + i); else ++i; }
+    if (!on) v.push_back(k);
+    LOGI(L"Mod source %ls %ls", k, on ? L"enabled" : L"disabled");
+}
+
 void SaveConfig() {
     std::wstring o = L"# Yomi-Game Mod Launcher config (UTF-8)\n";
     o += L"version=" YOMI_VERSION L"\n";
@@ -194,6 +217,10 @@ void SaveConfig() {
     o += L"curseforgeApiKey=" + ProtectSecret(g_cfg.curseforgeApiKey) + L"\n";
     o += L"extRepos=" + Escape(JoinList(g_cfg.extRepos)) + L"\n";
     o += L"extDisabled=" + Escape(JoinList(g_cfg.extDisabled)) + L"\n";
+    o += L"showNsfw=" + std::wstring(g_cfg.showNsfw ? L"1" : L"0") + L"\n";
+    o += L"srcDisabled=" + Escape(JoinList(g_cfg.srcDisabled)) + L"\n";
+    o += L"modAutoReload=" + std::wstring(g_cfg.modAutoReload ? L"1" : L"0") + L"\n";
+    o += L"presetHotkeys=" + std::wstring(g_cfg.presetHotkeys ? L"1" : L"0") + L"\n";
     for (const auto& kv : g_cfg.games) {
         o += L"game." + kv.first + L".exe=" + Escape(kv.second.exePath) + L"\n";
         o += L"game." + kv.first + L".args=" + Escape(kv.second.launchArgs) + L"\n";

@@ -38,16 +38,29 @@ static void StyleProgressBar(HWND pb, COLORREF accent = CLR_INVALID) {
 }
 
 static HWND g_gamePageHwnd = nullptr;
+static HINSTANCE g_hInst = nullptr;
+static HWND g_modMenuWnd = nullptr;
+static HWND g_conflictsWnd = nullptr;
+
+void NotifyGamePageRefresh();
 
 namespace {
 
-constexpr wchar_t kGamePageClass[] = L"YomiGamePage";
+constexpr wchar_t kGamePageClass[]        = L"YomiGamePage";
+constexpr wchar_t kModMenuDialogClass[]   = L"YomiModMenuDialog";
+constexpr wchar_t kConflictsDialogClass[] = L"YomiConflictsDialog";
+constexpr wchar_t kChangeKeyDialogClass[] = L"YomiModChangeKeyDialog";
+constexpr wchar_t kSetDefaultDialogClass[]= L"YomiModSetDefaultDialog";
+
+constexpr UINT_PTR TIMER_GAME_RUNNING = 1;
 
 enum ControlId {
     ID_LBL_SUBTITLE = 1001,
     ID_BTN_LAUNCH_MODS,
     ID_BTN_LAUNCH_VANILLA,
     ID_BTN_INSTALL_IMPORTER,
+    ID_BTN_INTEGRITY,
+    ID_BTN_RELOAD_MODS,
     ID_BTN_PICK_EXE,
     ID_BTN_AUTODETECT,
     ID_BTN_OPEN_MODS,
@@ -74,11 +87,13 @@ enum ControlId {
     ID_BTN_REFRESH,
     ID_BTN_ENABLE_ALL,
     ID_BTN_DISABLE_ALL,
+    ID_BTN_MODMENU,
     ID_LBL_PRESET,
     ID_CMB_PRESETS,
     ID_BTN_PRESET_SAVE,
     ID_BTN_PRESET_APPLY,
     ID_BTN_PRESET_DELETE,
+    ID_BTN_CONFLICTS,
     ID_LV_MODS,
 
     ID_LBL_PAK_WARNING,
@@ -92,11 +107,21 @@ enum ControlId {
     ID_LBL_STATUS
 };
 
+enum ContextMenuId : UINT {
+    ID_CTX_MODMENU = 2001,
+    ID_CTX_TOGGLE,
+    ID_CTX_OPEN_FOLDER,
+    ID_CTX_DELETE
+};
+
 enum PrivateMsg : UINT {
-    WM_GAME_SCAN_DONE     = WM_APP + 10,
-    WM_GAME_DETECT_DONE   = WM_APP + 11,
-    WM_GAME_OP_DONE       = WM_APP + 12,
-    WM_GAME_PAK_SCAN_DONE = WM_APP + 13
+    WM_GAME_SCAN_DONE      = WM_APP + 10,
+    WM_GAME_DETECT_DONE    = WM_APP + 11,
+    WM_GAME_OP_DONE        = WM_APP + 12,
+    WM_GAME_PAK_SCAN_DONE  = WM_APP + 13,
+    WM_GAME_RELOAD_DONE    = WM_APP + 14,
+    WM_GAME_INTEGRITY_DONE = WM_APP + 15,
+    WM_GAME_CONFLICTS_DONE = WM_APP + 16
 };
 
 enum class OpKind {
@@ -114,6 +139,13 @@ struct ScanResult {
     int gameIndex = -1;
     uint64_t gen = 0;
     std::vector<ModInfo> mods;
+    std::vector<ModConflict> conflicts;
+};
+
+struct ConflictsResult {
+    int gameIndex = -1;
+    uint64_t gen = 0;
+    std::vector<ModConflict> conflicts;
 };
 
 struct PakScanResult {
@@ -135,6 +167,9 @@ struct OpResult {
     bool rescan = false;
     bool rescanPak = false;
     bool refreshHeader = false;
+    bool isRepair = false;
+    bool integrityFailed = false;
+    IntegrityReport integrityRep;
     std::wstring message;
 };
 
@@ -150,10 +185,12 @@ struct GamePageState {
     bool populatingPak = false;
     bool updatingFps = false;
     bool hasPresets = false;
+    bool gameRunning = false;
     int activeTab = 0; // 0 = 3Dmigoto, 1 = .pak
 
     std::vector<ModInfo> allMods;
     std::vector<int> filteredIdx;
+    std::vector<ModConflict> conflicts;
     int selectedAllIdx = -1;
     std::wstring searchQuery;
 
@@ -175,6 +212,8 @@ struct GamePageState {
     HWND btnLaunchMods = nullptr;
     HWND btnLaunchVanilla = nullptr;
     HWND btnInstallImporter = nullptr;
+    HWND btnIntegrity = nullptr;
+    HWND btnReloadMods = nullptr;
     HWND btnPickExe = nullptr;
     HWND btnAutoDetect = nullptr;
     HWND btnOpenMods = nullptr;
@@ -201,6 +240,7 @@ struct GamePageState {
     HWND btnRefresh = nullptr;
     HWND btnEnableAll = nullptr;
     HWND btnDisableAll = nullptr;
+    HWND btnModMenu = nullptr;
 
     HWND lblPreset = nullptr;
     HWND cmbPresets = nullptr;
@@ -208,6 +248,7 @@ struct GamePageState {
     HWND btnPresetApply = nullptr;
     HWND btnPresetDelete = nullptr;
 
+    HWND btnConflicts = nullptr;
     HWND lvMods = nullptr;
 
     HWND lblPakWarning = nullptr;
@@ -273,6 +314,186 @@ std::wstring FormatSafe1(const char* key, const std::wstring& arg) {
     if (tmpl.back() != L':') tmpl += L":";
     return tmpl + L" " + arg;
 }
+
+std::wstring FormatWithInt(const char* key, int val) {
+    std::wstring tmpl = T(key);
+    std::wstring sVal = std::to_wstring(val);
+    size_t pos = tmpl.find(L"%d");
+    if (pos != std::wstring::npos) {
+        tmpl.replace(pos, 2, sVal);
+        return tmpl;
+    }
+    pos = tmpl.find(L"%s");
+    if (pos != std::wstring::npos) {
+        tmpl.replace(pos, 2, sVal);
+        return tmpl;
+    }
+    if (tmpl.empty()) return sVal;
+    return sVal + L" " + tmpl;
+}
+
+std::wstring TrimW(const std::wstring& s) {
+    size_t b = 0;
+    while (b < s.size() && std::iswspace(s[b])) ++b;
+    size_t e = s.size();
+    while (e > b && std::iswspace(s[e - 1])) --e;
+    return s.substr(b, e - b);
+}
+
+std::vector<std::wstring> SplitCommaValues(const std::wstring& csv) {
+    std::vector<std::wstring> out;
+    size_t start = 0;
+    while (start <= csv.size()) {
+        size_t comma = csv.find(L',', start);
+        std::wstring item = (comma == std::wstring::npos)
+            ? csv.substr(start)
+            : csv.substr(start, comma - start);
+        item = TrimW(item);
+        if (!item.empty()) {
+            out.push_back(std::move(item));
+        }
+        if (comma == std::wstring::npos) break;
+        start = comma + 1;
+    }
+    return out;
+}
+
+void CenterOverOwner(HWND hwnd, HWND owner) {
+    RECT rc{}, rcRef{};
+    GetWindowRect(hwnd, &rc);
+    int w = rc.right - rc.left;
+    int h = rc.bottom - rc.top;
+    if (owner && IsWindow(owner)) {
+        GetWindowRect(owner, &rcRef);
+    } else {
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcRef, 0);
+    }
+    int x = rcRef.left + ((rcRef.right - rcRef.left) - w) / 2;
+    int y = rcRef.top + ((rcRef.bottom - rcRef.top) - h) / 2;
+    RECT wa{};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
+    if (x < wa.left) x = wa.left;
+    if (y < wa.top) y = wa.top;
+    if (x + w > wa.right) x = std::max<int>((int)wa.left, (int)wa.right - w);
+    if (y + h > wa.bottom) y = std::max<int>((int)wa.top, (int)wa.bottom - h);
+    SetWindowPos(hwnd, nullptr, x, y, 0, 0, SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
+struct ConflictsBtnData {
+    bool hover = false;
+    bool tracking = false;
+};
+
+static LRESULT CALLBACK ConflictsBtnSubclass(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) {
+    auto* d = reinterpret_cast<ConflictsBtnData*>(GetPropW(h, L"YomiConfBtn"));
+    switch (msg) {
+    case WM_MOUSEMOVE:
+        if (d && !d->tracking) {
+            TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, h, 0 };
+            TrackMouseEvent(&tme);
+            d->tracking = true;
+            d->hover = true;
+            InvalidateRect(h, nullptr, FALSE);
+        }
+        break;
+    case WM_MOUSELEAVE:
+        if (d) {
+            d->tracking = false;
+            d->hover = false;
+            InvalidateRect(h, nullptr, FALSE);
+        }
+        break;
+    case WM_SETCURSOR:
+        SetCursor(LoadCursorW(nullptr, IDC_HAND));
+        return TRUE;
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_NCDESTROY:
+        RemoveWindowSubclass(h, ConflictsBtnSubclass, 3);
+        delete d;
+        RemovePropW(h, L"YomiConfBtn");
+        break;
+    }
+    return DefSubclassProc(h, msg, wp, lp);
+}
+
+void DrawConflictsButton(LPDRAWITEMSTRUCT dis) {
+    if (!dis) return;
+    RECT rc = dis->rcItem;
+    int w = rc.right - rc.left;
+    int h = rc.bottom - rc.top;
+    if (w <= 0 || h <= 0) return;
+
+    auto* d = reinterpret_cast<ConflictsBtnData*>(GetPropW(dis->hwndItem, L"YomiConfBtn"));
+    bool hover = d && d->hover;
+    bool pressed = (dis->itemState & ODS_SELECTED) != 0;
+
+    HDC mem = CreateCompatibleDC(dis->hDC);
+    HBITMAP bmp = mem ? CreateCompatibleBitmap(dis->hDC, w, h) : nullptr;
+    HGDIOBJ oldBmp = (mem && bmp) ? SelectObject(mem, bmp) : nullptr;
+    HDC drawDC = (mem && bmp) ? mem : dis->hDC;
+
+    RECT local = { 0, 0, w, h };
+    FillRect(drawDC, &local, Th().bgBrush);
+
+    COLORREF bgCol = Th().dark ? RGB(0x42, 0x32, 0x0E) : RGB(0xFF, 0xF3, 0xCD);
+    COLORREF bdCol = Th().dark ? RGB(0xE0, 0xA0, 0x18) : RGB(0xE0, 0x9F, 0x00);
+    COLORREF txCol = Th().dark ? RGB(0xFF, 0xD5, 0x6B) : RGB(0x66, 0x47, 0x00);
+    if (pressed) {
+        bgCol = Blend(bgCol, bdCol, 0.25);
+    } else if (hover) {
+        bgCol = Blend(bgCol, bdCol, 0.14);
+    }
+
+    {
+        Gdiplus::Graphics gfx(drawDC);
+        gfx.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        Gdiplus::GraphicsPath path;
+        float r = (float)S(7);
+        float d2 = r * 2.0f;
+        float wf = (float)w - 1.5f;
+        float hf = (float)h - 1.5f;
+        if (d2 > hf) d2 = hf;
+        if (d2 > wf) d2 = wf;
+        path.AddArc(0.5f, 0.5f, d2, d2, 180, 90);
+        path.AddArc(0.5f + wf - d2, 0.5f, d2, d2, 270, 90);
+        path.AddArc(0.5f + wf - d2, 0.5f + hf - d2, d2, d2, 0, 90);
+        path.AddArc(0.5f, 0.5f + hf - d2, d2, d2, 90, 90);
+        path.CloseFigure();
+
+        Gdiplus::Color gFill(255, GetRValue(bgCol), GetGValue(bgCol), GetBValue(bgCol));
+        Gdiplus::Color gPen(255, GetRValue(bdCol), GetGValue(bdCol), GetBValue(bdCol));
+        Gdiplus::SolidBrush br(gFill);
+        Gdiplus::Pen pen(gPen, 1.2f);
+        gfx.FillPath(&br, &path);
+        gfx.DrawPath(&pen, &path);
+    }
+
+    int len = GetWindowTextLengthW(dis->hwndItem);
+    std::wstring text(len > 0 ? (size_t)len + 1 : 0, L'\0');
+    if (len > 0) {
+        GetWindowTextW(dis->hwndItem, &text[0], len + 1);
+        text.resize((size_t)len);
+    }
+
+    SetBkMode(drawDC, TRANSPARENT);
+    SetTextColor(drawDC, txCol);
+    HFONT f = Th().fontBold ? Th().fontBold : Th().font;
+    HFONT oldF = (HFONT)SelectObject(drawDC, f);
+    RECT tr = { S(12), 0, w - S(12), h };
+    DrawTextW(drawDC, text.c_str(), -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+    SelectObject(drawDC, oldF);
+
+    if (mem && bmp) {
+        BitBlt(dis->hDC, rc.left, rc.top, w, h, mem, 0, 0, SRCCOPY);
+        SelectObject(mem, oldBmp);
+        DeleteObject(bmp);
+    }
+    if (mem) DeleteDC(mem);
+}
+
+void ShowConflictsDialog(HWND owner, const std::vector<ModConflict>& conflicts);
+void ShowModMenuDialog(HWND owner, const GameDef& g, const ModInfo& m);
 
 std::wstring FormatSummary(int enabledCount, size_t totalCount) {
     return std::wstring(T("game.mods_summary")) + L": " +
@@ -457,6 +678,35 @@ void UpdateFpsControls(GamePageState* st, const GameDef* gp) {
     SetRowEnabled(st->btnFpsInstall, !st->busy);
 }
 
+void UpdateConflictsBanner(GamePageState* st) {
+    if (!st || !st->btnConflicts) return;
+    if (!st->conflicts.empty()) {
+        std::wstring txt = FormatWithInt("game.conflicts", (int)st->conflicts.size());
+        SetWindowTextW(st->btnConflicts, txt.c_str());
+        InvalidateRect(st->btnConflicts, nullptr, FALSE);
+    }
+    const auto& games = Games();
+    bool validGame = (st->gameIndex >= 0 && st->gameIndex < (int)games.size());
+    bool showConf = (validGame && st->activeTab == 0 && !st->conflicts.empty());
+    ShowWindow(st->btnConflicts, showConf ? SW_SHOW : SW_HIDE);
+}
+
+void UpdateModSelectionButtons(GamePageState* st) {
+    if (!st || !st->btnModMenu) return;
+    bool hasSel = (st->selectedAllIdx >= 0 && st->selectedAllIdx < (int)st->allMods.size());
+    SetRowEnabled(st->btnModMenu, !st->busy && hasSel);
+}
+
+void RefreshGameRunningState(GamePageState* st) {
+    if (!st) return;
+    const auto& games = Games();
+    bool validGame = (st->gameIndex >= 0 && st->gameIndex < (int)games.size());
+    st->gameRunning = validGame ? IsGameRunning(games[st->gameIndex]) : false;
+    if (st->btnReloadMods) {
+        SetRowEnabled(st->btnReloadMods, !st->busy && validGame && st->gameRunning);
+    }
+}
+
 void UpdateTabVisibility(GamePageState* st, const GameDef* gp) {
     bool validGame = (gp != nullptr);
     bool hasPak = (gp && HasPakSupport(*gp));
@@ -482,11 +732,13 @@ void UpdateTabVisibility(GamePageState* st, const GameDef* gp) {
     ShowWindow(st->btnRefresh, sw3d);
     ShowWindow(st->btnEnableAll, sw3d);
     ShowWindow(st->btnDisableAll, sw3d);
+    ShowWindow(st->btnModMenu, sw3d);
     ShowWindow(st->lblPreset, sw3d);
     ShowWindow(st->cmbPresets, sw3d);
     ShowWindow(st->btnPresetSave, sw3d);
     ShowWindow(st->btnPresetApply, sw3d);
     ShowWindow(st->btnPresetDelete, sw3d);
+    ShowWindow(st->btnConflicts, (validGame && st->activeTab == 0 && !st->conflicts.empty()) ? SW_SHOW : SW_HIDE);
     ShowWindow(st->lvMods, sw3d);
 
     int swPak = (hasPak && st->activeTab == 1) ? SW_SHOW : SW_HIDE;
@@ -501,10 +753,13 @@ void UpdateTabVisibility(GamePageState* st, const GameDef* gp) {
 void UpdateHeaderAndButtons(GamePageState* st) {
     const auto& games = Games();
     if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) {
+        st->gameRunning = false;
         SetWindowTextW(st->lblSubtitle, T("err.not_found"));
         SetRowEnabled(st->btnLaunchMods, false);
         SetRowEnabled(st->btnLaunchVanilla, false);
         SetRowEnabled(st->btnInstallImporter, false);
+        SetRowEnabled(st->btnIntegrity, false);
+        SetRowEnabled(st->btnReloadMods, false);
         SetRowEnabled(st->btnPickExe, false);
         SetRowEnabled(st->btnAutoDetect, false);
         SetRowEnabled(st->btnOpenMods, false);
@@ -512,6 +767,7 @@ void UpdateHeaderAndButtons(GamePageState* st) {
         SetRowEnabled(st->btnSearchMods, false);
         SetRowEnabled(st->btnShortcut, false);
         SetRowEnabled(st->btnOpenPak, false);
+        SetRowEnabled(st->btnModMenu, false);
         UpdateFpsControls(st, nullptr);
         UpdateTabVisibility(st, nullptr);
         StyleProgressBar(st->progressBar, Th().accent);
@@ -557,6 +813,8 @@ void UpdateHeaderAndButtons(GamePageState* st) {
     SetRowEnabled(st->btnLaunchMods, !st->busy && st->impStatus.installed && exeOk);
     SetRowEnabled(st->btnLaunchVanilla, !st->busy && exeOk);
     SetRowEnabled(st->btnInstallImporter, !st->busy);
+    SetRowEnabled(st->btnIntegrity, !st->busy);
+    SetRowEnabled(st->btnReloadMods, !st->busy && st->gameRunning);
     SetRowEnabled(st->btnPickExe, !st->busy);
     SetRowEnabled(st->btnAutoDetect, !st->busy);
     SetRowEnabled(st->btnOpenMods, !st->busy);
@@ -570,6 +828,7 @@ void UpdateHeaderAndButtons(GamePageState* st) {
     SetRowEnabled(st->btnRefresh, !st->busy);
     SetRowEnabled(st->btnEnableAll, !st->busy && !st->allMods.empty());
     SetRowEnabled(st->btnDisableAll, !st->busy && !st->allMods.empty());
+    UpdateModSelectionButtons(st);
 
     SetRowEnabled(st->btnPresetSave, !st->busy);
     SetRowEnabled(st->btnPresetApply, !st->busy && st->hasPresets);
@@ -583,6 +842,7 @@ void UpdateHeaderAndButtons(GamePageState* st) {
     SetRowEnabled(st->btnPakOpenDir, !st->busy && HasPakSupport(g));
 
     UpdateFpsControls(st, &g);
+    UpdateConflictsBanner(st);
     UpdateTabVisibility(st, &g);
 
     InvalidateRect(st->hwnd, &st->headerRect, FALSE);
@@ -711,6 +971,7 @@ void PopulateModsListView(GamePageState* st) {
     st->populating = false;
 
     UpdatePreviewForSelection(st);
+    UpdateModSelectionButtons(st);
 }
 
 void PopulatePakListView(GamePageState* st) {
@@ -757,11 +1018,36 @@ void StartScanMods(GamePageState* st) {
     std::thread([alive, hwnd, idx, gen, g]() {
         std::vector<ModInfo> mods = ScanMods(g);
         if (!*alive) return;
+        std::vector<ModConflict> conflicts = FindModConflicts(g);
+        if (!*alive) return;
         auto* res = new ScanResult();
         res->gameIndex = idx;
         res->gen = gen;
         res->mods = std::move(mods);
+        res->conflicts = std::move(conflicts);
         if (!PostMessageW(hwnd, WM_GAME_SCAN_DONE, (WPARAM)gen, (LPARAM)res)) {
+            delete res;
+        }
+    }).detach();
+}
+
+void StartCheckConflicts(GamePageState* st) {
+    const auto& games = Games();
+    if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
+    int idx = st->gameIndex;
+    GameDef g = games[idx];
+    uint64_t gen = st->scanGen;
+    auto alive = st->alive;
+    HWND hwnd = st->hwnd;
+
+    std::thread([alive, hwnd, idx, gen, g]() {
+        std::vector<ModConflict> conflicts = FindModConflicts(g);
+        if (!*alive) return;
+        auto* res = new ConflictsResult();
+        res->gameIndex = idx;
+        res->gen = gen;
+        res->conflicts = std::move(conflicts);
+        if (!PostMessageW(hwnd, WM_GAME_CONFLICTS_DONE, (WPARAM)gen, (LPARAM)res)) {
             delete res;
         }
     }).detach();
@@ -917,6 +1203,8 @@ void LayoutPage(GamePageState* st) {
         { st->btnLaunchMods,      T("game.btn_launch_mods") },
         { st->btnLaunchVanilla,   T("game.btn_launch_vanilla") },
         { st->btnInstallImporter, T("game.btn_install_importer") },
+        { st->btnIntegrity,       T("game.integrity") },
+        { st->btnReloadMods,      T("game.reload_mods") },
         { st->btnPickExe,         T("game.btn_pick_exe") },
         { st->btnAutoDetect,      T("game.btn_autodetect") },
         { st->btnOpenMods,        T("game.btn_open_mods") },
@@ -1003,7 +1291,8 @@ void LayoutPage(GamePageState* st) {
             { st->btnImportFolder, T("game.btn_import_folder") },
             { st->btnRefresh,      T("game.btn_refresh") },
             { st->btnEnableAll,    T("game.btn_enable_all") },
-            { st->btnDisableAll,   T("game.btn_disable_all") }
+            { st->btnDisableAll,   T("game.btn_disable_all") },
+            { st->btnModMenu,      T("settings.modmenu") }
         };
         int modStartX = pad + searchW + S(8);
         if (modStartX + S(120) > w - pad) {
@@ -1038,13 +1327,20 @@ void LayoutPage(GamePageState* st) {
 
         ReleaseDC(st->hwnd, hdc);
 
-        // 4 & 5. ListView + Right Preview Panel
-        int midH = std::max(S(80), botY - S(8) - y);
+        // 4 & 5. Optional conflicts banner + ListView + Right Preview Panel
         int previewW = (w >= S(680)) ? S(260) : std::max(S(180), w / 3);
         int lvW = std::max(S(160), w - 2 * pad - previewW - gap);
+        int fullMidH = std::max(S(80), botY - S(8) - y);
+        st->previewRect = { pad + lvW + gap, y, w - pad, y + fullMidH };
 
+        if (!st->conflicts.empty()) {
+            int confH = S(30);
+            MoveWindow(st->btnConflicts, pad, y, lvW, confH, TRUE);
+            y += confH + S(6);
+        }
+
+        int midH = std::max(S(80), botY - S(8) - y);
         MoveWindow(st->lvMods, pad, y, lvW, midH, TRUE);
-        st->previewRect = { pad + lvW + gap, y, w - pad, y + midH };
 
         int fixedCols = S(105) + S(115) + S(48) + S(78) + S(92) + S(24);
         int col0 = std::max(S(150), lvW - fixedCols);
@@ -1175,6 +1471,13 @@ void OnLaunch(GamePageState* st, bool withMods) {
         res->kind = OpKind::Launch;
         res->gameIndex = idx;
         res->ok = ok;
+        if (!ok && withMods) {
+            IntegrityReport rep = CheckImporterIntegrity(g);
+            if (!rep.ok) {
+                res->integrityFailed = true;
+                res->integrityRep = std::move(rep);
+            }
+        }
         res->message = ok ? T("game.launch_ok") : (err.empty() ? T("err.launch_failed") : err);
         if (!PostMessageW(hwnd, WM_GAME_OP_DONE, (WPARAM)(ok ? 1 : 0), (LPARAM)res)) {
             delete res;
@@ -1182,7 +1485,47 @@ void OnLaunch(GamePageState* st, bool withMods) {
     }).detach();
 }
 
-void OnInstallImporter(GamePageState* st) {
+void OnReloadMods(GamePageState* st) {
+    const auto& games = Games();
+    if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
+    int idx = st->gameIndex;
+    GameDef g = games[idx];
+    auto alive = st->alive;
+    HWND hwnd = st->hwnd;
+    SetRowEnabled(st->btnReloadMods, false);
+
+    std::thread([alive, hwnd, idx, g]() {
+        bool ok = SendReloadKey(g);
+        if (!*alive) return;
+        PostMessageW(hwnd, WM_GAME_RELOAD_DONE, (WPARAM)(ok ? 1 : 0), (LPARAM)idx);
+    }).detach();
+}
+
+void OnCheckIntegrity(GamePageState* st) {
+    const auto& games = Games();
+    if (st->busy || st->gameIndex < 0 || st->gameIndex >= (int)games.size()) {
+        SetStatus(st, T("err.busy"));
+        return;
+    }
+    int idx = st->gameIndex;
+    GameDef g = games[idx];
+    SetBusy(st, true, T("app.working"));
+
+    auto alive = st->alive;
+    HWND hwnd = st->hwnd;
+
+    std::thread([alive, hwnd, idx, g]() {
+        PostProgressMsg(alive, hwnd, 40, T("game.integrity"));
+        IntegrityReport rep = CheckImporterIntegrity(g);
+        if (!*alive) return;
+        auto* out = new IntegrityReport(std::move(rep));
+        if (!PostMessageW(hwnd, WM_GAME_INTEGRITY_DONE, (WPARAM)idx, (LPARAM)out)) {
+            delete out;
+        }
+    }).detach();
+}
+
+void OnInstallImporter(GamePageState* st, bool isRepair = false) {
     const auto& games = Games();
     if (st->busy || st->gameIndex < 0 || st->gameIndex >= (int)games.size()) {
         SetStatus(st, T("err.busy"));
@@ -1195,7 +1538,7 @@ void OnInstallImporter(GamePageState* st) {
     auto alive = st->alive;
     HWND hwnd = st->hwnd;
 
-    std::thread([alive, hwnd, idx, g]() {
+    std::thread([alive, hwnd, idx, g, isRepair]() {
         std::wstring err;
         bool ok = InstallOrUpdateImporter(g, [&](int pct, const std::wstring& msg) {
             PostProgressMsg(alive, hwnd, pct, msg);
@@ -1208,6 +1551,7 @@ void OnInstallImporter(GamePageState* st) {
         res->ok = ok;
         res->rescan = true;
         res->refreshHeader = true;
+        res->isRepair = isRepair;
         res->message = ok ? T("game.install_ok") : (err.empty() ? T("err.unknown") : err);
         if (!PostMessageW(hwnd, WM_GAME_OP_DONE, (WPARAM)(ok ? 1 : 0), (LPARAM)res)) {
             delete res;
@@ -1624,6 +1968,8 @@ void ApplyThemeAndTexts(GamePageState* st) {
     SetRowTitle(st->btnLaunchMods,      T("game.btn_launch_mods"));
     SetRowTitle(st->btnLaunchVanilla,   T("game.btn_launch_vanilla"));
     SetRowTitle(st->btnInstallImporter, T("game.btn_install_importer"));
+    SetRowTitle(st->btnIntegrity,       T("game.integrity"));
+    SetRowTitle(st->btnReloadMods,      T("game.reload_mods"));
     SetRowTitle(st->btnPickExe,         T("game.btn_pick_exe"));
     SetRowTitle(st->btnAutoDetect,      T("game.btn_autodetect"));
     SetRowTitle(st->btnOpenMods,        T("game.btn_open_mods"));
@@ -1647,6 +1993,8 @@ void ApplyThemeAndTexts(GamePageState* st) {
     SetRowTitle(st->btnRefresh,         T("game.btn_refresh"));
     SetRowTitle(st->btnEnableAll,       T("game.btn_enable_all"));
     SetRowTitle(st->btnDisableAll,      T("game.btn_disable_all"));
+    SetRowTitle(st->btnModMenu,         T("settings.modmenu"));
+    SetFont(st->btnConflicts, Th().fontBold ? Th().fontBold : Th().font);
 
     SetWindowTextW(st->lblPreset,       T("game.preset_label"));
     SetRowTitle(st->btnPresetSave,      T("game.preset_save"));
@@ -1849,6 +2197,8 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         st->btnLaunchMods      = CreateRow(hwnd, ID_BTN_LAUNCH_MODS,      RowKind::Button, T("game.btn_launch_mods"), L"", true);
         st->btnLaunchVanilla   = CreateRow(hwnd, ID_BTN_LAUNCH_VANILLA,   RowKind::Button, T("game.btn_launch_vanilla"));
         st->btnInstallImporter = CreateRow(hwnd, ID_BTN_INSTALL_IMPORTER, RowKind::Button, T("game.btn_install_importer"));
+        st->btnIntegrity       = CreateRow(hwnd, ID_BTN_INTEGRITY,        RowKind::Button, T("game.integrity"));
+        st->btnReloadMods      = CreateRow(hwnd, ID_BTN_RELOAD_MODS,      RowKind::Button, T("game.reload_mods"));
         st->btnPickExe         = CreateRow(hwnd, ID_BTN_PICK_EXE,         RowKind::Button, T("game.btn_pick_exe"));
         st->btnAutoDetect      = CreateRow(hwnd, ID_BTN_AUTODETECT,       RowKind::Button, T("game.btn_autodetect"));
         st->btnOpenMods        = CreateRow(hwnd, ID_BTN_OPEN_MODS,        RowKind::Button, T("game.btn_open_mods"));
@@ -1881,6 +2231,7 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         st->btnRefresh      = CreateRow(hwnd, ID_BTN_REFRESH,       RowKind::Button, T("game.btn_refresh"));
         st->btnEnableAll    = CreateRow(hwnd, ID_BTN_ENABLE_ALL,    RowKind::Button, T("game.btn_enable_all"));
         st->btnDisableAll   = CreateRow(hwnd, ID_BTN_DISABLE_ALL,   RowKind::Button, T("game.btn_disable_all"));
+        st->btnModMenu      = CreateRow(hwnd, ID_BTN_MODMENU,       RowKind::Button, T("settings.modmenu"));
 
         st->lblPreset       = CreateLabel(hwnd, ID_LBL_PRESET, T("game.preset_label"), Th().fontSmall);
         st->cmbPresets      = CreateWindowExW(
@@ -1893,6 +2244,15 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         st->btnPresetSave   = CreateRow(hwnd, ID_BTN_PRESET_SAVE,   RowKind::Button, T("game.preset_save"));
         st->btnPresetApply  = CreateRow(hwnd, ID_BTN_PRESET_APPLY,  RowKind::Button, T("game.preset_apply"));
         st->btnPresetDelete = CreateRow(hwnd, ID_BTN_PRESET_DELETE, RowKind::Button, T("game.preset_delete"));
+
+        st->btnConflicts = CreateWindowExW(
+            0, L"BUTTON", L"",
+            WS_CHILD | WS_TABSTOP | BS_OWNERDRAW,
+            0, 0, 10, 10, hwnd, (HMENU)(INT_PTR)ID_BTN_CONFLICTS,
+            GetModuleHandleW(nullptr), nullptr);
+        SetFont(st->btnConflicts, Th().fontBold ? Th().fontBold : Th().font);
+        SetPropW(st->btnConflicts, L"YomiConfBtn", new ConflictsBtnData());
+        SetWindowSubclass(st->btnConflicts, ConflictsBtnSubclass, 3, 0);
 
         st->lvMods = CreateListView(hwnd, ID_LV_MODS, true);
         SetupListViewColumns(st->lvMods);
@@ -1941,9 +2301,44 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         return 0;
     }
 
-    case WM_DRAWITEM:
-        if (HandleDrawItem((LPDRAWITEMSTRUCT)lParam)) return TRUE;
+    case WM_SHOWWINDOW:
+        if (st) {
+            if (wParam) {
+                RefreshGameRunningState(st);
+                SetTimer(hwnd, TIMER_GAME_RUNNING, 2000, nullptr);
+            } else {
+                KillTimer(hwnd, TIMER_GAME_RUNNING);
+            }
+        }
+        return 0;
+
+    case WM_TIMER:
+        if (wParam == TIMER_GAME_RUNNING && st) {
+            if (!IsWindowVisible(hwnd)) {
+                KillTimer(hwnd, TIMER_GAME_RUNNING);
+            } else {
+                bool prev = st->gameRunning;
+                const auto& games = Games();
+                bool validGame = (st->gameIndex >= 0 && st->gameIndex < (int)games.size());
+                bool running = validGame ? IsGameRunning(games[st->gameIndex]) : false;
+                if (running != prev) {
+                    st->gameRunning = running;
+                    SetRowEnabled(st->btnReloadMods, !st->busy && validGame && st->gameRunning);
+                }
+            }
+            return 0;
+        }
         break;
+
+    case WM_DRAWITEM: {
+        auto* dis = reinterpret_cast<LPDRAWITEMSTRUCT>(lParam);
+        if (dis && dis->CtlID == ID_BTN_CONFLICTS) {
+            DrawConflictsButton(dis);
+            return TRUE;
+        }
+        if (HandleDrawItem(dis)) return TRUE;
+        break;
+    }
 
     case WM_CTLCOLORSTATIC:
         if (st && (HWND)lParam == st->lblFpsNote) {
@@ -1981,6 +2376,7 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 st->gameId.clear();
                 st->allMods.clear();
                 st->filteredIdx.clear();
+                st->conflicts.clear();
                 st->pakMods.clear();
                 st->pakDir.clear();
                 st->selectedAllIdx = -1;
@@ -2039,9 +2435,14 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     case WM_GAME_SCAN_DONE: {
         std::unique_ptr<ScanResult> res(reinterpret_cast<ScanResult*>(lParam));
         if (st && res && res->gameIndex == st->gameIndex && res->gen == st->scanGen) {
+            bool prevConfEmpty = st->conflicts.empty();
             st->allMods = std::move(res->mods);
+            st->conflicts = std::move(res->conflicts);
             PopulateModsListView(st);
             UpdateHeaderAndButtons(st);
+            if (prevConfEmpty != st->conflicts.empty()) {
+                LayoutPage(st);
+            }
 
             if (st->activeTab == 0) {
                 int enabledCount = 0;
@@ -2050,6 +2451,57 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 }
                 std::wstring summary = FormatSummary(enabledCount, st->allMods.size());
                 SetStatus(st, summary, st->busy ? -1 : 0);
+            }
+        }
+        return 0;
+    }
+
+    case WM_GAME_CONFLICTS_DONE: {
+        std::unique_ptr<ConflictsResult> res(reinterpret_cast<ConflictsResult*>(lParam));
+        if (st && res && res->gameIndex == st->gameIndex && res->gen == st->scanGen) {
+            bool prevConfEmpty = st->conflicts.empty();
+            st->conflicts = std::move(res->conflicts);
+            UpdateConflictsBanner(st);
+            if (prevConfEmpty != st->conflicts.empty()) {
+                LayoutPage(st);
+            }
+        }
+        return 0;
+    }
+
+    case WM_GAME_RELOAD_DONE: {
+        bool ok = (wParam != 0);
+        if (st) {
+            if ((int)lParam == st->gameIndex) {
+                RefreshGameRunningState(st);
+            }
+            if (!ok) {
+                SetStatus(st, T("game.reload_not_running"));
+                Msg(hwnd, T("game.reload_not_running"), MB_OK | MB_ICONINFORMATION);
+            } else {
+                SetStatus(st, T("game.reload_mods"));
+            }
+        }
+        return 0;
+    }
+
+    case WM_GAME_INTEGRITY_DONE: {
+        std::unique_ptr<IntegrityReport> rep(reinterpret_cast<IntegrityReport*>(lParam));
+        if (st && rep) {
+            if (rep->ok) {
+                SetBusy(st, false, T("game.integrity_ok"));
+                Msg(hwnd, T("game.integrity_ok"), MB_OK | MB_ICONINFORMATION);
+            } else {
+                SetBusy(st, false, T("game.integrity_missing"));
+                std::wstring list;
+                for (size_t i = 0; i < rep->missing.size(); ++i) {
+                    if (i > 0) list += L"\n";
+                    list += L"• " + rep->missing[i];
+                }
+                std::wstring prompt = std::wstring(T("game.integrity_missing")) + L"\n" + list + L"\n\n" + T("game.integrity_fix") + L"?";
+                if (Msg(hwnd, prompt, MB_YESNO | MB_ICONWARNING) == IDYES && (int)wParam == st->gameIndex) {
+                    OnInstallImporter(st, true);
+                }
             }
         }
         return 0;
@@ -2119,8 +2571,25 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 if (res->rescan) StartScanMods(st);
                 if (res->rescanPak) StartScanPakMods(st);
             }
-            if (!res->ok && !res->message.empty()) {
-                Msg(hwnd, res->message, MB_OK | MB_ICONERROR);
+            if (res->ok) {
+                if (res->kind == OpKind::InstallImporter && res->isRepair) {
+                    SetStatus(st, T("game.integrity_ok"));
+                    Msg(hwnd, T("game.integrity_ok"), MB_OK | MB_ICONINFORMATION);
+                }
+            } else {
+                if (res->kind == OpKind::Launch && res->integrityFailed) {
+                    std::wstring list;
+                    for (size_t i = 0; i < res->integrityRep.missing.size(); ++i) {
+                        if (i > 0) list += L"\n";
+                        list += L"• " + res->integrityRep.missing[i];
+                    }
+                    std::wstring prompt = std::wstring(T("game.integrity_missing")) + L"\n" + list + L"\n\n" + T("game.integrity_fix") + L"?";
+                    if (Msg(hwnd, prompt, MB_YESNO | MB_ICONWARNING) == IDYES && res->gameIndex == st->gameIndex) {
+                        OnInstallImporter(st, true);
+                    }
+                } else if (!res->message.empty()) {
+                    Msg(hwnd, res->message, MB_OK | MB_ICONERROR);
+                }
             }
         }
         return 0;
@@ -2189,6 +2658,12 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             return 0;
         case ID_BTN_INSTALL_IMPORTER:
             OnInstallImporter(st);
+            return 0;
+        case ID_BTN_INTEGRITY:
+            OnCheckIntegrity(st);
+            return 0;
+        case ID_BTN_RELOAD_MODS:
+            OnReloadMods(st);
             return 0;
         case ID_BTN_PICK_EXE:
             OnPickExe(st);
@@ -2288,6 +2763,21 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         case ID_BTN_DISABLE_ALL:
             OnToggleAll(st, false);
             return 0;
+        case ID_BTN_MODMENU: {
+            const auto& games = Games();
+            if (st->gameIndex >= 0 && st->gameIndex < (int)games.size() &&
+                st->selectedAllIdx >= 0 && st->selectedAllIdx < (int)st->allMods.size()) {
+                ShowModMenuDialog(hwnd, games[st->gameIndex], st->allMods[st->selectedAllIdx]);
+            } else {
+                SetStatus(st, T("game.preview_select"));
+            }
+            return 0;
+        }
+        case ID_BTN_CONFLICTS:
+            if (!st->conflicts.empty()) {
+                ShowConflictsDialog(hwnd, st->conflicts);
+            }
+            return 0;
         case ID_BTN_PRESET_SAVE:
             OnPresetSave(st);
             return 0;
@@ -2337,6 +2827,7 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                         st->selectedAllIdx = -1;
                     }
                     UpdatePreviewForSelection(st);
+                    UpdateModSelectionButtons(st);
                 }
 
                 if (diff & LVIS_STATEIMAGEMASK) {
@@ -2368,12 +2859,84 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                                             if (mod.enabled) ++enabledCount;
                                         }
                                         SetStatus(st, FormatSummary(enabledCount, st->allMods.size()));
+                                        StartCheckConflicts(st);
                                     } else {
                                         st->populating = true;
                                         ListView_SetCheckState(st->lvMods, nm->iItem, m.enabled ? TRUE : FALSE);
                                         st->populating = false;
                                         Msg(hwnd, err.empty() ? T("err.mod_toggle") : err, MB_OK | MB_ICONERROR);
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+                return 0;
+            }
+
+            if (hdr->code == NM_RCLICK) {
+                NMITEMACTIVATE* pia = reinterpret_cast<NMITEMACTIVATE*>(lParam);
+                int hitRow = pia->iItem;
+                if (hitRow < 0) {
+                    hitRow = ListView_GetNextItem(st->lvMods, -1, LVNI_SELECTED);
+                }
+                if (hitRow >= 0) {
+                    LVITEMW it{};
+                    it.mask = LVIF_PARAM;
+                    it.iItem = hitRow;
+                    if (ListView_GetItem(st->lvMods, &it)) {
+                        int allIdx = (int)it.lParam;
+                        if (allIdx >= 0 && allIdx < (int)st->allMods.size()) {
+                            ListView_SetItemState(st->lvMods, hitRow, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+                            st->selectedAllIdx = allIdx;
+                            UpdatePreviewForSelection(st);
+                            UpdateModSelectionButtons(st);
+
+                            HMENU menu = CreatePopupMenu();
+                            if (menu) {
+                                AppendMenuW(menu, MF_STRING, ID_CTX_MODMENU, T("settings.modmenu"));
+                                AppendMenuW(menu, MF_STRING | (st->busy ? MF_GRAYED : 0), ID_CTX_TOGGLE, T("ext.btn_toggle"));
+                                AppendMenuW(menu, MF_STRING, ID_CTX_OPEN_FOLDER, T("log.open_folder"));
+                                AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+                                AppendMenuW(menu, MF_STRING | (st->busy ? MF_GRAYED : 0), ID_CTX_DELETE, T("app.delete"));
+
+                                POINT pt{};
+                                GetCursorPos(&pt);
+                                UINT cmd = TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY, pt.x, pt.y, 0, hwnd, nullptr);
+                                DestroyMenu(menu);
+
+                                const auto& games = Games();
+                                if (cmd == ID_CTX_MODMENU) {
+                                    if (st->gameIndex >= 0 && st->gameIndex < (int)games.size()) {
+                                        ShowModMenuDialog(hwnd, games[st->gameIndex], st->allMods[allIdx]);
+                                    }
+                                } else if (cmd == ID_CTX_TOGGLE && !st->busy) {
+                                    if (st->gameIndex >= 0 && st->gameIndex < (int)games.size()) {
+                                        ModInfo& m = st->allMods[allIdx];
+                                        std::wstring err;
+                                        if (SetModEnabled(games[st->gameIndex], m, !m.enabled, err)) {
+                                            st->populating = true;
+                                            ListView_SetCheckState(st->lvMods, hitRow, m.enabled ? TRUE : FALSE);
+                                            st->populating = false;
+                                            std::wstring statusCol = ModStatusText(m);
+                                            ListView_SetItemText(st->lvMods, hitRow, 5, const_cast<wchar_t*>(statusCol.c_str()));
+                                            if (allIdx == st->selectedAllIdx) {
+                                                st->previewPath = m.preview;
+                                            }
+                                            int enabledCount = 0;
+                                            for (const auto& mod : st->allMods) {
+                                                if (mod.enabled) ++enabledCount;
+                                            }
+                                            SetStatus(st, FormatSummary(enabledCount, st->allMods.size()));
+                                            StartCheckConflicts(st);
+                                        } else {
+                                            Msg(hwnd, err.empty() ? T("err.mod_toggle") : err, MB_OK | MB_ICONERROR);
+                                        }
+                                    }
+                                } else if (cmd == ID_CTX_OPEN_FOLDER) {
+                                    OpenInExplorer(st->allMods[allIdx].path);
+                                } else if (cmd == ID_CTX_DELETE && !st->busy) {
+                                    OnDeleteSelectedMods(st);
                                 }
                             }
                         }
@@ -2486,6 +3049,7 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     }
 
     case WM_DESTROY:
+        KillTimer(hwnd, TIMER_GAME_RUNNING);
         if (g_gamePageHwnd == hwnd) {
             g_gamePageHwnd = nullptr;
         }
@@ -2501,6 +3065,978 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
+// ============================================================================
+// Conflicts Dialog (YomiConflictsDialog)
+// ============================================================================
+
+struct ConflictsState {
+    std::vector<ModConflict> conflicts;
+    HWND edit = nullptr;
+    HWND btnClose = nullptr;
+};
+
+std::wstring FormatConflictsText(const std::vector<ModConflict>& conflicts) {
+    std::wstring text;
+    for (size_t i = 0; i < conflicts.size(); ++i) {
+        const auto& c = conflicts[i];
+        if (i > 0) text += L"\r\n";
+        text += FormatSafe1("game.conflict_detail", c.hash);
+        text += L"\r\n";
+        for (const auto& modName : c.mods) {
+            text += L"  • " + modName + L"\r\n";
+        }
+    }
+    return text;
+}
+
+void LayoutConflictsDialog(HWND hwnd, ConflictsState* st) {
+    if (!st) return;
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    int cw = (int)(rc.right - rc.left);
+    int ch = (int)(rc.bottom - rc.top);
+    int pad = S(14);
+    int btnH = RowPreferredHeight(RowKind::Button);
+    int btnW = S(104);
+
+    int editH = std::max(S(100), ch - pad * 3 - btnH);
+    MoveWindow(st->edit, pad, pad, std::max(S(120), cw - pad * 2), editH, TRUE);
+    MoveWindow(st->btnClose, std::max(pad, cw - pad - btnW), pad * 2 + editH, btnW, btnH, TRUE);
+}
+
+void RefreshConflictsDialog(HWND hwnd, ConflictsState* st) {
+    if (!st) return;
+    std::wstring title = FormatWithInt("game.conflicts", (int)st->conflicts.size());
+    SetWindowTextW(hwnd, title.c_str());
+    SetFont(st->edit, Th().font);
+    SetWindowTheme(st->edit, Th().dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
+    SetWindowTextW(st->edit, FormatConflictsText(st->conflicts).c_str());
+    SetRowTitle(st->btnClose, T("app.close"));
+    LayoutConflictsDialog(hwnd, st);
+    InvalidateRect(hwnd, nullptr, TRUE);
+}
+
+LRESULT CALLBACK ConflictsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    auto* st = reinterpret_cast<ConflictsState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    switch (msg) {
+    case WM_CREATE: {
+        auto* cs = reinterpret_cast<CREATESTRUCTW*>(lParam);
+        auto* initList = reinterpret_cast<std::vector<ModConflict>*>(cs->lpCreateParams);
+        st = new ConflictsState();
+        if (initList) st->conflicts = *initList;
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
+
+        st->edit = CreateEdit(hwnd, 1001, FormatConflictsText(st->conflicts), true, true);
+        st->btnClose = CreateRow(hwnd, 1002, RowKind::Button, T("app.close"), L"", true);
+        RefreshConflictsDialog(hwnd, st);
+        return 0;
+    }
+    case WM_GETMINMAXINFO: {
+        auto* mmi = reinterpret_cast<MINMAXINFO*>(lParam);
+        mmi->ptMinTrackSize.x = S(420);
+        mmi->ptMinTrackSize.y = S(280);
+        return 0;
+    }
+    case WM_SIZE:
+        LayoutConflictsDialog(hwnd, st);
+        return 0;
+    case WM_YOMI_THEME:
+        RefreshConflictsDialog(hwnd, st);
+        return 0;
+    case WM_ERASEBKGND: {
+        RECT rc{};
+        GetClientRect(hwnd, &rc);
+        FillRect(reinterpret_cast<HDC>(wParam), &rc, Th().bgBrush);
+        return 1;
+    }
+    case WM_DRAWITEM:
+        if (HandleDrawItem(reinterpret_cast<LPDRAWITEMSTRUCT>(lParam))) return TRUE;
+        break;
+    case WM_CTLCOLORSTATIC:
+    case WM_CTLCOLOREDIT:
+    case WM_CTLCOLORLISTBOX:
+    case WM_CTLCOLORBTN:
+        return HandleCtlColor(msg, wParam, lParam);
+    case WM_KEYDOWN:
+        if (wParam == VK_ESCAPE) {
+            DestroyWindow(hwnd);
+            return 0;
+        }
+        break;
+    case WM_COMMAND: {
+        int id = LOWORD(wParam);
+        if (id == 1002 || id == IDCANCEL) {
+            DestroyWindow(hwnd);
+            return 0;
+        }
+        break;
+    }
+    case WM_CLOSE:
+        DestroyWindow(hwnd);
+        return 0;
+    case WM_DESTROY:
+        if (HWND mw = MainWindow()) SetForegroundWindow(mw);
+        if (st) {
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+            delete st;
+        }
+        g_conflictsWnd = nullptr;
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+void ShowConflictsDialog(HWND owner, const std::vector<ModConflict>& conflicts) {
+    if (g_conflictsWnd && IsWindow(g_conflictsWnd)) {
+        auto* st = reinterpret_cast<ConflictsState*>(GetWindowLongPtrW(g_conflictsWnd, GWLP_USERDATA));
+        if (st) {
+            st->conflicts = conflicts;
+            RefreshConflictsDialog(g_conflictsWnd, st);
+        }
+        if (IsIconic(g_conflictsWnd)) ShowWindow(g_conflictsWnd, SW_RESTORE);
+        ShowWindow(g_conflictsWnd, SW_SHOW);
+        SetForegroundWindow(g_conflictsWnd);
+        return;
+    }
+
+    std::vector<ModConflict> copy = conflicts;
+    HINSTANCE hi = g_hInst ? g_hInst : GetModuleHandleW(nullptr);
+    std::wstring title = FormatWithInt("game.conflicts", (int)conflicts.size());
+    g_conflictsWnd = CreateWindowExW(
+        0, kConflictsDialogClass, title.c_str(),
+        WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+        CW_USEDEFAULT, CW_USEDEFAULT, S(560), S(420),
+        owner, nullptr, hi, &copy);
+    if (g_conflictsWnd) {
+        CenterOverOwner(g_conflictsWnd, owner);
+        ShowWindow(g_conflictsWnd, SW_SHOW);
+        UpdateWindow(g_conflictsWnd);
+    }
+}
+
+// ============================================================================
+// Change Key & Set Default Modal Sub-Dialogs
+// ============================================================================
+
+std::wstring Format3DmigotoKey(UINT vk) {
+    switch (vk) {
+    case VK_CONTROL:
+    case VK_LCONTROL:
+    case VK_RCONTROL:
+    case VK_MENU:
+    case VK_LMENU:
+    case VK_RMENU:
+    case VK_SHIFT:
+    case VK_LSHIFT:
+    case VK_RSHIFT:
+    case VK_LWIN:
+    case VK_RWIN:
+        return L"";
+    }
+
+    std::wstring out;
+    if (GetKeyState(VK_CONTROL) & 0x8000) out += L"ctrl ";
+    if (GetKeyState(VK_MENU) & 0x8000)    out += L"alt ";
+    if (GetKeyState(VK_SHIFT) & 0x8000)   out += L"shift ";
+
+    if ((vk >= '0' && vk <= '9') || (vk >= 'A' && vk <= 'Z')) {
+        out += L"VK_";
+        out.push_back((wchar_t)vk);
+        return out;
+    }
+    if (vk >= VK_F1 && vk <= VK_F24) {
+        return out + L"VK_F" + std::to_wstring(vk - VK_F1 + 1);
+    }
+    if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) {
+        return out + L"VK_NUMPAD" + std::to_wstring(vk - VK_NUMPAD0);
+    }
+
+    const wchar_t* named = nullptr;
+    switch (vk) {
+    case VK_UP:        named = L"VK_UP"; break;
+    case VK_DOWN:      named = L"VK_DOWN"; break;
+    case VK_LEFT:      named = L"VK_LEFT"; break;
+    case VK_RIGHT:     named = L"VK_RIGHT"; break;
+    case VK_SPACE:     named = L"VK_SPACE"; break;
+    case VK_RETURN:    named = L"VK_RETURN"; break;
+    case VK_TAB:       named = L"VK_TAB"; break;
+    case VK_ESCAPE:    named = L"VK_ESCAPE"; break;
+    case VK_BACK:      named = L"VK_BACK"; break;
+    case VK_INSERT:    named = L"VK_INSERT"; break;
+    case VK_DELETE:    named = L"VK_DELETE"; break;
+    case VK_HOME:      named = L"VK_HOME"; break;
+    case VK_END:       named = L"VK_END"; break;
+    case VK_PRIOR:     named = L"VK_PRIOR"; break;
+    case VK_NEXT:      named = L"VK_NEXT"; break;
+    case VK_MULTIPLY:  named = L"VK_MULTIPLY"; break;
+    case VK_ADD:       named = L"VK_ADD"; break;
+    case VK_SEPARATOR: named = L"VK_SEPARATOR"; break;
+    case VK_SUBTRACT:  named = L"VK_SUBTRACT"; break;
+    case VK_DECIMAL:   named = L"VK_DECIMAL"; break;
+    case VK_DIVIDE:    named = L"VK_DIVIDE"; break;
+    case VK_CAPITAL:   named = L"VK_CAPITAL"; break;
+    case VK_NUMLOCK:   named = L"VK_NUMLOCK"; break;
+    case VK_SCROLL:    named = L"VK_SCROLL"; break;
+    case VK_PAUSE:     named = L"VK_PAUSE"; break;
+    case VK_SNAPSHOT:  named = L"VK_SNAPSHOT"; break;
+    case VK_OEM_1:     named = L"VK_OEM_1"; break;
+    case VK_OEM_PLUS:  named = L"VK_OEM_PLUS"; break;
+    case VK_OEM_COMMA: named = L"VK_OEM_COMMA"; break;
+    case VK_OEM_MINUS: named = L"VK_OEM_MINUS"; break;
+    case VK_OEM_PERIOD:named = L"VK_OEM_PERIOD"; break;
+    case VK_OEM_2:     named = L"VK_OEM_2"; break;
+    case VK_OEM_3:     named = L"VK_OEM_3"; break;
+    case VK_OEM_4:     named = L"VK_OEM_4"; break;
+    case VK_OEM_5:     named = L"VK_OEM_5"; break;
+    case VK_OEM_6:     named = L"VK_OEM_6"; break;
+    case VK_OEM_7:     named = L"VK_OEM_7"; break;
+    case VK_OEM_8:     named = L"VK_OEM_8"; break;
+    case VK_OEM_102:   named = L"VK_OEM_102"; break;
+    }
+    if (named) return out + named;
+
+    wchar_t hexBuf[16]{};
+    swprintf(hexBuf, 16, L"VK_0x%02X", vk);
+    return out + hexBuf;
+}
+
+enum ChangeKeyCtrlId {
+    ID_CK_LBL = 3001,
+    ID_CK_EDIT,
+    ID_CK_PRESS
+};
+
+struct ChangeKeyCtx {
+    std::wstring* outKey = nullptr;
+    bool ok = false;
+    bool done = false;
+    bool listening = false;
+    HWND edit = nullptr;
+    HWND btnPress = nullptr;
+};
+
+LRESULT CALLBACK ChangeKeyProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    auto* ctx = reinterpret_cast<ChangeKeyCtx*>(GetWindowLongPtrW(h, GWLP_USERDATA));
+    switch (msg) {
+    case WM_CREATE:
+        SetWindowLongPtrW(h, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams));
+        return 0;
+    case WM_COMMAND:
+        if (!ctx) break;
+        if (LOWORD(wp) == ID_CK_PRESS && HIWORD(wp) == BN_CLICKED) {
+            ctx->listening = !ctx->listening;
+            if (ctx->listening) {
+                SetRowTitle(ctx->btnPress, std::wstring(L"[ ") + T("modmenu.press_key") + L" ]");
+                SetRowAccent(ctx->btnPress, Th().danger);
+                SetFocus(h);
+            } else {
+                SetRowTitle(ctx->btnPress, T("modmenu.press_key"));
+                SetRowAccent(ctx->btnPress, CLR_INVALID);
+                SetFocus(ctx->edit);
+            }
+            return 0;
+        }
+        if (LOWORD(wp) == IDOK) {
+            int n = GetWindowTextLengthW(ctx->edit);
+            std::wstring v(n > 0 ? (size_t)n + 1 : 0, L'\0');
+            if (n > 0) {
+                GetWindowTextW(ctx->edit, &v[0], n + 1);
+                v.resize((size_t)n);
+            }
+            *ctx->outKey = TrimW(v);
+            ctx->ok = true;
+            ctx->done = true;
+            return 0;
+        }
+        if (LOWORD(wp) == IDCANCEL) {
+            ctx->done = true;
+            return 0;
+        }
+        break;
+    case WM_CLOSE:
+        if (ctx) ctx->done = true;
+        return 0;
+    case WM_DRAWITEM:
+        if (HandleDrawItem(reinterpret_cast<LPDRAWITEMSTRUCT>(lp))) return TRUE;
+        break;
+    case WM_CTLCOLORSTATIC:
+    case WM_CTLCOLOREDIT:
+    case WM_CTLCOLORBTN:
+        return HandleCtlColor(msg, wp, lp);
+    case WM_ERASEBKGND: {
+        RECT rc{};
+        GetClientRect(h, &rc);
+        FillRect(reinterpret_cast<HDC>(wp), &rc, Th().bgBrush);
+        return 1;
+    }
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+
+bool ShowChangeKeyDialog(HWND owner, const std::wstring& curKey, std::wstring& outKey) {
+    ChangeKeyCtx ctx;
+    outKey = curKey;
+    ctx.outKey = &outKey;
+
+    HINSTANCE hi = g_hInst ? g_hInst : GetModuleHandleW(nullptr);
+    int W = S(440), H = S(220);
+    HWND h = CreateWindowExW(
+        WS_EX_DLGMODALFRAME, kChangeKeyDialogClass, T("modmenu.change_key"),
+        WS_POPUP | WS_CAPTION | WS_SYSMENU,
+        0, 0, W, H, owner, nullptr, hi, &ctx);
+    if (!h) return false;
+    CenterOverOwner(h, owner);
+
+    RECT cr{};
+    GetClientRect(h, &cr);
+    int cw = cr.right;
+    int pad = S(16);
+
+    HWND lbl = CreateLabel(h, ID_CK_LBL, std::wstring(T("modmenu.col_key")) + L":");
+    MoveWindow(lbl, pad, S(14), cw - pad * 2, S(20), FALSE);
+
+    ctx.edit = CreateEdit(h, ID_CK_EDIT, curKey);
+    MoveWindow(ctx.edit, pad, S(40), cw - pad * 2, S(28), FALSE);
+
+    int btnH = RowPreferredHeight(RowKind::Button);
+    ctx.btnPress = CreateRow(h, ID_CK_PRESS, RowKind::Button, T("modmenu.press_key"));
+    MoveWindow(ctx.btnPress, pad, S(78), cw - pad * 2, btnH, FALSE);
+
+    HWND ok = CreateRow(h, IDOK, RowKind::Button, T("app.ok"), L"", true);
+    HWND cancel = CreateRow(h, IDCANCEL, RowKind::Button, T("app.cancel"));
+    int btnW = S(100);
+    MoveWindow(ok, cw - pad - btnW * 2 - S(8), cr.bottom - pad - btnH, btnW, btnH, FALSE);
+    MoveWindow(cancel, cw - pad - btnW, cr.bottom - pad - btnH, btnW, btnH, FALSE);
+
+    if (owner) EnableWindow(owner, FALSE);
+    ShowWindow(h, SW_SHOW);
+    SetFocus(ctx.edit);
+    SendMessageW(ctx.edit, EM_SETSEL, 0, -1);
+
+    MSG m{};
+    while (!ctx.done && GetMessageW(&m, nullptr, 0, 0)) {
+        if (ctx.listening && (m.message == WM_KEYDOWN || m.message == WM_SYSKEYDOWN)) {
+            std::wstring keyStr = Format3DmigotoKey((UINT)m.wParam);
+            if (!keyStr.empty()) {
+                SetWindowTextW(ctx.edit, keyStr.c_str());
+                ctx.listening = false;
+                SetRowTitle(ctx.btnPress, T("modmenu.press_key"));
+                SetRowAccent(ctx.btnPress, CLR_INVALID);
+                SetFocus(ctx.edit);
+                SendMessageW(ctx.edit, EM_SETSEL, 0, -1);
+            }
+            continue;
+        }
+        if (ctx.listening && (m.message == WM_CHAR || m.message == WM_SYSCHAR ||
+                              m.message == WM_DEADCHAR || m.message == WM_SYSDEADCHAR)) {
+            continue;
+        }
+        if (ctx.listening && m.message == WM_SYSCOMMAND && (m.wParam & 0xFFF0) == SC_KEYMENU) {
+            continue;
+        }
+        if (!ctx.listening && m.message == WM_KEYDOWN && m.wParam == VK_RETURN && (m.hwnd == h || IsChild(h, m.hwnd))) {
+            SendMessageW(h, WM_COMMAND, IDOK, 0);
+            continue;
+        }
+        if (!ctx.listening && m.message == WM_KEYDOWN && m.wParam == VK_ESCAPE && (m.hwnd == h || IsChild(h, m.hwnd))) {
+            SendMessageW(h, WM_COMMAND, IDCANCEL, 0);
+            continue;
+        }
+        if (!IsDialogMessageW(h, &m)) {
+            TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+    }
+
+    if (owner) {
+        EnableWindow(owner, TRUE);
+        SetForegroundWindow(owner);
+    }
+    DestroyWindow(h);
+    return ctx.ok;
+}
+
+enum SetDefaultCtrlId {
+    ID_SD_LBL = 3101,
+    ID_SD_CMB
+};
+
+struct SetDefaultCtx {
+    std::wstring* outDefault = nullptr;
+    bool ok = false;
+    bool done = false;
+    HWND cmb = nullptr;
+};
+
+LRESULT CALLBACK SetDefaultProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    auto* ctx = reinterpret_cast<SetDefaultCtx*>(GetWindowLongPtrW(h, GWLP_USERDATA));
+    switch (msg) {
+    case WM_CREATE:
+        SetWindowLongPtrW(h, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams));
+        return 0;
+    case WM_COMMAND:
+        if (!ctx) break;
+        if (LOWORD(wp) == IDOK) {
+            LRESULT sel = SendMessageW(ctx->cmb, CB_GETCURSEL, 0, 0);
+            if (sel != CB_ERR) {
+                LRESULT len = SendMessageW(ctx->cmb, CB_GETLBTEXTLEN, (WPARAM)sel, 0);
+                if (len != CB_ERR && len > 0) {
+                    std::wstring buf((size_t)len + 1, L'\0');
+                    SendMessageW(ctx->cmb, CB_GETLBTEXT, (WPARAM)sel, (LPARAM)&buf[0]);
+                    buf.resize((size_t)len);
+                    *ctx->outDefault = std::move(buf);
+                    ctx->ok = true;
+                }
+            }
+            ctx->done = true;
+            return 0;
+        }
+        if (LOWORD(wp) == IDCANCEL) {
+            ctx->done = true;
+            return 0;
+        }
+        break;
+    case WM_CLOSE:
+        if (ctx) ctx->done = true;
+        return 0;
+    case WM_DRAWITEM:
+        if (HandleDrawItem(reinterpret_cast<LPDRAWITEMSTRUCT>(lp))) return TRUE;
+        break;
+    case WM_CTLCOLORSTATIC:
+    case WM_CTLCOLOREDIT:
+    case WM_CTLCOLORLISTBOX:
+    case WM_CTLCOLORBTN:
+        return HandleCtlColor(msg, wp, lp);
+    case WM_ERASEBKGND: {
+        RECT rc{};
+        GetClientRect(h, &rc);
+        FillRect(reinterpret_cast<HDC>(wp), &rc, Th().bgBrush);
+        return 1;
+    }
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+
+bool ShowSetDefaultDialog(HWND owner, const std::wstring& varName, const std::wstring& valuesCsv,
+                          const std::wstring& curDefault, std::wstring& outDefault) {
+    std::vector<std::wstring> rawVals = SplitCommaValues(valuesCsv);
+    std::vector<std::wstring> vals;
+    vals.reserve(rawVals.size() + 1);
+    for (const auto& v : rawVals) {
+        bool dup = false;
+        for (const auto& ex : vals) {
+            if (IEquals(ex, v)) { dup = true; break; }
+        }
+        if (!dup) vals.push_back(v);
+    }
+    std::wstring trimmedDef = TrimW(curDefault);
+    if (!trimmedDef.empty()) {
+        bool foundDef = false;
+        for (const auto& ex : vals) {
+            if (IEquals(ex, trimmedDef)) { foundDef = true; break; }
+        }
+        if (!foundDef) {
+            vals.insert(vals.begin(), trimmedDef);
+        }
+    }
+    if (vals.empty()) return false;
+
+    SetDefaultCtx ctx;
+    outDefault = trimmedDef;
+    ctx.outDefault = &outDefault;
+
+    HINSTANCE hi = g_hInst ? g_hInst : GetModuleHandleW(nullptr);
+    int W = S(380), H = S(180);
+    HWND h = CreateWindowExW(
+        WS_EX_DLGMODALFRAME, kSetDefaultDialogClass, T("modmenu.set_default"),
+        WS_POPUP | WS_CAPTION | WS_SYSMENU,
+        0, 0, W, H, owner, nullptr, hi, &ctx);
+    if (!h) return false;
+    CenterOverOwner(h, owner);
+
+    RECT cr{};
+    GetClientRect(h, &cr);
+    int cw = cr.right;
+    int pad = S(16);
+
+    std::wstring lblText = std::wstring(T("modmenu.col_default"));
+    if (!varName.empty()) lblText += L" (" + varName + L")";
+    lblText += L":";
+    HWND lbl = CreateLabel(h, ID_SD_LBL, lblText);
+    MoveWindow(lbl, pad, S(14), cw - pad * 2, S(20), FALSE);
+
+    ctx.cmb = CreateWindowExW(
+        0, L"COMBOBOX", L"",
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
+        pad, S(42), cw - pad * 2, S(200), h, (HMENU)(INT_PTR)ID_SD_CMB, hi, nullptr);
+    SetFont(ctx.cmb, Th().font);
+
+    int selIdx = 0;
+    for (int i = 0; i < (int)vals.size(); ++i) {
+        SendMessageW(ctx.cmb, CB_ADDSTRING, 0, (LPARAM)vals[i].c_str());
+        if (!trimmedDef.empty() && IEquals(vals[i], trimmedDef)) {
+            selIdx = i;
+        }
+    }
+    SendMessageW(ctx.cmb, CB_SETCURSEL, (WPARAM)selIdx, 0);
+
+    int btnH = RowPreferredHeight(RowKind::Button);
+    int btnW = S(100);
+    HWND ok = CreateRow(h, IDOK, RowKind::Button, T("app.ok"), L"", true);
+    HWND cancel = CreateRow(h, IDCANCEL, RowKind::Button, T("app.cancel"));
+    MoveWindow(ok, cw - pad - btnW * 2 - S(8), cr.bottom - pad - btnH, btnW, btnH, FALSE);
+    MoveWindow(cancel, cw - pad - btnW, cr.bottom - pad - btnH, btnW, btnH, FALSE);
+
+    if (owner) EnableWindow(owner, FALSE);
+    ShowWindow(h, SW_SHOW);
+    SetFocus(ctx.cmb);
+
+    MSG m{};
+    while (!ctx.done && GetMessageW(&m, nullptr, 0, 0)) {
+        if (m.message == WM_KEYDOWN && m.wParam == VK_RETURN && (m.hwnd == h || IsChild(h, m.hwnd))) {
+            SendMessageW(h, WM_COMMAND, IDOK, 0);
+            continue;
+        }
+        if (m.message == WM_KEYDOWN && m.wParam == VK_ESCAPE && (m.hwnd == h || IsChild(h, m.hwnd))) {
+            SendMessageW(h, WM_COMMAND, IDCANCEL, 0);
+            continue;
+        }
+        if (!IsDialogMessageW(h, &m)) {
+            TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+    }
+
+    if (owner) {
+        EnableWindow(owner, TRUE);
+        SetForegroundWindow(owner);
+    }
+    DestroyWindow(h);
+    return ctx.ok;
+}
+
+// ============================================================================
+// Mod Menu Dialog (YomiModMenuDialog)
+// ============================================================================
+
+enum ModMenuCtrlId {
+    ID_MM_LBL_MOD = 3201,
+    ID_MM_LV,
+    ID_MM_BTN_KEY,
+    ID_MM_BTN_DEFAULT,
+    ID_MM_BTN_RESTORE,
+    ID_MM_BTN_CLOSE,
+    ID_MM_LBL_STATUS
+};
+
+struct ModMenuInit {
+    GameDef game;
+    ModInfo mod;
+};
+
+struct ModMenuState {
+    GameDef game{};
+    ModInfo mod{};
+    std::vector<ModKeyBind> binds;
+    int feedbackKind = 0; // 0 = none, 1 = saved, 2 = restored
+    HWND lblMod = nullptr;
+    HWND lv = nullptr;
+    HWND btnKey = nullptr;
+    HWND btnDefault = nullptr;
+    HWND btnRestore = nullptr;
+    HWND btnClose = nullptr;
+    HWND lblStatus = nullptr;
+};
+
+int SelectedModMenuIndex(ModMenuState* st) {
+    if (!st || !st->lv) return -1;
+    int row = ListView_GetNextItem(st->lv, -1, LVNI_SELECTED);
+    if (row < 0) return -1;
+    LVITEMW it{};
+    it.mask = LVIF_PARAM;
+    it.iItem = row;
+    if (!ListView_GetItem(st->lv, &it)) return -1;
+    int idx = (int)it.lParam;
+    if (idx < 0 || idx >= (int)st->binds.size()) return -1;
+    return idx;
+}
+
+void UpdateModMenuButtons(ModMenuState* st) {
+    if (!st) return;
+    int idx = SelectedModMenuIndex(st);
+    bool hasSel = (!st->binds.empty() && idx >= 0 && idx < (int)st->binds.size());
+    SetRowEnabled(st->btnKey, hasSel);
+    bool canDef = hasSel && !st->binds[idx].varName.empty() && !SplitCommaValues(st->binds[idx].values).empty();
+    SetRowEnabled(st->btnDefault, canDef);
+    SetRowEnabled(st->btnRestore, true);
+}
+
+void SetupModMenuColumns(HWND lv) {
+    const char* keys[5] = {
+        "modmenu.col_section",
+        "modmenu.col_key",
+        "modmenu.col_type",
+        "modmenu.col_values",
+        "modmenu.col_default"
+    };
+    int widths[5] = { S(150), S(130), S(90), S(200), S(110) };
+
+    HWND hdr = ListView_GetHeader(lv);
+    int existing = hdr ? Header_GetItemCount(hdr) : 0;
+    for (int i = 0; i < 5; ++i) {
+        std::wstring title = T(keys[i]);
+        LVCOLUMNW col{};
+        col.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+        col.cx = widths[i];
+        col.iSubItem = i;
+        col.pszText = const_cast<wchar_t*>(title.c_str());
+        if (i < existing) {
+            col.mask = LVCF_TEXT;
+            ListView_SetColumn(lv, i, &col);
+        } else {
+            ListView_InsertColumn(lv, i, &col);
+        }
+    }
+}
+
+void PopulateModMenuList(ModMenuState* st) {
+    if (!st || !st->lv) return;
+    std::wstring prevIni, prevSec;
+    int prevIdx = SelectedModMenuIndex(st);
+    if (prevIdx >= 0) {
+        prevIni = st->binds[prevIdx].iniPath;
+        prevSec = st->binds[prevIdx].section;
+    }
+
+    st->binds = ReadModKeyBinds(st->mod);
+
+    SendMessageW(st->lv, WM_SETREDRAW, FALSE, 0);
+    ListView_DeleteAllItems(st->lv);
+
+    int restoreRow = -1;
+    for (int i = 0; i < (int)st->binds.size(); ++i) {
+        const auto& b = st->binds[i];
+        LVITEMW it{};
+        it.mask = LVIF_TEXT | LVIF_PARAM;
+        it.iItem = i;
+        it.pszText = const_cast<wchar_t*>(b.section.c_str());
+        it.lParam = (LPARAM)i;
+        int row = ListView_InsertItem(st->lv, &it);
+        if (row >= 0) {
+            ListView_SetItemText(st->lv, row, 1, const_cast<wchar_t*>(b.key.c_str()));
+            ListView_SetItemText(st->lv, row, 2, const_cast<wchar_t*>(b.type.c_str()));
+            ListView_SetItemText(st->lv, row, 3, const_cast<wchar_t*>(b.values.c_str()));
+            ListView_SetItemText(st->lv, row, 4, const_cast<wchar_t*>(b.defaultValue.c_str()));
+            if (!prevSec.empty() && IEquals(b.iniPath, prevIni) && IEquals(b.section, prevSec)) {
+                restoreRow = row;
+            }
+        }
+    }
+
+    if (restoreRow < 0 && !st->binds.empty()) restoreRow = 0;
+    if (restoreRow >= 0) {
+        ListView_SetItemState(st->lv, restoreRow, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    }
+
+    SendMessageW(st->lv, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(st->lv, nullptr, TRUE);
+
+    if (st->binds.empty()) {
+        st->feedbackKind = 0;
+        SetWindowTextW(st->lblStatus, T("modmenu.none"));
+    } else if (st->feedbackKind == 0) {
+        SetWindowTextW(st->lblStatus, T("app.ready"));
+    }
+    UpdateModMenuButtons(st);
+}
+
+void LayoutModMenuDialog(HWND hwnd, ModMenuState* st) {
+    if (!st) return;
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    int cw = (int)(rc.right - rc.left);
+    int ch = (int)(rc.bottom - rc.top);
+    int pad = S(14);
+    int gap = S(8);
+    int lblH = S(22);
+    int btnH = RowPreferredHeight(RowKind::Button);
+    int statusH = S(20);
+
+    MoveWindow(st->lblMod, pad, pad, std::max(S(160), cw - pad * 2), lblH, TRUE);
+
+    int lvTop = pad + lblH + S(8);
+    int lvW = std::max(S(200), cw - pad * 2);
+    int lvH = std::max(S(120), ch - lvTop - pad * 2 - btnH - statusH - S(8));
+    MoveWindow(st->lv, pad, lvTop, lvW, lvH, TRUE);
+
+    int c0 = S(150), c1 = S(130), c2 = S(85), c4 = S(110);
+    int c3 = std::max(S(140), lvW - c0 - c1 - c2 - c4 - S(24));
+    ListView_SetColumnWidth(st->lv, 0, c0);
+    ListView_SetColumnWidth(st->lv, 1, c1);
+    ListView_SetColumnWidth(st->lv, 2, c2);
+    ListView_SetColumnWidth(st->lv, 3, c3);
+    ListView_SetColumnWidth(st->lv, 4, c4);
+
+    HDC hdc = GetDC(hwnd);
+    HFONT btnFont = Th().fontBold ? Th().fontBold : Th().font;
+    int wKey     = MeasureButtonWidth(hdc, btnFont, T("modmenu.change_key"),  S(110), S(26));
+    int wDefault = MeasureButtonWidth(hdc, btnFont, T("modmenu.set_default"), S(110), S(26));
+    int wRestore = MeasureButtonWidth(hdc, btnFont, T("modmenu.restore"),     S(130), S(26));
+    int wClose   = MeasureButtonWidth(hdc, btnFont, T("app.close"),           S(86),  S(26));
+    ReleaseDC(hwnd, hdc);
+
+    int by = lvTop + lvH + S(10);
+    int x = pad;
+    MoveWindow(st->btnKey,     x, by, wKey,     btnH, TRUE); x += wKey + gap;
+    MoveWindow(st->btnDefault, x, by, wDefault, btnH, TRUE); x += wDefault + gap;
+    MoveWindow(st->btnRestore, x, by, wRestore, btnH, TRUE);
+    int closeX = std::max(x + wRestore + gap, cw - pad - wClose);
+    MoveWindow(st->btnClose, closeX, by, wClose, btnH, TRUE);
+
+    int sy = by + btnH + S(8);
+    MoveWindow(st->lblStatus, pad, sy, std::max(S(160), cw - pad * 2), statusH, TRUE);
+}
+
+void RefreshModMenuTheme(HWND hwnd, ModMenuState* st) {
+    if (!st) return;
+    SetWindowTextW(hwnd, T("modmenu.title"));
+    SetFont(st->lblMod, Th().fontBold);
+    std::wstring modLabel = st->mod.displayName;
+    if (!st->mod.category.empty()) {
+        modLabel += L"  (" + st->mod.category + L")";
+    }
+    SetWindowTextW(st->lblMod, modLabel.c_str());
+
+    SetRowTitle(st->btnKey,     T("modmenu.change_key"));
+    SetRowTitle(st->btnDefault, T("modmenu.set_default"));
+    SetRowTitle(st->btnRestore, T("modmenu.restore"));
+    SetRowTitle(st->btnClose,   T("app.close"));
+    SetFont(st->lblStatus, Th().fontSmall);
+
+    if (st->binds.empty()) {
+        SetWindowTextW(st->lblStatus, T("modmenu.none"));
+    } else if (st->feedbackKind == 2) {
+        SetWindowTextW(st->lblStatus, T("modmenu.restored"));
+    } else if (st->feedbackKind == 1) {
+        SetWindowTextW(st->lblStatus, T("modmenu.saved"));
+    } else {
+        SetWindowTextW(st->lblStatus, T("app.ready"));
+    }
+
+    ThemeListView(st->lv);
+    SetupModMenuColumns(st->lv);
+    LayoutModMenuDialog(hwnd, st);
+    InvalidateRect(hwnd, nullptr, TRUE);
+}
+
+void OnModMenuSaved(ModMenuState* st, bool restored = false) {
+    st->feedbackKind = restored ? 2 : 1;
+    PopulateModMenuList(st);
+    SetWindowTextW(st->lblStatus, T(restored ? "modmenu.restored" : "modmenu.saved"));
+    InvalidateRect(st->lblStatus, nullptr, TRUE);
+    NotifyGamePageRefresh();
+    if (Cfg().modAutoReload && IsGameRunning(st->game)) {
+        GameDef gCopy = st->game;
+        std::thread([gCopy]() {
+            SendReloadKey(gCopy);
+        }).detach();
+    }
+}
+
+void OnModMenuChangeKey(HWND hwnd, ModMenuState* st) {
+    int idx = SelectedModMenuIndex(st);
+    if (idx < 0 || idx >= (int)st->binds.size()) return;
+    ModKeyBind b = st->binds[idx];
+    std::wstring newKey;
+    if (!ShowChangeKeyDialog(hwnd, b.key, newKey)) return;
+
+    std::wstring err;
+    if (WriteModKeyBind(b, newKey, L"", err)) {
+        OnModMenuSaved(st);
+    } else {
+        Msg(hwnd, err.empty() ? T("modmenu.bad_key") : err, MB_OK | MB_ICONERROR);
+    }
+}
+
+void OnModMenuSetDefault(HWND hwnd, ModMenuState* st) {
+    int idx = SelectedModMenuIndex(st);
+    if (idx < 0 || idx >= (int)st->binds.size()) return;
+    ModKeyBind b = st->binds[idx];
+    std::wstring newDefault;
+    if (!ShowSetDefaultDialog(hwnd, b.varName, b.values, b.defaultValue, newDefault)) return;
+
+    std::wstring err;
+    if (WriteModKeyBind(b, L"", newDefault, err)) {
+        OnModMenuSaved(st);
+    } else {
+        Msg(hwnd, err.empty() ? T("err.unknown") : err, MB_OK | MB_ICONERROR);
+    }
+}
+
+void OnModMenuRestore(HWND hwnd, ModMenuState* st) {
+    std::wstring err;
+    if (RestoreModIniBackup(st->mod, err)) {
+        OnModMenuSaved(st, true);
+    } else {
+        Msg(hwnd, err.empty() ? T("err.not_found") : err, MB_OK | MB_ICONWARNING);
+    }
+}
+
+LRESULT CALLBACK ModMenuWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    auto* st = reinterpret_cast<ModMenuState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    switch (msg) {
+    case WM_CREATE: {
+        auto* cs = reinterpret_cast<CREATESTRUCTW*>(lParam);
+        auto* init = reinterpret_cast<ModMenuInit*>(cs->lpCreateParams);
+        st = new ModMenuState();
+        if (init) {
+            st->game = init->game;
+            st->mod = init->mod;
+        }
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
+
+        st->lblMod     = CreateLabel(hwnd, ID_MM_LBL_MOD, L"", Th().fontBold);
+        st->lv         = CreateListView(hwnd, ID_MM_LV, false);
+        st->btnKey     = CreateRow(hwnd, ID_MM_BTN_KEY,     RowKind::Button, T("modmenu.change_key"), L"", true);
+        st->btnDefault = CreateRow(hwnd, ID_MM_BTN_DEFAULT, RowKind::Button, T("modmenu.set_default"));
+        st->btnRestore = CreateRow(hwnd, ID_MM_BTN_RESTORE, RowKind::Button, T("modmenu.restore"));
+        st->btnClose   = CreateRow(hwnd, ID_MM_BTN_CLOSE,   RowKind::Button, T("app.close"));
+        st->lblStatus  = CreateLabel(hwnd, ID_MM_LBL_STATUS, T("app.ready"), Th().fontSmall);
+
+        SetupModMenuColumns(st->lv);
+        RefreshModMenuTheme(hwnd, st);
+        PopulateModMenuList(st);
+        return 0;
+    }
+    case WM_GETMINMAXINFO: {
+        auto* mmi = reinterpret_cast<MINMAXINFO*>(lParam);
+        mmi->ptMinTrackSize.x = S(640);
+        mmi->ptMinTrackSize.y = S(360);
+        return 0;
+    }
+    case WM_SIZE:
+        LayoutModMenuDialog(hwnd, st);
+        return 0;
+    case WM_YOMI_THEME:
+        RefreshModMenuTheme(hwnd, st);
+        return 0;
+    case WM_ERASEBKGND: {
+        RECT rc{};
+        GetClientRect(hwnd, &rc);
+        FillRect(reinterpret_cast<HDC>(wParam), &rc, Th().bgBrush);
+        return 1;
+    }
+    case WM_DRAWITEM:
+        if (HandleDrawItem(reinterpret_cast<LPDRAWITEMSTRUCT>(lParam))) return TRUE;
+        break;
+    case WM_CTLCOLORSTATIC:
+        if (st && (HWND)lParam == st->lblStatus) {
+            COLORREF col = st->binds.empty() ? Th().danger : (st->feedbackKind != 0 ? Th().success : Th().subtext);
+            SetTextColor((HDC)wParam, col);
+            SetBkColor((HDC)wParam, Th().bg);
+            SetBkMode((HDC)wParam, TRANSPARENT);
+            return (LRESULT)Th().bgBrush;
+        }
+        return HandleCtlColor(msg, wParam, lParam);
+    case WM_CTLCOLOREDIT:
+    case WM_CTLCOLORLISTBOX:
+    case WM_CTLCOLORBTN:
+        return HandleCtlColor(msg, wParam, lParam);
+    case WM_NOTIFY: {
+        if (!st) break;
+        auto* hdr = reinterpret_cast<LPNMHDR>(lParam);
+        if (hdr && hdr->idFrom == ID_MM_LV) {
+            if (hdr->code == LVN_ITEMCHANGED) {
+                UpdateModMenuButtons(st);
+                return 0;
+            }
+            if (hdr->code == NM_DBLCLK) {
+                OnModMenuChangeKey(hwnd, st);
+                return 0;
+            }
+        }
+        break;
+    }
+    case WM_KEYDOWN:
+        if (wParam == VK_ESCAPE) {
+            DestroyWindow(hwnd);
+            return 0;
+        }
+        break;
+    case WM_COMMAND: {
+        if (!st) break;
+        int id = LOWORD(wParam);
+        if (id != IDCANCEL && HIWORD(wParam) != BN_CLICKED && HIWORD(wParam) != 0) break;
+        switch (id) {
+        case ID_MM_BTN_KEY:
+            OnModMenuChangeKey(hwnd, st);
+            return 0;
+        case ID_MM_BTN_DEFAULT:
+            OnModMenuSetDefault(hwnd, st);
+            return 0;
+        case ID_MM_BTN_RESTORE:
+            OnModMenuRestore(hwnd, st);
+            return 0;
+        case ID_MM_BTN_CLOSE:
+        case IDCANCEL:
+            DestroyWindow(hwnd);
+            return 0;
+        }
+        break;
+    }
+    case WM_CLOSE:
+        DestroyWindow(hwnd);
+        return 0;
+    case WM_DESTROY:
+        if (HWND mw = MainWindow()) SetForegroundWindow(mw);
+        if (st) {
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+            delete st;
+        }
+        g_modMenuWnd = nullptr;
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+void ShowModMenuDialog(HWND owner, const GameDef& g, const ModInfo& m) {
+    if (g_modMenuWnd && IsWindow(g_modMenuWnd)) {
+        auto* st = reinterpret_cast<ModMenuState*>(GetWindowLongPtrW(g_modMenuWnd, GWLP_USERDATA));
+        if (st) {
+            st->game = g;
+            st->mod = m;
+            st->feedbackKind = 0;
+            RefreshModMenuTheme(g_modMenuWnd, st);
+            PopulateModMenuList(st);
+        }
+        if (IsIconic(g_modMenuWnd)) ShowWindow(g_modMenuWnd, SW_RESTORE);
+        ShowWindow(g_modMenuWnd, SW_SHOW);
+        SetForegroundWindow(g_modMenuWnd);
+        return;
+    }
+
+    ModMenuInit init{ g, m };
+    HINSTANCE hi = g_hInst ? g_hInst : GetModuleHandleW(nullptr);
+    g_modMenuWnd = CreateWindowExW(
+        0, kModMenuDialogClass, T("modmenu.title"),
+        WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+        CW_USEDEFAULT, CW_USEDEFAULT, S(760), S(480),
+        owner, nullptr, hi, &init);
+    if (g_modMenuWnd) {
+        CenterOverOwner(g_modMenuWnd, owner);
+        ShowWindow(g_modMenuWnd, SW_SHOW);
+        UpdateWindow(g_modMenuWnd);
+    }
+}
+
+void RegisterClassIfNeeded(const WNDCLASSEXW& wc) {
+    WNDCLASSEXW existing{};
+    existing.cbSize = sizeof(existing);
+    if (!GetClassInfoExW(wc.hInstance, wc.lpszClassName, &existing)) {
+        RegisterClassExW(&wc);
+    }
+}
+
 } // namespace
 
 void NotifyGamePageRefresh() {
@@ -2514,15 +4050,38 @@ void NotifyGamePageRefresh() {
 }
 
 void RegisterGamePageClass(HINSTANCE hi) {
+    g_hInst = hi ? hi : GetModuleHandleW(nullptr);
+    HICON appIcon = LoadIconW(g_hInst, MAKEINTRESOURCEW(1));
+    if (!appIcon) appIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    HCURSOR arrow = LoadCursorW(nullptr, IDC_ARROW);
+
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.style = CS_HREDRAW | CS_VREDRAW;
     wc.lpfnWndProc = GamePageProc;
-    wc.hInstance = hi;
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hInstance = g_hInst;
+    wc.hCursor = arrow;
     wc.hbrBackground = nullptr;
     wc.lpszClassName = kGamePageClass;
-    RegisterClassExW(&wc);
+    RegisterClassIfNeeded(wc);
+
+    wc.hIcon = appIcon;
+    wc.hIconSm = appIcon;
+    wc.lpfnWndProc = ModMenuWndProc;
+    wc.lpszClassName = kModMenuDialogClass;
+    RegisterClassIfNeeded(wc);
+
+    wc.lpfnWndProc = ConflictsWndProc;
+    wc.lpszClassName = kConflictsDialogClass;
+    RegisterClassIfNeeded(wc);
+
+    wc.lpfnWndProc = ChangeKeyProc;
+    wc.lpszClassName = kChangeKeyDialogClass;
+    RegisterClassIfNeeded(wc);
+
+    wc.lpfnWndProc = SetDefaultProc;
+    wc.lpszClassName = kSetDefaultDialogClass;
+    RegisterClassIfNeeded(wc);
 }
 
 HWND CreateGamePage(HWND parent) {
@@ -2543,8 +4102,10 @@ void GamePage_SetGame(HWND page, int gameIndex) {
         st->gameIndex = -1;
         st->gameId.clear();
         st->activeTab = 0;
+        st->gameRunning = false;
         st->allMods.clear();
         st->filteredIdx.clear();
+        st->conflicts.clear();
         st->pakMods.clear();
         st->pakDir.clear();
         st->selectedAllIdx = -1;
@@ -2570,6 +4131,7 @@ void GamePage_SetGame(HWND page, int gameIndex) {
 
     st->allMods.clear();
     st->filteredIdx.clear();
+    st->conflicts.clear();
     st->pakMods.clear();
     st->pakDir.clear();
     st->selectedAllIdx = -1;
@@ -2580,6 +4142,7 @@ void GamePage_SetGame(HWND page, int gameIndex) {
     PopulateModsListView(st);
     PopulatePakListView(st);
 
+    RefreshGameRunningState(st);
     ReloadPresets(st);
     UpdateHeaderAndButtons(st);
     LayoutPage(st);

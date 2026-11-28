@@ -268,13 +268,13 @@ static size_t ZipWriteCb(void* opaque, mz_uint64, const void* buf, size_t n) {
 
 bool ExtractZip(const std::wstring& zipPath, const std::wstring& destDir, std::wstring& err, std::function<void(int)> pct) {
     HANDLE h = CreateFileW(zipPath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-    if (h == INVALID_HANDLE_VALUE) { err = L"Cannot open archive: " + zipPath; LOGE(L"Zip: %ls", err.c_str()); return false; }
+    if (h == INVALID_HANDLE_VALUE) { err = std::wstring(TT("archive.cannot_open", L"Không mở được tệp: ", L"Cannot open file: ")) + zipPath; LOGE(L"Zip: %ls", err.c_str()); return false; }
     LARGE_INTEGER sz; GetFileSizeEx(h, &sz);
     mz_zip_archive zip; memset(&zip, 0, sizeof(zip));
     zip.m_pRead = ZipReadCb;
     zip.m_pIO_opaque = h;
     if (!mz_zip_reader_init(&zip, (mz_uint64)sz.QuadPart, 0)) {
-        err = L"Not a valid .zip archive (" + Utf8ToW(mz_zip_get_error_string(mz_zip_get_last_error(&zip))) + L")";
+        LOGW(L"Zip: %hs", mz_zip_get_error_string(mz_zip_get_last_error(&zip))); err = TT("archive.not_archive", L"Tệp không phải là tệp nén hợp lệ.", L"The file is not a valid archive.");
         LOGE(L"Zip: %ls: %ls", zipPath.c_str(), err.c_str());
         CloseHandle(h);
         return false;
@@ -284,7 +284,7 @@ bool ExtractZip(const std::wstring& zipPath, const std::wstring& destDir, std::w
     bool ok = true;
     for (mz_uint i = 0; i < count && ok; ++i) {
         mz_zip_archive_file_stat st;
-        if (!mz_zip_reader_file_stat(&zip, i, &st)) { ok = false; err = L"Corrupted zip entry"; break; }
+        if (!mz_zip_reader_file_stat(&zip, i, &st)) { ok = false; err = TT("archive.damaged", L"Tệp nén bị hỏng hoặc tải về chưa đủ. Hãy tải lại.", L"The archive is damaged or incomplete. Please download it again."); break; }
         std::string raw = st.m_filename;
         std::wstring name;
         if ((st.m_bit_flag & (1 << 11)) || IsValidUtf8(raw)) name = Utf8ToW(raw);
@@ -305,10 +305,10 @@ bool ExtractZip(const std::wstring& zipPath, const std::wstring& destDir, std::w
         if (mz_zip_reader_is_file_a_directory(&zip, i)) { EnsureDir(out); continue; }
         EnsureDir(ParentOf(out));
         HANDLE o = CreateFileW(out.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (o == INVALID_HANDLE_VALUE) { ok = false; err = L"Cannot write " + out; break; }
+        if (o == INVALID_HANDLE_VALUE) { ok = false; err = std::wstring(TT("archive.cannot_create", L"Không tạo được tệp (thiếu quyền ghi?): ", L"Cannot create file (no write permission?): ")) + out; break; }
         if (!mz_zip_reader_extract_to_callback(&zip, i, ZipWriteCb, o, 0)) {
             ok = false;
-            err = L"Extract failed: " + name + L" (" + Utf8ToW(mz_zip_get_error_string(mz_zip_get_last_error(&zip))) + L")";
+            LOGW(L"Zip entry %ls: %hs", name.c_str(), mz_zip_get_error_string(mz_zip_get_last_error(&zip))); err = std::wstring(TT("archive.write_failed", L"Ghi tệp thất bại (ổ đĩa đầy?): ", L"Write failed (disk full?): ")) + name;
         }
         CloseHandle(o);
         if (pct && count) pct((int)((i + 1) * 100 / count));
@@ -438,7 +438,7 @@ std::wstring GameRootDir(const GameDef& g) {
 
 bool CreateGameShortcut(const GameDef& g, bool withMods, std::wstring& err) {
     wchar_t desk[MAX_PATH];
-    if (FAILED(SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, 0, desk))) { err = L"Desktop folder not found"; LOGE(L"Shortcut: %ls", err.c_str()); return false; }
+    if (FAILED(SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, 0, desk))) { err = TT("shortcut.no_desktop", L"Không tìm thấy thư mục Desktop.", L"Desktop folder not found."); LOGE(L"Shortcut: %ls", err.c_str()); return false; }
     // MSIX installs cannot be started by their WindowsApps path; they expose an App Execution Alias instead.
     std::wstring target;
     if (CurrentInstallKind() == InstallKind::Msix) {
@@ -455,7 +455,7 @@ bool CreateGameShortcut(const GameDef& g, bool withMods, std::wstring& err) {
     std::wstring args = std::wstring(L"--launch ") + g.id + (withMods ? L" --mods" : L"");
     IShellLinkW* sl = nullptr;
     HRESULT hr = CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW, (void**)&sl);
-    if (FAILED(hr) || !sl) { err = L"IShellLink unavailable"; LOGE(L"Shortcut: %ls (0x%08lx)", err.c_str(), (unsigned long)hr); return false; }
+    if (FAILED(hr) || !sl) { err = TT("shortcut.failed", L"Không tạo được shortcut.", L"Cannot create the shortcut."); LOGE(L"Shortcut: %ls (0x%08lx)", err.c_str(), (unsigned long)hr); return false; }
     sl->SetPath(target.c_str());
     sl->SetArguments(args.c_str());
     sl->SetWorkingDirectory(ExeDir().c_str());
@@ -467,7 +467,7 @@ bool CreateGameShortcut(const GameDef& g, bool withMods, std::wstring& err) {
     hr = sl->QueryInterface(IID_IPersistFile, (void**)&pf);
     if (SUCCEEDED(hr) && pf) { hr = pf->Save(lnk.c_str(), TRUE); pf->Release(); }
     sl->Release();
-    if (FAILED(hr)) { err = L"Cannot save " + lnk; LOGE(L"Shortcut: %ls (0x%08lx)", err.c_str(), (unsigned long)hr); return false; }
+    if (FAILED(hr)) { err = std::wstring(TT("shortcut.cannot_save", L"Không lưu được shortcut: ", L"Cannot save shortcut: ")) + lnk; LOGE(L"Shortcut: %ls (0x%08lx)", err.c_str(), (unsigned long)hr); return false; }
     SHChangeNotify(SHCNE_CREATE, SHCNF_PATHW, lnk.c_str(), nullptr);
     LOGI(L"Shortcut created: %ls -> %ls %ls", lnk.c_str(), target.c_str(), args.c_str());
     return true;

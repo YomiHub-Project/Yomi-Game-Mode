@@ -1,5 +1,5 @@
 // Yomi-Game Mod Launcher - elevated 3Dmigoto loader (owner: Antigravity).
-// Pure Win32 C++17 without <string>/<vector> to keep YomiLoader64.exe tiny (< 80 KB).
+// Pure Win32 C++17 without <string>/<vector>/<wchar.h> to keep YomiLoader64.exe tiny (< 80 KB).
 #ifndef UNICODE
 #define UNICODE
 #endif
@@ -20,7 +20,6 @@
 #include <shellapi.h>
 #include <tlhelp32.h>
 #include <stdarg.h>
-#include <wchar.h>
 
 namespace {
 
@@ -42,6 +41,120 @@ const wchar_t* SafeStr(const wchar_t* s) {
     return s ? s : L"";
 }
 
+void AppendCharW(wchar_t* dst, size_t cap, size_t& pos, wchar_t ch) {
+    if (!dst || cap == 0) return;
+    if (pos + 1 < cap) {
+        dst[pos++] = ch;
+    }
+    dst[pos] = L'\0';
+}
+
+void AppendStrW(wchar_t* dst, size_t cap, size_t& pos, const wchar_t* s) {
+    if (!dst || cap == 0) return;
+    if (!s) s = L"(null)";
+    while (*s && pos + 1 < cap) {
+        dst[pos++] = *s++;
+    }
+    dst[pos] = L'\0';
+}
+
+void AppendUIntW(wchar_t* dst, size_t cap, size_t& pos, unsigned long long val, int width, bool zeroPad) {
+    wchar_t rev[32];
+    int n = 0;
+    if (val == 0) {
+        rev[n++] = L'0';
+    } else {
+        while (val > 0 && n < 32) {
+            rev[n++] = static_cast<wchar_t>(L'0' + (val % 10ULL));
+            val /= 10ULL;
+        }
+    }
+    wchar_t padCh = zeroPad ? L'0' : L' ';
+    for (int i = n; i < width; ++i) {
+        AppendCharW(dst, cap, pos, padCh);
+    }
+    while (n > 0) {
+        AppendCharW(dst, cap, pos, rev[--n]);
+    }
+}
+
+void AppendIntW(wchar_t* dst, size_t cap, size_t& pos, long long val) {
+    if (val < 0) {
+        AppendCharW(dst, cap, pos, L'-');
+        unsigned long long mag = static_cast<unsigned long long>(-(val + 1)) + 1ULL;
+        AppendUIntW(dst, cap, pos, mag, 0, false);
+    } else {
+        AppendUIntW(dst, cap, pos, static_cast<unsigned long long>(val), 0, false);
+    }
+}
+
+void AppendFmtV(wchar_t* dst, size_t cap, size_t& pos, const wchar_t* fmt, va_list ap) {
+    if (!dst || cap == 0 || !fmt) return;
+    if (pos >= cap) pos = cap - 1;
+    dst[pos] = L'\0';
+
+    for (const wchar_t* p = fmt; *p; ++p) {
+        if (*p != L'%') {
+            AppendCharW(dst, cap, pos, *p);
+            continue;
+        }
+        ++p;
+        if (*p == L'\0') break;
+        if (*p == L'%') {
+            AppendCharW(dst, cap, pos, L'%');
+            continue;
+        }
+
+        bool zeroPad = false;
+        if (*p == L'0') {
+            zeroPad = true;
+            ++p;
+        }
+        int width = 0;
+        while (*p >= L'0' && *p <= L'9') {
+            width = width * 10 + (*p - L'0');
+            ++p;
+        }
+        int lCount = 0;
+        while (*p == L'l') {
+            ++lCount;
+            ++p;
+        }
+        if (*p == L'\0') break;
+
+        if (*p == L's') {
+            const wchar_t* s = va_arg(ap, const wchar_t*);
+            AppendStrW(dst, cap, pos, s);
+        } else if (*p == L'd') {
+            if (lCount >= 2) {
+                AppendIntW(dst, cap, pos, va_arg(ap, long long));
+            } else if (lCount == 1) {
+                AppendIntW(dst, cap, pos, static_cast<long long>(va_arg(ap, long)));
+            } else {
+                AppendIntW(dst, cap, pos, static_cast<long long>(va_arg(ap, int)));
+            }
+        } else if (*p == L'u') {
+            if (lCount >= 2) {
+                AppendUIntW(dst, cap, pos, va_arg(ap, unsigned long long), width, zeroPad);
+            } else if (lCount == 1) {
+                AppendUIntW(dst, cap, pos, static_cast<unsigned long long>(va_arg(ap, unsigned long)), width, zeroPad);
+            } else {
+                AppendUIntW(dst, cap, pos, static_cast<unsigned long long>(va_arg(ap, unsigned int)), width, zeroPad);
+            }
+        } else {
+            AppendCharW(dst, cap, pos, L'%');
+            AppendCharW(dst, cap, pos, *p);
+        }
+    }
+}
+
+void AppendFmtW(wchar_t* dst, size_t cap, size_t& pos, const wchar_t* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    AppendFmtV(dst, cap, pos, fmt, ap);
+    va_end(ap);
+}
+
 wchar_t* ParentOfAlloc(const wchar_t* path) {
     if (IsEmpty(path)) return nullptr;
     const wchar_t* lastSlash = nullptr;
@@ -58,7 +171,7 @@ wchar_t* ParentOfAlloc(const wchar_t* path) {
     }
     wchar_t* out = WHeapAlloc(len + 1);
     if (!out) return nullptr;
-    wmemcpy(out, path, len);
+    CopyMemory(out, path, len * sizeof(wchar_t));
     out[len] = L'\0';
     return out;
 }
@@ -78,12 +191,12 @@ void EnsureDirRecursive(const wchar_t* dir) {
     if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY)) {
         return;
     }
-    size_t len = wcslen(dir);
+    size_t len = static_cast<size_t>(lstrlenW(dir));
     if (len <= 3 && len >= 2 && dir[1] == L':') {
         return;
     }
     wchar_t* parent = ParentOfAlloc(dir);
-    if (parent && wcscmp(parent, dir) != 0) {
+    if (parent && lstrcmpW(parent, dir) != 0) {
         EnsureDirRecursive(parent);
     }
     WFree(parent);
@@ -146,34 +259,36 @@ void LogFmt(const wchar_t* fmt, ...) {
 
     wchar_t stackBuf[2048];
     const size_t cap = sizeof(stackBuf) / sizeof(stackBuf[0]);
-    int prefixLen = swprintf(stackBuf, cap, L"[%04u-%02u-%02u %02u:%02u:%02u] ",
-                             st.wYear, st.wMonth, st.wDay,
-                             st.wHour, st.wMinute, st.wSecond);
-    if (prefixLen < 0) prefixLen = 0;
+    const size_t msgCap = cap - 2; // reserve space for "\r\n"
+    size_t pos = 0;
+    stackBuf[0] = L'\0';
+
+    AppendFmtW(stackBuf, msgCap, pos, L"[%04u-%02u-%02u %02u:%02u:%02u] ",
+               static_cast<unsigned int>(st.wYear),
+               static_cast<unsigned int>(st.wMonth),
+               static_cast<unsigned int>(st.wDay),
+               static_cast<unsigned int>(st.wHour),
+               static_cast<unsigned int>(st.wMinute),
+               static_cast<unsigned int>(st.wSecond));
 
     va_list ap;
     va_start(ap, fmt);
-    int msgLen = vswprintf(stackBuf + prefixLen, cap - static_cast<size_t>(prefixLen) - 3, fmt, ap);
+    AppendFmtV(stackBuf, msgCap, pos, fmt, ap);
     va_end(ap);
 
-    size_t totalLen = static_cast<size_t>(prefixLen);
-    if (msgLen >= 0) {
-        totalLen += static_cast<size_t>(msgLen);
-    } else {
-        stackBuf[cap - 3] = L'\0';
-        totalLen = wcslen(stackBuf);
-    }
-    stackBuf[totalLen++] = L'\r';
-    stackBuf[totalLen++] = L'\n';
-    stackBuf[totalLen] = L'\0';
+    stackBuf[pos++] = L'\r';
+    stackBuf[pos++] = L'\n';
+    stackBuf[pos] = L'\0';
 
-    WriteUtf8Line(stackBuf, totalLen);
+    WriteUtf8Line(stackBuf, pos);
 }
 
 void FormatWin32Error(DWORD err, wchar_t* out, size_t cap) {
     if (!out || cap == 0) return;
+    size_t pos = 0;
+    out[0] = L'\0';
     if (err == 0) {
-        swprintf(out, cap, L"0");
+        AppendStrW(out, cap, pos, L"0");
         return;
     }
 
@@ -192,12 +307,12 @@ void FormatWin32Error(DWORD err, wchar_t* out, size_t cap) {
             buf[--len] = L'\0';
         }
         if (len > 0) {
-            swprintf(out, cap, L"%lu (%ls)", err, buf);
+            AppendFmtW(out, cap, pos, L"%lu (%ls)", static_cast<unsigned long>(err), buf);
         } else {
-            swprintf(out, cap, L"%lu", err);
+            AppendFmtW(out, cap, pos, L"%lu", static_cast<unsigned long>(err));
         }
     } else {
-        swprintf(out, cap, L"%lu", err);
+        AppendFmtW(out, cap, pos, L"%lu", static_cast<unsigned long>(err));
     }
 
     if (buf) LocalFree(buf);
@@ -242,7 +357,7 @@ bool LaunchExe(const wchar_t* exe, const wchar_t* args, DWORD& outErr) {
 
     if (sei.hProcess) {
         DWORD launchedPid = GetProcessId(sei.hProcess);
-        LogFmt(L"ShellExecuteExW succeeded, initial process PID=%lu", launchedPid);
+        LogFmt(L"ShellExecuteExW succeeded, initial process PID=%lu", static_cast<unsigned long>(launchedPid));
         CloseHandle(sei.hProcess);
     } else {
         LogFmt(L"ShellExecuteExW succeeded (no process handle returned)");
@@ -261,7 +376,7 @@ DWORD FindProcessByName(const wchar_t* procName) {
     DWORD foundPid = 0;
     if (Process32FirstW(snap, &pe)) {
         do {
-            if (_wcsicmp(pe.szExeFile, target) == 0) {
+            if (lstrcmpiW(pe.szExeFile, target) == 0) {
                 foundPid = pe.th32ProcessID;
                 break;
             }
@@ -297,19 +412,19 @@ LPWSTR* ParseCli(LoaderArgs& out) {
 
     for (int i = 1; i + 1 < argc; ++i) {
         const wchar_t* k = argv[i];
-        if (wcscmp(k, L"--mode") == 0) {
+        if (lstrcmpW(k, L"--mode") == 0) {
             out.mode = argv[++i];
-        } else if (wcscmp(k, L"--exe") == 0 || wcscmp(k, L"--game") == 0) {
+        } else if (lstrcmpW(k, L"--exe") == 0 || lstrcmpW(k, L"--game") == 0) {
             out.exe = argv[++i];
-        } else if (wcscmp(k, L"--process") == 0) {
+        } else if (lstrcmpW(k, L"--process") == 0) {
             out.process = argv[++i];
-        } else if (wcscmp(k, L"--dll") == 0) {
+        } else if (lstrcmpW(k, L"--dll") == 0) {
             out.dll = argv[++i];
-        } else if (wcscmp(k, L"--loader") == 0) {
+        } else if (lstrcmpW(k, L"--loader") == 0) {
             out.loader = argv[++i];
-        } else if (wcscmp(k, L"--args") == 0) {
+        } else if (lstrcmpW(k, L"--args") == 0) {
             out.args = argv[++i];
-        } else if (wcscmp(k, L"--log") == 0) {
+        } else if (lstrcmpW(k, L"--log") == 0) {
             out.log = argv[++i];
         }
     }
@@ -449,7 +564,8 @@ int RunDirectMode(const LoaderArgs& cfg) {
         return 4;
     }
 
-    LogFmt(L"Found target process \"%ls\" PID=%lu, calling Inject(timeout=30s)", cfg.process, pid);
+    LogFmt(L"Found target process \"%ls\" PID=%lu, calling Inject(timeout=30s)",
+           cfg.process, static_cast<unsigned long>(pid));
     int injectRc = fnInject(pid, cfg.dll, 30);
     FreeLibrary(hLoader);
 
@@ -522,7 +638,7 @@ int RunCbtMode(const LoaderArgs& cfg) {
                 foundPid = pid;
                 seenTick = GetTickCount64();
                 LogFmt(L"Target process \"%ls\" appeared PID=%lu; keeping WH_CBT active for 15s",
-                       cfg.process, foundPid);
+                       cfg.process, static_cast<unsigned long>(foundPid));
             }
         } else {
             ULONGLONG heldMs = GetTickCount64() - seenTick;
@@ -565,11 +681,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
            SafeStr(cfg.dll), SafeStr(cfg.loader));
 
     int rc = 1;
-    if (!IsEmpty(cfg.mode) && _wcsicmp(cfg.mode, L"hook") == 0) {
+    if (!IsEmpty(cfg.mode) && lstrcmpiW(cfg.mode, L"hook") == 0) {
         rc = RunHookMode(cfg);
-    } else if (!IsEmpty(cfg.mode) && _wcsicmp(cfg.mode, L"direct") == 0) {
+    } else if (!IsEmpty(cfg.mode) && lstrcmpiW(cfg.mode, L"direct") == 0) {
         rc = RunDirectMode(cfg);
-    } else if (!IsEmpty(cfg.mode) && _wcsicmp(cfg.mode, L"cbt") == 0) {
+    } else if (!IsEmpty(cfg.mode) && lstrcmpiW(cfg.mode, L"cbt") == 0) {
         rc = RunCbtMode(cfg);
     } else {
         LogFmt(L"ERROR: Unknown or missing --mode: \"%ls\"", SafeStr(cfg.mode));

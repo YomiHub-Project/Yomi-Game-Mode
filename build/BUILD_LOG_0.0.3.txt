@@ -1,0 +1,228 @@
+==== Yomi-Game Mod Launcher 0.0.3 Windows Build ====
+Date: 2026-11-28 13:29:55
+Mode: package
+Toolchain: MSVC Build Tools (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build) with static CRT (/MT)
+Note: Machine has D:\yhmingw64 (UCRT x64-only, no x86/ARM64); MSVC /MT produces x86/x64 without ucrtbase/api-ms-win DLL imports plus native ARM64.
+
+
+== Packaging 0.0.3 ==
+[nsis] Using D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\tools\nsis\makensis.exe
+[sign] Signed nstA0C4.tmp | Subject=CN=Yomi-Project | Thumbprint=E330883B1EC6CEB57078EC2AC444E044D2E3081E | Status=Valid
+[sign] Signed YomiGameModLauncher-0.0.3-Setup.exe | Subject=CN=Yomi-Project | Thumbprint=E330883B1EC6CEB57078EC2AC444E044D2E3081E | Status=Valid
+[nsis] Built YomiGameModLauncher-0.0.3-Setup.exe (1364032 bytes)
+[portable] D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\YomiGameModLauncher-0.0.3-Portable-x86.zip (576156 bytes)
+[portable] D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\YomiGameModLauncher-0.0.3-Portable-x64.zip (659523 bytes)
+[portable] D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\YomiGameModLauncher-0.0.3-Portable-arm64.zip (622567 bytes)
+==== 28/11/2026 13:30:14,83 SDK=C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64 
+[pack x86] 
+Microsoft (R) MakeAppx Tool
+
+Copyright (C) 2013 Microsoft.  All rights reserved.
+
+
+
+The path (/p) parameter is: "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.3.0_x86.appx"
+
+The content directory (/d) parameter is: "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86"
+
+Enumerating files from directory "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86"
+
+Packing 8 file(s) in "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86" (content directory) to "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.3.0_x86.appx" (output file name).
+
+Memory limit defaulting to 8482615296 bytes.
+
+Using "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\AppxManifest.xml" as the manifest for the package.
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\LICENSE" as a payload file.  Its path in the package will be "LICENSE".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\Assets\Wide310x150Logo.png" as a payload file.  Its path in the package will be "Assets\Wide310x150Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\Assets\Square44x44Logo.png" as a payload file.  Its path in the package will be "Assets\Square44x44Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\Assets\StoreLogo.png" as a payload file.  Its path in the package will be "Assets\StoreLogo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\Assets\Square150x150Logo.png" as a payload file.  Its path in the package will be "Assets\Square150x150Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\YomiGameModLauncher.exe" as a payload file.  Its path in the package will be "YomiGameModLauncher.exe".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\YomiLoader64.exe" as a payload file.  Its path in the package will be "YomiLoader64.exe".
+
+Package creation succeeded.
+
+[pack x64] 
+Microsoft (R) MakeAppx Tool
+
+Copyright (C) 2013 Microsoft.  All rights reserved.
+
+
+
+The path (/p) parameter is: "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.3.0_x64.appx"
+
+The content directory (/d) parameter is: "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64"
+
+Enumerating files from directory "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64"
+
+Packing 8 file(s) in "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64" (content directory) to "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.3.0_x64.appx" (output file name).
+
+Memory limit defaulting to 8482615296 bytes.
+
+Using "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\AppxManifest.xml" as the manifest for the package.
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\LICENSE" as a payload file.  Its path in the package will be "LICENSE".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\Assets\Wide310x150Logo.png" as a payload file.  Its path in the package will be "Assets\Wide310x150Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\Assets\Square44x44Logo.png" as a payload file.  Its path in the package will be "Assets\Square44x44Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\Assets\StoreLogo.png" as a payload file.  Its path in the package will be "Assets\StoreLogo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\Assets\Square150x150Logo.png" as a payload file.  Its path in the package will be "Assets\Square150x150Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\YomiGameModLauncher.exe" as a payload file.  Its path in the package will be "YomiGameModLauncher.exe".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\YomiLoader64.exe" as a payload file.  Its path in the package will be "YomiLoader64.exe".
+
+Package creation succeeded.
+
+[pack arm64] 
+Microsoft (R) MakeAppx Tool
+
+Copyright (C) 2013 Microsoft.  All rights reserved.
+
+
+
+The path (/p) parameter is: "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.3.0_arm64.appx"
+
+The content directory (/d) parameter is: "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64"
+
+Enumerating files from directory "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64"
+
+Packing 8 file(s) in "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64" (content directory) to "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.3.0_arm64.appx" (output file name).
+
+Memory limit defaulting to 8482615296 bytes.
+
+Using "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\AppxManifest.xml" as the manifest for the package.
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\LICENSE" as a payload file.  Its path in the package will be "LICENSE".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\Assets\Wide310x150Logo.png" as a payload file.  Its path in the package will be "Assets\Wide310x150Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\Assets\Square44x44Logo.png" as a payload file.  Its path in the package will be "Assets\Square44x44Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\Assets\StoreLogo.png" as a payload file.  Its path in the package will be "Assets\StoreLogo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\Assets\Square150x150Logo.png" as a payload file.  Its path in the package will be "Assets\Square150x150Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\YomiGameModLauncher.exe" as a payload file.  Its path in the package will be "YomiGameModLauncher.exe".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\YomiLoader64.exe" as a payload file.  Its path in the package will be "YomiLoader64.exe".
+
+Package creation succeeded.
+
+[bundle] 
+Microsoft (R) MakeAppx Tool
+
+Copyright (C) 2013 Microsoft.  All rights reserved.
+
+
+
+The path (/p) parameter is: "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\YomiGameModLauncher-0.0.3.appxbundle"
+
+The content directory (/d) parameter is: "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out"
+
+Enumerating files from directory "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out"
+
+Packing 3 file(s) in "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out" (content directory) to "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\YomiGameModLauncher-0.0.3.appxbundle" (output file name).
+
+Adding "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.3.0_x86.appx" to the bundle as a payload package.  Its path in the bundle is "YomiGameModLauncher_0.0.3.0_x86.appx".
+
+Adding "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.3.0_x64.appx" to the bundle as a payload package.  Its path in the bundle is "YomiGameModLauncher_0.0.3.0_x64.appx".
+
+Adding "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.3.0_arm64.appx" to the bundle as a payload package.  Its path in the bundle is "YomiGameModLauncher_0.0.3.0_arm64.appx".
+
+Bundle creation succeeded.
+
+[sign] 
+Done Adding Additional Store
+Successfully signed: ..\Output\YomiGameModLauncher-0.0.3.appxbundle
+
+[verify] 
+
+
+Verifying: ..\Output\YomiGameModLauncher-0.0.3.appxbundle
+
+
+Signature Index: 0 (Primary Signature)
+Hash of file (sha256): 4150505841585043281EC473F341AB2BAB9EA7B2259FFE8A987021ECE1514F59B7EB16966AAB3C14415843446B40EEFA1590260B40204649B4A5CE84C451F7C827F9D2EB64B95D224521334C415843548AE94B77A2A3A7C0123A95DA7311FFF3C947B0DF40E003FF5EA69492E7B8EEAA4158424D8313D37C9997118EBA09F7BAF8D28EAC6729C974405A8F4073E2D33E8107D184
+
+Signing Certificate Chain:
+    Issued to: Yomi-Project
+
+    Issued by: Yomi-Project
+
+    Expires:   Fri Nov 28 13:02:23 2036
+
+    SHA1 hash: E330883B1EC6CEB57078EC2AC444E044D2E3081E
+
+
+The signature is timestamped: Sat Nov 28 13:30:20 2026
+
+Timestamp Verified by:
+    Issued to: DigiCert Assured ID Root CA
+
+    Issued by: DigiCert Assured ID Root CA
+
+    Expires:   Mon Nov 10 07:00:00 2031
+
+    SHA1 hash: 0563B8630D62D75ABBC8AB1E4BDFB5A899B24D43
+
+
+        Issued to: DigiCert Trusted Root G4
+
+        Issued by: DigiCert Assured ID Root CA
+
+        Expires:   Mon Nov 10 06:59:59 2031
+
+        SHA1 hash: A99D5B79E9F1CDA59CDAB6373169D5353F5874C6
+
+
+            Issued to: DigiCert Trusted G4 TimeStamping RSA4096 SHA256 2025 CA1
+
+            Issued by: DigiCert Trusted Root G4
+
+            Expires:   Fri Jan 15 06:59:59 2038
+
+            SHA1 hash: 07894D00FC194A17DB273AEB5CF8FACEF14423A4
+
+
+                Issued to: DigiCert SHA256 RSA4096 Timestamp Responder 2026 1
+
+                Issued by: DigiCert Trusted G4 TimeStamping RSA4096 SHA256 2025 CA1
+
+                Expires:   Thu Nov 05 06:59:59 2037
+
+                SHA1 hash: 51D9ABDA034973D84F4266ACA48248E6B369C439
+
+
+
+Successfully verified: ..\Output\YomiGameModLauncher-0.0.3.appxbundle
+
+
+Number of files successfully Verified: 1
+
+Number of warnings: 0
+
+Number of errors: 0
+
+        1 file(s) copied.
+==== DONE 
+
+== Output 0.0.3 Checksums ==
+YomiGameModLauncher-0.0.3.appxbundle | 2218943 bytes | 0bc5e9320a25a0c8cec55ea3a1313819f9fd296b1e3d6eabfbaf3466b0236767
+YomiGameModLauncher-0.0.3-Portable-arm64.zip | 622567 bytes | cf4c5971a7d0792c799fdbad00bbb53f34d7521ac2f17b18a15d82fcef6ebba7
+YomiGameModLauncher-0.0.3-Portable-x64.zip | 659523 bytes | eb6a640f6d911c9a07e94db0b21dd4890aacc158f33e1af7b31cd81e26a11613
+YomiGameModLauncher-0.0.3-Portable-x86.zip | 576156 bytes | 33681cb538cca6db594436f75ca83613658706b148c6b5009a8a7777ce56bad5
+YomiGameModLauncher-0.0.3-Setup.exe | 1364032 bytes | 884c0e9f671e4d6d9247f3ab2afa4fb915687060a6a887aea95c8df983978fd6
+Yomi-Project.cer | 1040 bytes | ad44f201f8b81b3cb970aa4a638858d6967d32749e035c0b60ba73ec0c1a5132
+
+==== BUILD_WIN_0.0.3 COMPLETED SUCCESSFULLY ====

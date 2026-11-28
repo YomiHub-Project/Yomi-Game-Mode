@@ -25,6 +25,12 @@ LLVM_MINGW=/path/llvm-mingw ./build.sh all   # build/YomiGameModLauncher-{x86,x6
 
 ## Phát hành GitHub
 - Các tác nhân A.I (Claude, Antigravity, Copilot, Codex…) được chủ dự án cấp quyền trực tiếp đẩy toàn bộ mã nguồn, tài liệu, tệp phát hành trong `Output/` và tạo/tải asset lên GitHub Releases của kho `https://github.com/YomiHub-Project/Yomi-Game-Mode` (không cần chờ thao tác thủ công từ chủ dự án).
-- Tag `vX.Y.Z`. Asset gồm: Setup.exe, .appxbundle, `YomiHub-Project-Test.cer`, 3 Portable zip.
+- Tag `vX.Y.Z`. Asset gồm: Setup.exe, .appxbundle, `Yomi-Project.cer` (từ 0.0.3; trước đó `YomiHub-Project-Test.cer`), 3 Portable zip.
 - README có link `releases/download/vX.Y.Z/<tệp>`, dung lượng chính xác và bảng SHA-256. Sau khi tải lên phải kiểm tra lại số lượng và dung lượng asset.
 - **Không** commit `appx/cert/*.pfx`, `pfx_password.txt`, mật khẩu, `build/obj-*`, `Output/QA/*/Data`, và video/ảnh chụp màn hình QA cá nhân.
+
+## Ký số & nhà phát hành (từ 0.0.3)
+- Publisher hiển thị: **Yomi-Project** (`CompanyName` trong `res/*.rc`, `!define PUBLISHER` trong NSIS, `PublisherDisplayName` MSIX). Danh tính MSIX: `Publisher="CN=Yomi-Project"` — phải trùng subject chứng chỉ.
+- Chứng chỉ ký mã tự ký: `appx\cert\Yomi-Project.pfx` + `pfx_password_yomi.txt` (**không commit**, đã có trong `.gitignore`), công khai `Yomi-Project.cer` (thumbprint SHA1 `E330883B1EC6CEB57078EC2AC444E044D2E3081E`, hạn 28/11/2036).
+- `build_win_impl.ps1` ký 4 exe ngay sau build (`tools_src\sign_file.ps1`, signtool `/fd SHA256 /tr http://timestamp.digicert.com /td SHA256`); NSIS ký Setup (`!finalize`) + Uninstall (`!uninstfinalize`); `BUILD_APPXBUNDLE.bat` ký MSIX. Chế độ `BUILD_WIN_0.0.3.bat package` chỉ đóng gói lại (dùng exe đã ký trong `build\`).
+- Muốn Windows mọi máy hiện "Verified publisher" không cần cài `.cer`: thay `.pfx` bằng chứng chỉ OV/EV thương mại hoặc dùng Azure Trusted Signing (việc của chủ dự án).

@@ -285,3 +285,83 @@ Visual Studio 2022 Build Tools (MSVC 14.44, x86/x64/ARM64), Windows SDK 10.0.261
 - Kiểm thử bản cài: `QA\4_...bat` (chủ dự án bấm UAC): Setup.exe nâng cấp 0.0.1→0.0.2 (exe mới 1.094.144 B trong `C:\Program Files\Yomi-Game Mod Launcher`), MSIX `0.0.2.0` Status Ok, chữ ký Developer; chạy thử cả 2 bản OK; Tìm mod Nexus trong MSIX OK. Video QA 17 phút (dừng khi UAC bật) + 50 ảnh `Output/QA/0.0.2_screenshots` (lưu cục bộ, không đưa lên GitHub).
 - Mục About (description/homepage/topics) của 8 repo cập nhật xong (Antigravity), Claude xác minh qua GitHub API.
 - 7 repo extension: `extension.json` + README + LICENSE (Claude, đã xác minh commit remote).
+
+---
+
+## Phiên bản 0.0.3 — 28/11/2026
+
+**Người thực hiện:** Claude (điều phối, hợp đồng `core.h`, `config.cpp`, `archive.cpp`, `util.cpp`, nâng phiên bản, SPEC, kiểm thử UI có video, phát hành) + Google Antigravity `/swarm` (4 worker: `modmenu.cpp`, tìm kiếm/NSFW, UI trang game, cài đặt/i18n/main; build MSVC, ký số, đóng gói).
+**Yêu cầu nguồn:** sheet *Feature Check* → *Update* (23 dòng) → *Website Update* / *Website Game Mod*; sheet *Project GitHub* mục XXV + Rar/Zip Unpack Project. Quyết định chủ dự án 12:09: giữ "mod menu" nhưng **chỉ cài đặt skin**, bỏ gameplay; giao Antigravity. 12:51: **Publisher = Yomi-Project**, Windows phải nhận diện được nhà phát hành. Đặc tả: `docs/SPEC_0.0.3.md`.
+
+### 1. Hạng mục đã sửa / thêm
+| # | Hạng mục | Tệp chính |
+|---|---|---|
+| A | **Bật/tắt từng nguồn mod** (GameBanana / Nexus Mods / ModDB / CurseForge) trong *Cài đặt → Nguồn mod*; trang Tìm mod chỉ hiện nguồn đang bật (sheet Update dòng 16 — 0.0.2 còn thiếu) | `config.cpp` (`IsSourceEnabled`/`SetSourceEnabled`), `search.cpp`, `ui_search.cpp`, `ui_settings.cpp` |
+| B | **Bật/tắt nội dung NSFW (18+)** — mặc định tắt, bật phải xác nhận đủ 18 tuổi; GameBanana `_bHasContentRatings`/`_aContentRatings`/`_sInitialVisibility`, Nexus `adultContent` + bộ lọc GraphQL; nhãn **[18+]** đỏ (0.0.2 còn thiếu) | `search.cpp`, `ui_search.cpp`, `ui_settings.cpp` |
+| C | **Mod Menu (skin)** — chỉ cài đặt skin: đọc section `[Key*]` có ghi biến `$` trong INI mod (bỏ qua section chỉ `run =`), đổi phím (nhấn phím để gán → `VK_*`), đặt biến thể mặc định (`[Constants] global persist $var`), khôi phục bản gốc (`*.ini.yomi.bak`). Giữ BOM/CRLF/chú thích. **Không có cài đặt gameplay** | `modmenu.cpp` (mới), `ui_game.cpp` |
+| D | **Nạp lại mod (F10)**: nút trên trang game (tự sáng khi tiến trình game chạy) + tự nạp lại sau khi bật/tắt mod, áp preset, sửa phím (tuỳ chọn) | `modmenu.cpp` (`IsGameRunning`, `SendReloadKey`), `ui_game.cpp`, `ui_settings.cpp` |
+| E | **Phím nóng preset toàn cục** Ctrl+Alt+PageDown/PageUp (tuỳ chọn, mặc định tắt) luân phiên preset của game đang chạy | `modmenu.cpp` (`CyclePreset`), `main.cpp` |
+| F | **Phát hiện xung đột mod** (2 mod đang bật cùng ghi đè 1 hash `TextureOverride*/ShaderOverride*`) — dải cảnh báo vàng + chi tiết | `modmenu.cpp` (`FindModConflicts`), `ui_game.cpp` |
+| G | **Kiểm tra toàn vẹn importer** + "Sửa (cài lại)" (XXMI style) | `modmenu.cpp` (`CheckImporterIntegrity`), `ui_game.cpp` |
+| H | **Sửa ảnh thu nhỏ Nexus trống** (lỗi tồn 0.0.2): lấy `thumbnailUrl` + `pictureUrl`, giải mã WIC (WebP) khi GDI+ lỗi, header `Referer` | `search.cpp`, `ui_search.cpp` |
+| I | **Việt hoá thông báo lỗi giải nén / shortcut** (lỗi tồn 0.0.2), chi tiết kỹ thuật chỉ ghi log | `archive.cpp`, `util.cpp`, `i18n.cpp` |
+| J | **YomiLoader64 giảm 313 856 → 121 856 byte** (bỏ STL; icon riêng `res/loader.ico` 16/32/48 px 6,9 KB thay `app.ico` 166 KB) | `loader/yomiloader.cpp`, `res/loader.rc`, `res/loader.ico` |
+| K | **Publisher = Yomi-Project** + **ký số Authenticode** toàn bộ exe, Setup, Uninstall và MSIX bằng chứng chỉ ký mã `CN=Yomi-Project` (thay `CN=YomiHub-Project`) | `res/*.rc`, `installer/*.nsi`, `appx/stage/*/AppxManifest.xml`, `appx/BUILD_APPXBUNDLE.bat`, `tools_src/build_win_impl.ps1`, `QA/11_CAI_CHUNG_CHI_YOMI_ADMIN.bat` |
+| L | Nâng phiên bản 0.0.3 (rc, manifest, NSIS, MSIX, script); `BUILD_WIN_0.0.3.bat` tự chuyển tệp cũ vào `Output/old_0.0.x`; selftest 27 mục | `tools_src/*`, `main.cpp` |
+
+### 2. Lỗi phát hiện
+1. (Rà soát đầu phiên) 0.0.2 **chưa có** bật/tắt nguồn mod và NSFW 18+ dù sheet Update dòng 16 yêu cầu → làm ở mục A, B.
+2. (Tồn 0.0.2) Lỗi giải nén tiếng Anh thô ("7z: not a 7z archive") → mục I.
+3. (Tồn 0.0.2) Ảnh Nexus đôi khi trống → mục H.
+4. Repo `htoopuae-blip/zenless-zone-zero-mod-menu` trong sheet đã bị xoá (GitHub 404) → Mod Menu skin tự thiết kế theo mô hình 3Dmigoto/XXMI.
+5. YomiLoader64 281 KB dù đã bỏ STL: 168 KB là `app.ico` nhiều kích cỡ nhúng vào loader → icon riêng.
+6. (Kiểm thử UI) Sửa importer xong không có thông báo hoàn tất → đã sửa.
+7. (Kiểm thử UI) Hộp "Đặt mặc định" lặp giá trị hiện tại ("0, 0, 1, 2") → đã sửa.
+8. (Kiểm thử UI) Nhật ký ứng dụng mở ở đầu tệp (bản ghi cũ nhất) → cuộn tới cuối như "Làm mới".
+9. (Kiểm thử UI) Sau "Khôi phục bản gốc" dòng trạng thái vẫn "Đã lưu…" → key `modmenu.restored`.
+10. (QA) Bản sao `charmap.exe` dùng làm game giả tự thoát vì thiếu tệp MUI → script QA chép kèm `en-US\*.mui`.
+11. Setup.exe/exe chưa ký số → UAC/SmartScreen báo "Unknown publisher" → mục K.
+
+### 3. Dòng lệnh / tệp đã sửa
+- `src/core.h`: `YOMI_VERSION L"0.0.3"`; `AppConfig` thêm `showNsfw`, `srcDisabled`, `modAutoReload`, `presetHotkeys`; `ModSearchItem::nsfw`; khai báo `ModSourceKey/IsSourceEnabled/SetSourceEnabled`, `ModKeyBind`, `ReadModKeyBinds`, `WriteModKeyBind`, `RestoreModIniBackup`, `IsGameRunning`, `SendReloadKey`, `ModConflict`, `FindModConflicts`, `IntegrityReport`, `CheckImporterIntegrity`, `CyclePreset`.
+- `src/config.cpp`: đọc/ghi `showNsfw=`, `srcDisabled=`, `modAutoReload=`, `presetHotkeys=`; hàm nguồn mod.
+- `src/archive.cpp`: `SzErr()` trả chuỗi `TT("archive.*")`; các `err = L"Cannot open/create/Write failed/Cannot start/timed out"` → `TT(...)`; mã thoát extractor chỉ ghi `LOGW`.
+- `src/util.cpp`: `ExtractZip` + `CreateGameShortcut` dùng `TT("archive.*"/"shortcut.*")`, chi tiết miniz chỉ ghi log.
+- `res/loader.rc`: `1 ICON "loader.ico"`; `res/app.rc`, `res/loader.rc`: `CompanyName`/`LegalCopyright` = Yomi-Project.
+- `installer/YomiGameModLauncher.nsi`: `!define PUBLISHER "Yomi-Project"`, `!finalize`/`!uninstfinalize` ký số.
+- `appx/stage/*/AppxManifest.xml`: `Publisher="CN=Yomi-Project"`, `PublisherDisplayName` Yomi-Project, phiên bản 0.0.3.0.
+- `tools_src/build_win_impl.ps1`: thêm `modmenu` vào danh sách biên dịch; chuyển tệp 0.0.1/0.0.2 vào `Output/old_*`; ký Authenticode sau build.
+- Mã nguồn module của Antigravity: `src/modmenu.cpp` (mới), `search.cpp`, `ui_search.cpp`, `ui_game.cpp`, `ui_settings.cpp`, `i18n.cpp`, `mods.cpp`, `packages.cpp`, `main.cpp`, `loader/yomiloader.cpp` (chi tiết trong `docs/HANDOFF_ANTIGRAVITY.md`).
+- QA: `QA/10_GIA_LAP_GAME_GI.bat` (game giả lập vô hại để thử F10/phím nóng), `QA/11_CAI_CHUNG_CHI_YOMI_ADMIN.bat`, mod mẫu `Output/QA/testmods_003/`.
+
+### 4. Công cụ đã dùng
+Visual Studio 2022 Build Tools (MSVC 14.44 `/MT /O1 /Os /GL`, x86/x64/ARM64), Windows SDK 10.0.26100 (`makeappx`, `signtool`), NSIS 3.11, PowerShell (`New-SelfSignedCertificate`, `Get-AuthenticodeSignature`), ffmpeg (quay video QA, trích ảnh), Git (container Claude) + GitHub Desktop/`gh` (Antigravity), Claude (computer use, device bash), Google Antigravity `/swarm` (Gemini 4 Neon High, 4 worker).
+
+### 5. Kết quả kiểm thử
+- **Build** (MSVC, `tools_src/BUILD_WIN_0.0.3.bat all`): 0 lỗi x86 / x64 / ARM64 + YomiLoader64. Dung lượng (đã ký): x86 968 312 B, x64 1 225 336 B, ARM64 1 214 072 B, YomiLoader64 129 656 B (0.0.2: 313 856 B). Import Win7: 0 `api-ms-win-*`/`ucrtbase` (x86/x64/loader), subsystem 6.01.
+- **Selftest** `--selftest --exit` x86 + x64: **ALL PASSED (27 mục)** — thêm 0.0.3: ReadModKeyBinds bỏ `[Key*]` không có `$var`, WriteModKeyBind sửa ini + tạo `.yomi.bak`, RestoreModIniBackup, FindModConflicts, CheckImporterIntegrity, nguồn tắt chặn SearchMods, `showNsfw` mặc định false, `.7z` hỏng trả lỗi tiếng Việt, phiên bản 0.0.3. Bản Setup đã cài chạy selftest 2 lần (13:25, 13:34): ALL PASSED.
+- **Kiểm thử UI Portable x64** (12:34–13:12, Windows 11 26300, video `Output/QA/video/0.0.3_1_portable_x64_tat_ca_tinh_nang.mkv` 38 phút + 76 ảnh):
+  - Kiểm tra toàn vẹn GI → "Importer đầy đủ" ✔; HI3 (ẩn `d3dx.ini`) → "Thiếu tệp: d3dx.ini — Sửa (cài lại)?" → tải lại HIMI v1.0.2, giữ `Mods/`/`ShaderFixes/` ✔.
+  - Nhập zip tên tiếng Việt "Skin Menu Test - Áo Hè" ✔ (phím: UP, CTRL 5, F7). **Mod Menu (skin)**: hiện KeySwapOutfit/KeyHat, **loại đúng `[KeyRunOnly]`** ✔; "Nhấn phím muốn gán" PageDown → `VK_NEXT` ✔; đặt mặc định `$swapvar = 2` ✔; INI trên đĩa chỉ đổi đúng 2 dòng, giữ CRLF, có `mod.ini.yomi.bak` ✔; Khôi phục bản gốc ✔.
+  - **Xung đột**: 2 mod hash `deadbeef`/`DEADBEEF` → dải "⚠ 1 xung đột" + chi tiết ✔; tắt 1 mod → hết cảnh báo ✔.
+  - `.7z` hỏng → "Tệp không phải là tệp nén hợp lệ." (tiếng Việt) + `[ERROR]` trong Nhật ký ✔.
+  - **Nguồn mod**: tắt Nexus → combobox Tìm mod chỉ còn GameBanana/ModDB ✔; bật lại ✔.
+  - **NSFW**: bật → hộp xác nhận 18+; "No" → công tắc về tắt ✔; "Yes" → kết quả Nexus có nhãn **[18+]** đỏ ✔; tắt → kết quả giảm 20 → 18 ✔.
+  - **Ảnh Nexus**: Hide Notifications, Fatui Diluc, Rhinedottir, ElegantDate đều có ảnh ✔ (lỗi tồn 0.0.2 đã hết).
+  - **F10 / phím nóng** (game giả lập `QA/10_GIA_LAP_GAME_GI.bat` = bản sao Character Map tên `GenshinImpact.exe`): nút "Nạp lại mod (F10)" tự sáng ✔, log `SendReloadKey(gi): sent F10 … sent=2` ✔; Ctrl+Alt+PageDown → "Preset QA 1", lần 2 → "Preset QA 2", trạng thái mod trên đĩa đúng preset, tự gửi F10 ✔.
+  - Hồi quy 0.0.1/0.0.2: Kiểm tra cập nhật ("đang dùng bản mới nhất 0.0.3") ✔, Nhật ký (Làm mới/Sao chép) ✔, Dự án GitHub ✔, Quản lý extension (kiểm tra 7 repo 1.0.0, tắt/bật HI3 ẩn/hiện) ✔, Tìm mod GameBanana + Tải & cài "Fake Uid" ✔, ToF tab `.pak` ✔.
+  - Phát hiện 4 lỗi UI nhỏ (mục 2.6–2.9) → Antigravity sửa, build lại 12:52 → kiểm lại: nhật ký mở ở bản ghi mới nhất ✔.
+- **Chữ ký số & bản cài** (13:18–13:35, video `0.0.3_2_cai_setup_msix_chung_chi.mkv` + `0.0.3_3_cai_lai_setup_cuoi.mkv`, chủ dự án bấm UAC):
+  - Cài `Yomi-Project.cer` vào Root/TrustedPublisher/TrustedPeople (`QA/cert_install_log.txt`) ✔.
+  - `Get-AuthenticodeSignature`: Setup.exe, YomiGameModLauncher.exe, YomiLoader64.exe, Uninstall.exe → **Valid**, Signer **CN=Yomi-Project**, timestamp DigiCert ✔. `signtool verify /pa` appxbundle: 0 lỗi, 0 cảnh báo ✔.
+  - Setup.exe 0.0.2 → 0.0.3 (`/S`, exit 0), Apps & Features: **Publisher = Yomi-Project**, DisplayVersion 0.0.3 ✔. Shortcut Start Menu chung (ProgramData) sau khi sửa NSIS ✔.
+  - MSIX 0.0.3.0 x64: `Publisher CN=Yomi-Project`, PublisherId `wga08xepayj4j`, SignatureKind Developer, **Status Ok**; gói 0.0.2 (publisher cũ) tự gỡ; app chạy từ `WindowsApps`, cửa sổ "Yomi-Game Mod Launcher 0.0.3" ✔.
+- **Không kiểm thử được**: Portable ARM64 (không có máy Windows ARM); Windows 7 thật (chỉ kiểm tra bảng import). Thiết bị ngoài duy nhất đang kết nối là điện thoại Android **Xiaomi 15T** (MTP) — không chạy được ứng dụng Windows native nên không cài/kiểm thử trên đó.
+
+### 6. Ngày thực hiện
+- 28/11/2026, 12:02–13:45 UTC+7.
+
+### 7. Phát hành
+- Release **v0.0.3**: `YomiGameModLauncher-0.0.3-Setup.exe`, `YomiGameModLauncher-0.0.3.appxbundle`, `Yomi-Project.cer`, 3 Portable zip (x86/x64/arm64). Dung lượng và SHA-256 trong README.
+- **Lưu ý nhà phát hành**: chứng chỉ `CN=Yomi-Project` là chứng chỉ tự ký → Windows chỉ hiện "Yomi-Project" (thay vì "Unknown publisher") trên máy **đã cài `Yomi-Project.cer`** (Root + TrustedPublisher). Muốn mọi máy tự nhận diện cần chứng chỉ ký mã thương mại (OV/EV) hoặc Azure Trusted Signing — chủ dự án phải tự xác minh danh tính; quy trình build đã sẵn sàng thay `.pfx`.
+- Danh tính MSIX đổi (`CN=YomiHub-Project` → `CN=Yomi-Project`): bản MSIX 0.0.2 không tự nâng cấp, phải gỡ rồi cài 0.0.3 (script QA làm tự động). Setup.exe và Portable không bị ảnh hưởng.

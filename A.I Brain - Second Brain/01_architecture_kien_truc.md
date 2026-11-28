@@ -37,3 +37,9 @@ DataDir/
 
 ## Thông điệp riêng
 `WM_YOMI_THEME` (áp lại theme/ngôn ngữ), `WM_YOMI_PROGRESS`/`WM_YOMI_DONE` (luồng phụ báo tiến trình; lParam là `std::wstring*` cấp trên heap, bên nhận phải delete), `WM_YOMI_UPDATE` (kết quả kiểm tra cập nhật).
+
+
+## Bổ sung 0.0.3
+- `src/modmenu.cpp` (Antigravity): Mod Menu skin (`ReadModKeyBinds`/`WriteModKeyBind`/`RestoreModIniBackup`), `IsGameRunning`/`SendReloadKey` (F10 qua SendInput), `FindModConflicts`, `CheckImporterIntegrity`, `CyclePreset` (phím nóng toàn cục Ctrl+Alt+PageDown/PageUp đăng ký trong `main.cpp` khối `// 0.0.3 hotkeys`).
+- `config.cpp`: `showNsfw`, `srcDisabled`, `modAutoReload`, `presetHotkeys` + `IsSourceEnabled/SetSourceEnabled/ModSourceKey`. `search.cpp` gắn `ModSearchItem::nsfw` và lọc khi `!showNsfw`.
+- Hợp đồng: `src/core.h` (mục "0.0.3"), đặc tả `docs/SPEC_0.0.3.md`.

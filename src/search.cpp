@@ -7,9 +7,24 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 
 namespace yomi {
 namespace {
+
+std::mutex g_thumbFallbackMtx;
+std::map<std::wstring, std::wstring> g_thumbFallbacks;
+
+constexpr size_t kMaxThumbBytes = 4u * 1024u * 1024u;
+
+bool ContainsInsensitive(const std::wstring& hay, const std::wstring& needle) {
+    if (needle.empty()) return true;
+    if (hay.size() < needle.size()) return false;
+    for (size_t i = 0; i + needle.size() <= hay.size(); ++i) {
+        if (IEquals(hay.substr(i, needle.size()), needle)) return true;
+    }
+    return false;
+}
 
 #ifndef WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_1
 #define WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_1 0x00000200
@@ -319,6 +334,23 @@ bool SearchGameBanana(const GameDef& g, const std::wstring& query, int page,
         item.summary = rec.wstr("_sDescription");
         if (item.summary.empty()) item.summary = rec.wstr("_sText");
 
+        bool isNsfw = JBool(&rec, "_bHasContentRatings", false);
+        if (!isNsfw) {
+            if (const JVal* cr = rec.get("_aContentRatings")) {
+                if ((cr->type == JVal::Obj && !cr->obj.empty()) ||
+                    (cr->type == JVal::Arr && !cr->arr.empty())) {
+                    isNsfw = true;
+                }
+            }
+        }
+        if (!isNsfw) {
+            std::wstring vis = rec.wstr("_sInitialVisibility");
+            if (IEquals(vis, L"hide") || IEquals(vis, L"warn")) {
+                isNsfw = true;
+            }
+        }
+        item.nsfw = isNsfw;
+
         std::wstring rootCat;
         std::wstring subCat;
         if (const JVal* rc = rec.get("_aRootCategory")) rootCat = rc->wstr("_sName");
@@ -431,8 +463,11 @@ bool SearchNexus(const GameDef& g, const std::wstring& query, int page,
     if (!queryUtf8.empty()) {
         gqQuery += ", name: [{ value: \"" + JsonEscapeUtf8(JsonEscapeUtf8(queryUtf8)) + "\", op: WILDCARD }]";
     }
+    if (!Cfg().showNsfw) {
+        gqQuery += ", adultContent: [{ value: false, op: EQUALS }]";
+    }
     gqQuery += " }, count: 20, offset: " + std::to_string(offset) +
-               ") { nodes { modId name author summary pictureUrl endorsements downloads modCategory { name } game { domainName } } totalCount } }";
+               ") { nodes { modId name author summary thumbnailUrl pictureUrl adultContent endorsements downloads modCategory { name } game { domainName } } totalCount } }";
 
     std::string jsonBody = "{\"query\":\"" + JsonEscapeUtf8(gqQuery) + "\"}";
     std::wstring headers = L"Content-Type: application/json\r\nAccept: application/json\r\n";
@@ -480,7 +515,17 @@ bool SearchNexus(const GameDef& g, const std::wstring& query, int page,
         item.name = node.wstr("name");
         item.author = node.wstr("author");
         item.summary = node.wstr("summary");
-        item.thumbUrl = node.wstr("pictureUrl");
+        item.nsfw = JBool(&node, "adultContent", false);
+
+        std::wstring thumb = node.wstr("thumbnailUrl");
+        std::wstring pic = node.wstr("pictureUrl");
+        item.thumbUrl = !thumb.empty() ? thumb : pic;
+        if (!thumb.empty() && !pic.empty() && thumb != pic) {
+            std::lock_guard<std::mutex> lock(g_thumbFallbackMtx);
+            if (g_thumbFallbacks.size() > 4096) g_thumbFallbacks.clear();
+            g_thumbFallbacks[thumb] = pic;
+        }
+
         item.likes = JU64(&node, "endorsements");
         item.downloads = JU64(&node, "downloads");
         if (const JVal* cat = node.get("modCategory")) item.category = cat->wstr("name");
@@ -729,25 +774,188 @@ bool GetCurseForgeFiles(const ModSearchItem& item, std::vector<ModFileItem>& out
 
 } // namespace
 
+std::wstring LookupThumbFallbackUrl(const std::wstring& url) {
+    if (url.empty()) return L"";
+    std::lock_guard<std::mutex> lock(g_thumbFallbackMtx);
+    auto it = g_thumbFallbacks.find(url);
+    return (it != g_thumbFallbacks.end()) ? it->second : L"";
+}
+
+bool DownloadThumbImage(const std::wstring& url, const std::wstring& destPath, DWORD& outStatus, std::wstring& err) {
+    outStatus = 0;
+    err.clear();
+    if (url.empty() || destPath.empty()) {
+        err = L"Empty thumbnail URL or path";
+        return false;
+    }
+
+    URL_COMPONENTS uc = {};
+    uc.dwStructSize = sizeof(uc);
+    wchar_t host[256] = {};
+    wchar_t path[4096] = {};
+    wchar_t extra[4096] = {};
+    uc.lpszHostName = host;
+    uc.dwHostNameLength = static_cast<DWORD>(sizeof(host) / sizeof(host[0]));
+    uc.lpszUrlPath = path;
+    uc.dwUrlPathLength = static_cast<DWORD>(sizeof(path) / sizeof(path[0]));
+    uc.lpszExtraInfo = extra;
+    uc.dwExtraInfoLength = static_cast<DWORD>(sizeof(extra) / sizeof(extra[0]));
+
+    if (!WinHttpCrackUrl(url.c_str(), 0, 0, &uc)) {
+        err = L"Invalid URL: " + url;
+        return false;
+    }
+
+    std::wstring hostStr(host, uc.dwHostNameLength);
+    std::wstring fullPath = std::wstring(path, uc.dwUrlPathLength) + std::wstring(extra, uc.dwExtraInfoLength);
+    if (fullPath.empty()) fullPath = L"/";
+
+    std::wstring ua = L"YomiGameModLauncher/" YOMI_VERSION L" (+https://github.com/YomiHub-Project/Yomi-Game-Mode)";
+    HINTERNET s = WinHttpOpen(ua.c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+                              WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!s) {
+        s = WinHttpOpen(ua.c_str(), WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+                        WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    }
+    if (!s) {
+        err = L"WinHttpOpen failed (" + std::to_wstring(GetLastError()) + L")";
+        return false;
+    }
+
+    DWORD proto = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2 | WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3;
+    if (!WinHttpSetOption(s, WINHTTP_OPTION_SECURE_PROTOCOLS, &proto, sizeof(proto))) {
+        proto = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2 | WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_1;
+        WinHttpSetOption(s, WINHTTP_OPTION_SECURE_PROTOCOLS, &proto, sizeof(proto));
+    }
+    WinHttpSetTimeouts(s, 10000, 15000, 20000, 30000);
+
+    HINTERNET c = WinHttpConnect(s, hostStr.c_str(), uc.nPort, 0);
+    HINTERNET r = c ? WinHttpOpenRequest(c, L"GET", fullPath.c_str(), nullptr, WINHTTP_NO_REFERER,
+                                         WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                         uc.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0) : nullptr;
+    bool ok = false;
+    std::wstring partPath = destPath + L".part";
+
+    if (!r) {
+        err = L"Connection failed (" + std::to_wstring(GetLastError()) + L")";
+    } else {
+        DWORD redir = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
+        WinHttpSetOption(r, WINHTTP_OPTION_REDIRECT_POLICY, &redir, sizeof(redir));
+
+        std::wstring headers = L"Accept: image/webp,image/png,image/jpeg,image/*;q=0.8,*/*;q=0.5\r\n";
+        if (ContainsInsensitive(url, L"nexusmods.com")) {
+            headers += L"Referer: https://www.nexusmods.com/\r\n";
+        }
+
+        if (!WinHttpSendRequest(r, headers.c_str(), static_cast<DWORD>(-1L), WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
+            !WinHttpReceiveResponse(r, nullptr)) {
+            err = L"Network error " + std::to_wstring(GetLastError());
+        } else {
+            DWORD status = 0;
+            DWORD sz = sizeof(status);
+            WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                                nullptr, &status, &sz, nullptr);
+            outStatus = status;
+
+            if (status < 200 || status >= 300) {
+                err = L"HTTP " + std::to_wstring(status);
+            } else if (!EnsureDir(ParentOf(destPath))) {
+                err = L"Cannot create thumbnail cache directory";
+            } else {
+                HANDLE hFile = CreateFileW(partPath.c_str(), GENERIC_WRITE, 0, nullptr,
+                                           CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+                if (hFile == INVALID_HANDLE_VALUE) {
+                    err = L"Cannot create temp thumbnail file (" + std::to_wstring(GetLastError()) + L")";
+                } else {
+                    char buf[65536];
+                    size_t totalWritten = 0;
+                    bool writeOk = true;
+                    for (;;) {
+                        DWORD avail = 0;
+                        if (!WinHttpQueryDataAvailable(r, &avail)) {
+                            err = L"Read error " + std::to_wstring(GetLastError());
+                            writeOk = false;
+                            break;
+                        }
+                        if (avail == 0) break;
+                        DWORD toRead = (std::min<DWORD>)(avail, static_cast<DWORD>(sizeof(buf)));
+                        DWORD rd = 0;
+                        if (!WinHttpReadData(r, buf, toRead, &rd) || rd == 0) break;
+                        if (totalWritten + rd > kMaxThumbBytes) {
+                            err = L"Thumbnail exceeds 4 MB cap";
+                            writeOk = false;
+                            break;
+                        }
+                        DWORD written = 0;
+                        if (!WriteFile(hFile, buf, rd, &written, nullptr) || written != rd) {
+                            err = L"Write error " + std::to_wstring(GetLastError());
+                            writeOk = false;
+                            break;
+                        }
+                        totalWritten += rd;
+                    }
+                    CloseHandle(hFile);
+
+                    if (writeOk && totalWritten > 0) {
+                        if (MoveFileExW(partPath.c_str(), destPath.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+                            ok = true;
+                        } else {
+                            err = L"MoveFileExW failed (" + std::to_wstring(GetLastError()) + L")";
+                        }
+                    } else if (writeOk && totalWritten == 0) {
+                        err = L"Empty thumbnail response";
+                    }
+                    if (!ok) {
+                        DeleteFileW(partPath.c_str());
+                    }
+                }
+            }
+        }
+    }
+
+    if (r) WinHttpCloseHandle(r);
+    if (c) WinHttpCloseHandle(c);
+    WinHttpCloseHandle(s);
+    return ok;
+}
+
 bool SearchMods(ModSource src, const GameDef& g, const std::wstring& query, int page,
                 std::vector<ModSearchItem>& out, std::wstring& err) {
     out.clear();
     err.clear();
     if (page < 1) page = 1;
 
-    switch (src) {
-    case ModSource::GameBanana:
-        return SearchGameBanana(g, query, page, out, err);
-    case ModSource::Nexus:
-        return SearchNexus(g, query, page, out, err);
-    case ModSource::CurseForge:
-        return SearchCurseForge(g, query, page, out, err);
-    case ModSource::ModDB:
+    if (!IsSourceEnabled(static_cast<int>(src))) {
+        err = T("search.source_disabled");
+        LOGW(L"SearchMods: source %ls is disabled", ModSourceKey(static_cast<int>(src)));
         return false;
     }
-    err = T("err.unknown");
-    LOGE(L"SearchMods: unknown ModSource %d", static_cast<int>(src));
-    return false;
+
+    bool ok = false;
+    switch (src) {
+    case ModSource::GameBanana:
+        ok = SearchGameBanana(g, query, page, out, err);
+        break;
+    case ModSource::Nexus:
+        ok = SearchNexus(g, query, page, out, err);
+        break;
+    case ModSource::CurseForge:
+        ok = SearchCurseForge(g, query, page, out, err);
+        break;
+    case ModSource::ModDB:
+        return false;
+    default:
+        err = T("err.unknown");
+        LOGE(L"SearchMods: unknown ModSource %d", static_cast<int>(src));
+        return false;
+    }
+
+    if (ok && !Cfg().showNsfw) {
+        out.erase(std::remove_if(out.begin(), out.end(),
+                                 [](const ModSearchItem& m) { return m.nsfw; }),
+                  out.end());
+    }
+    return ok;
 }
 
 bool GetModFiles(const ModSearchItem& item, std::vector<ModFileItem>& out, std::wstring& err) {

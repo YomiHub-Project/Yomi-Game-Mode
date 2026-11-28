@@ -5,10 +5,13 @@
 #include <cwctype>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace yomi {
 namespace {
+
+thread_local bool t_inBatchPreset = false;
 
 std::wstring TrimW(const std::wstring& s) {
     size_t start = 0;
@@ -407,7 +410,6 @@ std::vector<ModInfo> ScanMods(const GameDef& g) {
 }
 
 bool SetModEnabled(const GameDef& g, ModInfo& m, bool enable, std::wstring& err) {
-    (void)g;
     err.clear();
 
     std::wstring newName;
@@ -463,6 +465,10 @@ bool SetModEnabled(const GameDef& g, ModInfo& m, bool enable, std::wstring& err)
             (m.preview[oldPath.size()] == L'\\' || m.preview[oldPath.size()] == L'/')) {
             m.preview = newPath + m.preview.substr(oldPath.size());
         }
+    }
+    if (!t_inBatchPreset && Cfg().modAutoReload && IsGameRunning(g)) {
+        GameDef gCopy = g;
+        std::thread([gCopy]() { SendReloadKey(gCopy); }).detach();
     }
     return true;
 }
@@ -719,20 +725,28 @@ bool ApplyPreset(const GameDef& g, const std::wstring& name, std::wstring& err) 
     int failed = 0;
     std::wstring firstErr;
 
-    for (auto& m : mods) {
-        bool desired = wanted.find(ToLowerW(TrimW(m.displayName))) != wanted.end();
-        if (m.enabled != desired) {
-            ++attempted;
-            std::wstring perErr;
-            if (!SetModEnabled(g, m, desired, perErr)) {
-                ++failed;
-                if (firstErr.empty()) {
-                    firstErr = perErr;
+    {
+        struct BatchPresetGuard {
+            bool prev;
+            BatchPresetGuard() : prev(t_inBatchPreset) { t_inBatchPreset = true; }
+            ~BatchPresetGuard() { t_inBatchPreset = prev; }
+        } batchGuard;
+
+        for (auto& m : mods) {
+            bool desired = wanted.find(ToLowerW(TrimW(m.displayName))) != wanted.end();
+            if (m.enabled != desired) {
+                ++attempted;
+                std::wstring perErr;
+                if (!SetModEnabled(g, m, desired, perErr)) {
+                    ++failed;
+                    if (firstErr.empty()) {
+                        firstErr = perErr;
+                    }
+                    LOGE(L"ApplyPreset: failed to %s '%s': %s",
+                         desired ? L"enable" : L"disable",
+                         m.displayName.c_str(),
+                         perErr.c_str());
                 }
-                LOGE(L"ApplyPreset: failed to %s '%s': %s",
-                     desired ? L"enable" : L"disable",
-                     m.displayName.c_str(),
-                     perErr.c_str());
             }
         }
     }
@@ -740,6 +754,9 @@ bool ApplyPreset(const GameDef& g, const std::wstring& name, std::wstring& err) 
     if (attempted > 0 && failed == attempted) {
         err = firstErr.empty() ? std::wstring(T("err.mod_toggle")) : firstErr;
         return false;
+    }
+    if (Cfg().modAutoReload && IsGameRunning(g)) {
+        SendReloadKey(g);
     }
     return true;
 }
