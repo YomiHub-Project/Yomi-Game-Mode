@@ -61,3 +61,10 @@
 - Logo khi nâng cấp: `QA\21_…` (portable-x64 có Data 0.0.4) → Nhật ký phải có "Extension icons backfilled: N" và thanh bên hiện logo không cần bấm.
 - 7-Zip đi kèm: Giới thiệu → *Công cụ giải nén* bắt đầu bằng "7-Zip (đi kèm, ip7z/7zip)"; nhập `.zip.001` → Nhật ký "Extract … with …\7z\7zz.exe".
 - Video 0.0.5: `Output/QA/video/yomi_qa_7228.mkv` (23:04 → giới hạn 90 phút). Không đưa lên GitHub.
+
+
+## 0.0.6
+- Giả lập game: `QA\10_GIA_LAP_GAME_GI.bat` (charmap đổi tên `GenshinImpact.exe`). Cần cấp quyền computer-use cho `genshinimpact.exe`, `winver.exe` (ứng dụng chạy kèm thử), nếu không hộp thoại của launcher bị che bởi ô đen.
+- Kiểm tra bằng log portable `Output\QA\portable-006-x64\Data\Logs\yomi-<ngày>.log` (Companion started / WatchCompanions / CloseGame / Remote: …).
+- Thanh tiến trình: *Kiểm tra toàn vẹn* trên portable chưa đủ importer → hỏi sửa → tải thật `xxmi_libs.zip` + `importer_gi.zip` → thấy thanh Tải xuống.
+- Cài đặt bản cài: `QA\32_CAI_DAT_SETUP_APPX_006_ADMIN.bat` (chủ dự án bấm UAC), log `QA\install_log_006.txt`; chạy `6_CHAY_BAN_CAI_DAT.bat` / `7_CHAY_BAN_APPX.bat` (cần cấp quyền 2 mục "Yomi-Game Mod Launcher": MSIX + Program Files).

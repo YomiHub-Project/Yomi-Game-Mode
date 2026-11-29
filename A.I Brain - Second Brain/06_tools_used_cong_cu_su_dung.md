@@ -22,3 +22,9 @@
 | 7-Zip 26.06 (ip7z/7zip, nmake MSVC) | `7z\7zz.exe` đi kèm app (0.0.5) |
 | Pillow + ImageMagick | Logo extension PNG 128 px từ webp/avif/jpg (0.0.5) |
 | python-markdown | `docs/EXTENSION_GUIDE.html` (0.0.5) |
+
+
+## 0.0.6
+- ChatGPT Codex (app ChatGPT, computer use) — tác nhân phụ khi Antigravity hết hạn mức.
+- nayuki/QR-Code-generator (MIT) — `third_party/qrcodegen`.
+- Git for Windows `C:\Program Files\Git\cmd\git.exe` + thông tin đăng nhập đã lưu → tạo Release qua GitHub API (PowerShell `Invoke-RestMethod`). Không có `gh` trên máy chủ dự án.

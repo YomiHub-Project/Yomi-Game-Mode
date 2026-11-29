@@ -48,3 +48,10 @@ LLVM_MINGW=/path/llvm-mingw ./build.sh all   # build/YomiGameModLauncher-{x86,x6
 - Linux: `APPIMAGETOOL=… APPIMAGE_EXTRACT_AND_RUN=1 tools_src/package_linux.sh 0.0.5` (đã sửa `cp -rf` cho thư mục con).
 - `docs/EXTENSION_GUIDE.html` sinh bằng `python3 tools_src/gen_guide_html.py` (sau mỗi lần sửa .md).
 - Asset Release 0.0.5: 8 tệp (Setup, appxbundle, cer, 3 Portable, AppImage, tar.gz).
+
+
+## 0.0.6
+- Build: nhấp đúp `tools_src\BUILD_WIN_0.0.6.bat` trong Explorer (KHÔNG chạy qua sandbox Codex/Antigravity: signtool timestamp + `Get-AuthenticodeSignature` lỗi). ~6 phút; log `build\BUILD_LOG_0.0.6.txt` phải có `[selftest-x64] exit=0`, `[selftest-x86] exit=0`, `==== BUILD_WIN_0.0.6 COMPLETED SUCCESSFULLY ====`.
+- `sign_file.ps1`: signtool chạy với `ErrorActionPreference=Continue`, thử DigiCert → Sectigo → ký không timestamp.
+- Gói Linux trong container: chép Portable x64 vào `Output/`, `APPIMAGETOOL=/home/claude/tools/appimagetool APPIMAGE_EXTRACT_AND_RUN=1 bash tools_src/package_linux.sh <ver>`.
+- Release: `QA\40_TAO_RELEASE_006.bat` (sửa số phiên bản trong `.ps1` cho bản sau) — tạo Release, tải tệp, kiểm tra `digest` = SHA-256 cục bộ, `latest`.

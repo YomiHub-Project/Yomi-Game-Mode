@@ -71,3 +71,12 @@
 
 ## 2026-11-29 09:23 → 10:30 — 0.0.5.1 (Claude + Antigravity)
 - 10 công cụ GameBanana → gbtools.cpp (C++) + repo Yomi-Game-Mod-Fix; AddedPeds GTA V; từ chối trainer/bản vá GTA VI; Antigravity UI + build; lỗi lô sao lưu trùng giây (selftest Windows) → sửa; build 0.0.5.1 74/74 x64+x86; Release v0.0.5.1.
+
+
+## 2026-11-29 11:34 → 15:00 — 0.0.6 (Claude + Antigravity + ChatGPT Codex)
+- 11:34–11:58: đọc sheet + Brain, clone 3 repo, lõi 0.0.6 (hmm.cpp, gbtools 4.1/NSFW/gộp trong suốt, 7-Zip, config); harness 17/17. Antigravity hết hạn mức.
+- 13:23–13:57: Codex làm UI trang game; Claude làm Cài đặt + thanh Tải xuống; build 13:57 ALL PASSED (sửa sign_file.ps1, StripDisabled).
+- 13:47–14:17: kiểm thử UI (video 26 phút): nén/giải nén, loại trừ, playlist, texture thay thế, sửa mod 4.1, điều khiển từ điện thoại, ứng dụng chạy kèm, cảnh báo game đang chạy.
+- Chủ dự án: "thanh tiến trình chưa bo tròn" → RoundProgressClass (6 chỗ); sửa playlist/loại trừ, quét lại sau giải nén, ứng dụng chạy kèm, ghi công; build 14:25 ALL PASSED; thanh bo tròn + thanh Tải xuống đạt; 7-Zip đạt.
+- 14:28 chủ dự án: FPS Unlocker (.NET) để sau → ROADMAP #28. 14:32 cài Setup + MSIX 0.0.6 đạt (chủ dự án bấm UAC).
+- Gói Linux, README chỉ giữ 0.0.6, notes 1–6, push 3 repo (275983e), Release v0.0.6 qua git credential trên máy (8/8, SHA-256 khớp, link 200).

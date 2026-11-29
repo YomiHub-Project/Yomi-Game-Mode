@@ -30,3 +30,11 @@ Mọi phiên làm việc (Claude, Antigravity, Copilot, Codex…) **phải đọ
 - **7-Zip đi kèm** (`7z\7zz.exe`, ip7z/7zip 26.06, LGPL) — chương trình riêng, không link vào exe GPL.
 9. **Trước khi nhấp chuột phải chụp màn hình xác nhận cửa sổ nào đang ở trên cùng** (0.0.5: `open_application(File Explorer)` không đưa Explorer lên khi Antigravity/cửa sổ khác đang trước → cú nhấp điều hướng rơi vào thanh bên Antigravity).
 10. **Tên tệp đồng bộ `_sync/` phải duy nhất theo phiên** (`c005_*`), chỉ giải nén khi `device_commit_files` báo `written`.
+
+
+## Cập nhật 0.0.6 (29/11/2026)
+- Phiên bản hiện tại: **0.0.6** — Release `v0.0.6` (Latest, 8 tệp). Thêm `src/hmm.cpp` (tính năng HoyoModManagerGo: nén mod tắt vào `ModArchive`, loại trừ, playlist, texture thay thế, điều khiển từ điện thoại + QR, ứng dụng chạy kèm, lối tắt không UAC), `src/dlbar.cpp` (thanh Tải xuống + `RoundProgressClass()` — **mọi thanh tiến trình mới phải dùng lớp này, không dùng `PROGRESS_CLASSW`**), `third_party/qrcodegen` (MIT).
+- Tác nhân: Claude (điều phối/lõi/build/phát hành), **ChatGPT Codex** (giao diện trang game, build MSVC — xem `docs/HANDOFF_CODEX.md`), Google Antigravity (`/swarm`, hết hạn mức tới 02/12/2026).
+11. **README chỉ giữ nội dung cập nhật mới nhất** (yêu cầu chủ dự án 29/11/2026): bảng tải + SHA-256 của bản mới, một khối "Mới trong <bản mới>"; bản cũ chỉ để link tới Releases.
+12. **Không tự tạo được Release từ cloud (403)** → dùng git/GitHub trên máy chủ dự án: `QA\40_TAO_RELEASE_006.bat` (+ `.ps1`) lấy thông tin đăng nhập git đã lưu (`git credential fill`, không in token) rồi gọi GitHub API tạo Release, tải 8 tệp, đối chiếu kích thước + SHA-256. Máy chủ dự án KHÔNG có `gh`.
+13. Việc còn lại sau 0.0.6: ROADMAP #28 (FPS Unlocker cần .NET Desktop Runtime — chủ dự án bảo "để sau"), #29 bảng hash cộng đồng, #30 thử gộp trong suốt / NSFW / lối tắt không UAC trên mod thật.
