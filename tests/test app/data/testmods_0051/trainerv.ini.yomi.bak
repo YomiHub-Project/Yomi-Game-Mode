@@ -1,0 +1,9 @@
+[Settings]
+MenuKey=F4
+
+[AddedPeds]
+Enable1=0
+ModelName1=old_model
+
+[Bodyguards]
+Max=7

@@ -1,0 +1,28 @@
+﻿Yomi-Game Mod Launcher 0.0.1
+Windows 10.0.26300 x64 (app x64)
+
+===== yomi-20261127.log =====
+[2026-11-27 23:19:52] [INFO ] [T32220] Config: no config.ini yet, using defaults
+[2026-11-27 23:19:52] [INFO ] [T32220] ===== Yomi-Game Mod Launcher 0.0.1 starting | Windows 10.0.26300 x64 (app x64) | portable=1 | data=D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-x64\Data
+[2026-11-27 23:19:52] [INFO ] [T32220] Switched to game Genshin Impact
+[2026-11-27 23:19:52] [INFO ] [T32220] SELFTEST PASS: CompareVersions newer
+[2026-11-27 23:19:52] [INFO ] [T32220] SELFTEST PASS: CompareVersions equal
+[2026-11-27 23:19:52] [INFO ] [T32220] SELFTEST PASS: 7 games defined
+[2026-11-27 23:19:52] [INFO ] [T32220] SELFTEST PASS: importer folders are separated per game
+[2026-11-27 23:19:52] [INFO ] [T32220] SELFTEST PASS: TempDir writable
+[2026-11-27 23:19:53] [INFO ] [T32220] SELFTEST PASS: unicode path write
+[2026-11-27 23:19:53] [INFO ] [T32220] SELFTEST PASS: i18n lookup
+[2026-11-27 23:19:53] [INFO ] [T32220] Switched to game Genshin Impact
+[2026-11-27 23:19:53] [INFO ] [T32220] Switched to game Honkai Impact 3rd
+[2026-11-27 23:19:53] [INFO ] [T32220] Switched to game Honkai: Star Rail
+[2026-11-27 23:19:53] [INFO ] [T32220] Switched to game Wuthering Waves
+[2026-11-27 23:19:53] [INFO ] [T32220] Switched to game Zenless Zone Zero
+[2026-11-27 23:19:53] [INFO ] [T32220] Switched to game Arknights: Endfield
+[2026-11-27 23:19:53] [INFO ] [T32220] Switched to game Tower of Fantasy
+[2026-11-27 23:19:53] [INFO ] [T32220] Opened settings
+[2026-11-27 23:19:53] [INFO ] [T32220] SELFTEST PASS: pages + log viewer + projects dialog created
+[2026-11-27 23:19:53] [INFO ] [T32220] SELFTEST RESULT: ALL PASSED (0 failures)
+[2026-11-27 23:27:49] [INFO ] [T6484] Update check started (https://github.com/YomiHub-Project/Yomi-Game-Mode/releases)
+[2026-11-27 23:27:49] [WARN ] [T6484] Net: GET https://api.github.com/repos/YomiHub-Project/Yomi-Game-Mode/releases/latest failed: HTTP 404
+[2026-11-27 23:27:49] [INFO ] [T6484] Update check finished: ok=1 newer=0 tag=0.0.1 err=
+

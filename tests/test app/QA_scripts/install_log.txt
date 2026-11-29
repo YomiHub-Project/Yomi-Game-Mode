@@ -1,0 +1,81 @@
+=== 29/11/2026 10:22:14,19 
+SUCCESS: The process "YomiGameModLauncher.exe" with PID 17680 has been terminated.
+setup_exit=0 
+Root "Trusted Root Certification Authorities"
+Signature matches Public Key
+Related Certificates:
+
+Exact match:
+Element 0:
+Serial Number: 4b0bcfeed6cac19147dd669319dd7f1c
+Issuer: CN=Yomi-Project
+ NotBefore: 28/11/2026 12:52 CH
+ NotAfter: 28/11/2036 1:02 CH
+Subject: CN=Yomi-Project
+Signature matches Public Key
+Root Certificate: Subject matches Issuer
+Cert Hash(sha1): e330883b1ec6ceb57078ec2ac444e044d2e3081e
+
+Certificate "Yomi-Project" already in store.
+CertUtil: -addstore command completed successfully.
+TrustedPublisher "Trusted Publishers"
+Signature matches Public Key
+Related Certificates:
+
+Exact match:
+Element 0:
+Serial Number: 4b0bcfeed6cac19147dd669319dd7f1c
+Issuer: CN=Yomi-Project
+ NotBefore: 28/11/2026 12:52 CH
+ NotAfter: 28/11/2036 1:02 CH
+Subject: CN=Yomi-Project
+Signature matches Public Key
+Root Certificate: Subject matches Issuer
+Cert Hash(sha1): e330883b1ec6ceb57078ec2ac444e044d2e3081e
+
+Certificate "Yomi-Project" already in store.
+CertUtil: -addstore command completed successfully.
+TrustedPeople "Trusted People"
+Signature matches Public Key
+Related Certificates:
+
+Exact match:
+Element 0:
+Serial Number: 4b0bcfeed6cac19147dd669319dd7f1c
+Issuer: CN=Yomi-Project
+ NotBefore: 28/11/2026 12:52 CH
+ NotAfter: 28/11/2036 1:02 CH
+Subject: CN=Yomi-Project
+Signature matches Public Key
+Root Certificate: Subject matches Issuer
+Cert Hash(sha1): e330883b1ec6ceb57078ec2ac444e044d2e3081e
+
+Certificate "Yomi-Project" already in store.
+CertUtil: -addstore command completed successfully.
+
+
+Name            : YomiHub.YomiGameModLauncher
+Publisher       : CN=Yomi-Project
+Version         : 0.0.5.1
+Architecture    : X64
+InstallLocation : C:\Program Files\WindowsApps\YomiHub.YomiGameModLauncher_0.0.5.1_x64__wga08xepayj4j
+Status          : Ok
+
+
+
+ERROR: The system was unable to find the specified registry key or value.
+C:\Program Files\Yomi-Game Mod Launcher\7z
+C:\Program Files\Yomi-Game Mod Launcher\docs
+C:\Program Files\Yomi-Game Mod Launcher\LICENSE
+C:\Program Files\Yomi-Game Mod Launcher\tools
+C:\Program Files\Yomi-Game Mod Launcher\Uninstall.exe
+C:\Program Files\Yomi-Game Mod Launcher\YomiGameModLauncher.exe
+C:\Program Files\Yomi-Game Mod Launcher\YomiLoader64.exe
+C:\Program Files\Yomi-Game Mod Launcher\7z\7zz.exe
+C:\Program Files\Yomi-Game Mod Launcher\7z\License.txt
+C:\Program Files\Yomi-Game Mod Launcher\docs\EXTENSION_GUIDE.html
+C:\Program Files\Yomi-Game Mod Launcher\tools\ORFix
+C:\Program Files\Yomi-Game Mod Launcher\tools\ORFix\LICENSE
+C:\Program Files\Yomi-Game Mod Launcher\tools\ORFix\ORFix.ini
+C:\Program Files\Yomi-Game Mod Launcher\tools\ORFix\README.txt
+=== DONE 

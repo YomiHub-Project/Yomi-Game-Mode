@@ -1,0 +1,480 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hướng dẫn tạo Extension — Yomi-Game Mod Launcher</title><style>body{font-family:'Segoe UI',Tahoma,sans-serif;max-width:980px;margin:24px auto;padding:0 20px;line-height:1.55;color:#1d2330;background:#fafbfd}
+@media (prefers-color-scheme:dark){body{background:#14161b;color:#e5e8ef}code,pre{background:#22262f!important}th,td{border-color:#353a46!important}a{color:#8ab4ff}}
+h1{font-size:1.7em;border-bottom:2px solid #4f7cf0;padding-bottom:6px}h2{margin-top:1.6em;border-bottom:1px solid #d5dae4;padding-bottom:4px}
+table{border-collapse:collapse;width:100%;font-size:.92em}th,td{border:1px solid #d5dae4;padding:6px 8px;vertical-align:top;text-align:left}
+code{background:#eef1f7;padding:1px 5px;border-radius:6px}pre{background:#eef1f7;padding:12px;border-radius:10px;overflow:auto}pre code{background:none;padding:0}
+blockquote{border-left:4px solid #4f7cf0;margin:0;padding:4px 14px;opacity:.9}</style></head><body>
+<h1 id="huong-dan-tao-extension-cho-yomi-game-mod-launcher-extension-authoring-guide">Hướng dẫn tạo Extension cho Yomi-Game Mod Launcher / Extension authoring guide</h1>
+<blockquote>
+<p>Áp dụng cho launcher <strong>0.0.5+</strong> (schema 1; các trường 0.0.5 được bản cũ bỏ qua). / Applies to launcher <strong>0.0.5+</strong> (schema 1).
+Bản này cũng được cài kèm ứng dụng: <code>docs\EXTENSION_GUIDE.html</code> cạnh tệp exe (Cài đặt → Extension → Hướng dẫn tạo Extension).</p>
+</blockquote>
+<h2 id="muc-luc-table-of-contents">Mục lục / Table of contents</h2>
+<ul>
+<li><a href="#1-extension-là-gì--what-is-an-extension">1. Extension là gì?</a></li>
+<li><a href="#2-cấu-trúc-repo--repository-layout">2. Cấu trúc repo</a></li>
+<li><a href="#3-các-trường-của-extensionjson--fields">3. Các trường của extension.json</a></li>
+<li><a href="#4-ví-dụ-3dmigoto--3dmigoto-example">4. Ví dụ 3Dmigoto</a></li>
+<li><a href="#5-ví-dụ-mod-asset-unityunreal--asset-mod-example">5. Ví dụ mod asset (Unity/Unreal)</a></li>
+<li><a href="#6-quy-tắc-bảo-mật--nội-dung--security--content-rules">6. Quy tắc bảo mật &amp; nội dung</a></li>
+<li><a href="#7-thử-và-phát-hành--testing-and-publishing">7. Thử và phát hành</a></li>
+<li><a href="#8-kho-extension-trên-website-005--extension-catalog-websites">8. Kho Extension trên website (0.0.5)</a></li>
+<li><a href="#9-ví-dụ-gta-v-005--gta-v-example">9. Ví dụ GTA V (0.0.5)</a></li>
+<li><a href="#10-công-cụ-mod-tích-hợp--cách-extension-kết-nối--built-in-mod-tools">10. Công cụ mod tích hợp &amp; cách extension kết nối</a></li>
+</ul>
+<h2 id="1-extension-la-gi-what-is-an-extension">1. Extension là gì? / What is an extension?</h2>
+<p>Mỗi game trong Yomi-Game Mod Launcher là một <strong>extension</strong>, theo mô hình kho extension của Aniyomi / Mangayomi / Nekoyomi.
+Một extension chỉ là <strong>một tệp dữ liệu <code>extension.json</code></strong> trong một repo GitHub. Tệp này mô tả game (tên, exe, cách nạp mod, nguồn tìm mod…).
+Launcher <strong>không bao giờ chạy mã</strong> từ extension.</p>
+<p>Every game in the launcher is an <strong>extension</strong>: a single data file <code>extension.json</code> in a GitHub repository. The launcher never runs code from an extension.</p>
+<p>12 extension chính thức / official extensions: <code>gi</code>, <code>hi3</code>, <code>hsr</code>, <code>wuwa</code>, <code>zzz</code>, <code>ef</code>, <code>tof</code> (3Dmigoto), <code>ba</code>, <code>pgr</code>, <code>ag</code>, <code>sds</code> (mod asset, từ 0.0.4) và <code>gta5</code> (mod asset + FOMOD, từ 0.0.5).</p>
+<p><strong>Từ 0.0.5 không extension nào được nhúng sẵn trong ứng dụng.</strong> Ứng dụng đọc danh sách từ website (mục 8) và tải <code>extension.json</code> từ repo của từng game. / Since 0.0.5 no extension is bundled: the app reads catalog websites (section 8).</p>
+<h2 id="2-cau-truc-repo-repository-layout">2. Cấu trúc repo / Repository layout</h2>
+<pre><code>&lt;Ten-Game&gt;-Mod-Tool-Yomi/
+├─ extension.json   (bắt buộc, UTF-8, ở gốc nhánh main)
+├─ README.md        (theo mẫu Standard README)
+└─ LICENSE          (khuyên dùng GPL-3.0)
+</code></pre>
+<p>Launcher đọc: <code>https://raw.githubusercontent.com/&lt;owner&gt;/&lt;repo&gt;/main/extension.json</code>.</p>
+<h2 id="3-cac-truong-cua-extensionjson-fields">3. Các trường của extension.json / Fields</h2>
+<table>
+<thead>
+<tr>
+<th>Trường</th>
+<th>Kiểu</th>
+<th>Bắt buộc</th>
+<th>Ý nghĩa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema</code></td>
+<td>số</td>
+<td>có</td>
+<td>Luôn là <code>1</code>.</td>
+</tr>
+<tr>
+<td><code>id</code></td>
+<td>chuỗi</td>
+<td>có</td>
+<td>Mã ngắn, duy nhất, dạng <code>[a-z0-9_-]{1,24}</code>. Dùng làm tên thư mục: <code>Importers</code>, <code>Presets\&lt;id&gt;</code>, <code>AssetMods\&lt;id&gt;</code>.</td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td>chuỗi</td>
+<td>có</td>
+<td>Phiên bản extension (<code>1.0.0</code>). <strong>Tăng mỗi lần sửa</strong> để launcher nhận bản cập nhật.</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td><code>{vi,en}</code></td>
+<td>có</td>
+<td>Tên game hiển thị.</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td><code>{vi,en}</code></td>
+<td>nên có</td>
+<td>Mô tả ngắn.</td>
+</tr>
+<tr>
+<td><code>minAppVersion</code></td>
+<td>chuỗi</td>
+<td>nên có</td>
+<td>Phiên bản launcher tối thiểu (<code>0.0.4</code> nếu dùng <code>modType: asset</code>).</td>
+</tr>
+<tr>
+<td><code>repo</code></td>
+<td>chuỗi</td>
+<td>có</td>
+<td><code>owner/name</code> của chính repo này.</td>
+</tr>
+<tr>
+<td><code>modType</code></td>
+<td><code>"3dmigoto"</code> | <code>"asset"</code></td>
+<td>không</td>
+<td>Mặc định <code>3dmigoto</code>. <code>asset</code> = mod thay tệp (Unity/Unreal), không cần importer (0.0.4+).</td>
+</tr>
+<tr>
+<td><code>importer</code></td>
+<td>chuỗi</td>
+<td>có</td>
+<td>Tên importer 3Dmigoto (<code>GIMI</code>, <code>SRMI</code>, <code>ZZMI</code>, <code>WWMI</code>, <code>HIMI</code>, <code>EFMI</code>, <code>3DMIGOTO</code>). Với <code>asset</code>: <code>NONE</code>.</td>
+</tr>
+<tr>
+<td><code>package</code></td>
+<td><code>{owner,repo,asset}</code></td>
+<td>3dmigoto</td>
+<td>GitHub Release chứa gói importer; <code>asset</code> = chuỗi con của tên tệp (ví dụ <code>GIMI-PACKAGE</code>).</td>
+</tr>
+<tr>
+<td><code>xxmiLibs</code></td>
+<td>bool</td>
+<td>không</td>
+<td><code>true</code> nếu cần <code>SpectrumQT/XXMI-Libs-Package</code>.</td>
+</tr>
+<tr>
+<td><code>exe</code></td>
+<td>mảng chuỗi</td>
+<td>có</td>
+<td>Tên tệp exe của game (chỉ tên, không có đường dẫn).</td>
+</tr>
+<tr>
+<td><code>exeAny</code></td>
+<td>bool</td>
+<td>không</td>
+<td><code>true</code> = người dùng được chọn exe bất kỳ (khi tên exe không cố định) (0.0.4+).</td>
+</tr>
+<tr>
+<td><code>process</code></td>
+<td>chuỗi</td>
+<td>có</td>
+<td>Tiến trình cần nạp 3Dmigoto / kiểm tra "game đang chạy".</td>
+</tr>
+<tr>
+<td><code>folderHints</code></td>
+<td>mảng chuỗi</td>
+<td>nên có</td>
+<td>Tên thư mục cài đặt thường gặp (dùng để tự dò qua Steam/Epic/ổ đĩa).</td>
+</tr>
+<tr>
+<td><code>inject</code></td>
+<td><code>"hook"</code> | <code>"direct"</code> | <code>"cbt"</code> | <code>"none"</code></td>
+<td>có</td>
+<td>Cách nạp 3Dmigoto (giống XXMI Launcher). <code>none</code> chỉ dùng cùng <code>modType: asset</code>.</td>
+</tr>
+<tr>
+<td><code>accent</code></td>
+<td><code>#RRGGBB</code></td>
+<td>nên có</td>
+<td>Màu nhận diện, giúp các game không bị lẫn lộn.</td>
+</tr>
+<tr>
+<td><code>pakSubdir</code></td>
+<td>chuỗi/null</td>
+<td>không</td>
+<td>Thư mục mod <code>.pak</code> của Unreal (ví dụ <code>Hotta\\Content\\Paks\\~mods</code>).</td>
+</tr>
+<tr>
+<td><code>assetRoot</code></td>
+<td>chuỗi/null</td>
+<td>không</td>
+<td>(asset) Thư mục con của thư mục exe mà tệp mod "soi gương" theo. Mặc định là thư mục exe.</td>
+</tr>
+<tr>
+<td><code>fpsUnlock</code></td>
+<td>bool</td>
+<td>không</td>
+<td>Hỗ trợ GI FPS Unlocker (chỉ Genshin).</td>
+</tr>
+<tr>
+<td><code>search</code></td>
+<td><code>{gamebanana,nexus,curseforge}</code></td>
+<td>nên có</td>
+<td>Mã game GameBanana (số), domain Nexus Mods (chuỗi), mã CurseForge (số). <code>0</code>/<code>""</code> = không có (GameBanana khi đó tìm toàn site theo tên game).</td>
+</tr>
+<tr>
+<td><code>steamAppIds</code>, <code>epicAppNames</code></td>
+<td>mảng</td>
+<td>không</td>
+<td>AppID Steam (số) / tên app Epic. Số đầu tiên của <code>steamAppIds</code> dùng cho dò game (0.0.5).</td>
+</tr>
+<tr>
+<td><code>icon</code></td>
+<td>chuỗi (https)</td>
+<td>không</td>
+<td><strong>0.0.5</strong> Logo PNG/JPG ≤ 512 KB (khuyên 128×128). Tải về khi cài vào <code>Data\Icons\ext\&lt;id&gt;.png</code>; ưu tiên sau icon người dùng tự chọn, trước icon exe. Chỉ nhận <code>https://</code>.</td>
+</tr>
+<tr>
+<td><code>contentNote</code></td>
+<td><code>{vi,en}</code></td>
+<td>không</td>
+<td><strong>0.0.5</strong> Lưu ý hiển thị dưới tên extension và trên trang game (ví dụ "chỉ chơi đơn").</td>
+</tr>
+<tr>
+<td><code>launchArgs</code></td>
+<td>chuỗi</td>
+<td>không</td>
+<td><strong>0.0.5</strong> Tham số khởi chạy mặc định khi người dùng chưa đặt (GTA V: <code>-scOfflineOnly</code>).</td>
+</tr>
+<tr>
+<td><code>singlePlayerOnly</code></td>
+<td>bool</td>
+<td>không</td>
+<td><strong>0.0.5</strong> Hiện dải cảnh báo "chỉ dùng mod ở chế độ chơi đơn".</td>
+</tr>
+<tr>
+<td><code>fomod</code></td>
+<td>bool</td>
+<td>không</td>
+<td><strong>0.0.5</strong> Mod có thể chứa <code>fomod\ModuleConfig.xml</code> (Nexus FOMOD) → launcher hiện trình cài chọn tuỳ chọn. Chỉ đọc XML, không chạy script C#.</td>
+</tr>
+<tr>
+<td><code>search.modrinth</code></td>
+<td>chuỗi</td>
+<td>không</td>
+<td><strong>0.0.5</strong> Từ khoá/slug game trên Modrinth.</td>
+</tr>
+<tr>
+<td><code>search.thunderstore</code></td>
+<td>chuỗi</td>
+<td>không</td>
+<td><strong>0.0.5</strong> Slug cộng đồng Thunderstore (ví dụ <code>lethal-company</code>).</td>
+</tr>
+<tr>
+<td><code>search.steamWorkshop</code></td>
+<td>số</td>
+<td>không</td>
+<td><strong>0.0.5</strong> AppID có Steam Workshop.</td>
+</tr>
+<tr>
+<td><code>search.web</code></td>
+<td>mảng chuỗi</td>
+<td>không</td>
+<td><strong>0.0.5</strong> Nguồn web thêm cho game: <code>gta5mods</code>, <code>modthesims</code>, <code>planetminecraft</code>, <code>flightsimto</code>, <code>spacedock</code>, <code>modworkshop</code>, <code>runeforge</code>, <code>curseforge</code>, <code>modrinth</code>. GameBanana, ModDB, ModWorkshop luôn tìm được theo tên game; AyakaMods chỉ khi bật NSFW.</td>
+</tr>
+<tr>
+<td><code>hashFixes</code></td>
+<td>mảng <code>{old,new,note}</code></td>
+<td>không</td>
+<td><strong>0.0.5</strong> (3Dmigoto) Bảng đổi hash 8 ký tự hex dùng cho "Sửa skin sau cập nhật game".</td>
+</tr>
+</tbody>
+</table>
+<p>Đường dẫn trong <code>pakSubdir</code>/<code>assetRoot</code> phải là đường dẫn tương đối, không chứa <code>..</code>, <code>:</code> hay bắt đầu bằng <code>\</code> hoặc <code>/</code>. Nếu sai, extension bị từ chối.</p>
+<h2 id="4-vi-du-3dmigoto-3dmigoto-example">4. Ví dụ 3Dmigoto / 3Dmigoto example</h2>
+<pre><code class="language-json">{
+  &quot;schema&quot;: 1, &quot;id&quot;: &quot;gi&quot;, &quot;version&quot;: &quot;1.0.0&quot;,
+  &quot;name&quot;: { &quot;vi&quot;: &quot;Genshin Impact&quot;, &quot;en&quot;: &quot;Genshin Impact&quot; },
+  &quot;minAppVersion&quot;: &quot;0.0.2&quot;, &quot;repo&quot;: &quot;YomiHub-Project/Genshin-Impact-Mod-Tool-Yomi&quot;,
+  &quot;importer&quot;: &quot;GIMI&quot;,
+  &quot;package&quot;: { &quot;owner&quot;: &quot;SilentNightSound&quot;, &quot;repo&quot;: &quot;GIMI-Package&quot;, &quot;asset&quot;: &quot;GIMI-PACKAGE&quot; },
+  &quot;xxmiLibs&quot;: true,
+  &quot;exe&quot;: [&quot;GenshinImpact.exe&quot;, &quot;YuanShen.exe&quot;], &quot;process&quot;: &quot;GenshinImpact.exe&quot;,
+  &quot;folderHints&quot;: [&quot;Genshin Impact Game&quot;, &quot;Genshin Impact&quot;],
+  &quot;inject&quot;: &quot;hook&quot;, &quot;accent&quot;: &quot;#E8B04B&quot;, &quot;fpsUnlock&quot;: true,
+  &quot;search&quot;: { &quot;gamebanana&quot;: 8552, &quot;nexus&quot;: &quot;genshinimpact&quot;, &quot;curseforge&quot;: 0 }
+}
+</code></pre>
+<h2 id="5-vi-du-mod-asset-unityunreal-asset-mod-example">5. Ví dụ mod asset (Unity/Unreal) / Asset mod example</h2>
+<pre><code class="language-json">{
+  &quot;schema&quot;: 1, &quot;id&quot;: &quot;ba&quot;, &quot;version&quot;: &quot;1.0.0&quot;,
+  &quot;name&quot;: { &quot;vi&quot;: &quot;Blue Archive&quot;, &quot;en&quot;: &quot;Blue Archive&quot; },
+  &quot;minAppVersion&quot;: &quot;0.0.4&quot;, &quot;repo&quot;: &quot;YomiHub-Project/Blue-Archive-Mod-Tool-Yomi&quot;,
+  &quot;modType&quot;: &quot;asset&quot;, &quot;importer&quot;: &quot;NONE&quot;, &quot;inject&quot;: &quot;none&quot;,
+  &quot;exe&quot;: [&quot;BlueArchive.exe&quot;], &quot;exeAny&quot;: true, &quot;process&quot;: &quot;BlueArchive.exe&quot;,
+  &quot;folderHints&quot;: [&quot;BlueArchive&quot;, &quot;Blue Archive&quot;],
+  &quot;accent&quot;: &quot;#128AFA&quot;,
+  &quot;search&quot;: { &quot;gamebanana&quot;: 22951, &quot;nexus&quot;: &quot;&quot;, &quot;curseforge&quot;: 0 }
+}
+</code></pre>
+<p><strong>Cách mod asset hoạt động / How asset mods work:</strong> một mod là một thư mục (hoặc .zip/.7z/.rar) mà cấu trúc tệp "soi gương" thư mục game,
+ví dụ <code>BlueArchive_Data\StreamingAssets\...\abc.bundle</code>. Khi bật, launcher sao lưu tệp gốc vào <code>AssetMods\&lt;id&gt;\_backup\</code> rồi chép tệp mod đè lên.
+Khi tắt, launcher trả lại tệp gốc và xoá tệp mod đã thêm. Hai mod không được ghi cùng một tệp. Sau khi game cập nhật, dùng <strong>Áp dụng lại</strong>.</p>
+<h2 id="6-quy-tac-bao-mat-noi-dung-security-content-rules">6. Quy tắc bảo mật &amp; nội dung / Security &amp; content rules</h2>
+<ul>
+<li>Chỉ nhận repo trên <code>github.com</code>. Extension là <strong>dữ liệu</strong>, không có mã thực thi.</li>
+<li>Chỉ hỗ trợ <strong>mod hình ảnh/skin</strong>. Không chấp nhận extension cho cheat, bot tự động, macro AHK, đọc/ghi bộ nhớ, vượt anti-cheat hay vượt kiểm tra chữ ký.</li>
+<li>Không nhúng logo vào ứng dụng. Từ 0.0.5, logo hiển thị lấy từ trường <code>icon</code> (website của dự án, theo yêu cầu chủ dự án) và chỉ tải khi người dùng cài extension; nếu không có thì dùng icon exe của người dùng hoặc huy hiệu chữ.</li>
+<li>Mod có thể vi phạm điều khoản dịch vụ của game. Người dùng tự chịu rủi ro với tài khoản của mình.</li>
+</ul>
+<h2 id="7-thu-va-phat-hanh-testing-and-publishing">7. Thử và phát hành / Testing and publishing</h2>
+<ol>
+<li>Tạo repo <code>&lt;owner&gt;/&lt;Ten-Game&gt;-Mod-Tool-Yomi</code> với <code>extension.json</code>, <code>README.md</code>, <code>LICENSE</code>.</li>
+<li>Trong launcher: <strong>Cài đặt → Extension → Thêm repo extension</strong> → nhập <code>&lt;owner&gt;/&lt;repo&gt;</code> → <strong>Cài đặt</strong>.</li>
+<li>Kiểm tra: game xuất hiện ở thanh bên với màu <code>accent</code>; tự dò/chọn exe; tìm mod; (3Dmigoto) cài importer; (asset) nhập mod → bật → tắt → tệp game trở về như cũ.</li>
+<li>Mỗi lần sửa: tăng <code>version</code> → người dùng bấm <strong>Kiểm tra cập nhật extension</strong>.</li>
+<li>Muốn đưa vào danh sách chính thức: mở issue tại https://github.com/YomiHub-Project/Yomi-Game-Mode/issues.</li>
+</ol>
+<h2 id="8-kho-extension-tren-website-005-extension-catalog-websites">8. Kho Extension trên website (0.0.5) / Extension catalog websites</h2>
+<p>Ứng dụng quét website để lấy extension (sheet "Update": <em>"Ứng dụng sẽ quét website này để lấy Extension Game Mod"</em>). Kho chính thức:
+<code>https://yomihub-project.github.io/Yomi-Website/game-mod/extensions.json</code> (dự phòng: <code>raw.githubusercontent.com/YomiHub-Project/Yomi-Website/main/game-mod/extensions.json</code>).</p>
+<p>Ai cũng có thể làm kho riêng: đặt một tệp <code>extensions.json</code> trên website https bất kỳ, rồi trong app chọn <strong>Cài đặt → Extension → Thêm Repo Extension</strong> và dán link tệp (hoặc link thư mục, app tự thêm <code>extensions.json</code>). Ô này cũng nhận repo GitHub <code>owner/name</code>.</p>
+<pre><code class="language-json">{
+  &quot;schema&quot;: 1,
+  &quot;name&quot;: { &quot;vi&quot;: &quot;Kho của tôi&quot;, &quot;en&quot;: &quot;My catalog&quot; },
+  &quot;extensions&quot;: [
+    { &quot;id&quot;: &quot;mygame&quot;, &quot;repo&quot;: &quot;me/My-Game-Mod-Tool-Yomi&quot;, &quot;version&quot;: &quot;1.0.0&quot;,
+      &quot;name&quot;: { &quot;vi&quot;: &quot;Game của tôi&quot;, &quot;en&quot;: &quot;My Game&quot; },
+      &quot;icon&quot;: &quot;icons/mygame.png&quot;,
+      &quot;manifest&quot;: &quot;https://raw.githubusercontent.com/me/My-Game-Mod-Tool-Yomi/main/extension.json&quot;,
+      &quot;nsfw&quot;: false }
+  ]
+}
+</code></pre>
+<ul>
+<li><code>icon</code>, <code>manifest</code> được phép là đường dẫn tương đối so với vị trí <code>extensions.json</code> (không chứa <code>..</code>). Bỏ <code>manifest</code> thì app dùng <code>raw.githubusercontent.com/&lt;repo&gt;/main/extension.json</code>.</li>
+<li><code>version</code> trong index giúp app báo "Có bản cập nhật" mà không cần tải từng manifest.</li>
+<li><code>nsfw: true</code> = chỉ hiện khi người dùng bật nội dung 18+.</li>
+<li>Nếu hai kho có cùng <code>id</code>, kho được thêm trước (kho chính thức) thắng. Không xoá được kho chính thức.</li>
+</ul>
+<h2 id="9-vi-du-gta-v-005-gta-v-example">9. Ví dụ GTA V (0.0.5) / GTA V example</h2>
+<pre><code class="language-json">{
+  &quot;schema&quot;: 1, &quot;id&quot;: &quot;gta5&quot;, &quot;version&quot;: &quot;1.0.0&quot;, &quot;minAppVersion&quot;: &quot;0.0.5&quot;,
+  &quot;name&quot;: { &quot;vi&quot;: &quot;Grand Theft Auto V&quot;, &quot;en&quot;: &quot;Grand Theft Auto V&quot; },
+  &quot;repo&quot;: &quot;YomiHub-Project/Grand-Theft-Auto-V-Mod-Tool-Yomi&quot;,
+  &quot;icon&quot;: &quot;https://yomihub-project.github.io/Yomi-Website/game-mod/icons/gta5.png&quot;,
+  &quot;modType&quot;: &quot;asset&quot;, &quot;assetRoot&quot;: &quot;&quot;, &quot;importer&quot;: &quot;NONE&quot;, &quot;inject&quot;: &quot;none&quot;,
+  &quot;exe&quot;: [&quot;PlayGTAV.exe&quot;, &quot;GTA5.exe&quot;, &quot;GTA5_Enhanced.exe&quot;], &quot;process&quot;: &quot;GTA5.exe&quot;,
+  &quot;launchArgs&quot;: &quot;-scOfflineOnly&quot;, &quot;singlePlayerOnly&quot;: true, &quot;fomod&quot;: true,
+  &quot;search&quot;: { &quot;gamebanana&quot;: 4745, &quot;nexus&quot;: &quot;gta5&quot;, &quot;web&quot;: [&quot;gta5mods&quot;] },
+  &quot;steamAppIds&quot;: [271590, 3240220], &quot;accent&quot;: &quot;#4CAF50&quot;
+}
+</code></pre>
+<p>GTA V chỉ hỗ trợ <strong>mod hình ảnh/skin ở chế độ chơi đơn</strong>: thay tệp (có sao lưu/khôi phục), Skin Menu chọn biến thể, FOMOD. Không có trainer, mod menu online hay tính năng gian lận. Script Hook V (dev-c.com) do người dùng tự cài; app chỉ kiểm tra và đưa link trang chính thức.</p>
+<h2 id="10-cong-cu-mod-tich-hop-cach-extension-ket-noi-built-in-mod-tools">10. Công cụ mod tích hợp &amp; cách extension kết nối / Built-in mod tools</h2>
+<p>Extension <strong>không chứa mã</strong>. Nó chỉ <em>bật</em> và <em>cấu hình</em> các công cụ đã có sẵn trong ứng dụng (C++/Win32, <code>src/</code>) bằng các trường trong <code>extension.json</code>. Khi cài hoặc cập nhật extension, ứng dụng đọc manifest (<code>extensions.cpp</code> → <code>ParseManifest</code> → <code>GameDef</code>). Mỗi công cụ bên dưới chỉ xuất hiện trên trang game nếu <code>GameDef</code> có trường tương ứng.</p>
+<h3 id="101-luong-ket-noi-how-an-extension-is-wired">10.1 Luồng kết nối / How an extension is wired</h3>
+<pre><code>website extensions.json ──► extension.json (repo) ──► ParseManifest() ──► GameDef (games list, sidebar)
+                                                                          │
+     ┌──────────────── modType = &quot;3dmigoto&quot; (mặc định) ───────────────────┼──────── modType = &quot;asset&quot; ────────────┐
+     ▼                                                                    ▼                                       ▼
+ Importer (package) + XXMI libs ─► Mods\ (bật/tắt, preset, Mod Menu) ─► YomiLoader64 (inject) ─► game     AssetMods\&lt;id&gt; ─► sao lưu + chép đè ─► game
+                                                                                                    (Skin Menu, FOMOD, khôi phục)
+ Chung: tự dò game (exe, folderHints, steamAppIds) · Tìm mod (search.*) · Giải nén · Khởi chạy (launchArgs) · Icon (icon) · Linux/Wine
+</code></pre>
+<p>Thư mục dữ liệu của mỗi game tách riêng theo <code>id</code>, nên hai extension không bao giờ dùng chung mod hay cấu hình:
+<code>Importers\&lt;importer&gt;\</code>, <code>Presets\&lt;id&gt;\</code>, <code>AssetMods\&lt;id&gt;\</code>, <code>Data\Icons\ext\&lt;id&gt;.png</code>, <code>config.ini</code> khoá <code>game.&lt;id&gt;.*</code>.</p>
+<h3 id="102-bang-cong-cu-tool-table">10.2 Bảng công cụ / Tool table</h3>
+<table>
+<thead>
+<tr>
+<th>Công cụ trong app</th>
+<th>Tệp mã</th>
+<th>Trường extension kích hoạt</th>
+<th>Cách hoạt động</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Trình cài importer 3Dmigoto</strong> (GIMI/SRMI/ZZMI/WWMI/HIMI/EFMI, kiểu XXMI Installer)</td>
+<td><code>packages.cpp</code></td>
+<td><code>importer</code>, <code>package.{owner,repo,asset}</code></td>
+<td>Gọi GitHub API <code>releases/latest</code> của <code>owner/repo</code>, chọn asset có tên chứa <code>asset</code>, giải nén vào <code>Importers\&lt;importer&gt;\</code> (giữ <code>Mods\</code> và giá trị người dùng trong <code>d3dx.ini</code>), ghi mục <code>[Loader]</code>. Phiên bản đọc từ <code>Core\&lt;importer&gt;\main.ini</code>.</td>
+</tr>
+<tr>
+<td><strong>XXMI Libs</strong> (<code>d3d11.dll</code>, <code>d3dcompiler_47.dll</code>, <code>3dmloader.dll</code>)</td>
+<td><code>packages.cpp</code></td>
+<td><code>xxmiLibs: true</code></td>
+<td>Tải <code>SpectrumQT/XXMI-Libs-Package</code> vào <code>Packages\XXMI\</code> rồi chép vào thư mục importer.</td>
+</tr>
+<tr>
+<td><strong>YomiLoader64</strong> (nạp 3Dmigoto)</td>
+<td><code>loader/yomiloader.cpp</code></td>
+<td><code>inject</code>, <code>process</code></td>
+<td><code>hook</code>: <code>HookLibrary</code> + chờ tiêm (GI, HI3, HSR, ZZZ). <code>direct</code>: dò PID theo <code>process</code> rồi <code>Inject</code> (WuWa, Endfield). <code>cbt</code>: <code>SetWindowsHookEx(WH_CBT)</code> (3Dmigoto gốc, ToF). <code>none</code>: không nạp gì (game asset). Loader cần quyền admin vì game chạy quyền admin.</td>
+</tr>
+<tr>
+<td><strong>Quản lý mod 3Dmigoto</strong> (bật/tắt <code>DISABLED</code>, preview, phím tắt, preset, xung đột hash, kiểm tra toàn vẹn, F10)</td>
+<td><code>mods.cpp</code>, <code>modmenu.cpp</code></td>
+<td><code>modType</code> 3dmigoto (mặc định)</td>
+<td>Quét <code>Importers\&lt;importer&gt;\Mods\</code>, đổi tên thư mục để bật/tắt, đọc <code>.ini</code> lấy phím và hash. F10 gửi tới cửa sổ tiến trình <code>process</code>.</td>
+</tr>
+<tr>
+<td><strong>Mod Menu (chỉ skin)</strong></td>
+<td><code>modmenu.cpp</code></td>
+<td>3dmigoto</td>
+<td>Đọc/sửa <code>[Key*]</code> có ghi biến <code>$</code> và giá trị khởi tạo trong <code>[Constants]</code>. Sửa "phẫu thuật", sao lưu <code>*.ini.yomi.bak</code>. Không có tuỳ chọn gameplay.</td>
+</tr>
+<tr>
+<td><strong>Sửa skin sau cập nhật game</strong> (đổi hash)</td>
+<td><code>modmenu.cpp</code></td>
+<td><code>hashFixes</code> (tuỳ chọn)</td>
+<td>Thay <code>hash = &lt;old&gt;</code> bằng <code>&lt;new&gt;</code> theo bảng của extension hoặc tệp .csv người dùng nạp; xem trước số dòng, sao lưu trước khi sửa.</td>
+</tr>
+<tr>
+<td><strong>Dọn &amp; kiểm tra mod</strong></td>
+<td><code>modmenu.cpp</code></td>
+<td>mọi game</td>
+<td>Báo/xoá vào Thùng rác <code>Thumbs.db</code>, <code>desktop.ini</code>, <code>__MACOSX</code>, <code>*.tmp</code>, thư mục rỗng; báo section trùng.</td>
+</tr>
+<tr>
+<td><strong>Mod .pak Unreal</strong></td>
+<td><code>pakmods.cpp</code></td>
+<td><code>pakSubdir</code></td>
+<td>Quản lý <code>.pak/.utoc/.ucas</code> trong thư mục <code>~mods</code> của game; tắt = đổi đuôi <code>.disabled</code>.</td>
+</tr>
+<tr>
+<td><strong>Mod asset</strong> (thay tệp có sao lưu)</td>
+<td><code>assetmods.cpp</code></td>
+<td><code>modType: "asset"</code>, <code>assetRoot</code>, <code>exeAny</code></td>
+<td>Mod lưu ở <code>AssetMods\&lt;id&gt;\&lt;mod&gt;\</code>, cấu trúc soi gương <code>thư mục exe + assetRoot</code>. Bật = sao lưu tệp gốc vào <code>_backup</code>, ghi danh sách vào <code>_applied</code>, rồi chép đè. Tắt = trả tệp gốc. Có "Cần áp dụng lại" sau khi game cập nhật và "Khôi phục game gốc". Chặn <code>..</code>, <code>:</code>, đường dẫn tuyệt đối.</td>
+</tr>
+<tr>
+<td><strong>Skin Menu</strong> (biến thể skin)</td>
+<td><code>assetmods.cpp</code></td>
+<td><code>modType: "asset"</code></td>
+<td>Các mod cùng thay một tệp là các biến thể của một "slot". Chọn 1 biến thể = tắt các biến thể khác của slot đó, bật biến thể được chọn (có hoàn tác khi lỗi).</td>
+</tr>
+<tr>
+<td><strong>Trình cài FOMOD</strong> (Nexus)</td>
+<td><code>fomod.cpp</code></td>
+<td><code>fomod: true</code></td>
+<td>Sau khi giải nén, nếu có <code>fomod\ModuleConfig.xml</code> thì hiện trình hướng dẫn theo bước/nhóm (SelectExactlyOne/AtMostOne/AtLeastOne/Any/All), chép tệp đã chọn rồi nhập như mod thường. Chỉ đọc XML, không chạy script C#.</td>
+</tr>
+<tr>
+<td><strong>Giải nén</strong></td>
+<td><code>archive.cpp</code> + <code>7z\7zz.exe</code></td>
+<td>mọi game</td>
+<td>zip (miniz), 7z (LZMA SDK) tích hợp sẵn trong exe. Mọi định dạng còn lại (rar/rar5, tệp chia phần .001/.part1.rar, zipx, tar/gz/xz/bz2/zst, cab, iso, wim, lzh, arj…) dùng <strong>7-Zip đi kèm ứng dụng</strong> (<code>7zz.exe</code> build từ <a href="https://github.com/ip7z/7zip">ip7z/7zip</a>, chương trình riêng giấy phép LGPL + <code>License.txt</code>), dự phòng 7-Zip/PeaZip/WinRAR/<code>tar.exe</code> trên máy. Nhận dạng theo magic bytes, giải nén lồng 1 lần, chống zip-slip, xoá liên kết (symlink/junction) trong kết quả.</td>
+</tr>
+<tr>
+<td><strong>Tìm &amp; tải mod</strong> (15 website)</td>
+<td><code>search.cpp</code>, <code>ui_search.cpp</code></td>
+<td><code>search.gamebanana</code>, <code>search.nexus</code>, <code>search.curseforge</code>, <code>search.modrinth</code>, <code>search.thunderstore</code>, <code>search.steamWorkshop</code>, <code>search.web[]</code></td>
+<td>Nguồn có API hiện kết quả trong app và tải về → giải nén → nhập vào đúng game. Nguồn chỉ có web thì mở trình duyệt. <code>SourceAppliesTo()</code> quyết định nguồn nào hiện cho game.</td>
+</tr>
+<tr>
+<td><strong>Tự dò game</strong></td>
+<td><code>packages.cpp</code>, <code>platforms.cpp</code></td>
+<td><code>exe[]</code>, <code>folderHints[]</code>, <code>steamAppIds[]</code></td>
+<td>Registry gỡ cài đặt, HoYoPlay/Kuro, thư viện Steam (VDF + appmanifest), Epic manifests, ổ đĩa phổ biến; Linux: Steam/Proton qua Wine.</td>
+</tr>
+<tr>
+<td><strong>Khởi chạy</strong></td>
+<td><code>packages.cpp</code></td>
+<td><code>launchArgs</code>, <code>singlePlayerOnly</code>, <code>inject</code></td>
+<td>Game asset/không mod: chạy exe trực tiếp với <code>EffectiveLaunchArgs</code> (tham số người dùng hoặc <code>launchArgs</code>). 3Dmigoto: chạy qua YomiLoader64. <code>singlePlayerOnly</code> hiện cảnh báo chỉ chơi đơn.</td>
+</tr>
+<tr>
+<td><strong>GI FPS Unlocker</strong></td>
+<td><code>fps.cpp</code></td>
+<td><code>fpsUnlock: true</code></td>
+<td>Tải <code>SpectrumQT/GI-FPS-Unlocker-Package</code>, ghi <code>fps_config.json</code>, khởi chạy qua <code>unlockfps_nc.exe</code> (app không tự ghi bộ nhớ game).</td>
+</tr>
+<tr>
+<td><strong>FPS trong cài đặt game</strong> (HSR, HI3, kiểu KeqingUnlock)</td>
+<td><code>fps.cpp</code></td>
+<td>theo <code>id</code> (<code>hsr</code>, <code>hi3</code>)</td>
+<td>Sửa số FPS trong JSON cài đặt đồ hoạ của chính game (HKCU REG_BINARY), có sao lưu.</td>
+</tr>
+<tr>
+<td><strong>Công cụ tạo mod</strong> (MIMITools/MMT)</td>
+<td><code>fps.cpp</code>, <code>ui_game.cpp</code></td>
+<td>3dmigoto</td>
+<td>Bật/tắt <code>[Hunting] hunting =</code> trong <code>d3dx.ini</code>, mở thư mục FrameAnalysis (F8 dump).</td>
+</tr>
+<tr>
+<td><strong>Icon / huy hiệu</strong></td>
+<td><code>games.cpp</code></td>
+<td><code>icon</code>, <code>accent</code></td>
+<td>Thứ tự: icon người dùng chọn → logo <code>icon</code> (tải về khi cài) → icon exe → huy hiệu chữ trên màu <code>accent</code>.</td>
+</tr>
+<tr>
+<td><strong>Linux</strong></td>
+<td><code>util.cpp</code>, <code>linux/</code></td>
+<td>(tự động)</td>
+<td>Chạy bản Windows trong prefix Wine/Proton của game (<code>--steam-appid</code>), nên 3Dmigoto hook như trên Windows.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="103-chon-kieu-extension-cho-game-moi-choosing-the-extension-type">10.3 Chọn kiểu extension cho game mới / Choosing the extension type</h3>
+<ol>
+<li>Game có cộng đồng <strong>3Dmigoto</strong> (mod <code>.ini</code> + buffer) → <code>modType</code> mặc định, khai báo <code>importer</code>, <code>package</code>, <code>inject</code>, <code>process</code>.</li>
+<li>Game <strong>Unreal</strong> có thư mục <code>~mods</code> → thêm <code>pakSubdir</code> (có thể dùng cùng 3Dmigoto, như WuWa/ToF).</li>
+<li>Game mà mod là <strong>tệp thay thế</strong> (Unity AssetBundle, RPF/ytd của GTA, v.v.) → <code>modType: "asset"</code>, <code>inject: "none"</code>, <code>assetRoot</code> nếu tệp mod nằm trong thư mục con; thêm <code>fomod: true</code> nếu mod thường phát hành qua Nexus FOMOD.</li>
+<li>Luôn khai báo <code>search.*</code> để mục Tìm mod biết tìm ở đâu, <code>accent</code> để game không lẫn với game khác, và <code>minAppVersion</code> đúng với các trường đã dùng (trường 0.0.5 → <code>"0.0.5"</code>).</li>
+</ol>
+<hr><p><small>Bản trực tuyến: <a href="https://github.com/YomiHub-Project/Yomi-Game-Mode/blob/main/docs/EXTENSION_GUIDE.md">GitHub</a> ·
+Kho extension: <a href="https://yomihub-project.github.io/Yomi-Website/game-mod/">Yomi-Website / game-mod</a></small></p></body></html>

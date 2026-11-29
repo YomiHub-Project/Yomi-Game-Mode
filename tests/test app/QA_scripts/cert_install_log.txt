@@ -1,0 +1,17 @@
+=== 28/11/2026 13:18:26,74 
+[Root] 
+Root "Trusted Root Certification Authorities"
+Signature matches Public Key
+Certificate "Yomi-Project" added to store.
+CertUtil: -addstore command completed successfully.
+[TrustedPublisher] 
+TrustedPublisher "Trusted Publishers"
+Signature matches Public Key
+Certificate "Yomi-Project" added to store.
+CertUtil: -addstore command completed successfully.
+[TrustedPeople] 
+TrustedPeople "Trusted People"
+Signature matches Public Key
+Certificate "Yomi-Project" added to store.
+CertUtil: -addstore command completed successfully.
+=== DONE 

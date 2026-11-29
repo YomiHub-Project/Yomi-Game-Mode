@@ -1,0 +1,146 @@
+=== 29/11/2026  6:38:22,76 
+
+
+Id              : 38264
+Path            : C:\Program 
+                  Files\WindowsApps\YomiHub.YomiGameModLauncher_0.0.5.0_x64__wga08xepayj4j\YomiGameModLauncher.exe
+MainWindowTitle : Yomi-Game Mod Launcher 0.0.5
+StartTime       : 11/29/2026 6:37:16 AM
+
+
+
+
+
+Name            : YomiHub.YomiGameModLauncher
+Publisher       : CN=Yomi-Project
+PublisherId     : wga08xepayj4j
+Version         : 0.0.5.0
+Architecture    : X64
+SignatureKind   : Developer
+Status          : Ok
+InstallLocation : C:\Program Files\WindowsApps\YomiHub.YomiGameModLauncher_0.0.5.0_x64__wga08xepayj4j
+
+
+
+--- Authenticode --- 
+Uninstall.exe | Status=Valid | Signer=CN=Yomi-Project | TimeStamper=CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O="DigiCert, Inc.", C=US
+YomiGameModLauncher.exe | Status=Valid | Signer=CN=Yomi-Project | TimeStamper=CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O="DigiCert, Inc.", C=US
+YomiLoader64.exe | Status=Valid | Signer=CN=Yomi-Project | TimeStamper=CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O="DigiCert, Inc.", C=US
+YomiGameModLauncher-0.0.5-Setup.exe | Status=Valid | Signer=CN=Yomi-Project | TimeStamper=CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O="DigiCert, Inc.", C=US
+--- MSIX log --- 
+--- Installed (Setup.exe) log --- 
+## C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261129.log
+[2026-11-29 06:36:06] [INFO ] [T29904] Opened settings
+[2026-11-29 06:36:06] [INFO ] [T29904] Sidebar rebuilt: 12 games
+[2026-11-29 06:36:06] [INFO ] [T29904] Opened settings
+[2026-11-29 06:36:06] [INFO ] [T29904] Sidebar rebuilt: 12 games
+[2026-11-29 06:36:07] [INFO ] [T29904] Opened settings
+[2026-11-29 06:36:07] [INFO ] [T29904] Sidebar rebuilt: 12 games
+[2026-11-29 06:37:13] [INFO ] [T29904] Main window closed
+[2026-11-29 06:37:13] [INFO ] [T29904] ===== exit
+[2026-11-29 06:37:16] [INFO ] [T19236] Extensions: 12 installed, 12 games active
+[2026-11-29 06:37:16] [INFO ] [T19236] ===== Yomi-Game Mod Launcher 0.0.5 starting | Windows 10.0.26300 x64 (app x64) | portable=0 | data=C:\Users\nguye\AppData\Local\YomiGameModLauncher
+[2026-11-29 06:37:17] [INFO ] [T19236] Switched to game Grand Theft Auto V
+[2026-11-29 06:37:18] [INFO ] [T36808] Update check started (https://github.com/YomiHub-Project/Yomi-Game-Mode/releases)
+[2026-11-29 06:37:19] [INFO ] [T36808] Release YomiHub-Project/Yomi-Game-Mode latest = v0.0.5 (8 assets)
+[2026-11-29 06:37:19] [INFO ] [T36808] Update check finished: ok=1 newer=0 tag=v0.0.5 err=
+[2026-11-29 06:37:19] [INFO ] [T38596] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/gi.png -> C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\gi.png.part
+[2026-11-29 06:37:19] [INFO ] [T38596] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/hi3.png -> C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\hi3.png.part
+[2026-11-29 06:37:20] [INFO ] [T38596] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/hsr.png -> C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\hsr.png.part
+[2026-11-29 06:37:20] [INFO ] [T38596] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/wuwa.png -> C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\wuwa.png.part
+[2026-11-29 06:37:21] [INFO ] [T38596] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/zzz.png -> C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\zzz.png.part
+[2026-11-29 06:37:21] [INFO ] [T38596] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/ef.png -> C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\ef.png.part
+[2026-11-29 06:37:22] [INFO ] [T38596] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/tof.png -> C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\tof.png.part
+[2026-11-29 06:37:22] [INFO ] [T38596] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/ba.png -> C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\ba.png.part
+[2026-11-29 06:37:23] [INFO ] [T38596] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/pgr.png -> C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\pgr.png.part
+[2026-11-29 06:37:23] [INFO ] [T38596] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/ag.png -> C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\ag.png.part
+[2026-11-29 06:37:24] [INFO ] [T38596] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/sds.png -> C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\sds.png.part
+[2026-11-29 06:37:24] [INFO ] [T38596] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/gta5.png -> C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\gta5.png.part
+[2026-11-29 06:37:24] [INFO ] [T38596] Extension icons backfilled: 12
+[2026-11-29 06:37:24] [INFO ] [T19236] Game icon for gi loaded from C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\gi.png
+[2026-11-29 06:37:24] [INFO ] [T19236] Game icon for hi3 loaded from C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\hi3.png
+[2026-11-29 06:37:24] [INFO ] [T19236] Game icon for hsr loaded from C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\hsr.png
+[2026-11-29 06:37:24] [INFO ] [T19236] Game icon for wuwa loaded from C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\wuwa.png
+[2026-11-29 06:37:24] [INFO ] [T19236] Game icon for zzz loaded from C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\zzz.png
+[2026-11-29 06:37:24] [INFO ] [T19236] Game icon for ef loaded from C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\ef.png
+[2026-11-29 06:37:24] [INFO ] [T19236] Game icon for tof loaded from C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\tof.png
+[2026-11-29 06:37:24] [INFO ] [T19236] Game icon for ba loaded from C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\ba.png
+[2026-11-29 06:37:24] [INFO ] [T19236] Game icon for pgr loaded from C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\pgr.png
+[2026-11-29 06:37:24] [INFO ] [T19236] Game icon for ag loaded from C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\ag.png
+[2026-11-29 06:37:24] [INFO ] [T19236] Game icon for sds loaded from C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\sds.png
+[2026-11-29 06:37:24] [INFO ] [T19236] Game icon for gta5 loaded from C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\gta5.png
+[2026-11-29 06:37:24] [INFO ] [T19236] Game icon for gta5 loaded from C:\Users\nguye\AppData\Local\YomiGameModLauncher\Icons\ext\gta5.png
+--- Start menu --- 
+Uninstall Yomi-Game Mod Launcher.lnk
+Yomi-Game Mod Launcher.lnk
+ERROR: The system was unable to find the specified registry key or value.
+
+HKEY_LOCAL_MACHINE\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\YomiGameModLauncher
+    DisplayName    REG_SZ    Yomi-Game Mod Launcher
+    DisplayVersion    REG_SZ    0.0.5
+    Publisher    REG_SZ    Yomi-Project
+    URLInfoAbout    REG_SZ    https://github.com/YomiHub-Project/Yomi-Game-Mode
+    HelpLink    REG_SZ    https://github.com/YomiHub-Project/Yomi-Game-Mode/issues
+    DisplayIcon    REG_SZ    C:\Program Files\Yomi-Game Mod Launcher\YomiGameModLauncher.exe
+    InstallLocation    REG_SZ    C:\Program Files\Yomi-Game Mod Launcher
+    UninstallString    REG_SZ    "C:\Program Files\Yomi-Game Mod Launcher\Uninstall.exe"
+    Architecture    REG_SZ    x64
+    NoModify    REG_DWORD    0x1
+    NoRepair    REG_DWORD    0x1
+    EstimatedSize    REG_DWORD    0xdac
+
+--- Tep ban cai 0.0.5 (7z, docs) --- 
+C:\Program Files\Yomi-Game Mod Launcher\7z\7zz.exe
+C:\Program Files\Yomi-Game Mod Launcher\7z\License.txt
+C:\Program Files\Yomi-Game Mod Launcher\docs\EXTENSION_GUIDE.html
+7zz.exe
+License.txt
+EXTENSION_GUIDE.html
+--- Selftest ban cai --- 
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261127.log:[2026-11-27 23:55:58] [INFO ] [T30276] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261127.log:[2026-11-27 23:59:25] [INFO ] [T16808] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 10:45:16] [INFO ] [T31772] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 10:45:18] [INFO ] [T26948] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 10:51:09] [INFO ] [T32444] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 10:51:10] [INFO ] [T32388] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 10:54:14] [INFO ] [T26968] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 10:54:15] [INFO ] [T28508] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 11:15:51] [INFO ] [T27664] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 11:15:53] [INFO ] [T33712] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 11:21:09] [INFO ] [T26604] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 12:28:56] [INFO ] [T13096] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 12:29:00] [INFO ] [T31972] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 12:51:54] [INFO ] [T19516] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 12:51:58] [INFO ] [T32380] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 13:05:31] [INFO ] [T14452] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 13:05:35] [INFO ] [T31928] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 13:09:35] [INFO ] [T1976] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 13:09:38] [INFO ] [T23132] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 13:25:24] [INFO ] [T32124] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 13:34:22] [INFO ] [T30400] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 16:08:50] [INFO ] [T25476] SELFTEST FAIL: Asset mod enable replaces/adds files and writes _applied
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 16:08:50] [INFO ] [T25476] SELFTEST FAIL: Asset mod disable restores originals and cleans backup/_applied
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 16:08:51] [INFO ] [T25476] SELFTEST FAIL: Asset mod conflict blocks second enable & FindAssetConflicts detects
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 16:08:51] [INFO ] [T25476] SELFTEST RESULT: FAILED (3 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 16:08:54] [INFO ] [T20176] SELFTEST FAIL: Asset mod enable replaces/adds files and writes _applied
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 16:08:54] [INFO ] [T20176] SELFTEST FAIL: Asset mod disable restores originals and cleans backup/_applied
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 16:08:54] [INFO ] [T20176] SELFTEST FAIL: Asset mod conflict blocks second enable & FindAssetConflicts detects
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 16:08:55] [INFO ] [T20176] SELFTEST RESULT: FAILED (3 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 16:11:35] [INFO ] [T33352] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 16:11:39] [INFO ] [T3636] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 16:31:29] [INFO ] [T29728] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 16:31:34] [INFO ] [T31316] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 16:43:32] [INFO ] [T21960] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 16:45:47] [INFO ] [T33724] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 22:58:45] [INFO ] [T31164] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 22:58:55] [INFO ] [T17692] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 23:29:18] [INFO ] [T11636] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 23:29:29] [INFO ] [T26116] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 23:45:43] [INFO ] [T4688] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261128.log:[2026-11-28 23:46:01] [INFO ] [T36076] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261129.log:[2026-11-29 00:09:18] [INFO ] [T15652] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261129.log:[2026-11-29 00:09:26] [INFO ] [T16500] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261129.log:[2026-11-29 00:17:49] [INFO ] [T37712] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261129.log:[2026-11-29 00:17:59] [INFO ] [T33732] SELFTEST RESULT: ALL PASSED (0 failures)
+C:\Users\nguye\AppData\Local\YomiGameModLauncher\Logs\yomi-20261129.log:[2026-11-29 06:36:05] [INFO ] [T29904] SELFTEST RESULT: ALL PASSED (0 failures)
+=== DONE 

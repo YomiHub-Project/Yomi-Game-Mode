@@ -1,0 +1,16 @@
+==== 1 unicode name ==== 
+tar.exe: Error opening archive: Failed to open 'Skin GTA - Banshee d?.tar.gz'
+EXIT 1 
+==== 2 ascii name ==== 
+tar.exe: could not chdir to 'D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\QA\..\Output\QA\_tardebug\out2'
+EXIT 1 
+==== 3 ascii name existing dir ==== 
+EXIT 0 
+bsdtar 3.8.9 - libarchive 3.8.9 zlib/1.2.13.1-motley liblzma/5.8.3 bz2lib/1.0.8 libzstd/1.5.7 cng/2.0 libb2/bundled 
+D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\_tardebug\ascii.tar.gz
+D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\_tardebug\log.txt
+D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\_tardebug\out3
+D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\_tardebug\out3\preview.png
+D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\_tardebug\out3\x64
+D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\_tardebug\out3\x64\vehicles
+D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\_tardebug\out3\x64\vehicles\banshee.ytd

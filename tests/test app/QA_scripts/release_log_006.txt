@@ -1,0 +1,25 @@
+﻿=== 2026-11-29T14:43:14
+git=C:\Program Files\Git\cmd\git.exe
+credential user=x-access-token (token length 40)
+created release id=462155184 url=https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.6
+uploaded YomiGameModLauncher-0.0.6-Setup.exe 4573592 uploaded
+uploaded YomiGameModLauncher-0.0.6.appxbundle 6807162 uploaded
+uploaded YomiGameModLauncher-0.0.6-Portable-x64.zip 2241772 uploaded
+uploaded YomiGameModLauncher-0.0.6-Portable-x86.zip 1957552 uploaded
+uploaded YomiGameModLauncher-0.0.6-Portable-arm64.zip 2155328 uploaded
+uploaded YomiGameModLauncher-0.0.6-x86_64.AppImage 3090936 uploaded
+uploaded YomiGameModLauncher-0.0.6-Linux-x86_64.tar.gz 2316176 uploaded
+uploaded Yomi-Project.cer 1040 uploaded
+--- verify
+tag=v0.0.6 draft=False prerelease=False url=https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.6
+latest=v0.0.6
+Yomi-Project.cer remote=1040 local=1040 state=uploaded digest=sha256:ad44f201f8b81b3cb970aa4a638858d6967d32749e035c0b60ba73ec0c1a5132 localsha=ad44f201f8b81b3cb970aa4a638858d6967d32749e035c0b60ba73ec0c1a5132
+YomiGameModLauncher-0.0.6-Linux-x86_64.tar.gz remote=2316176 local=2316176 state=uploaded digest=sha256:71055e0cae5e8af20fca4c8ec787086bf834add3c4ed62490b2e9c1b95363011 localsha=71055e0cae5e8af20fca4c8ec787086bf834add3c4ed62490b2e9c1b95363011
+YomiGameModLauncher-0.0.6-Portable-arm64.zip remote=2155328 local=2155328 state=uploaded digest=sha256:f640d8b2a249af52e276552e6f6fb97ed2a7e72cba324b8f009f777c426c1ada localsha=f640d8b2a249af52e276552e6f6fb97ed2a7e72cba324b8f009f777c426c1ada
+YomiGameModLauncher-0.0.6-Portable-x64.zip remote=2241772 local=2241772 state=uploaded digest=sha256:1488f00d136ad68b0271cc88d2a47aa54a8f535e3fd9a37d1655e5267b2def1e localsha=1488f00d136ad68b0271cc88d2a47aa54a8f535e3fd9a37d1655e5267b2def1e
+YomiGameModLauncher-0.0.6-Portable-x86.zip remote=1957552 local=1957552 state=uploaded digest=sha256:4121f1ebe0c8f97d702f5439135af4ccf0b56b60049714eac0ff6c0de1ba2bc4 localsha=4121f1ebe0c8f97d702f5439135af4ccf0b56b60049714eac0ff6c0de1ba2bc4
+YomiGameModLauncher-0.0.6-Setup.exe remote=4573592 local=4573592 state=uploaded digest=sha256:ebbdf290782b748fdace95d4853ed72d14714a14ae65817030f465b2f85aef70 localsha=ebbdf290782b748fdace95d4853ed72d14714a14ae65817030f465b2f85aef70
+YomiGameModLauncher-0.0.6-x86_64.AppImage remote=3090936 local=3090936 state=uploaded digest=sha256:a6578449c5765abc75c829aa6107488ee9ba215d75f59bf6d412af6dca6356f2 localsha=a6578449c5765abc75c829aa6107488ee9ba215d75f59bf6d412af6dca6356f2
+YomiGameModLauncher-0.0.6.appxbundle remote=6807162 local=6807162 state=uploaded digest=sha256:fe1ba9fca2a32dc0ba0680a818255ecb6324ae3cd8e094907c6fff45f319f8fc localsha=fe1ba9fca2a32dc0ba0680a818255ecb6324ae3cd8e094907c6fff45f319f8fc
+RESULT OK
+=== DONE
