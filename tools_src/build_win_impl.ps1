@@ -6,7 +6,7 @@
 )
 $ErrorActionPreference = 'Stop'
 
-Write-Output '==== Yomi-Game Mod Launcher 0.0.5.1 Windows Build ===='
+Write-Output '==== Yomi-Game Mod Launcher 0.0.6 Windows Build ===='
 Write-Output ("Date: " + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
 Write-Output ("Mode: " + $Mode)
 Write-Output ("Toolchain: MSVC Build Tools ($VsBuild) with static CRT (/MT)")
@@ -22,7 +22,7 @@ function Invoke-BuildTarget([string]$arch, [string]$vcvarsName, [string]$subVer)
     Write-Output "== [$arch] Initializing $vcvars =="
 
     $lzmaList = @('7zAlloc','7zArcIn','7zBuf','7zCrc','7zCrcOpt','7zDec','7zStream','Bcj2','Bra','Bra86','BraIA64','CpuArch','Delta','Lzma2Dec','LzmaDec','Ppmd7','Ppmd7Dec')
-    $cppList = @('main','ui','games','config','util','log','net','i18n','mods','packages','ui_game','ui_settings','extensions','archive','platforms','fps','search','ui_search','pakmods','modmenu','assetmods','fomod','gbtools')
+    $cppList = @('main','ui','games','config','util','log','net','i18n','mods','packages','ui_game','ui_settings','extensions','archive','platforms','fps','search','ui_search','pakmods','modmenu','assetmods','fomod','gbtools','hmm','dlbar')
     $lzmaCmds = ($lzmaList | ForEach-Object { "cl %CFLAGS_LZMA% /Fo`"$obj\lz_$_.obj`" `"$Root\third_party\lzma\$_.c`" || exit /b 1" }) -join "`r`n"
     $cppFiles = ($cppList | ForEach-Object { "`"$Root\src\$_.cpp`"" }) -join ' '
 
@@ -32,14 +32,15 @@ function Invoke-BuildTarget([string]$arch, [string]$vcvarsName, [string]$subVer)
 call "$vcvars" || exit /b 1
 set CFLAGS_MINIZ=/nologo /c /TC /O1 /Os /Gy /GF /GL /MT /DNDEBUG /DMINIZ_NO_STDIO /DMINIZ_NO_TIME /DMINIZ_NO_ZLIB_COMPATIBLE_NAMES
 set CFLAGS_LZMA=/nologo /c /TC /O1 /Os /Gy /GF /GL /MT /DNDEBUG /D_7ZIP_ST /D_WIN32_WINNT=0x0601
-set CXXFLAGS=/nologo /c /std:c++17 /utf-8 /W3 /O1 /Os /Gy /GF /GL /MT /EHsc /DNDEBUG /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0601 /DWINVER=0x0601 /DNOMINMAX /I"$Root\src" /I"$Root\third_party\miniz" /I"$Root\third_party\lzma"
+set CXXFLAGS=/nologo /c /std:c++17 /utf-8 /W3 /O1 /Os /Gy /GF /GL /MT /EHsc /DNDEBUG /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0601 /DWINVER=0x0601 /DNOMINMAX /I"$Root\src" /I"$Root\third_party\miniz" /I"$Root\third_party\lzma" /I"$Root\third_party\qrcodegen"
 cl %CFLAGS_MINIZ% /Fo"$obj\miniz.obj" "$Root\third_party\miniz\miniz_all.c" || exit /b 1
 $lzmaCmds
 cl %CXXFLAGS% /Fo"$obj\\" $cppFiles || exit /b 1
+cl %CXXFLAGS% /Fo"$obj\qrcodegen.obj" "$Root\third_party\qrcodegen\qrcodegen.cpp" || exit /b 1
 pushd "$Root\res"
 rc /nologo /fo "$obj\app.res" app.rc || (popd & exit /b 1)
 popd
-link /nologo /LTCG /OPT:REF /OPT:ICF /MANIFEST:NO /SUBSYSTEM:WINDOWS$subVer /OUT:"$Root\build\YomiGameModLauncher-$arch.exe" "$obj\*.obj" "$obj\app.res" crypt32.lib comctl32.lib gdiplus.lib winhttp.lib uxtheme.lib dwmapi.lib shlwapi.lib ole32.lib oleaut32.lib comdlg32.lib shell32.lib gdi32.lib user32.lib advapi32.lib kernel32.lib || exit /b 1
+link /nologo /LTCG /OPT:REF /OPT:ICF /MANIFEST:NO /SUBSYSTEM:WINDOWS$subVer /OUT:"$Root\build\YomiGameModLauncher-$arch.exe" "$obj\*.obj" "$obj\app.res" crypt32.lib comctl32.lib gdiplus.lib winhttp.lib uxtheme.lib dwmapi.lib shlwapi.lib ole32.lib oleaut32.lib comdlg32.lib shell32.lib gdi32.lib user32.lib advapi32.lib kernel32.lib ws2_32.lib iphlpapi.lib || exit /b 1
 "@ -replace "`r?`n", "`r`n"
     [System.IO.File]::WriteAllText($tmpBat, $script, [System.Text.Encoding]::ASCII)
     try {
@@ -135,11 +136,13 @@ if ($Mode -ne 'package') {
 
 if ($Mode -ne 'build') {
     Write-Output ''
-    Write-Output '== Packaging 0.0.5.1 =='
-    foreach ($oldV in @('0.0.1','0.0.2','0.0.3','0.0.4')) {
+    Write-Output '== Packaging 0.0.6 =='
+    foreach ($oldV in @('0.0.1','0.0.2','0.0.3','0.0.4','0.0.5')) {
         $oldDir = Join-Path $Root "Output\old_$oldV"
         New-Item -ItemType Directory -Force -Path $oldDir | Out-Null
-        Get-ChildItem (Join-Path $Root 'Output') -File | Where-Object { $_.Name -like "*$oldV*" } | ForEach-Object {
+        Get-ChildItem (Join-Path $Root 'Output') -File | Where-Object {
+            ($_.Name -like "*-$oldV-*" -or $_.Name -like "*-$oldV.*" -or $_.Name -like "*_v$oldV.*") -and $_.Name -notlike '*0.0.5.1*'
+        } | ForEach-Object {
             Move-Item -Force $_.FullName $oldDir
             Write-Output "[archive-old] Moved $($_.Name) -> Output\old_$oldV\"
         }
@@ -165,7 +168,7 @@ if ($Mode -ne 'build') {
     $nsisRc = $LASTEXITCODE
     Pop-Location
     if ($nsisRc -ne 0) { throw "NSIS failed ($nsisRc)" }
-    $setupInfo = Get-Item (Join-Path $Root 'Output\YomiGameModLauncher-0.0.5.1-Setup.exe')
+    $setupInfo = Get-Item (Join-Path $Root 'Output\YomiGameModLauncher-0.0.6-Setup.exe')
     Write-Output "[nsis] Built $($setupInfo.Name) ($($setupInfo.Length) bytes)"
 
     & (Join-Path $Root 'tools_src\package_win.ps1') -Root $Root
@@ -188,11 +191,11 @@ if ($Mode -ne 'build') {
     }
     & cmd.exe /c "`"$Root\appx\BUILD_APPXBUNDLE.bat`"" 2>&1 | ForEach-Object { "$_" }
     Get-Content (Join-Path $Root 'appx\build_appx_log.txt') | ForEach-Object { $_ }
-    $bundlePath = Join-Path $Root 'Output\YomiGameModLauncher-0.0.5.1.appxbundle'
+    $bundlePath = Join-Path $Root 'Output\YomiGameModLauncher-0.0.6.appxbundle'
     if (-not (Test-Path $bundlePath)) { throw 'Missing .appxbundle' }
 
     Write-Output ''
-    Write-Output '== Output 0.0.5.1 Checksums =='
+    Write-Output '== Output 0.0.6 Checksums =='
     Get-ChildItem (Join-Path $Root 'Output') -File | Sort-Object Name | ForEach-Object {
         $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
         Write-Output ("{0} | {1} bytes | {2}" -f $_.Name, $_.Length, $h)
@@ -200,4 +203,4 @@ if ($Mode -ne 'build') {
 }
 
 Write-Output ''
-Write-Output '==== BUILD_WIN_0.0.5.1 COMPLETED SUCCESSFULLY ===='
+Write-Output '==== BUILD_WIN_0.0.6 COMPLETED SUCCESSFULLY ===='

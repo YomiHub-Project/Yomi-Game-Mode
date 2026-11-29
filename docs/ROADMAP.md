@@ -46,7 +46,10 @@
 | 21 | Kiểm thử bản cài Setup/MSIX 0.0.5 trên máy chủ dự án (cần bấm UAC) | QA 0.0.5 | ngay sau phát hành |
 | 22 | Giảm dung lượng Setup: chỉ tải `7zz.exe` đúng kiến trúc lúc cài (hiện kèm 3 bản) | QA 0.0.5 | 0.0.6 |
 | 23 | Nguồn mở web (Steam Workshop, GTA5-Mods, Mod The Sims, Planet Minecraft, Flightsim.to, RuneForge) → kết quả trong app khi có API công khai | sheet Website Game Mod | 0.0.6+ |
-| 24 | Phát hiện game đang chạy trước *Khởi chạy + Mod* (hỏi đóng game / báo game chưa có mod) | QA Genshin thật 0.0.5 | 0.0.6 |
+| 24 | ~~Phát hiện game đang chạy trước *Khởi chạy + Mod*~~ | QA Genshin thật 0.0.5 | **xong 0.0.6** |
 | 25 | ~~Kiểm thử giao diện Công cụ sửa mod trên mod thật~~ (xong 29/11 10:29); còn: xem hiệu quả ORFix trong game | QA 0.0.5.1 | khi chủ dự án chơi |
-| 26 | Mod chỉ có ảnh (không INI) hiện "Không có INI" thay vì "Lỗi INI" | QA 0.0.5.1 | 0.0.6 |
-| 27 | Kiểm tra cập nhật cho mod cài trước 0.0.5.1 (nhận diện lại mod GameBanana theo tên) | QA 0.0.5.1 | 0.0.6 |
+| 26 | ~~Mod chỉ có ảnh hiện "Không có INI"~~ | QA 0.0.5.1 | **xong 0.0.6** |
+| 27 | ~~Nhận diện lại mod GameBanana cài trước 0.0.5.1~~ | QA 0.0.5.1 | **xong 0.0.6** |
+| 28 | GI FPS Unlocker cần .NET Desktop Runtime: kiểm tra runtime trước khi chạy, thiếu thì chạy game trực tiếp + thông báo | QA 0.0.6 (chủ dự án: "để sau") | 0.0.7 |
+| 29 | Bảng hash cộng đồng `hashfix/*.csv` còn trống — nhận đóng góp | 0.0.6 | liên tục |
+| 30 | Kiểm thử trên mod thật: gộp skin giữ trong suốt, NSFW toggle (phím N), lối tắt không UAC | QA 0.0.6 | khi chủ dự án chơi |

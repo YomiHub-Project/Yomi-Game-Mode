@@ -1,5 +1,6 @@
 // net.cpp - WinHTTP client (TLS 1.2 forced for Windows 7), tiny JSON reader, GitHub releases, update check (owner: Claude).
 #include "core.h"
+#include "ui.h"
 #include <winhttp.h>
 #include <shellapi.h>
 #include <commctrl.h>
@@ -112,13 +113,20 @@ bool HttpDownloadFile(const std::wstring& url, const std::wstring& dest, std::ws
     std::wstring part = dest + L".part";
     HANDLE f = CreateFileW(part.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE) { err = L"Cannot create " + part; LOGE(L"Download: %ls", err.c_str()); return false; }
+    // 0.0.6: every download shows on the rounded Download bar (dlbar.cpp) with speed / time left / Cancel.
+    int barId = DownloadBarBegin(FileNameOf(dest), 0);
+    bool cancelled = false;
     DWORD st = HttpGet(url, err, [&](const char* d, DWORD n, ULONGLONG done, ULONGLONG total) {
+        if (DownloadBarCancelled(barId)) { cancelled = true; return false; }
         DWORD wr = 0;
         if (!WriteFile(f, d, n, &wr, nullptr) || wr != n) return false;
+        DownloadBarProgress(barId, done, total);
         if (progress) progress(done, total);
         return true;
     });
     CloseHandle(f);
+    if (cancelled) { st = 0; err = TT("dl.cancelled", L"Đã huỷ tải xuống.", L"Download cancelled."); }
+    DownloadBarEnd(barId, st == 200, st == 200 ? L"" : (err.empty() ? L"HTTP " + std::to_wstring(st) : err));
     if (st != 200) {
         if (st) err = L"HTTP " + std::to_wstring(st);
         DeleteFileW(part.c_str());
@@ -394,7 +402,7 @@ static void StartUpdate(HWND owner, const ReleaseInfo& rel) {
     auto* job = new UpdJob{ rel, w, nullptr, nullptr };
     job->label = CreateWindowExW(0, L"STATIC", TT("selfupdate.downloading", L"Đang tải bản cập nhật…", L"Downloading update…"), WS_CHILD | WS_VISIBLE | SS_ENDELLIPSIS,
                                  16, 14, W - 40, 20, w, nullptr, hi, nullptr);
-    job->bar = CreateWindowExW(0, PROGRESS_CLASSW, nullptr, WS_CHILD | WS_VISIBLE, 16, 44, W - 40, 22, w, nullptr, hi, nullptr);
+    job->bar = CreateWindowExW(0, RoundProgressClass(), nullptr, WS_CHILD | WS_VISIBLE, 16, 44, W - 40, 22, w, nullptr, hi, nullptr);
     SendMessageW(job->label, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
     SetWindowLongPtrW(w, GWLP_USERDATA, (LONG_PTR)job);
     HANDLE t = CreateThread(nullptr, 0, UpdThread, job, 0, nullptr);

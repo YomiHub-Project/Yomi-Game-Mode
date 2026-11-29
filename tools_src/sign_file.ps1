@@ -31,15 +31,27 @@ $pass = (Get-Content $passFile -Raw -Encoding ASCII).Trim()
 if ([string]::IsNullOrEmpty($pass)) { throw "Empty password in $passFile" }
 
 $tsUrl = 'http://timestamp.digicert.com'
+# 0.0.6 QA fix (Claude): with ErrorActionPreference=Stop, Windows PowerShell 5.1 turns signtool's stderr (merged by 2>&1) into a
+# terminating NativeCommandError, so a failing timestamp server aborted the build before the no-timestamp retry. Native calls run
+# with 'Continue' and are judged by $LASTEXITCODE only; a second timestamp server is tried before signing without /tr.
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
 $tsOut = & $signtool sign /fd SHA256 /f $pfx /p $pass /tr $tsUrl /td SHA256 $resolvedFile 2>&1
+if ($LASTEXITCODE -ne 0) {
+    $tsUrl2 = 'http://timestamp.sectigo.com'
+    Write-Output "[WARN] Timestamp failed for $leaf ($tsUrl), trying $tsUrl2"
+    $tsOut = & $signtool sign /fd SHA256 /f $pfx /p $pass /tr $tsUrl2 /td SHA256 $resolvedFile 2>&1
+}
 if ($LASTEXITCODE -ne 0) {
     Write-Output "[WARN] Timestamp failed for $leaf ($tsUrl), retrying without /tr"
     $noTsOut = & $signtool sign /fd SHA256 /f $pfx /p $pass $resolvedFile 2>&1
     if ($LASTEXITCODE -ne 0) {
         $noTsOut | ForEach-Object { Write-Output "$_" }
+        $ErrorActionPreference = $prevEap
         throw "signtool failed for $leaf (exit $LASTEXITCODE)"
     }
 }
+$ErrorActionPreference = $prevEap
 
 $sig = Get-AuthenticodeSignature $resolvedFile
 if (-not $sig.SignerCertificate) {

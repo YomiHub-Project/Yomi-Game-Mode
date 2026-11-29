@@ -7,10 +7,15 @@
 //   GB 20070  GI 5.7 3Dmigoto fix     — ZaRe4p3r                       (ps-t0/1/2 -> ps-t6/0/1 + undo)
 //   GB 18776  Add_Skin                — beast_w11 / CODER-T101         (merge skins into one master .ini with $swapvar)
 //   LeoTools  ORFix.ini / ORFixGuide  — leotorrez, AGMG (MPL-2.0)      (runtime library bundled as tools\ORFix\ORFix.ini)
+//   0.0.6:
+//   GB 14912  4.1 Fix All Character Mods v2.6 — SilentNightSound (+ LeoMods V2, hash collectors)  (VertexLimitRaise hash append)
+//   GB 15928  Toggle merge with correct transparency v3 — golanah921 (per-skin CustomShaderTransparency; our merge keeps them)
+//   GB 16145  NSFW ON/OFF Toggle for Merged Skins v2.2 — Freyzer        (global $nsfw, key N, skip NSFW skins while OFF)
 // No Python, no regex: a small line-oriented 3Dmigoto .ini model that keeps every byte it does not change.
 #include "core.h"
 #include <algorithm>
 #include <cctype>
+#include <cwctype>
 #include <cstring>
 #include <map>
 #include <set>
@@ -303,6 +308,10 @@ bool FaceSection(const Ini& d, const Sec& s) {
 }
 
 // ------------------------------------------------------------------ 5.7 slot remap (GB 20070)
+struct Gi41Row { const wchar_t* pos; const wchar_t* oldVb; const wchar_t* newVb; const wchar_t* name; };
+const Gi41Row kGi41[] = {
+#include "gi41_table.inc"
+};
 const char* kMark57 = "; YomiFix57: ps-t0/t1/t2 -> ps-t6/t0/t1 (GB 20070 by ZaRe4p3r) - do not remove (undo uses it)";
 
 // ------------------------------------------------------------------ helpers
@@ -460,6 +469,33 @@ bool RunModFix(const GameDef& g, const std::wstring& modDir, ModFixKind kind, bo
             if (rep.changes.size() > before) { if (kind == ModFixKind::Slot57) e.prepend.push_back(kMark57); else e.remove.insert(0); }
             break;
         }
+        case ModFixKind::Gi41: {
+            // GB 14912: if the .ini mentions a pre-4.1 draw VB hash (or, failing that, a position hash) of a known character and the
+            // 4.1 hash is not there yet, append "[TextureOverride41FixVertexLimitRaise<n>] hash = <new>". Already fixed = skipped.
+            if (!IEquals(g.id ? g.id : L"", L"gi")) { AddNote(rep, d.rel, L"4.1 Fix chỉ dành cho Genshin Impact — bỏ qua"); break; }
+            std::string low = Lower(d.raw);
+            std::vector<const Gi41Row*> hits;
+            for (auto& r : kGi41) if (low.find(WToUtf8(r.oldVb)) != std::string::npos) hits.push_back(&r);
+            bool byPos = hits.empty();
+            if (byPos) for (auto& r : kGi41) if (low.find(WToUtf8(r.pos)) != std::string::npos) hits.push_back(&r);
+            if (hits.empty()) break;   // character not recognised (NPCs/weapons are not in the table)
+            int counter = 0; for (auto& sec : d.secs) if (sec.key.rfind("textureoverride41fixvertexlimitraise", 0) == 0) ++counter;
+            std::set<std::string> added;
+            std::vector<std::string> extra;
+            for (auto* r : hits) {
+                std::string nv = WToUtf8(r->newVb);
+                if (low.find(nv) != std::string::npos || added.count(nv)) { AddNote(rep, d.rel, W("đã có hash 4.1 của " + WToUtf8(r->name) + " — bỏ qua")); continue; }
+                added.insert(nv);
+                extra.push_back("");
+                extra.push_back("; 4.1 Character Fix (" + WToUtf8(r->name) + ") - GB 14912 SilentNightSound, via Yomi");
+                extra.push_back("[TextureOverride41FixVertexLimitRaise" + std::to_string(counter++) + "]");
+                extra.push_back("hash = " + nv);
+                rep.changes.push_back({ d.rel, (int)d.lines.size(), L"FIX-41", W(std::string(byPos ? "position " : "draw vb ") + WToUtf8(byPos ? r->pos : r->oldVb)),
+                                        W("hash = " + nv + "  (" + WToUtf8(r->name) + ")") });
+            }
+            if (!extra.empty()) e.after[(int)d.lines.size() - 1] = extra;
+            break;
+        }
         }
         if (rep.changes.size() > before) changed.push_back({ &d, ApplyEdit(d, e) });
     }
@@ -614,6 +650,140 @@ bool MergeSkinsIntoMaster(const std::wstring& masterIni, const std::vector<std::
 }
 
 
+// ------------------------------------------------------------------ 0.0.6 GB 15928: merge with per-skin transparency
+// golanah921's fix renames each merged mod's [CustomShaderTransparency] to [CustomShaderTransparency.<n>] so every skin keeps its own
+// blend settings. MergeSkinsIntoMaster already gives every local CustomShader*/CommandList*/Resource* section a per-skin suffix
+// (_YS<n>) and renames the references, so transparency stays per skin. keepTransparency=false is kept for API symmetry (same output).
+bool MergeSkinsIntoMaster2(const std::wstring& masterIni, const std::vector<std::wstring>& newInis, const std::wstring& cycleKey,
+                           bool keepTransparency, bool preview, ModFixReport& rep, std::wstring& err) {
+    std::vector<std::pair<std::wstring, int>> transp;
+    for (auto& f : newInis) {
+        std::string raw; if (!ReadFileBytes(f, raw)) continue;
+        std::string low = Lower(raw); int n = 0; size_t p = 0;
+        while ((p = low.find("[customshadertransparency", p)) != std::string::npos) { ++n; ++p; }
+        if (n) transp.push_back({ FileNameOf(f), n });
+    }
+    if (!MergeSkinsIntoMaster(masterIni, newInis, cycleKey, preview, rep, err)) return false;
+    for (auto& t : transp)
+        AddNote(rep, t.first, std::wstring(keepTransparency ? L"giữ riêng " : L"") + std::to_wstring(t.second) +
+                L" section CustomShaderTransparency (đổi tên _YS<n>, độ trong suốt riêng — GB 15928)");
+    if (!transp.empty()) AddNote(rep, L"", L"Nếu phần trong suốt bị mất sau khi gộp: chép match_first_index của mod không trong suốt sang mod trong suốt rồi gộp lại (hướng dẫn GB 15928).");
+    return true;
+}
+
+// ------------------------------------------------------------------ 0.0.6 GB 16145: NSFW ON/OFF toggle for merged skins (Freyzer)
+static const char* kNsfwWatermark = ";NSFW Filter added by NSFW ON/OFF Toggle Script, by Freyzer (https://gamebanana.com/tools/16145) - via Yomi-Game Mod Launcher";
+static const char* kNsfwToggleIni =
+    "; NSFW Toggle (GameBanana 16145 by Freyzer, via Yomi-Game Mod Launcher). Press '%KEY%' to toggle the global NSFW variable.\n"
+    "; It can enable or disable cycling through NSFW skins. NSFW skins need to have 'NSFW' in their folder name.\n\n"
+    "namespace = NSFWtoggle\n\n[Constants]\nglobal persist $nsfw = 0\nglobal $creditinfo = 0\n\n"
+    "[KeySwapNSFW]\nkey = %KEY%\ntype = cycle\n$nsfw = 0,1\n$creditinfo = 0\n\n[Present]\nrun = CommandListCreditInfo\n\n"
+    "[CommandListCreditInfo]\nif $creditinfo == 0\n\tif $nsfw == 0\n\t\tpre Resource\\ShaderFixes\\help.ini\\Notification = ResourceCreditInfo.0\n"
+    "\telse\n\t\tpre Resource\\ShaderFixes\\help.ini\\Notification = ResourceCreditInfo.1\n\tendif\n"
+    "\tpre run = CustomShader\\ShaderFixes\\help.ini\\FormatText\n\tpre $\\ShaderFixes\\help.ini\\notification_timeout = time + 5.0\n"
+    "\t$creditinfo = 1\nendif\n\n[ResourceCreditInfo.0]\ntype = Buffer\ndata = \"NSFW Filter Script - NSFW Skins: OFF\"\n\n"
+    "[ResourceCreditInfo.1]\ntype = Buffer\ndata = \"NSFW Filter Script - NSFW Skins: ON\"\n";
+
+bool ApplyNsfwToggle(const GameDef& g, const std::wstring& masterIni, const std::wstring& toggleKey, bool includeVanilla,
+                     bool preview, ModFixReport& rep, std::wstring& err) {
+    rep = ModFixReport{}; err.clear();
+    std::wstring dir = ParentOf(masterIni);
+    Ini d;
+    if (!d.Load(masterIni, FileNameOf(masterIni))) { err = L"Không đọc được " + masterIni; return false; }
+    rep.filesScanned = 1;
+    for (size_t i = 0; i < d.lines.size() && i < 12; ++i)
+        if (d.lines[i].find(";NSFW Filter added") == 0) { err = L"Tệp này đã có NSFW ON/OFF — dùng Hoàn tác trước nếu muốn làm lại."; return false; }
+    // [KeySwap] / [KeySwapvar] block and its $swapvar cycle
+    const Sec* ks = nullptr;
+    for (auto& s : d.secs) if (s.key == "keyswap" || s.key == "keyswapvar") { ks = &s; break; }
+    if (!ks) { err = L"Không thấy [KeySwap] — chọn tệp .ini của mod đã gộp (merged)."; return false; }
+    std::vector<int> cycle;
+    for (int i = ks->start + 1; i < ks->end; ++i) {
+        std::string k, v; if (!KV(d.lines[i], k, v) || k != "$swapvar") continue;
+        size_t a = 0; while (a < v.size()) { size_t c = v.find(',', a); std::string t = Trim(v.substr(a, c == std::string::npos ? std::string::npos : c - a));
+            if (!t.empty() && isdigit((unsigned char)t[0])) cycle.push_back(atoi(t.c_str())); if (c == std::string::npos) break; a = c + 1; }
+    }
+    if (cycle.empty()) { err = L"[KeySwap] không có danh sách $swapvar."; return false; }
+    // skin index -> folder name: Yomi merge comments, else folder order (merge script order), +1 when vanilla is skin 0
+    std::map<int, std::string> names;
+    for (auto& l : d.lines) {
+        if (l.rfind("; ---- skin ", 0) != 0) continue;
+        int idx = atoi(l.c_str() + 12); size_t c = l.find(": "); if (c == std::string::npos) continue;
+        std::string rel = l.substr(c + 2); size_t b = rel.find('\\'); names[idx] = b == std::string::npos ? rel : rel.substr(0, b);
+    }
+    if (names.empty()) {
+        std::vector<std::wstring> folders;
+        WIN32_FIND_DATAW fd; HANDLE h = FindFirstFileW(JoinPath(dir, L"*").c_str(), &fd);
+        if (h != INVALID_HANDLE_VALUE) {
+            do {
+                std::wstring n = fd.cFileName;
+                if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || n == L"." || n == L"..") continue;
+                std::wstring ln = n; for (auto& c : ln) c = (wchar_t)towlower(c);
+                if (ln.find(L"disabled") != std::wstring::npos || ln == L"_yomi_fix_backup" || ln == L"_yomi_tex_backup") continue;
+                folders.push_back(n);
+            } while (FindNextFileW(h, &fd));
+            FindClose(h);
+        }
+        std::sort(folders.begin(), folders.end(), [](const std::wstring& a, const std::wstring& b) { return Lower(WToUtf8(a)) < Lower(WToUtf8(b)); });
+        for (size_t i = 0; i < folders.size(); ++i) names[(int)i + (includeVanilla ? 1 : 0)] = WToUtf8(folders[i]);
+        if (includeVanilla) names[0] = "Vanilla";
+    }
+    std::vector<int> sfw, all;
+    std::vector<int> nsfw;
+    for (int c : cycle) {
+        auto it = names.find(c); if (it == names.end()) continue;
+        bool isN = Lower(it->second).find("nsfw") != std::string::npos && !(includeVanilla && c == 0);
+        all.push_back(c); (isN ? nsfw : sfw).push_back(c);
+        rep.changes.push_back({ d.rel, 0, isN ? L"NSFW" : L"SFW", std::to_wstring(c), W(it->second) });
+    }
+    if (nsfw.empty()) { err = L"Không có skin NSFW: đổi tên thư mục skin NSFW sao cho có chữ \"NSFW\" rồi thử lại."; return false; }
+    if (sfw.empty()) { err = L"Cần ít nhất 1 skin an toàn (SFW) để chuyển sang khi tắt NSFW."; return false; }
+    auto join = [](const std::vector<int>& v) { std::string s; for (size_t i = 0; i < v.size(); ++i) s += (i ? "," : "") + std::to_string(v[i]); return s; };
+    const std::string offC = " && $\\NSFWtoggle\\nsfw == 0", onC = " && $\\NSFWtoggle\\nsfw == 1";
+    bool hasActive = Lower(d.raw).find("$active") != std::string::npos;
+    // build the two key blocks
+    std::vector<std::string> offB, onB;
+    bool hadCond = false;
+    for (int i = ks->start; i < ks->end; ++i) {
+        std::string l = d.lines[i], k, v;
+        if (i == ks->start) { offB.push_back(l); onB.push_back("[" + ks->name + "NSFW]"); continue; }
+        if (KV(l, k, v) && k == "condition") { hadCond = true; offB.push_back(Indent(l) + "condition = " + v + offC); onB.push_back(Indent(l) + "condition = " + v + onC); continue; }
+        if (KV(l, k, v) && k == "$swapvar") { offB.push_back(Indent(l) + "$swapvar = " + join(sfw)); onB.push_back(Indent(l) + "$swapvar = " + join(all)); continue; }
+        offB.push_back(l); onB.push_back(l);
+    }
+    while (!offB.empty() && Trim(offB.back()).empty()) { offB.pop_back(); onB.pop_back(); }
+    if (!hadCond) { offB.insert(offB.begin() + 1, "condition = $\\NSFWtoggle\\nsfw == 0"); onB.insert(onB.begin() + 1, "condition = $\\NSFWtoggle\\nsfw == 1"); }
+    std::string cond; for (size_t i = 0; i < nsfw.size(); ++i) cond += (i ? " || " : "") + std::string("$swapvar == ") + std::to_string(nsfw[i]);
+    std::vector<std::string> reset = { "if (" + std::string(hasActive ? "$active == 1 && " : "") + "$\\NSFWtoggle\\nsfw == 0 && (" + cond + "))",
+                                       "    $swapvar = " + std::to_string(sfw.front()), "endif" };
+    std::vector<std::string> out = { kNsfwWatermark };
+    const Sec* present = nullptr; for (auto& s : d.secs) if (s.key == "present") { present = &s; break; }
+    for (int i = 0; i < (int)d.lines.size(); ++i) {
+        if (i == ks->start) { for (auto& l : offB) out.push_back(l); out.push_back(""); for (auto& l : onB) out.push_back(l); out.push_back(""); i = ks->end - 1; continue; }
+        out.push_back(d.lines[i]);
+        if (present && i == present->start) for (auto& l : reset) out.push_back(l);
+    }
+    if (!present) { out.push_back(""); out.push_back("[Present]"); for (auto& l : reset) out.push_back(l); }
+    rep.changes.push_back({ d.rel, ks->start + 1, L"NSFW-TOGGLE", W("$swapvar = " + join(cycle)), W("OFF: " + join(sfw) + "   ON: " + join(all)) });
+    std::wstring tog = JoinPath(ModsDir(g), L"nsfw_toggle.ini");
+    bool needTog = !PathExists(tog);
+    if (needTog) rep.changes.push_back({ L"Mods\\nsfw_toggle.ini", 0, L"NSFW-GLOBAL", L"(chưa có)", L"phím " + (toggleKey.empty() ? std::wstring(L"n") : toggleKey) });
+    if (preview) { rep.filesChanged = 1 + (needTog ? 1 : 0); return true; }
+    std::vector<std::pair<Ini*, std::vector<std::string>>> changed = { { &d, out } };
+    if (!CommitFiles(dir, changed, rep, err)) return false;
+    if (needTog) {
+        std::string t = kNsfwToggleIni, key = WToUtf8(toggleKey.empty() ? std::wstring(L"n") : toggleKey); size_t p;
+        while ((p = t.find("%KEY%")) != std::string::npos) t.replace(p, 5, key);
+        EnsureDir(ModsDir(g));
+        if (!WriteFileBytes(tog, t)) AddNote(rep, L"nsfw_toggle.ini", L"không ghi được vào thư mục Mods");
+        else rep.filesChanged++;
+    }
+    AddNote(rep, L"", L"Nhấn " + (toggleKey.empty() ? std::wstring(L"N") : toggleKey) + L" trong game để bật/tắt skin NSFW, rồi F10 để nạp lại. Hoàn tác = Khôi phục bản sao lưu.");
+    LOGI(L"NSFW toggle added to %ls (sfw %d, nsfw %d)", masterIni.c_str(), (int)sfw.size(), (int)nsfw.size());
+    return true;
+}
+
+
 // ------------------------------------------------------------------ GTA V AddedPeds (DeathOverload, gta5-mods.com)
 bool GenerateAddedPeds(const std::wstring& csvPath, std::wstring& iniText, int& count, std::wstring& err) {
     std::wstring text; count = 0; iniText.clear();
@@ -742,6 +912,49 @@ int SelftestGbTools(std::vector<std::wstring>& lines) {
     WriteFileBytes(tini, "[Settings]\r\nMenuKey=F4\r\n\r\n[AddedPeds]\r\nEnable1=0\r\n\r\n[Other]\r\nX=1\r\n");
     ok = ImportAddedPeds(tini, peds, false, err); std::string tr; ReadFileBytes(tini, tr);
     check(ok && tr.find("[AddedPeds]\r\nEnable1=1\r\nModelName1=a_f_y_beach_01") != std::string::npos && tr.find("[Other]\r\nX=1") != std::string::npos && tr.find("MenuKey=F4") != std::string::npos && PathExists(tini + L".yomi.bak"), L"gta5 AddedPeds import into trainerv.ini (+backup)");
+    // ---- 0.0.6: GB 14912 4.1 fix, GB 16145 NSFW toggle, GB 15928 merge (temporary storage root: never the user's Mods)
+    {
+        std::wstring prevStorage = Cfg().storageDir;
+        Cfg().storageDir = JoinPath(root, L"storage");
+        EnsureDir(Cfg().storageDir);
+        std::wstring m41 = JoinPath(root, L"Mod41"); EnsureDir(m41);
+        std::wstring i41 = JoinPath(m41, L"Klee.ini");
+        WriteFileBytes(i41, "[TextureOverrideKleePosition]\nhash = 0f5fedb4\n[TextureOverrideKleeBlend]\nhash = 6234ae22\n");
+        ModFixReport r41; std::wstring e41;
+        bool a = RunModFix(g, m41, ModFixKind::Gi41, false, r41, e41); std::string t41; ReadFileBytes(i41, t41);
+        ModFixReport r41b; bool b = RunModFix(g, m41, ModFixKind::Gi41, false, r41b, e41); std::string t41b; ReadFileBytes(i41, t41b);
+        check(a && t41.find("[TextureOverride41FixVertexLimitRaise0]") != std::string::npos && t41.find("hash = ebd18105") != std::string::npos &&
+              b && t41b == t41, L"gbtools 4.1 fix (GB 14912) appends the 4.1 hash once (idempotent)", e41);
+        // NSFW toggle on a Yomi-merged master: skins Red (0), Blue NSFW (1)
+        std::wstring nroot = JoinPath(root, L"NsfwMerged"); EnsureDir(JoinPath(nroot, L"Red")); EnsureDir(JoinPath(nroot, L"Blue NSFW"));
+        for (const wchar_t* c : { L"Red", L"Blue NSFW" })
+            WriteFileBytes(JoinPath(JoinPath(nroot, c), L"skin.ini"), "[TextureOverrideHat]\nhash = bbbbbbbb\nps-t0 = ResourceHat\n[ResourceHat]\nfilename = hat.dds\n");
+        std::wstring nm = JoinPath(nroot, L"merged.ini"); ModFixReport rn; std::wstring en;
+        bool mg = MergeSkinsIntoMaster2(nm, { JoinPath(JoinPath(nroot, L"Red"), L"skin.ini"), JoinPath(JoinPath(nroot, L"Blue NSFW"), L"skin.ini") }, L"VK_ADD", true, false, rn, en);
+        ModFixReport rp; bool pv = mg && ApplyNsfwToggle(g, nm, L"n", false, true, rp, en);
+        ModFixReport ra; bool ap = pv && ApplyNsfwToggle(g, nm, L"n", false, false, ra, en);
+        std::string tn; ReadFileBytes(nm, tn);
+        bool shape = tn.find(";NSFW Filter added") == 0 && tn.find("[KeySwapNSFW]") != std::string::npos &&
+                     tn.find("$swapvar = 0\n") != std::string::npos && tn.find("$swapvar = 0,1") != std::string::npos &&
+                     tn.find("$\\NSFWtoggle\\nsfw == 0 && ($swapvar == 1)") != std::string::npos &&
+                     PathExists(JoinPath(ModsDir(g), L"nsfw_toggle.ini"));
+        ModFixReport rz; bool again = !ApplyNsfwToggle(g, nm, L"n", false, false, rz, en);
+        std::wstring er; bool rb = RollbackModFix(nroot, er); std::string tb; ReadFileBytes(nm, tb);
+        check(pv && ap && shape && again && rb && tb.find(";NSFW Filter added") == std::string::npos,
+              L"gbtools NSFW ON/OFF toggle (GB 16145): preview, apply, refuse twice, rollback", en);
+        // merge keeps per-skin CustomShaderTransparency
+        std::wstring troot = JoinPath(root, L"TransMerged"); EnsureDir(JoinPath(troot, L"A")); EnsureDir(JoinPath(troot, L"B"));
+        for (const wchar_t* c : { L"A", L"B" })
+            WriteFileBytes(JoinPath(JoinPath(troot, c), L"m.ini"), std::string("[TextureOverrideDress]\nhash = cccccccc\nrun = CustomShaderTransparency\n"
+                "[CustomShaderTransparency]\nblend = ADD BLEND_FACTOR INV_BLEND_FACTOR\nblend_factor[0] = ") + (c[0] == L'A' ? "0.5" : "0.8") + "\n");
+        ModFixReport rt; std::wstring et;
+        bool mt = MergeSkinsIntoMaster2(JoinPath(troot, L"merged.ini"), { JoinPath(JoinPath(troot, L"A"), L"m.ini"), JoinPath(JoinPath(troot, L"B"), L"m.ini") }, L"VK_ADD", true, false, rt, et);
+        std::string tt; ReadFileBytes(JoinPath(troot, L"merged.ini"), tt);
+        check(mt && tt.find("[CustomShaderTransparency_YS0]") != std::string::npos && tt.find("[CustomShaderTransparency_YS1]") != std::string::npos &&
+              tt.find("blend_factor[0] = 0.8") != std::string::npos && tt.find("run = CustomShaderTransparency_YS1") != std::string::npos,
+              L"gbtools merge keeps per-skin transparency (GB 15928)", et);
+        Cfg().storageDir = prevStorage;
+    }
     DeleteDirRecursive(root);
     return fails;
 }
@@ -768,6 +981,19 @@ const std::vector<CommunityTool>& CommunityTools() {
           L"", L"https://gamebanana.com/tools/20342", L"https://github.com/reynalivan/EMMM" },
         { L"gi57-fix", 20070, L"Genshin Impact 3DMigoto Fix (GIMI 5.7)", L"ZaRe4p3r", L"CC BY-NC-ND 4.0",
           L"Công cụ sửa mod → Sửa mod 5.7 / Hoàn tác", L"https://gamebanana.com/tools/20070", L"" },
+        // 0.0.6 (authors' permission confirmed by the project owner 29/11/2026)
+        { L"gi41-fix", 14912, L"4.1 Fix All Character Mods! (V2.6)", L"SilentNightSound (+ LeoMods, hash collectors)", L"CC BY-NC-ND 4.0",
+          L"Công cụ sửa mod → Sửa mod 4.1", L"https://gamebanana.com/tools/14912", L"" },
+        { L"gimi-launcher-plus", 15208, L"3DMigoto GIMI Launcher+", L"KawaiiBiscuit", L"CC BY-NC-ND 4.0",
+          L"Trang game → Ứng dụng chạy kèm (mở/đóng cùng game)", L"https://gamebanana.com/tools/15208", L"" },
+        { L"merge-transparency", 15928, L"Toggle merge mod with correct transparency", L"golanah921 (gốc: SilentNightSound)", L"CC BY-NC-ND 4.0",
+          L"Công cụ sửa mod → Gộp skin (giữ độ trong suốt riêng)", L"https://gamebanana.com/tools/15928", L"" },
+        { L"nsfw-toggle", 16145, L"NSFW ON/OFF Toggle for Merged Skins", L"Freyzer", L"CC BY-NC-ND 4.0",
+          L"Công cụ sửa mod → NSFW ON/OFF (khi bật NSFW 18+)", L"https://gamebanana.com/tools/16145", L"" },
+        { L"quickmodstarter", 16627, L"QuickModStarter - Auto 3DMigoto Launcher", L"reynal.ivan", L"CC BY-NC-ND 4.0",
+          L"Khởi chạy + Mod, Ứng dụng chạy kèm (bỏ qua app đang chạy)", L"https://gamebanana.com/tools/16627", L"" },
+        { L"one-click-launch", 19615, L"Run 3dmigoto and Genshin in one click", L"usio0", L"GPL v3",
+          L"Trang game → Lối tắt không UAC (Task Scheduler)", L"https://gamebanana.com/tools/19615", L"" },
     };
     return k;
 }

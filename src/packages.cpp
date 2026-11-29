@@ -1,6 +1,7 @@
 // Yomi-Game Mod Launcher - Importer packages, auto-detection, d3dx.ini loader patching, and game launch.
 // Target: C++17, Win32 API only (Windows 7 SP1+), mingw-w64 GCC 13 / llvm-mingw clang / MSVC v143.
 #include "core.h"
+#include "ui.h"
 #include <shellapi.h>
 #include <algorithm>
 #include <cctype>
@@ -576,6 +577,35 @@ void AppendQuotedArg(std::wstring& cmd, const std::wstring& flag, const std::wst
     cmd += L'"';
 }
 
+void LaunchCompanionsIfAny(const GameDef& g) {
+    if (!StateOf(g).companions.empty()) {
+        std::wstring compErr;
+        if (!StartCompanions(g, compErr)) {
+            LOGW(L"StartCompanions(%ls) warning: %ls", g.id ? g.id : L"?", compErr.c_str());
+        }
+        WatchCompanions(g);
+    }
+}
+
+template <typename ReportFn>
+bool DownloadWithBar(const std::wstring& label, const std::wstring& url, ULONGLONG assetSize,
+                     const std::wstring& destPath, int pctStart, int pctSpan,
+                     const std::wstring& statusText, ReportFn& report, std::wstring& err) {
+    // 0.0.6 Claude integration: HttpDownloadFile already reports to the Download bar (name, speed, time left, Cancel);
+    // this wrapper only maps the progress into the installer's own percentage range.
+    (void)label;
+    bool ok = HttpDownloadFile(url, destPath, err, [&](ULONGLONG done, ULONGLONG total) {
+        ULONGLONG denom = total > 0 ? total : assetSize;
+        if (denom > 0) {
+            int pct = pctStart + static_cast<int>((std::min<ULONGLONG>)(
+                static_cast<ULONGLONG>(pctSpan), (done * static_cast<ULONGLONG>(pctSpan)) / denom));
+            report(pct, statusText);
+        }
+    });
+    if (!ok && err.empty()) err = T("err.network");
+    return ok;
+}
+
 } // namespace
 
 ImporterStatus GetImporterStatus(const GameDef& g) {
@@ -674,13 +704,9 @@ bool InstallOrUpdateImporter(const GameDef& g,
 
         report(8, T("pkg.download_xxmi"));
         LOGI(L"Downloading XXMI libs: %ls", xxmiAsset->url.c_str());
-        if (!HttpDownloadFile(xxmiAsset->url, xxmiZip, err, [&](ULONGLONG done, ULONGLONG total) {
-                if (total > 0) {
-                    int pct = 8 + static_cast<int>((done * 17) / total);
-                    report(pct, T("pkg.download_xxmi"));
-                }
-            })) {
-            if (err.empty()) err = T("err.network");
+        if (!DownloadWithBar(xxmiAsset->name.empty() ? L"XXMI-PACKAGE.zip" : xxmiAsset->name,
+                             xxmiAsset->url, xxmiAsset->size, xxmiZip, 8, 17,
+                             T("pkg.download_xxmi"), report, err)) {
             LOGE(L"HttpDownloadFile(XXMI libs) failed: %ls", err.c_str());
             cleanup();
             return false;
@@ -728,13 +754,9 @@ bool InstallOrUpdateImporter(const GameDef& g,
     report(42, T("pkg.download_importer"));
     LOGI(L"Downloading importer %ls (%ls): %ls",
          impAsset->name.c_str(), impRel.tag.c_str(), impAsset->url.c_str());
-    if (!HttpDownloadFile(impAsset->url, impZip, err, [&](ULONGLONG done, ULONGLONG total) {
-            if (total > 0) {
-                int pct = 42 + static_cast<int>((done * 18) / total);
-                report(pct, T("pkg.download_importer"));
-            }
-        })) {
-        if (err.empty()) err = T("err.network");
+    if (!DownloadWithBar(impAsset->name.empty() ? (gid + L"_importer.zip") : impAsset->name,
+                         impAsset->url, impAsset->size, impZip, 42, 18,
+                         T("pkg.download_importer"), report, err)) {
         LOGE(L"HttpDownloadFile(importer) failed: %ls", err.c_str());
         cleanup();
         return false;
@@ -985,6 +1007,7 @@ bool LaunchGame(const GameDef& g, bool withMods, std::wstring& err) {
             CloseHandle(pi.hThread);
             CloseHandle(pi.hProcess);
             LOGI(L"Launched game directly: %ls", launchExe.c_str());
+            LaunchCompanionsIfAny(g);
             return true;
         }
 
@@ -1001,6 +1024,7 @@ bool LaunchGame(const GameDef& g, bool withMods, std::wstring& err) {
 
             if (ShellExecuteExW(&sei)) {
                 LOGI(L"Launched game directly (ShellExecuteExW): %ls", launchExe.c_str());
+                LaunchCompanionsIfAny(g);
                 return true;
             }
             gle = GetLastError();
@@ -1120,6 +1144,7 @@ bool LaunchGame(const GameDef& g, bool withMods, std::wstring& err) {
     }
 
     LOGI(L"Game launched with mods successfully (%ls)", exePath.c_str());
+    LaunchCompanionsIfAny(g);
     return true;
 }
 

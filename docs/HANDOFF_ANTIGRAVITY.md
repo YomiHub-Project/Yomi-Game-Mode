@@ -731,3 +731,58 @@ ANTIGRAVITY GB DOWNLOAD DONE
 | 8 | `YomiGameModLauncher-0.0.5.1-x86_64.AppImage` | _(chưa tạo trên Win; `build/linux/AppDir` đã sẵn)_ | _(cần `appimagetool` trên Linux)_ |
 
 ANTIGRAVITY 0.0.5.1 BUILD DONE
+
+---
+
+## 0.0.5.1 — ANTIGRAVITY RELEASE 0.0.5.1 DONE (29/11/2026 10:18 UTC+7)
+- **GitHub Release URL**: https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.5.1
+- **Tag / Commit / Trạng thái**: `v0.0.5.1`, commit `9b290a134cb8d1347d87aa04128a493addf38766` (`main`), tiêu đề `Yomi-Game Mod Launcher v0.0.5.1`, đánh dấu **Latest** (`LatestTag=v0.0.5.1`), nội dung từ `Output/RELEASE_NOTES_v0.0.5.1.md` (`3,114` ký tự); Release `v0.0.5` (`8` assets) được giữ nguyên.
+- **Xác minh 8/8 assets qua GitHub API (`state=uploaded`, khớp 100% kích thước & SHA-256 digest)**:
+
+| STT | Asset `v0.0.5.1` | Dung lượng (bytes) | SHA-256 Digest |
+|---:|---|---:|---|
+| 1 | `YomiGameModLauncher-0.0.5.1-Setup.exe` | 4,240,496 | `c076a31a1ad31611f55944867d97c92d4ba6b1e95b1bb3b792ef61a4f0598811` |
+| 2 | `YomiGameModLauncher-0.0.5.1.appxbundle` | 6,315,772 | `cf52ebe0eccefd12a162e94318584c125ef2010ed84758620c96015488733d1f` |
+| 3 | `YomiGameModLauncher-0.0.5.1-Portable-x64.zip` | 2,062,836 | `30a061c4639f0c2deb5e5223981f2f4ff26b0edc965bd64890f1b68f3ceb5896` |
+| 4 | `YomiGameModLauncher-0.0.5.1-Portable-x86.zip` | 1,824,353 | `f4139ad1b5c8d43f65ecab632b55d894ca8cf3afa22809229fdd858fd1e6498f` |
+| 5 | `YomiGameModLauncher-0.0.5.1-Portable-arm64.zip` | 1,984,502 | `e9caf01e312387eca5badf3c30c0fc07a4102cf38b11be6541238766e2c84059` |
+| 6 | `YomiGameModLauncher-0.0.5.1-x86_64.AppImage` | 2,923,000 | `6767dd7f3351e84b6c6650f905562b4a797cae8f3baf353ba8206f37ff86e046` |
+| 7 | `YomiGameModLauncher-0.0.5.1-Linux-x86_64.tar.gz` | 2,138,869 | `0e0266c3a09e96810d90fa76ccd168d20279d8eec921b81e7c8b67efa7789620` |
+| 8 | `Yomi-Project.cer` | 1,040 | `ad44f201f8b81b3cb970aa4a638858d6967d32749e035c0b60ba73ec0c1a5132` |
+
+ANTIGRAVITY RELEASE 0.0.5.1 DONE
+
+
+## 0.0.6 — CLAUDE → ANTIGRAVITY ĐỢT 1 (2026-11-29 11:47 UTC+7)
+Đọc: AGENTS.md, A.I Brain (00→12), TECHNICAL_UPDATE_NOTES.md (mục 0.0.5.1), **docs/SPEC_0.0.6.md**, khối `0.0.6` cuối `src/core.h`.
+Chủ dự án đã xác nhận tác giả 6 công cụ GameBanana mới đồng ý cho tích hợp.
+
+### Việc 0 (làm trước, ~5 phút) — tải mã nguồn 6 công cụ GameBanana (container Claude bị GameBanana chặn 403)
+Tải về `D:\A.I Project\Agent Download\gb_0.0.6\<id>\` rồi giải nén (7-Zip trong `third_party\7zip\bin\x64\7zz.exe`), KHÔNG chạy exe:
+- 14912: https://gamebanana.com/dl/1074656 (genshin_update_mods_41_26_b2e3b.rar — source V2.6)
+- 15208: https://gamebanana.com/dl/1079022 (3dmigoto_gimi_launcher__-T1FDxP.7z)
+- 15928: https://gamebanana.com/dl/1124539 (genshin_merge_mods_transparency_v3.zip)
+- 16145: https://gamebanana.com/dl/1188204 (nsfw_toggle_mod_v2_2.rar)
+- 16627: https://gamebanana.com/dl/1173302 (quickmodstarter_v01.zip)
+- 19615: https://gamebanana.com/dl/1426049 (genshin-mods-launcher-automator.zip)
+Ghi MD5 từng tệp vào `gb_0.0.6\MD5.txt`. Xong ghi dòng **"ANTIGRAVITY GB SOURCES DONE"** ở cuối tệp này.
+
+### Việc đợt 1 (song song với Claude; Claude viết hmm.cpp/gbtools.cpp/archive.cpp/config.cpp/util.cpp — KHÔNG sửa các tệp đó)
+Theo SPEC_0.0.6 §1: **K** (mods.cpp), **L** (thanh Tải xuống bo tròn — ui.cpp/ui.h/main.cpp, ghi API vào SPEC §3), **M** (Cài đặt thu gọn — ui_settings.cpp),
+**N** (ui_game.cpp), **O** (search.cpp/ui_search.cpp), **P** (packages.cpp, main.cpp, i18n.cpp), **Q** (qrcodegen), **R** (build scripts/version 0.0.6), **S** (NSIS).
+Ràng buộc: C++17, Win32 thuần, Win7 SP1 (x86/x64) + ARM64 Win10, không `<filesystem>`, mọi việc nặng ở luồng phụ, bo tròn ô nhập/ô chọn/nút như 0.0.5,
+theme sáng/tối, vi/en. Không đổi chữ ký hàm trong core.h (thêm API UI vào ui.h + SPEC §3).
+Hàm Claude chưa viết xong thì vẫn gọi theo core.h (Claude sẽ báo **"CLAUDE CORE 0.0.6 READY"** ở cuối tệp này) rồi build.
+Build: `tools_src\BUILD_WIN_0.0.6.bat all` (MSVC /MT x86+x64+ARM64 + loader, link thêm ws2_32 iphlpapi), ký Yomi-Project, Win7 import audit,
+`--selftest --exit` x64 + x86 phải ALL PASSED, đóng gói Setup + 3 Portable + appxbundle vào Output\ (giữ nguyên bản 0.0.5.1).
+Báo tiến độ: append 1 dòng vào PROGRESS_TIEN_DO.md mỗi bước. Xong ghi **"ANTIGRAVITY 0.0.6 BUILD DONE"** + kết quả selftest/dung lượng ở cuối tệp này.
+
+## CLAUDE CORE 0.0.6 READY (2026-11-29 11:58 UTC+7)
+Tệp mới/đổi (Claude): `src/hmm.cpp` (MỚI — thêm vào danh sách build, link `ws2_32.lib`), `src/gi41_table.inc` (MỚI, #include trong gbtools.cpp), `src/gbtools.cpp`,
+`src/archive.cpp`, `src/config.cpp`, `src/core.h` (thêm `ModFixKind::Gi41`, `YOMI_HASHFIX_BASE`; `WM_YOMI_REMOTE`: main.cpp chỉ gọi
+`HandleRemoteCall((RemoteCall*)lParam)`, KHÔNG delete). Không cần iphlpapi. Selftest gbtools (harness Linux) 17/17 PASS.
+main.cpp --selftest: gọi thêm `SelftestHmm(lines)` (sau `SelftestGbTools`). Khi `Cfg().remoteEnabled` → `StartRemoteServer` lúc khởi động; WM_CLOSE → `StopRemoteServer()`.
+UI Công cụ sửa mod: thêm `ModFixKind::Gi41` ("Sửa mod 4.1 (GB 14912)", chỉ game gi), "Gộp skin" gọi `MergeSkinsIntoMaster2(..., keepTransparency=true, ...)`,
+"NSFW ON/OFF cho skin gộp" → `ApplyNsfwToggle` (chỉ hiện khi `Cfg().showNsfw`; hoàn tác = `RollbackModFix(thư mục master)`).
+Cài đặt > Giải nén: `CheckSevenZipUpdate` + nút "Cập nhật 7-Zip" → `InstallSevenZipLatest` (luồng phụ, thanh Tải xuống).
+Cài đặt > Công cụ cộng đồng: `CommunityTools()` nay có 16 mục (thêm 14912, 15208, 15928, 16145, 16627, 19615).

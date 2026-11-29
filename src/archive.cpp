@@ -280,9 +280,30 @@ static std::wstring BundledSevenZip() {
     for (auto n : names) { std::wstring p = JoinPath(ExeDir(), n); if (PathExists(p)) return p; }
     return L"";
 }
+// 0.0.6 (gist dansmith65/Install-7zip.ps1): version of the bundled 7zz.exe (third_party/7zip, ip7z/7zip tag) and of a 7-Zip installed
+// on the PC (Uninstall "DisplayVersion"). A newer installed 7-Zip (e.g. after "Cập nhật 7-Zip") is preferred over the bundled one.
+static const wchar_t* kBundled7zVersion = L"26.06";
+static std::wstring Installed7zVersion(std::wstring* dirOut = nullptr) {
+    const REGSAM views[] = { KEY_WOW64_64KEY, KEY_WOW64_32KEY };
+    for (REGSAM v : views) {
+        std::wstring ver = RegString(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\7-Zip", L"DisplayVersion", v);
+        if (ver.empty()) continue;
+        std::wstring dir = RegString(HKEY_LOCAL_MACHINE, L"SOFTWARE\\7-Zip", L"Path64", v);
+        if (dir.empty()) dir = RegString(HKEY_LOCAL_MACHINE, L"SOFTWARE\\7-Zip", L"Path", v);
+        if (dirOut) *dirOut = dir;
+        size_t sp = ver.find(L' '); if (sp != std::wstring::npos) ver.resize(sp);   // "26.06 (x64)"
+        return ver;
+    }
+    return L"";
+}
 static ExtTools FindTools() {
     ExtTools t;
     t.sevenZip = BundledSevenZip();
+    {   // 0.0.6: a newer system 7-Zip wins over the bundled copy
+        std::wstring dir, iv = Installed7zVersion(&dir);
+        if (!iv.empty() && !dir.empty() && PathExists(JoinPath(dir, L"7z.exe")) && (t.sevenZip.empty() || CompareVersions(iv, kBundled7zVersion) > 0))
+            t.sevenZip = JoinPath(dir, L"7z.exe");
+    }
     const REGSAM views[] = { KEY_WOW64_64KEY, KEY_WOW64_32KEY };
     for (REGSAM v : views) {
         for (HKEY root : { HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER }) {
@@ -322,6 +343,48 @@ std::wstring ArchiveToolsStatus() {
                L" · WinRAR: " + (t.unrar.empty() ? none : t.unrar) + L" · tar.exe: " + (t.tar.empty() ? none : t.tar);
     return L"7-Zip/PeaZip: " + (t.sevenZip.empty() ? none : t.sevenZip) + L" · WinRAR: " + (t.unrar.empty() ? none : t.unrar) +
            L" · tar.exe (libarchive): " + (t.tar.empty() ? none : t.tar) + L" · " + TT("archive.builtin", L"tích hợp: zip, 7z", L"built-in: zip, 7z");
+}
+
+// ---------------------------------------------------------------- 0.0.6 7-Zip updater (ip7z/7zip GitHub releases, official installer /S)
+bool CheckSevenZipUpdate(std::wstring& bundled, std::wstring& installed, std::wstring& latest, std::wstring& err) {
+    err.clear();
+    bundled = BundledSevenZip().empty() ? L"" : kBundled7zVersion;
+    installed = Installed7zVersion();
+    ReleaseInfo rel;
+    if (!GetLatestRelease(L"ip7z", L"7zip", rel, err)) { latest.clear(); return false; }
+    latest = rel.tag;
+    if (!latest.empty() && (latest[0] == L'v' || latest[0] == L'V')) latest.erase(0, 1);
+    LOGI(L"7-Zip: bundled %ls, installed %ls, latest %ls", bundled.c_str(), installed.empty() ? L"-" : installed.c_str(), latest.c_str());
+    return true;
+}
+bool InstallSevenZipLatest(std::function<void(int, const std::wstring&)> progress, std::wstring& err) {
+    err.clear();
+    ReleaseInfo rel;
+    if (!GetLatestRelease(L"ip7z", L"7zip", rel, err)) return false;
+    SYSTEM_INFO si; GetNativeSystemInfo(&si);
+    std::wstring want = si.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_AMD64 ? L"-x64.exe" : si.wProcessorArchitecture == 12 /* ARM64 */ ? L"-arm64.exe" : L".exe";
+    const ReleaseAsset* pick = nullptr;
+    for (auto& a : rel.assets) {
+        std::wstring n = a.name; for (auto& c : n) c = (wchar_t)towlower(c);
+        if (n.compare(0, 2, L"7z") != 0 || n.size() < want.size() || n.compare(n.size() - want.size(), want.size(), want) != 0) continue;
+        if (want == L".exe" && (n.find(L"-x64") != std::wstring::npos || n.find(L"-arm") != std::wstring::npos || n.find(L"extra") != std::wstring::npos)) continue;
+        pick = &a; break;
+    }
+    if (!pick) { err = TT("7z.no_asset", L"Không tìm thấy bộ cài 7-Zip phù hợp trong bản phát hành mới nhất.", L"No matching 7-Zip installer in the latest release."); return false; }
+    std::wstring dst = JoinPath(TempDir(), pick->name);
+    if (progress) progress(5, pick->name);
+    if (!HttpDownloadFile(pick->url, dst, err, [&](ULONGLONG d, ULONGLONG t) { if (progress && t) progress(5 + (int)(d * 80 / t), pick->name); })) return false;
+    if (progress) progress(88, TT("7z.installing", L"Đang cài 7-Zip (cần quyền Administrator)…", L"Installing 7-Zip (Administrator rights needed)…"));
+    SHELLEXECUTEINFOW se = { sizeof(se) };
+    se.fMask = SEE_MASK_NOCLOSEPROCESS; se.lpVerb = L"runas"; se.lpFile = dst.c_str(); se.lpParameters = L"/S"; se.nShow = SW_HIDE;
+    if (!ShellExecuteExW(&se) || !se.hProcess) { err = TT("hmm.uac_cancel", L"Đã huỷ hoặc không được cấp quyền Administrator.", L"Cancelled or Administrator rights were not granted."); DeleteFileW(dst.c_str()); return false; }
+    WaitForSingleObject(se.hProcess, 300000);
+    DWORD code = 1; GetExitCodeProcess(se.hProcess, &code); CloseHandle(se.hProcess);
+    DeleteFileW(dst.c_str());
+    if (code != 0) { err = TT("7z.install_fail", L"Bộ cài 7-Zip báo lỗi.", L"The 7-Zip installer reported an error."); LOGE(L"7-Zip installer exit %lu", code); return false; }
+    if (progress) progress(100, L"7-Zip " + rel.tag);
+    LOGI(L"7-Zip %ls installed (%ls)", rel.tag.c_str(), pick->name.c_str());
+    return true;
 }
 
 static bool RunHidden(const std::wstring& cmdline, const std::wstring& cwd, DWORD timeoutMs, DWORD& exitCode, std::wstring& err) {

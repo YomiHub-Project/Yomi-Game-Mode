@@ -13,7 +13,7 @@ void StartupGdip();
 void ShutdownGdip();
 extern void NotifyGamePageRefresh();
 
-static HWND g_main = nullptr, g_gamePage = nullptr, g_settingsPage = nullptr, g_searchPage = nullptr, g_emptyPage = nullptr;
+static HWND g_main = nullptr, g_gamePage = nullptr, g_settingsPage = nullptr, g_searchPage = nullptr, g_emptyPage = nullptr, g_dlBar = nullptr;
 static int  g_sel = 0;              // 0..N-1 = game, N = mod search (0.0.2), N+1 = settings (-1 = empty welcome)
 static int  g_game = 0;             // last selected game (search page works on it)
 static int  g_kind = 0;             // 0 = game page (or empty page), 1 = search, 2 = settings
@@ -33,7 +33,10 @@ HWND MainWindow() { return g_main; }
 // 0.0.3 hotkeys
 constexpr int  kHotkeyNextPreset   = 0x5901;
 constexpr int  kHotkeyPrevPreset   = 0x5902;
-constexpr UINT WM_YOMI_HOTKEY_DONE = WM_APP + 7;
+constexpr UINT WM_YOMI_HOTKEY_DONE  = WM_APP + 16;
+constexpr UINT WM_YOMI_DLBAR_LAYOUT = WM_APP + 17;
+constexpr UINT WM_YOMI_REMOTE_STOPPED = WM_APP + 18;
+static bool g_closing = false;
 
 bool SyncPresetHotkeys() {
     if (g_main) {
@@ -109,8 +112,23 @@ static void SetDarkTitleBar(HWND h) {
 static void LayoutPages() {
     RECT rc; GetClientRect(g_main, &rc);
     int x = SidebarWidth();
+    int w = std::max<LONG>(0, rc.right - x);
+    int dlH = g_dlBar ? DownloadBarPreferredHeight() : 0;
+    int margin = (dlH > 0) ? S(8) : 0;
+    int barArea = (dlH > 0) ? (dlH + margin * 2) : 0;
+    int pageH = std::max<int>(0, (int)rc.bottom - barArea);
     for (HWND p : { g_gamePage, g_settingsPage, g_searchPage, g_emptyPage })
-        if (p) MoveWindow(p, x, 0, std::max<LONG>(0, rc.right - x), rc.bottom, TRUE);
+        if (p) MoveWindow(p, x, 0, w, pageH, TRUE);
+    if (g_dlBar) {
+        if (dlH > 0) {
+            int barW = std::max(0, w - margin * 2);
+            MoveWindow(g_dlBar, x + margin, pageH + margin, barW, dlH, TRUE);
+            ShowWindow(g_dlBar, SW_SHOWNA);
+        } else {
+            MoveWindow(g_dlBar, x, rc.bottom, w, 0, FALSE);
+            ShowWindow(g_dlBar, SW_HIDE);
+        }
+    }
 }
 
 static void ShowEmptyPage(bool show) {
@@ -210,6 +228,7 @@ void BroadcastTheme() {
     if (g_settingsPage) SendMessageW(g_settingsPage, WM_YOMI_THEME, 0, 0);
     if (g_searchPage) SendMessageW(g_searchPage, WM_YOMI_THEME, 0, 0);
     if (g_emptyPage) SendMessageW(g_emptyPage, WM_YOMI_THEME, 0, 0);
+    if (g_dlBar) SendMessageW(g_dlBar, WM_YOMI_THEME, 0, 0);
     std::wstring title = std::wstring(YOMI_APP_NAME) + L" " + YOMI_VERSION;
     SetWindowTextW(g_main, title.c_str());
     LayoutPages();
@@ -419,7 +438,7 @@ static LRESULT CALLBACK EmptyPageProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         st->btnOpen    = CreateRow(h, ID_EMPTY_OPEN_CATALOG, RowKind::Button, L"");
         st->btnInstall = CreateRow(h, ID_EMPTY_INSTALL_ALL,  RowKind::Button, L"", L"", true);
         st->lblStatus  = CreateLabel(h, ID_EMPTY_STATUS, L"", Th().fontSmall);
-        st->progress   = CreateWindowExW(0, PROGRESS_CLASSW, L"", WS_CHILD,
+        st->progress   = CreateWindowExW(0, RoundProgressClass(), L"", WS_CHILD,
                                          0, 0, 100, 14, h, (HMENU)(INT_PTR)ID_EMPTY_PROGRESS, hi, nullptr);
         SendMessageW(st->progress, PBM_SETRANGE32, 0, 100);
         ShowWindow(st->lblStatus, SW_HIDE);
@@ -575,6 +594,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         g_settingsPage = CreateSettingsPage(h);
         g_emptyPage = CreateWindowExW(0, kEmptyPageClass, L"", WS_CHILD | WS_CLIPCHILDREN,
                                       0, 0, 100, 100, h, nullptr, GetModuleHandleW(nullptr), nullptr);
+        g_dlBar = CreateDownloadBar(h);
         LayoutPages();
         if (Games().empty()) Select(-1);
         else Select(std::max(0, std::min(Cfg().lastGame, (int)Games().size() - 1)));
@@ -597,6 +617,9 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_PAINT: {
         PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps);
         PaintSidebar(dc);
+        RECT rc{}; GetClientRect(h, &rc);
+        RECT rightRc = { SidebarWidth(), 0, rc.right, rc.bottom };
+        FillRect(dc, &rightRc, Th().bgBrush);
         EndPaint(h, &ps);
         return 0;
     }
@@ -648,6 +671,13 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         if (lp) {
             (*reinterpret_cast<std::function<void()>*>(lp))();
         }
+        return 0;
+    case WM_YOMI_REMOTE:
+        HandleRemoteCall(reinterpret_cast<RemoteCall*>(lp));
+        return 0;
+    case WM_YOMI_DLBAR_LAYOUT:
+        LayoutPages();
+        InvalidateRect(h, nullptr, FALSE);
         return 0;
     case WM_DRAWITEM: if (HandleDrawItem((LPDRAWITEMSTRUCT)lp)) return TRUE; break;
     case WM_CTLCOLORSTATIC: case WM_CTLCOLOREDIT: case WM_CTLCOLORBTN: case WM_CTLCOLORLISTBOX:
@@ -709,6 +739,19 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         SetForegroundWindow(h);
         return TRUE;
     case WM_CLOSE:
+        if (g_closing) return 0;
+        if (RemoteServerRunning()) {
+            g_closing = true;
+            EnableWindow(h, FALSE);
+            // Keep dispatching WM_YOMI_REMOTE while the server drains its current request.
+            std::thread([h]() {
+                StopRemoteServer();
+                PostMessageW(h, WM_YOMI_REMOTE_STOPPED, 0, 0);
+            }).detach();
+            return 0;
+        }
+        [[fallthrough]];
+    case WM_YOMI_REMOTE_STOPPED:
         SaveConfig();
         DestroyWindow(h);
         return 0;
@@ -716,6 +759,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         g_mainAlive.store(false);
         UnregisterHotKey(h, kHotkeyNextPreset);
         UnregisterHotKey(h, kHotkeyPrevPreset);
+        StopRemoteServer();
         LOGI(L"Main window closed");
         PostQuitMessage(0);
         return 0;
@@ -769,7 +813,7 @@ static int RunSelfTest() {
         DeleteFileW(a.c_str()); DeleteDirRecursive(d);
     }
     check(!StorageDir().empty() && IsDir(StorageDir()), L"StorageDir available");
-    check(std::wstring(YOMI_VERSION) == L"0.0.5.1", L"version 0.0.5.1");
+    check(std::wstring(YOMI_VERSION) == L"0.0.6", L"version 0.0.6");
     // ---- 0.0.3 selftests (SPEC §4.3)
     {
         std::wstring modDir = JoinPath(TempDir(), L"selftest_modmenu");
@@ -1338,6 +1382,14 @@ static int RunSelfTest() {
         }
         fails += gbFails;
     }
+    {
+        std::vector<std::wstring> hmmLines;
+        int hmmFails = SelftestHmm(hmmLines);
+        for (const auto& ln : hmmLines) {
+            LOGI(L"SELFTEST %ls", ln.c_str());
+        }
+        fails += hmmFails;
+    }
     LOGI(L"SELFTEST RESULT: %ls (%d failures)", fails ? L"FAILED" : L"ALL PASSED", fails);
     return fails;
 }
@@ -1429,8 +1481,16 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR cmd, int show) {
     if (selftest) {
         int fails = RunSelfTest();
         if (wcsstr(cmd, L"--exit")) { DestroyWindow(h); ShutdownGdip(); return fails; }
-    } else if (Cfg().checkUpdateOnStart) {
-        CheckAppUpdateAsync(h, true);
+    } else {
+        if (Cfg().checkUpdateOnStart) {
+            CheckAppUpdateAsync(h, true);
+        }
+        if (Cfg().remoteEnabled) {
+            std::wstring remErr;
+            if (!StartRemoteServer(remErr)) {
+                LOGW(L"StartRemoteServer failed: %ls", remErr.c_str());
+            }
+        }
     }
 
     MSG m;

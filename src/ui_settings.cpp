@@ -16,6 +16,7 @@ namespace Gdiplus { using std::min; using std::max; }
 #include <memory>
 #include <thread>
 #include <vector>
+#include "qrcodegen.hpp"   // nayuki/QR-Code-generator (MIT) - 0.0.6 remote-control QR
 
 namespace yomi {
 
@@ -110,7 +111,17 @@ enum SettingsControlId {
     ID_FPS_TOGGLE_BASE = 1300,
     ID_EXT_INDEX_DEL_BASE = 1400,
     ID_SRC_TOGGLE_BASE = 1500,
-    ID_SRC_HOME_BASE   = 1550
+    ID_SRC_HOME_BASE   = 1550,
+    // 0.0.6 (Claude): Mod manager group (HoyoModManagerGo parity) + accordion group headers
+    ID_HDR_HMM = 1700,
+    ID_HMM_SPACESAVER,
+    ID_HMM_WARN_RUNNING,
+    ID_HMM_REMOTE,
+    ID_HMM_REMOTE_PORT,
+    ID_HMM_REMOTE_QR,
+    ID_HMM_REMOTE_TOKEN,
+    ID_ABOUT_7Z_UPDATE,
+    ID_GRP_BASE = 1750          // .. 1769: accordion headers
 };
 
 enum SettingsPrivateMsg : UINT {
@@ -121,7 +132,9 @@ enum SettingsPrivateMsg : UINT {
     WM_SETTINGS_EXT_INSTALL_ALL_PROGRESS = WM_APP + 24,
     WM_SETTINGS_EXT_INSTALL_ALL_DONE     = WM_APP + 25,
     WM_FPS_INSTALL_PROG           = WM_APP + 35,
-    WM_FPS_INSTALL_DONE           = WM_APP + 36
+    WM_FPS_INSTALL_DONE           = WM_APP + 36,
+    WM_SETTINGS_7Z_CHECK_DONE     = WM_APP + 37,   // 0.0.6: lParam = std::wstring* status line, wParam = 1 when an update exists
+    WM_SETTINGS_7Z_INSTALL_DONE   = WM_APP + 38    // 0.0.6: lParam = std::wstring* error ("" = ok)
 };
 
 enum LogViewerControlId {
@@ -375,6 +388,13 @@ struct SettingsState {
     HWND rWebsite       = nullptr;
     HWND rRepo          = nullptr;
     HWND rLicense       = nullptr;
+    // ---- 0.0.6 (Claude)
+    HWND hdrHmm = nullptr, rSpaceSaver = nullptr, rWarnRunning = nullptr, rRemote = nullptr, rRemotePort = nullptr,
+         rRemoteQr = nullptr, rRemoteToken = nullptr, r7zUpdate = nullptr;
+    std::vector<HWND> grpRows;   // accordion headers (clickable), one per section
+    int openGroup = 0;           // only this section is expanded (sheet: "mục cài đặt nào được chọn mới mở rộng ra")
+    std::wstring sevenZipInfo;   // last "Cập nhật 7-Zip" check result
+    bool sevenZipHasUpdate = false;
 };
 
 static std::wstring FormatCurrentFps(int fps) {
@@ -1387,6 +1407,38 @@ static void RefreshSettingsRows(SettingsState* st) {
     SetRowTitle(st->rLicense, T("about.license"));
     SetRowSubtitle(st->rLicense, L"GNU General Public License v3.0");
     SetRowValue(st->rLicense, L"GPL-3.0");
+
+    // ---- 0.0.6 (Claude): Mod manager (HoyoModManagerGo) + 7-Zip update
+    SetRowTitle(st->hdrHmm, TT("hmm.section", L"Quản lý mod (tiết kiệm dung lượng, điều khiển từ điện thoại)", L"Mod manager (space saver, phone remote)"));
+    SetRowTitle(st->rSpaceSaver, TT("hmm.space_saver", L"Tiết kiệm dung lượng", L"Space saver"));
+    SetRowSubtitle(st->rSpaceSaver, TT("hmm.space_saver_sub", L"Nén mod đã tắt thành .zip trong kho lưu trữ; bật lại sẽ tự giải nén (HoyoModManagerGo)",
+                                       L"Pack disabled mods into .zip archives; enabling unpacks them again (HoyoModManagerGo)"));
+    SetRowToggle(st->rSpaceSaver, Cfg().spaceSaver);
+    SetRowTitle(st->rWarnRunning, TT("hmm.warn_running", L"Cảnh báo khi game đang chạy", L"Warn when the game is running"));
+    SetRowSubtitle(st->rWarnRunning, TT("hmm.warn_running_sub", L"Bấm Khởi chạy khi game đã mở: hỏi đóng game, chỉ nạp lại mod (F10) hoặc huỷ",
+                                        L"Launching while the game is open: close it, just reload mods (F10) or cancel"));
+    SetRowToggle(st->rWarnRunning, Cfg().warnGameRunning);
+    SetRowTitle(st->rRemote, TT("hmm.remote", L"Điều khiển mod từ điện thoại", L"Control mods from your phone"));
+    std::wstring rurl = RemoteServerUrl();
+    SetRowSubtitle(st->rRemote, RemoteServerRunning() ? rurl :
+        TT("hmm.remote_sub", L"Bật/tắt mod, nạp playlist, F10 từ trình duyệt điện thoại cùng mạng Wi-Fi (cần mã truy cập)",
+           L"Toggle mods, load playlists, F10 from a phone browser on the same Wi-Fi (access token required)"));
+    SetRowToggle(st->rRemote, Cfg().remoteEnabled && RemoteServerRunning());
+    SetRowTitle(st->rRemotePort, TT("hmm.remote_port", L"Cổng máy chủ", L"Server port"));
+    SetRowSubtitle(st->rRemotePort, TT("hmm.remote_port_sub", L"1024–65535 (mặc định 8642). Windows có thể hỏi cho phép qua tường lửa.",
+                                       L"1024–65535 (default 8642). Windows may ask to allow it through the firewall."));
+    SetRowValue(st->rRemotePort, std::to_wstring(Cfg().remotePort));
+    SetRowTitle(st->rRemoteQr, TT("hmm.remote_qr", L"Mã QR / sao chép đường dẫn", L"QR code / copy link"));
+    SetRowSubtitle(st->rRemoteQr, TT("hmm.remote_qr_sub", L"Quét bằng camera điện thoại để mở trang điều khiển", L"Scan with the phone camera to open the remote page"));
+    SetRowEnabled(st->rRemoteQr, RemoteServerRunning());
+    SetRowTitle(st->rRemoteToken, TT("hmm.remote_token", L"Tạo mã truy cập mới", L"New access token"));
+    SetRowSubtitle(st->rRemoteToken, TT("hmm.remote_token_sub", L"Đường dẫn cũ trên điện thoại sẽ không dùng được nữa", L"Old links on phones stop working"));
+    SetRowTitle(st->r7zUpdate, st->sevenZipHasUpdate ? TT("7z.update_install", L"Cài bản 7-Zip mới", L"Install the new 7-Zip")
+                                                     : TT("7z.update", L"Cập nhật 7-Zip", L"Update 7-Zip"));
+    SetRowSubtitle(st->r7zUpdate, st->sevenZipInfo.empty()
+        ? TT("7z.update_sub", L"Kiểm tra bản mới nhất của 7-Zip (ip7z/7zip) và cài im lặng", L"Check the latest 7-Zip (ip7z/7zip) and install it silently")
+        : st->sevenZipInfo);
+    for (size_t i = 0; i < st->grpRows.size(); ++i) InvalidateRect(st->grpRows[i], nullptr, FALSE);
 }
 
 static void LayoutSettingsPage(HWND hwnd, SettingsState* st) {
@@ -1403,71 +1455,66 @@ static void LayoutSettingsPage(HWND hwnd, SettingsState* st) {
     int hValue  = RowPreferredHeight(RowKind::Value);
     int gap     = S(4);
 
-    st->stack.Add(st->hdrGeneral,     hHeader, gap);
-    st->stack.Add(st->rLang,          hValue,  gap);
-    st->stack.Add(st->rTheme,         hValue,  gap);
-    st->stack.Add(st->rConfirmDelete, hToggle, gap);
-    st->stack.Add(st->rDataDir,       hAction, gap);
-    st->stack.Add(st->rMode,          hValue,  S(16));
+    // 0.0.6 (Claude): accordion. Sections are collected as groups; each group gets a clickable header row (Action kind, chevron),
+    // only st->openGroup is expanded (sheet Update: "mục cài đặt nào được chọn mới mở rộng ra"). The old caption rows are hidden.
+    (void)hHeader;
+    struct GItem { HWND h; int height; int gap; };
+    struct Group { HWND hdr; std::vector<GItem> items; };
+    std::vector<Group> groups;
+    auto G = [&](HWND hdr) { groups.push_back({ hdr, {} }); };
+    auto A = [&](HWND h, int height, int g) { if (h) groups.back().items.push_back({ h, height, g }); };
 
-    st->stack.Add(st->hdrExt,         hHeader, gap);
-    st->stack.Add(st->rExtManage,     hAction, gap);
-    st->stack.Add(st->cExtAdd,        S(86),   gap);
-    for (HWND card : st->extIndexCards) {
-        st->stack.Add(card,           hValue,  gap);
-    }
-    st->stack.Add(st->rExtAutoUpdate, hToggle, gap);
-    st->stack.Add(st->rExtInstallAll, hAction, gap);
-    st->stack.Add(st->rExtCheck,      hAction, gap);
-    st->stack.Add(st->rExtGuide,      hAction, S(12));
-
-    st->stack.Add(st->hdrSources,     hHeader, gap);
-    for (HWND card : st->srcCards) {
-        st->stack.Add(card,           hToggle, gap);
-    }
-    st->stack.Add(st->rShowNsfw,      hToggle, S(16));
-
-    st->stack.Add(st->hdrStorage,     hHeader, gap);
-    st->stack.Add(st->rStorageDir,    hAction, gap);
-    st->stack.Add(st->rStorageChange, hAction, gap);
-    st->stack.Add(st->rStorageReset,  hAction, S(16));
-
-    st->stack.Add(st->hdrSearch,      hHeader, gap);
-    st->stack.Add(st->rNexusKey,      hValue,  gap);
-    st->stack.Add(st->rCfKey,         hValue,  gap);
-    st->stack.Add(st->rKeyGuide,      hAction, S(16));
-
-    st->stack.Add(st->hdrModMenu,     hHeader, gap);
-    st->stack.Add(st->rModAutoReload, hToggle, gap);
-    st->stack.Add(st->rPresetHotkeys, hToggle, S(16));
-
+    G(st->hdrGeneral);
+    A(st->rLang, hValue, gap); A(st->rTheme, hValue, gap); A(st->rConfirmDelete, hToggle, gap); A(st->rDataDir, hAction, gap); A(st->rMode, hValue, gap);
+    G(st->hdrExt);
+    A(st->rExtManage, hAction, gap); A(st->cExtAdd, S(86), gap);
+    for (HWND card : st->extIndexCards) A(card, hValue, gap);
+    A(st->rExtAutoUpdate, hToggle, gap); A(st->rExtInstallAll, hAction, gap); A(st->rExtCheck, hAction, gap); A(st->rExtGuide, hAction, gap);
+    G(st->hdrSources);
+    for (HWND card : st->srcCards) A(card, hToggle, gap);
+    A(st->rShowNsfw, hToggle, gap);
+    G(st->hdrStorage);
+    A(st->rStorageDir, hAction, gap); A(st->rStorageChange, hAction, gap); A(st->rStorageReset, hAction, gap);
+    G(st->hdrSearch);
+    A(st->rNexusKey, hValue, gap); A(st->rCfKey, hValue, gap); A(st->rKeyGuide, hAction, gap);
+    G(st->hdrModMenu);
+    A(st->rModAutoReload, hToggle, gap); A(st->rPresetHotkeys, hToggle, gap);
+    G(st->hdrHmm);
+    A(st->rSpaceSaver, hToggle, gap); A(st->rWarnRunning, hToggle, gap); A(st->rRemote, hToggle, gap);
+    A(st->rRemotePort, hValue, gap); A(st->rRemoteQr, hAction, gap); A(st->rRemoteToken, hAction, gap);
     if (!st->fpsRows.empty()) {
-        st->stack.Add(st->hdrFps,       hHeader, S(2));
-        st->stack.Add(st->lblFpsSource, S(20),   S(6));
-        for (size_t i = 0; i < st->fpsRows.size(); ++i) {
-            bool last = (i + 1 == st->fpsRows.size());
-            st->stack.Add(st->fpsRows[i].card,    hValue,  gap);
-            st->stack.Add(st->fpsRows[i].rToggle, hToggle, last ? S(16) : S(8));
+        G(st->hdrFps);
+        A(st->lblFpsSource, S(20), S(6));
+        for (size_t i = 0; i < st->fpsRows.size(); ++i) { A(st->fpsRows[i].card, hValue, gap); A(st->fpsRows[i].rToggle, hToggle, S(8)); }
+    } else if (st->hdrFps) { ShowWindow(st->hdrFps, SW_HIDE); if (st->lblFpsSource) ShowWindow(st->lblFpsSource, SW_HIDE); }
+    G(st->hdrCommunity);
+    A(st->rCommunityTools, hAction, gap);
+    G(st->hdrAbout);
+    A(st->rVersion, hValue, gap); A(st->rArchiveTools, hAction, gap); A(st->r7zUpdate, hAction, gap); A(st->rCheckStart, hToggle, gap);
+    A(st->rAutoUpdate, hToggle, gap); A(st->rCheckNow, hAction, gap); A(st->rProjects, hAction, gap); A(st->rReportBug, hAction, gap);
+    A(st->rEnableLog, hToggle, gap); A(st->rViewLog, hAction, gap); A(st->rShareLog, hAction, gap); A(st->rWebsite, hAction, gap);
+    A(st->rRepo, hAction, gap); A(st->rLicense, hValue, gap);
+
+    while (st->grpRows.size() < groups.size() && st->grpRows.size() < 20)
+        st->grpRows.push_back(CreateRow(hwnd, ID_GRP_BASE + (int)st->grpRows.size(), RowKind::Action, L""));
+    if (st->openGroup >= (int)groups.size()) st->openGroup = 0;
+    for (size_t gi = 0; gi < groups.size() && gi < st->grpRows.size(); ++gi) {
+        Group& g = groups[gi];
+        bool open = (int)gi == st->openGroup;
+        if (g.hdr) ShowWindow(g.hdr, SW_HIDE);
+        wchar_t cap[256] = L""; if (g.hdr) GetWindowTextW(g.hdr, cap, 256);
+        HWND gr = st->grpRows[gi];
+        SetRowTitle(gr, std::wstring(open ? L"\u25BE  " : L"\u25B8  ") + cap);
+        SetRowSubtitle(gr, open ? TT("settings.collapse", L"Bấm để thu gọn", L"Click to collapse")
+                                : std::to_wstring(g.items.size()) + L" " + TT("settings.items", L"mục — bấm để mở", L"items — click to expand"));
+        ShowWindow(gr, SW_SHOW);
+        st->stack.Add(gr, hAction, open ? S(6) : gap);
+        for (size_t k = 0; k < g.items.size(); ++k) {
+            ShowWindow(g.items[k].h, open ? SW_SHOW : SW_HIDE);
+            if (open) st->stack.Add(g.items[k].h, g.items[k].height, k + 1 == g.items.size() ? S(16) : g.items[k].gap);
         }
     }
-
-    st->stack.Add(st->hdrCommunity,    hHeader, gap);
-    st->stack.Add(st->rCommunityTools, hAction, S(16));
-
-    st->stack.Add(st->hdrAbout,       hHeader, gap);
-    st->stack.Add(st->rVersion,       hValue,  gap);
-    st->stack.Add(st->rArchiveTools,  hAction, gap);
-    st->stack.Add(st->rCheckStart,    hToggle, gap);
-    st->stack.Add(st->rAutoUpdate,    hToggle, gap);
-    st->stack.Add(st->rCheckNow,      hAction, gap);
-    st->stack.Add(st->rProjects,      hAction, gap);
-    st->stack.Add(st->rReportBug,     hAction, gap);
-    st->stack.Add(st->rEnableLog,     hToggle, gap);
-    st->stack.Add(st->rViewLog,       hAction, gap);
-    st->stack.Add(st->rShareLog,      hAction, gap);
-    st->stack.Add(st->rWebsite,       hAction, gap);
-    st->stack.Add(st->rRepo,          hAction, gap);
-    st->stack.Add(st->rLicense,       hValue,  S(16));
+    for (size_t gi = groups.size(); gi < st->grpRows.size(); ++gi) ShowWindow(st->grpRows[gi], SW_HIDE);
 
     st->stack.scroll = savedScroll;
 
@@ -1579,6 +1626,72 @@ static void HandleShareLogsMenu(HWND hwnd, SettingsState* st) {
     }
 }
 
+// ============================================================================
+// 0.0.6 (Claude): QR code window for the remote-control URL (nayuki qrcodegen, MIT)
+// ============================================================================
+static LRESULT CALLBACK QrWndProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
+    switch (m) {
+    case WM_PAINT: {
+        PAINTSTRUCT ps; HDC dc = BeginPaint(w, &ps);
+        RECT rc; GetClientRect(w, &rc);
+        FillRect(dc, &rc, Th().bgBrush);
+        std::wstring url = RemoteServerUrl();
+        int textH = S(64);
+        if (!url.empty()) {
+            try {
+                qrcodegen::QrCode qr = qrcodegen::QrCode::encodeText(WToUtf8(url).c_str(), qrcodegen::QrCode::Ecc::MEDIUM);
+                int n = qr.getSize() + 8;                                   // 4-module quiet zone each side
+                int avail = std::min((int)rc.right, (int)rc.bottom - textH) - S(16);
+                int cell = std::max(2, avail / n), size = cell * n;
+                int ox = (rc.right - size) / 2, oy = S(8);
+                RECT bg = { ox, oy, ox + size, oy + size };
+                HBRUSH white = (HBRUSH)GetStockObject(WHITE_BRUSH), black = (HBRUSH)GetStockObject(BLACK_BRUSH);
+                FillRect(dc, &bg, white);
+                for (int y = 0; y < qr.getSize(); ++y)
+                    for (int x = 0; x < qr.getSize(); ++x)
+                        if (qr.getModule(x, y)) { RECT r = { ox + (x + 4) * cell, oy + (y + 4) * cell, ox + (x + 5) * cell, oy + (y + 5) * cell }; FillRect(dc, &r, black); }
+            } catch (...) {}
+        }
+        SetBkMode(dc, TRANSPARENT);
+        SelectObject(dc, Th().fontSmall); SetTextColor(dc, Th().text);
+        RECT tr = { S(12), rc.bottom - textH, rc.right - S(12), rc.bottom - S(6) };
+        std::wstring t = url.empty() ? std::wstring(TT("hmm.remote_off", L"Máy chủ điều khiển chưa bật.", L"The remote server is off."))
+                                     : url + L"\n" + TT("hmm.qr_hint", L"Bấm vào cửa sổ để sao chép đường dẫn. Điện thoại phải cùng mạng Wi-Fi.",
+                                                        L"Click the window to copy the link. The phone must be on the same Wi-Fi.");
+        DrawTextW(dc, t.c_str(), -1, &tr, DT_CENTER | DT_WORDBREAK | DT_NOPREFIX);
+        EndPaint(w, &ps);
+        return 0;
+    }
+    case WM_LBUTTONUP: {
+        std::wstring url = RemoteServerUrl();
+        if (!url.empty() && OpenClipboard(w)) {
+            EmptyClipboard();
+            HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, (url.size() + 1) * sizeof(wchar_t));
+            if (g) { memcpy(GlobalLock(g), url.c_str(), (url.size() + 1) * sizeof(wchar_t)); GlobalUnlock(g); SetClipboardData(CF_UNICODETEXT, g); }
+            CloseClipboard();
+            Msg(w, TT("hmm.copied", L"Đã sao chép đường dẫn.", L"Link copied."));
+        }
+        return 0;
+    }
+    case WM_KEYDOWN: if (wp == VK_ESCAPE) DestroyWindow(w); return 0;
+    }
+    return DefWindowProcW(w, m, wp, lp);
+}
+static void ShowRemoteQr(HWND owner) {
+    static bool reg = false;
+    if (!reg) {
+        WNDCLASSW wc = {}; wc.lpfnWndProc = QrWndProc; wc.hInstance = AppInstance(); wc.lpszClassName = L"YomiRemoteQr";
+        wc.hCursor = LoadCursor(nullptr, IDC_HAND); wc.hIcon = LoadIconW(AppInstance(), MAKEINTRESOURCEW(1));
+        RegisterClassW(&wc); reg = true;
+    }
+    RECT orc; GetWindowRect(owner, &orc);
+    int w = S(380), h = S(470);
+    HWND q = CreateWindowExW(WS_EX_DLGMODALFRAME, L"YomiRemoteQr", TT("hmm.remote", L"Điều khiển mod từ điện thoại", L"Control mods from your phone"),
+                             WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE, orc.left + ((orc.right - orc.left) - w) / 2, orc.top + S(60), w, h,
+                             owner, nullptr, AppInstance(), nullptr);
+    (void)q;
+}
+
 static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     auto* st = reinterpret_cast<SettingsState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
 
@@ -1623,6 +1736,14 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             st->rModAutoReload = CreateRow(hwnd, ID_MOD_AUTORELOAD,     RowKind::Toggle, L"");
             st->rPresetHotkeys = CreateRow(hwnd, ID_MOD_PRESET_HOTKEYS, RowKind::Toggle, L"");
 
+            st->hdrHmm         = CreateRow(hwnd, ID_HDR_HMM,            RowKind::Header, L"");   // 0.0.6
+            st->rSpaceSaver    = CreateRow(hwnd, ID_HMM_SPACESAVER,     RowKind::Toggle, L"");
+            st->rWarnRunning   = CreateRow(hwnd, ID_HMM_WARN_RUNNING,   RowKind::Toggle, L"");
+            st->rRemote        = CreateRow(hwnd, ID_HMM_REMOTE,         RowKind::Toggle, L"");
+            st->rRemotePort    = CreateRow(hwnd, ID_HMM_REMOTE_PORT,    RowKind::Value,  L"");
+            st->rRemoteQr      = CreateRow(hwnd, ID_HMM_REMOTE_QR,      RowKind::Action, L"");
+            st->rRemoteToken   = CreateRow(hwnd, ID_HMM_REMOTE_TOKEN,   RowKind::Action, L"");
+
             st->hdrFps         = CreateRow(hwnd, ID_HDR_FPS,            RowKind::Header, L"");
             st->lblFpsSource   = CreateLabel(hwnd, ID_FPS_SOURCE, L"", Th().fontSmall);
             RebuildFpsSection(hwnd, st);
@@ -1633,6 +1754,7 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             st->hdrAbout       = CreateRow(hwnd, ID_HDR_ABOUT,          RowKind::Header, L"");
             st->rVersion       = CreateRow(hwnd, ID_ABOUT_VERSION,      RowKind::Value,  L"");
             st->rArchiveTools  = CreateRow(hwnd, ID_ABOUT_ARCHIVE_TOOLS,RowKind::Action, L"");
+            st->r7zUpdate      = CreateRow(hwnd, ID_ABOUT_7Z_UPDATE,    RowKind::Action, L"");   // 0.0.6
             st->rCheckStart    = CreateRow(hwnd, ID_ABOUT_CHECK_START,  RowKind::Toggle, L"");
             st->rAutoUpdate    = CreateRow(hwnd, ID_ABOUT_AUTO_UPDATE,  RowKind::Toggle, L"");
             st->rCheckNow      = CreateRow(hwnd, ID_ABOUT_CHECK_NOW,    RowKind::Action, L"");
@@ -1664,6 +1786,24 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             LayoutSettingsPage(hwnd, st);
             InvalidateRect(hwnd, nullptr, TRUE);
             return 0;
+        case WM_SETTINGS_7Z_CHECK_DONE: {   // 0.0.6
+            auto* p = reinterpret_cast<std::wstring*>(lParam);
+            if (st) { st->sevenZipInfo = p ? *p : L""; st->sevenZipHasUpdate = wParam != 0; SetSettingsBusy(st, false); RefreshSettingsRows(st); }
+            delete p;
+            return 0;
+        }
+        case WM_SETTINGS_7Z_INSTALL_DONE: {  // 0.0.6
+            auto* p = reinterpret_cast<std::wstring*>(lParam);
+            std::wstring err = p ? *p : L""; delete p;
+            if (!st) return 0;
+            SetSettingsBusy(st, false);
+            st->sevenZipHasUpdate = !err.empty();
+            st->sevenZipInfo = err.empty() ? std::wstring(TT("7z.installed", L"Đã cài 7-Zip mới — Yomi sẽ dùng bản này khi giải nén.", L"New 7-Zip installed — Yomi uses it for extraction."))
+                                           : err;
+            RefreshSettingsRows(st);
+            Msg(MainWindow() ? MainWindow() : hwnd, st->sevenZipInfo, err.empty() ? MB_OK | MB_ICONINFORMATION : MB_OK | MB_ICONERROR);
+            return 0;
+        }
         case WM_SETTINGS_EXT_ADD_DONE: {
             auto* errPtr = reinterpret_cast<std::wstring*>(lParam);
             std::wstring err = errPtr ? *errPtr : L"";
@@ -1823,7 +1963,99 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             int id = LOWORD(wParam);
             if (HIWORD(wParam) != BN_CLICKED && HIWORD(wParam) != 0) break;
             HWND mainWnd = MainWindow() ? MainWindow() : hwnd;
+            if (id >= ID_GRP_BASE && id < ID_GRP_BASE + 20) {          // 0.0.6 accordion
+                int gi = id - ID_GRP_BASE;
+                st->openGroup = (st->openGroup == gi) ? -1 : gi;
+                st->stack.scroll = 0;
+                LayoutSettingsPage(hwnd, st);
+                if (st->openGroup >= 0) {                              // bring the opened section to the top
+                    st->stack.scroll = gi * (RowPreferredHeight(RowKind::Action) + S(4));
+                    LayoutSettingsPage(hwnd, st);
+                }
+                InvalidateRect(hwnd, nullptr, TRUE);
+                return 0;
+            }
             switch (id) {
+                case ID_HMM_SPACESAVER:
+                    Cfg().spaceSaver = GetRowToggle(st->rSpaceSaver);
+                    SaveConfig();
+                    if (Cfg().spaceSaver) Msg(mainWnd, TT("hmm.space_saver_on", L"Từ giờ mod bị tắt sẽ được nén vào kho lưu trữ (bật lại sẽ tự giải nén). Mod đang tắt sẵn có thể nén từ menu chuột phải ở trang game.",
+                                                          L"From now on disabled mods are packed into the archive store (enabling unpacks them). Already-disabled mods can be packed from the mod's right-click menu."));
+                    return 0;
+                case ID_HMM_WARN_RUNNING:
+                    Cfg().warnGameRunning = GetRowToggle(st->rWarnRunning);
+                    SaveConfig();
+                    return 0;
+                case ID_HMM_REMOTE: {
+                    bool on = GetRowToggle(st->rRemote);
+                    std::wstring err;
+                    if (on) {
+                        if (Msg(mainWnd, TT("hmm.remote_confirm", L"Bật máy chủ điều khiển? Máy khác trong cùng mạng có mã truy cập sẽ bật/tắt được mod của bạn. Chỉ dùng trong mạng tin cậy (nhà riêng).",
+                                            L"Turn the remote server on? Devices on the same network that have the access token can toggle your mods. Use on trusted networks only."),
+                                MB_YESNO | MB_ICONQUESTION) != IDYES) { SetRowToggle(st->rRemote, false); return 0; }
+                        Cfg().remoteEnabled = true;
+                        if (!StartRemoteServer(err)) { Cfg().remoteEnabled = false; Msg(mainWnd, err, MB_OK | MB_ICONERROR); }
+                    } else { Cfg().remoteEnabled = false; StopRemoteServer(); }
+                    SaveConfig();
+                    RefreshSettingsRows(st);
+                    if (on && RemoteServerRunning()) ShowRemoteQr(mainWnd);
+                    return 0;
+                }
+                case ID_HMM_REMOTE_PORT: {
+                    std::wstring v = std::to_wstring(Cfg().remotePort);
+                    if (InputBox(mainWnd, TT("hmm.remote_port", L"Cổng máy chủ", L"Server port"), L"1024 - 65535", v)) {
+                        int port = _wtoi(v.c_str());
+                        if (port < 1024 || port > 65535) { Msg(mainWnd, T("err.invalid_name"), MB_OK | MB_ICONWARNING); return 0; }
+                        Cfg().remotePort = port; SaveConfig();
+                        if (RemoteServerRunning()) { StopRemoteServer(); std::wstring err; if (!StartRemoteServer(err)) Msg(mainWnd, err, MB_OK | MB_ICONERROR); }
+                        RefreshSettingsRows(st);
+                    }
+                    return 0;
+                }
+                case ID_HMM_REMOTE_QR:
+                    if (RemoteServerRunning()) ShowRemoteQr(mainWnd);
+                    return 0;
+                case ID_HMM_REMOTE_TOKEN: {
+                    bool was = RemoteServerRunning();
+                    if (was) StopRemoteServer();
+                    Cfg().remoteToken.clear();                // StartRemoteServer generates a new one
+                    std::wstring err;
+                    if (was) { if (!StartRemoteServer(err)) Msg(mainWnd, err, MB_OK | MB_ICONERROR); }
+                    SaveConfig();
+                    RefreshSettingsRows(st);
+                    Msg(mainWnd, TT("hmm.token_new", L"Đã tạo mã truy cập mới. Mở lại mã QR để quét.", L"New access token created. Open the QR code again to scan it."));
+                    return 0;
+                }
+                case ID_ABOUT_7Z_UPDATE: {
+                    if (st->busy) return 0;
+                    SetSettingsBusy(st, true);
+                    bool install = st->sevenZipHasUpdate;
+                    if (install && Msg(mainWnd, TT("7z.install_confirm", L"Tải và cài 7-Zip mới nhất (bộ cài chính thức, cần quyền Administrator)?",
+                                                   L"Download and install the latest 7-Zip (official installer, Administrator rights needed)?"), MB_YESNO | MB_ICONQUESTION) != IDYES) {
+                        SetSettingsBusy(st, false); return 0;
+                    }
+                    auto alive = st->alive;
+                    std::thread([hwnd, alive, install]() {
+                        if (install) {
+                            std::wstring err;
+                            InstallSevenZipLatest(nullptr, err);
+                            if (*alive) PostMessageW(hwnd, WM_SETTINGS_7Z_INSTALL_DONE, 0, (LPARAM)new std::wstring(err));
+                            return;
+                        }
+                        std::wstring b, i, l, err;
+                        bool ok = CheckSevenZipUpdate(b, i, l, err);
+                        std::wstring have = (CompareVersions(i, b) > 0) ? i : b;
+                        bool newer = ok && !l.empty() && CompareVersions(l, have) > 0;
+                        std::wstring line = ok ? (TT("7z.bundled", L"Đi kèm: ", L"Bundled: ") + (b.empty() ? L"-" : b) + L"  ·  " +
+                                                  TT("7z.installed_ver", L"Đã cài: ", L"Installed: ") + (i.empty() ? L"-" : i) + L"  ·  " +
+                                                  TT("7z.latest", L"Mới nhất: ", L"Latest: ") + l +
+                                                  (newer ? TT("7z.has_update", L"  →  có bản mới, bấm để cài", L"  →  update available, click to install")
+                                                         : TT("7z.up_to_date", L"  ✓  đã mới nhất", L"  ✓  up to date")))
+                                               : err;
+                        if (*alive) PostMessageW(hwnd, WM_SETTINGS_7Z_CHECK_DONE, newer ? 1 : 0, (LPARAM)new std::wstring(line));
+                    }).detach();
+                    return 0;
+                }
                 case ID_SET_LANG:
                     Cfg().lang = (Cfg().lang == 0) ? 1 : 0;
                     SaveConfig();
@@ -3248,7 +3480,7 @@ static LRESULT CALLBACK ExtensionsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LP
             st->btnClose      = CreateRow(hwnd, ID_EXT_BTN_CLOSE,       RowKind::Button, L"");
             st->lblStatus     = CreateLabel(hwnd, ID_EXT_STATUS, T("app.ready"), Th().fontSmall);
             st->progress      = CreateWindowExW(
-                0, PROGRESS_CLASSW, L"", WS_CHILD | WS_VISIBLE,
+                0, RoundProgressClass(), L"", WS_CHILD | WS_VISIBLE,
                 0, 0, 100, 16, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_EXT_PROGRESS)),
                 AppInstance(), nullptr);
             SendMessageW(st->progress, PBM_SETRANGE32, 0, 100);
@@ -4367,7 +4599,7 @@ static LRESULT CALLBACK CommunityToolsWndProc(HWND hwnd, UINT msg, WPARAM wParam
             st->btnClose           = CreateRow(hwnd, ID_COMM_BTN_CLOSE,            RowKind::Button, L"");
             st->lblStatus          = CreateLabel(hwnd, ID_COMM_STATUS, T("app.ready"), Th().fontSmall);
             st->progress           = CreateWindowExW(
-                0, PROGRESS_CLASSW, L"", WS_CHILD | WS_VISIBLE,
+                0, RoundProgressClass(), L"", WS_CHILD | WS_VISIBLE,
                 0, 0, 100, 16, hwnd,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_COMM_PROGRESS)),
                 AppInstance(), nullptr);

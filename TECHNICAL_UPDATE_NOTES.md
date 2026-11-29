@@ -588,3 +588,73 @@ WebFetch (GameBanana apiv11), git (shallow clone 7 repo nguồn), clang++ 18 + W
 
 ### 6. Ngày thực hiện
 - 29/11/2026 09:23 → 10:30 (UTC+7).
+
+---
+
+## Phiên bản 0.0.6 — 29/11/2026 11:34 → (Claude + Google Antigravity `/swarm` + ChatGPT Codex)
+
+**Nguồn yêu cầu:** sheet "Project - Yomi-Game Mod Launcher" (Feature Check → Update 37 mục, Website Update, Website Game Mod) và "Project GitHub" mục XXV + Rar/Zip Unpack. Chủ dự án xác nhận 11:42: tác giả 6 công cụ GameBanana mới **đã đồng ý**; chia việc cho Antigravity; 13:22: Antigravity hết hạn mức → chia việc cho ChatGPT Codex.
+**Mặc định Claude chọn (chủ dự án chưa trả lời):** Linux = Wine/Proton (bản native GTK để 0.1.x), "thanh Tải Xuống ở 4 góc" = bo tròn 4 góc, video/ảnh QA chỉ lưu D:, Glacier + các repo ✖ không tích hợp, "app đồng hành Android" của HoyoModManagerGo = web app điện thoại phục vụ từ máy chủ trong app.
+
+### 1. Hạng mục đã sửa / thêm
+| # | Hạng mục | Tệp | Người làm |
+|---|---|---|---|
+| A | Rà lại toàn bộ project XXV kể cả mục đã ✔: **HoyoModManagerGo** còn thiếu 10 tính năng (chủ dự án chỉ ra 11:40) → làm: space saver (nén mod tắt vào `ModArchive\<id>\*.zip`), thư mục loại trừ, playlist `.yomiplaylist.json` (lưu/nạp/xuất/nhập + báo mod thiếu kèm link GameBanana), texture thay thế (`Alt*/Texture*/Variant*`), bảng hash cộng đồng (Yomi-Website `game-mod/hashfix/<id>.csv`, cache 24 h), **máy chủ điều khiển từ xa** (Winsock, token, mặc định TẮT) + web app điện thoại | `src/hmm.cpp` (mới), `src/core.h`, `src/config.cpp` | Claude |
+| B | 6 công cụ GameBanana mới: **14912** 4.1 Fix (bảng 199 hash sinh từ mã gốc → `gi41_table.inc`, `ModFixKind::Gi41`), **15928** gộp giữ độ trong suốt (`MergeSkinsIntoMaster2`), **16145** NSFW ON/OFF cho skin gộp (`ApplyNsfwToggle` + `Mods\nsfw_toggle.ini`), **15208/16627** ứng dụng chạy kèm (`StartCompanions`/`WatchCompanions`, bỏ qua app đang chạy, đóng khi thoát game), **19615** lối tắt không UAC (`CreateElevatedShortcut`, Task Scheduler) | `src/gbtools.cpp`, `src/gi41_table.inc`, `src/hmm.cpp`; repo Yomi-Game-Mod-Fix `upstream/<id>/` | Claude (lõi), Antigravity (tải nguồn), Codex (UI) |
+| C | Gist dansmith65/Install-7zip → **Cập nhật 7-Zip** (GitHub ip7z/7zip, bộ cài chính thức `/S`), ưu tiên 7-Zip máy nếu mới hơn bản đi kèm 26.06 | `src/archive.cpp`, `src/ui_settings.cpp` | Claude |
+| D | **Thanh Tải xuống bo tròn 4 góc** (tên, %, đã tải/tổng, tốc độ, còn lại, hàng chờ, ✕ huỷ thật) gắn vào `HttpDownloadFile` → mọi lượt tải | `src/dlbar.cpp` (mới), `src/net.cpp`, `src/ui.h`, `src/main.cpp`, `src/packages.cpp` | Antigravity (API + bố cục main) + Claude (thân + net) |
+| E | **Cài đặt thu gọn** (accordion: tiêu đề nhóm bấm để mở, chỉ 1 nhóm mở), nhóm **Quản lý mod** (space saver, cảnh báo game đang chạy, điều khiển từ điện thoại, cổng, mã QR nayuki/QR-Code-generator MIT, tạo token mới) | `src/ui_settings.cpp`, `third_party/qrcodegen/` | Claude |
+| F | Trang game: playlist, huy hiệu Đã nén / Loại trừ / **Không có INI** (#26), menu mod Loại trừ / Nén / Giải nén / Texture thay thế, Làm mới + Làm mới cục bộ, Ứng dụng chạy kèm + lối tắt không UAC, 3 mục sửa mod mới, **hộp thoại game đang chạy** (#24); **nhận diện lại nguồn GameBanana** cho mod cũ (#27); vòng đời máy chủ (bật khi khởi động, dừng trên luồng phụ khi đóng) | `src/ui_game.cpp`, `src/search.cpp`, `src/ui_search.cpp`, `src/main.cpp` | Codex |
+| G | `mods.cpp`: `noIni`, liệt kê mod đã nén, bật mod nén = giải nén, tắt + space saver = nén, preset bỏ qua mod loại trừ; `packages.cpp`: gọi ứng dụng chạy kèm ở 3 nhánh khởi chạy | `src/mods.cpp`, `src/packages.cpp` | Antigravity |
+| H | Nâng **0.0.6**: `YOMI_VERSION`, rc/manifest/AppxManifest/NSIS/BUILD_APPXBUNDLE/linux, `BUILD_WIN_0.0.6.bat`, `build_win_impl.ps1` (+hmm, dlbar, qrcodegen, ws2_32), `build.sh` | build files | Antigravity + Claude |
+| I | Website: mục "★ Mới trong 0.0.6" (Hướng dẫn), nâng 0.0.6 ở Trang chủ/Tải về/Hướng dẫn, `game-mod/hashfix/` (7 bảng + README) | repo Yomi-Website | Claude |
+| J | Repo **Yomi-Game-Mod-Fix**: `src/` mới, `upstream/` 6 thư mục (mã nguồn gốc .py/.ini/.bat + INFO.md, không exe), README, harness Linux có `Cfg()` | repo ngoài | Claude |
+
+### 2. Lỗi phát hiện
+1. (Có từ trước, 0.0.3) **MoveStorage** chỉ chuyển `Importers/Presets/Packages` → `AssetMods` (mod BA/PGR/AG/7DS/GTA V) và `Tools` bị bỏ lại khi đổi thư mục lưu trữ → thêm `AssetMods`, `ModArchive`, `Tools` (`config.cpp`, chú thích `0.0.6 QA fix`).
+2. (Có từ trước) `tools_src/sign_file.ps1`: `$ErrorActionPreference='Stop'` + `2>&1` → khi máy chủ timestamp lỗi, Windows PowerShell 5.1 biến stderr của signtool thành NativeCommandError và dừng build, nhánh "ký không timestamp" không bao giờ chạy → chạy signtool với `Continue`, thử thêm `timestamp.sectigo.com`, cuối cùng mới bỏ `/tr`.
+3. (Có từ trước) `build.sh` (mingw): thiếu `-luuid` (IID_IShellLinkW/IID_IPersistFile) và biên dịch song song làm container 7 GB hết RAM (cc1plus bị Killed) → thêm `-luuid`, biên dịch tuần tự.
+4. (0.0.6, Codex phát hiện) `hmm.cpp` `RunOnUi`: hết 10 s thì bỏ chờ nhưng lời gọi vẫn trong hàng đợi, callback bắt biến cục bộ bằng tham chiếu → dùng sau khi giải phóng. Sửa: hàm thật trong ngữ cảnh chung có mutex, hết giờ/dừng máy chủ thì huỷ dưới khoá; chờ theo bước 100 ms và kiểm tra máy chủ còn chạy.
+5. (0.0.6, Codex phát hiện) Thao tác hàng loạt trên giao diện chưa kiểm tra cờ loại trừ → Codex thêm kiểm tra trong `ui_game.cpp`.
+6. (0.0.6, **selftest Windows** build 13:47) `SELFTEST FAIL hmm exclusion matches with/without DISABLED prefix` — `StripDisabled` bỏ mọi `' '`/`'_'`/`'-'` sau `DISABLED` nên `DISABLED __tên` thành `tên` (mod có tên bắt đầu bằng `_` bị sai) → dùng đúng quy tắc của `mods.cpp` (`DISABLED` + MỘT `' '` hoặc `'_'`).
+7. (Môi trường) Antigravity hết credit 11:58 rồi hết hạn mức (đến 02/12/2026) → mọi worker "stuck", không sửa tệp nào sau 12:01. Codex: sandbox dòng lệnh không gọi được máy chủ timestamp và không nạp được `Microsoft.PowerShell.Security` → build chính thức chạy bằng nhấp đúp `BUILD_WIN_0.0.6.bat` trong Explorer (phiên người dùng) → ký Valid có timestamp.
+8. (GameBanana) 403 từ container và VM → Antigravity tải 6 tệp trên máy chủ dự án (MD5 trong `Agent Download\gb_0.0.6\MD5.txt`).
+9. (Dữ liệu) Chưa có bảng hash cộng đồng thật → `hashfix/*.csv` mới có phần đầu + hướng dẫn đóng góp (ghi rõ trong README, release notes).
+
+### 3. Dòng lệnh / tệp đã sửa
+- `src/core.h`: `YOMI_VERSION "0.0.6"`; `ModFixKind::Gi41`; `YOMI_HASHFIX_BASE`; `WM_YOMI_REMOTE (WM_APP+7)` + `RemoteCall`; `CompanionApp`; `GameState::{excluded, companions, closeCompanions, elevatedShortcut}`; `AppConfig::{spaceSaver, remoteEnabled, remotePort, remoteToken, warnGameRunning}`; `ModInfo::{packed, excluded, noIni}`; khối API 0.0.6 (ZipFolder, Pack/UnpackMod, ListPackedMods, Is/SetModExcluded, Playlist*, AltTexture*, FetchCommunityHashFixes, Start/StopRemoteServer, RemoteServerUrl, HandleRemoteCall, StartCompanions, WatchCompanions, Create/RemoveElevatedShortcut, CloseGame, MergeSkinsIntoMaster2, ApplyNsfwToggle, SelftestHmm, CheckSevenZipUpdate, InstallSevenZipLatest).
+- `src/hmm.cpp` (mới, ~900 dòng), `src/dlbar.cpp` (mới), `src/gi41_table.inc` (mới, sinh từ GB 14912), `src/gbtools.cpp` (+Gi41, MergeSkinsIntoMaster2, ApplyNsfwToggle, 3 selftest, 6 mục CommunityTools), `src/archive.cpp` (+Installed7zVersion, CheckSevenZipUpdate, InstallSevenZipLatest; FindTools ưu tiên 7-Zip mới hơn), `src/config.cpp` (trường mới, DPAPI cho token, MoveStorage), `src/net.cpp` (HttpDownloadFile ↔ thanh Tải xuống + huỷ), `src/ui_settings.cpp` (accordion, nhóm Quản lý mod, cửa sổ QR, Cập nhật 7-Zip).
+- Codex: `src/ui_game.cpp` (+530 dòng), `src/search.cpp`, `src/ui_search.cpp`, `src/main.cpp`. Antigravity: `src/mods.cpp`, `src/packages.cpp`, `src/main.cpp`, `src/ui.h`, build scripts.
+- `tools_src/sign_file.ps1`, `build.sh`, `res/*.rc|manifest`, `installer/YomiGameModLauncher.nsi`, `appx/*`, `linux/*`, `third_party/qrcodegen/`, `docs/SPEC_0.0.6.md`, `docs/HANDOFF_CODEX.md`, `QA/30_*.bat…32_*.bat`, `Output/RELEASE_NOTES_v0.0.6.md`.
+
+### 4. Công cụ đã dùng
+git (clone/push 3 repo), mingw-w64 GCC (x86/x64 compile + link thử trong container), clang++ + Win32 giả lập (`tests/linux_harness.cpp`, 17/17 PASS gbtools), WebFetch (GameBanana apiv11), Python (bảng hash 4.1, vá tệp), MSVC 2022 Build Tools `/MT` + Windows SDK signtool/makeappx + NSIS (qua `BUILD_WIN_0.0.6.bat`), ffmpeg gdigrab (video QA), appimagetool, Claude computer use (Antigravity, ChatGPT Codex, File Explorer), Google Antigravity `/swarm` (Gemini 4 Hydrogen High → Claude Sonnet 4.6), ChatGPT Codex (GPT-6.2 Sol).
+
+#### Lỗi phát hiện thêm khi kiểm thử giao diện 0.0.6 (đã sửa, build lại 14:20)
+10. **Nạp playlist** báo mod bị *loại trừ* là "thiếu" (mod vẫn có trên máy) → `LoadPlaylist`: mod loại trừ vẫn tính là đã có, nhưng không đổi trạng thái của nó (`src/hmm.cpp`).
+11. **Bật mod đang nén**: sau khi giải nén, cột INI = 0 và đường dẫn còn cũ cho tới khi quét lại → `ui_game.cpp` `LVN_ITEMCHANGED` gửi `ID_BTN_LOCAL` (Làm mới cục bộ) khi mod vừa giải nén.
+12. **Thanh tiến trình của trang vẫn vuông** (chủ dự án báo: "Thanh tiến trình tải xuống tôi vẫn chưa thấy nó bo tròn đâu") → `src/dlbar.cpp` thêm lớp cửa sổ `YomiRoundProgress` (`RoundProgressClass()`, nhận đủ `PBM_*`, vẽ rãnh + phần đã chạy bo tròn, `SetWindowRgn` khi đổi kích thước) và thay `PROGRESS_CLASSW` ở 6 chỗ: `net.cpp:405`, `main.cpp:441`, `ui_search.cpp:1486`, `ui_game.cpp:4571`, `ui_settings.cpp:3483`, `ui_settings.cpp:4602`.
+13. **Ứng dụng chạy kèm** không được đóng khi thoát game: bấm Khởi chạy lần 2, ứng dụng kèm đã chạy nên bị bỏ qua và `g_started[id]` bị ghi đè bằng danh sách rỗng; mỗi lần khởi chạy lại tạo thêm một luồng `WatchCompanions` (log 14:15:47 có 2 luồng) → giữ PID đã mở trước đó nếu tiến trình còn sống; mỗi game chỉ chạy một luồng theo dõi (`g_watching`) (`src/hmm.cpp`).
+14. Dòng ghi công trong hộp thoại *Công cụ sửa mod* chỉ có tác giả 0.0.5.1 → thêm SilentNightSound, golanah921, Freyzer, KawaiiBiscuit, reynal.ivan, usio0 (`ui_game.cpp`, `i18n.cpp`).
+15. (Chưa sửa — theo yêu cầu chủ dự án 14:28 "để sau") **GI FPS Unlocker** (`unlockfps_nc.exe`) cần .NET Desktop Runtime. Máy thử chưa có, nên Windows hỏi tải và game không được mở qua FPS Unlocker. Hướng sửa ở bản sau: kiểm tra runtime trước khi chạy; nếu thiếu thì chạy game trực tiếp và hiện thông báo.
+
+### 5. Kết quả kiểm thử
+- **Build chính thức** `BUILD_WIN_0.0.6.bat all` (14:19–14:25, nhấp đúp trong Explorer): x86 / x64 / ARM64 + YomiLoader64 ký Authenticode `CN=Yomi-Project` **Valid** (có timestamp); kiểm tra import Windows 7 đạt; **selftest x64 + x86: ALL PASSED (0 failures)**. Đã đóng gói Setup / appxbundle / 3 Portable; AppImage + tar.gz đóng gói trong container từ Portable x64 bằng `package_linux.sh`.
+- **Harness Linux** gbtools 17/17 PASS (`tests/linux_harness.cpp`); mingw `-fsyntax-only` các tệp sửa sau QA đạt.
+- **Kiểm thử giao diện trên Portable x64** (`Output/QA/portable-006-x64`, video `Output/QA/video/0.0.6_1_portable_x64_tat_ca_tinh_nang.mkv` 26 phút 33 giây + 53 khung hình `Output/QA/0.0.6_screenshots/video_frames/` + 121 ảnh chụp `Output/QA/0.0.6_screenshots/claude_qa/`):
+  - Tiêu đề v0.0.6, huy hiệu "Không có INI" (#26), menu chuột phải — đạt.
+  - Nén mod → "Đã nén" (zip trong `ModArchive\gi`), bật lại → tự giải nén — đạt (sau sửa #11 tự quét lại).
+  - Texture thay thế AltBlue → khôi phục gốc; loại trừ được "Tắt tất cả" tôn trọng — đạt.
+  - Playlist lưu (JSON đúng) / nạp — đạt (sau sửa #10).
+  - Sửa mod 4.1: xem trước FIX-41 `6234ae22 → ebd18105`, áp dụng có sao lưu — đạt.
+  - Cài đặt thu gọn + nhóm Quản lý mod — đạt.
+  - Điều khiển từ điện thoại: hộp xác nhận, cửa sổ QR, web app (khung điện thoại) bật/tắt mod và giao diện desktop đồng bộ (log `Remote: gi Klee Texture Thay The -> 0`) — đạt. Mở bằng IP LAN cần cho phép qua Windows Firewall.
+  - Ứng dụng chạy kèm (Winver): mở cùng game (`Companion started … pid 12692`), lần 2 bỏ qua vì đang chạy — đạt (lỗi đóng khi thoát game đã sửa ở #13).
+  - **Cảnh báo game đang chạy** (#24): hộp thoại 3 lựa chọn hiện đúng; *Đóng game rồi chạy lại* → `CloseGame gi: closed` rồi khởi chạy lại — đạt.
+  - **Thanh tiến trình bo tròn** (bản 14:25): thanh trạng thái trang game là viên thuốc bo tròn; *Kiểm tra toàn vẹn* → sửa → **thanh Tải xuống** bo tròn 4 góc, `xxmi_libs.zip` 3,4 MB + `importer_gi.zip` 1,0 MB "Đã tải xong" — đạt.
+  - **Cập nhật 7-Zip**: "Đi kèm 26.06 · Đã cài – · Mới nhất 26.06 · đã mới nhất" — đạt.
+- **Bản cài** (`QA/32_CAI_DAT_SETUP_APPX_006_ADMIN.bat`, chủ dự án bấm UAC 14:32): Setup im lặng exit 0, `C:\Program Files\Yomi-Game Mod Launcher\YomiGameModLauncher.exe` FileVersion **0.0.6**, chữ ký **Valid**; MSIX `YomiHub.YomiGameModLauncher` **0.0.6.0 X64 Status Ok**. Mở cả hai bản: bản Setup chạy chế độ "Đã cài đặt" (dữ liệu AppData), bản MSIX mở trang GTA V — đạt.
+- Chưa kiểm thử trên máy thật: Windows 7, Windows ARM64, Linux Wine/Proton (chỉ kiểm tra nội dung gói); gộp skin giữ trong suốt và NSFW toggle trên mod thật (chỉ selftest); lối tắt không UAC (cần UAC); FPS Unlocker (#15).
+
+### 6. Ngày thực hiện
+- 29/11/2026 11:34 → 15:00 (UTC+7).

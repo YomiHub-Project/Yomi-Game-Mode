@@ -167,6 +167,11 @@ void LoadConfig() {
         else if (k == L"presetHotkeys") g_cfg.presetHotkeys = v == L"1";             // 0.0.3
         else if (k == L"extIndexes") g_cfg.extIndexes = SplitList(v);                // 0.0.5
         else if (k == L"extAutoUpdate") g_cfg.extAutoUpdate = v == L"1";             // 0.0.5
+        else if (k == L"spaceSaver") g_cfg.spaceSaver = v == L"1";                   // 0.0.6
+        else if (k == L"remoteEnabled") g_cfg.remoteEnabled = v == L"1";             // 0.0.6
+        else if (k == L"remotePort") { int pt = _wtoi(v.c_str()); g_cfg.remotePort = (pt >= 1024 && pt <= 65535) ? pt : 8642; }
+        else if (k == L"remoteToken") g_cfg.remoteToken = UnprotectSecret(v);       // 0.0.6 (DPAPI like the API keys)
+        else if (k == L"warnGameRunning") g_cfg.warnGameRunning = v == L"1";         // 0.0.6
         else if (k.compare(0, 5, L"game.") == 0) {
             // game.<id>.<field>
             size_t d = k.find(L'.', 5);
@@ -181,6 +186,17 @@ void LoadConfig() {
             else if (f == L"fps") st.fpsUnlock = v == L"1";
             else if (f == L"icon") st.customIcon = v;   // 0.0.4
             else if (f == L"fpsTarget") { int t = _wtoi(v.c_str()); st.fpsTarget = (t >= 30 && t <= 360) ? t : 120; }
+            else if (f == L"excluded") st.excluded = SplitList(v);                    // 0.0.6
+            else if (f == L"companions") {                                           // 0.0.6: path<TAB>args|path<TAB>args
+                st.companions.clear();
+                for (auto& item : SplitList(v)) {
+                    CompanionApp c; size_t tb = item.find(L'\t');
+                    c.path = item.substr(0, tb); if (tb != std::wstring::npos) c.args = item.substr(tb + 1);
+                    if (!c.path.empty()) st.companions.push_back(c);
+                }
+            }
+            else if (f == L"closeCompanions") st.closeCompanions = v == L"1";
+            else if (f == L"elevated") st.elevatedShortcut = v == L"1";
         }
     }
     // 0.0.5: the official catalog website is always the first extension index (it cannot be removed)
@@ -273,6 +289,11 @@ void SaveConfig() {
     o += L"presetHotkeys=" + std::wstring(g_cfg.presetHotkeys ? L"1" : L"0") + L"\n";
     o += L"extIndexes=" + Escape(JoinList(g_cfg.extIndexes)) + L"\n";                 // 0.0.5
     o += L"extAutoUpdate=" + std::wstring(g_cfg.extAutoUpdate ? L"1" : L"0") + L"\n";
+    o += L"spaceSaver=" + std::wstring(g_cfg.spaceSaver ? L"1" : L"0") + L"\n";              // 0.0.6
+    o += L"remoteEnabled=" + std::wstring(g_cfg.remoteEnabled ? L"1" : L"0") + L"\n";
+    o += L"remotePort=" + std::to_wstring(g_cfg.remotePort) + L"\n";
+    o += L"remoteToken=" + ProtectSecret(g_cfg.remoteToken) + L"\n";
+    o += L"warnGameRunning=" + std::wstring(g_cfg.warnGameRunning ? L"1" : L"0") + L"\n";
     for (const auto& kv : g_cfg.games) {
         o += L"game." + kv.first + L".exe=" + Escape(kv.second.exePath) + L"\n";
         o += L"game." + kv.first + L".args=" + Escape(kv.second.launchArgs) + L"\n";
@@ -280,6 +301,14 @@ void SaveConfig() {
         o += L"game." + kv.first + L".fps=" + std::wstring(kv.second.fpsUnlock ? L"1" : L"0") + L"\n";
         o += L"game." + kv.first + L".fpsTarget=" + std::to_wstring(kv.second.fpsTarget) + L"\n";
         if (!kv.second.customIcon.empty()) o += L"game." + kv.first + L".icon=" + Escape(kv.second.customIcon) + L"\n";
+        if (!kv.second.excluded.empty()) o += L"game." + kv.first + L".excluded=" + Escape(JoinList(kv.second.excluded)) + L"\n";
+        if (!kv.second.companions.empty()) {
+            std::vector<std::wstring> l;
+            for (auto& c : kv.second.companions) l.push_back(c.path + (c.args.empty() ? L"" : L"\t" + c.args));
+            o += L"game." + kv.first + L".companions=" + Escape(JoinList(l)) + L"\n";
+        }
+        o += L"game." + kv.first + L".closeCompanions=" + std::wstring(kv.second.closeCompanions ? L"1" : L"0") + L"\n";
+        if (kv.second.elevatedShortcut) o += L"game." + kv.first + L".elevated=1\n";
     }
     std::wstring tmp = ConfigPath() + L".tmp";
     if (WriteFileBytes(tmp, WToUtf8(o))) {
@@ -304,11 +333,11 @@ bool MoveStorage(const std::wstring& newDirIn, std::function<void(int, const std
     std::wstring probe = JoinPath(newDir, L".yomi-write-test");
     if (!WriteFileBytes(probe, "ok")) { err = TT("storage.not_writable", L"Không ghi được vào thư mục:", L"Folder is not writable:") + std::wstring(L" ") + newDir; LOGE(L"MoveStorage: %ls", err.c_str()); return false; }
     DeleteFileW(probe.c_str());
-    const wchar_t* parts[] = { L"Importers", L"Presets", L"Packages" };
+    const wchar_t* parts[] = { L"Importers", L"Presets", L"Packages", L"AssetMods", L"ModArchive", L"Tools" };  // 0.0.6 QA fix (Claude): AssetMods/Tools were left behind
     int i = 0;
     for (auto part : parts) {
         std::wstring from = JoinPath(oldDir, part), to = JoinPath(newDir, part);
-        if (progress) progress(10 + i * 30, part);
+        if (progress) progress(10 + i * 14, part);
         ++i;
         if (!IsDir(from)) continue;
         if (PathExists(to)) { err = TT("storage.exists", L"Thư mục đích đã có dữ liệu:", L"Destination already has data:") + std::wstring(L" ") + to; LOGE(L"MoveStorage: %ls", err.c_str()); return false; }

@@ -134,7 +134,41 @@ bool HasDirectIni(const std::wstring& dir) {
 }
 
 bool IsBackupDirName(const wchar_t* name) {
-    return name && IEquals(name, L"_yomi_fix_backup");
+    return name && (IEquals(name, L"_yomi_fix_backup") || IEquals(name, L"_yomi_tex_backup"));
+}
+
+bool IsImageOrTextureFile(const wchar_t* name) {
+    if (!name) return false;
+    std::wstring fn(name);
+    return EndsWithI(fn, L".png") || EndsWithI(fn, L".jpg") ||
+           EndsWithI(fn, L".jpeg") || EndsWithI(fn, L".bmp") ||
+           EndsWithI(fn, L".webp") || EndsWithI(fn, L".dds") ||
+           EndsWithI(fn, L".tga") || EndsWithI(fn, L".tif") ||
+           EndsWithI(fn, L".tiff") || EndsWithI(fn, L".gif");
+}
+
+bool HasImageOrTextureRecursive(const std::wstring& dir, int maxSubdirDepth) {
+    std::vector<WIN32_FIND_DATAW> entries;
+    EnumDirEntries(dir, entries, true);
+    for (const auto& fd : entries) {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+            if (IsImageOrTextureFile(fd.cFileName)) {
+                return true;
+            }
+        }
+    }
+    if (maxSubdirDepth <= 0) {
+        return false;
+    }
+    for (const auto& fd : entries) {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            if (IsBackupDirName(fd.cFileName)) continue;
+            if (HasImageOrTextureRecursive(JoinPath(dir, fd.cFileName), maxSubdirDepth - 1)) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 bool HasIniRecursive(const std::wstring& dir, int maxSubdirDepth) {
@@ -291,7 +325,7 @@ void ParseIniKeys(const std::wstring& text, std::vector<std::wstring>& keys) {
     }
 }
 
-ModInfo BuildModInfo(const std::wstring& modPath, const std::wstring& folderName, const std::wstring& category) {
+ModInfo BuildModInfo(const GameDef& g, const std::wstring& modPath, const std::wstring& folderName, const std::wstring& category) {
     ModInfo m;
     m.folderName = folderName;
     m.enabled = !IStartsWith(folderName, L"DISABLED");
@@ -299,6 +333,7 @@ ModInfo BuildModInfo(const std::wstring& modPath, const std::wstring& folderName
     m.path = modPath;
     m.category = category;
     m.preview = FindPreviewImage(modPath);
+    m.excluded = IsModExcluded(g, folderName);
 
     std::vector<std::wstring> iniFiles;
     CollectIniFiles(modPath, 3, iniFiles);
@@ -320,8 +355,13 @@ ModInfo BuildModInfo(const std::wstring& modPath, const std::wstring& folderName
     }
 
     if (m.iniCount == 0 && m.iniError.empty()) {
-        m.iniError = T("err.mod_load");
-        LOGW(L"Mod contains no .ini files: %s", modPath.c_str());
+        if (!m.preview.empty() || HasImageOrTextureRecursive(modPath, 3)) {
+            m.noIni = true;
+            m.iniError.clear();
+        } else {
+            m.iniError = T("err.mod_load");
+            LOGW(L"Mod contains no .ini files: %s", modPath.c_str());
+        }
     }
 
     m.size = DirSize(modPath);
@@ -380,7 +420,7 @@ std::vector<ModInfo> ScanMods(const GameDef& g) {
             std::wstring d1Path = JoinPath(modsRoot, d1Name);
 
             if (HasDirectIni(d1Path)) {
-                result.push_back(BuildModInfo(d1Path, d1Name, L""));
+                result.push_back(BuildModInfo(g, d1Path, d1Name, L""));
                 continue;
             }
 
@@ -404,11 +444,36 @@ std::vector<ModInfo> ScanMods(const GameDef& g) {
 
             if (!childModNames.empty()) {
                 for (const auto& d2Name : childModNames) {
-                    result.push_back(BuildModInfo(JoinPath(d1Path, d2Name), d2Name, d1Name));
+                    result.push_back(BuildModInfo(g, JoinPath(d1Path, d2Name), d2Name, d1Name));
                 }
             } else {
-                result.push_back(BuildModInfo(d1Path, d1Name, L""));
+                result.push_back(BuildModInfo(g, d1Path, d1Name, L""));
             }
+        }
+
+        const std::wstring archiveDir = ModArchiveDir(g);
+        for (const auto& packedName : ListPackedMods(g)) {
+            bool alreadyListed = false;
+            for (const auto& existing : result) {
+                if (IEquals(existing.folderName, packedName)) {
+                    alreadyListed = true;
+                    break;
+                }
+            }
+            if (alreadyListed) continue;
+
+            ModInfo m;
+            m.folderName = packedName;
+            m.enabled = false;
+            m.packed = true;
+            m.displayName = MakeDisplayName(packedName);
+            m.path = JoinPath(archiveDir, packedName + L".zip");
+            m.excluded = IsModExcluded(g, packedName);
+            WIN32_FILE_ATTRIBUTE_DATA fad{};
+            if (GetFileAttributesExW(m.path.c_str(), GetFileExInfoStandard, &fad)) {
+                m.size = (static_cast<ULONGLONG>(fad.nFileSizeHigh) << 32) | fad.nFileSizeLow;
+            }
+            result.push_back(std::move(m));
         }
 
         std::sort(result.begin(), result.end(), [](const ModInfo& a, const ModInfo& b) {
@@ -426,6 +491,24 @@ std::vector<ModInfo> ScanMods(const GameDef& g) {
 
 bool SetModEnabled(const GameDef& g, ModInfo& m, bool enable, std::wstring& err) {
     err.clear();
+
+    if (!enable && m.packed) {
+        m.enabled = false;
+        m.displayName = MakeDisplayName(m.folderName);
+        return true;
+    }
+
+    bool unpackedNow = false;
+    if (enable && m.packed) {
+        if (!UnpackMod(g, m.folderName, err)) {
+            return false;
+        }
+        unpackedNow = true;
+        m.packed = false;
+        m.path = JoinPath(ModsDir(g), m.folderName);
+        m.size = DirSize(m.path);
+        m.preview = FindPreviewImage(m.path);
+    }
 
     std::wstring newName;
     if (enable) {
@@ -450,38 +533,55 @@ bool SetModEnabled(const GameDef& g, ModInfo& m, bool enable, std::wstring& err)
     std::wstring parent = ParentOf(m.path);
     std::wstring newPath = JoinPath(parent, newName);
 
-    if (IEquals(m.path, newPath)) {
+    bool toggled = unpackedNow;
+    if (!IEquals(m.path, newPath)) {
+        if (PathExists(newPath)) {
+            err = T("err.already_exists");
+            LOGE(L"SetModEnabled: target path already exists: %s", newPath.c_str());
+            return false;
+        }
+
+        if (!MoveFileW(m.path.c_str(), newPath.c_str())) {
+            DWORD gle = GetLastError();
+            err = std::wstring(T("err.mod_toggle")) + L": " + FormatWin32Error(gle);
+            LOGE(L"SetModEnabled: MoveFileW failed (%s -> %s): %s",
+                 m.path.c_str(), newPath.c_str(), err.c_str());
+            return false;
+        }
+
+        std::wstring oldPath = m.path;
+        m.folderName = newName;
+        m.path = newPath;
+        m.enabled = enable;
+        m.displayName = MakeDisplayName(newName);
+        if (!m.preview.empty() && IStartsWith(m.preview, oldPath)) {
+            if (m.preview.size() > oldPath.size() &&
+                (m.preview[oldPath.size()] == L'\\' || m.preview[oldPath.size()] == L'/')) {
+                m.preview = newPath + m.preview.substr(oldPath.size());
+            }
+        }
+        toggled = true;
+    } else {
         m.enabled = enable;
         m.displayName = MakeDisplayName(m.folderName);
-        return true;
     }
 
-    if (PathExists(newPath)) {
-        err = T("err.already_exists");
-        LOGE(L"SetModEnabled: target path already exists: %s", newPath.c_str());
-        return false;
-    }
-
-    if (!MoveFileW(m.path.c_str(), newPath.c_str())) {
-        DWORD gle = GetLastError();
-        err = std::wstring(T("err.mod_toggle")) + L": " + FormatWin32Error(gle);
-        LOGE(L"SetModEnabled: MoveFileW failed (%s -> %s): %s",
-             m.path.c_str(), newPath.c_str(), err.c_str());
-        return false;
-    }
-
-    std::wstring oldPath = m.path;
-    m.folderName = newName;
-    m.path = newPath;
-    m.enabled = enable;
-    m.displayName = MakeDisplayName(newName);
-    if (!m.preview.empty() && IStartsWith(m.preview, oldPath)) {
-        if (m.preview.size() > oldPath.size() &&
-            (m.preview[oldPath.size()] == L'\\' || m.preview[oldPath.size()] == L'/')) {
-            m.preview = newPath + m.preview.substr(oldPath.size());
+    if (!enable && Cfg().spaceSaver && !IsModExcluded(g, m.folderName)) {
+        std::wstring packErr;
+        if (PackMod(g, m.folderName, packErr)) {
+            m.packed = true;
+            m.path = JoinPath(ModArchiveDir(g), m.folderName + L".zip");
+            m.preview.clear();
+            WIN32_FILE_ATTRIBUTE_DATA fad{};
+            if (GetFileAttributesExW(m.path.c_str(), GetFileExInfoStandard, &fad)) {
+                m.size = (static_cast<ULONGLONG>(fad.nFileSizeHigh) << 32) | fad.nFileSizeLow;
+            }
+        } else {
+            LOGW(L"SetModEnabled: PackMod failed for %s: %s", m.folderName.c_str(), packErr.c_str());
         }
     }
-    if (!t_inBatchPreset && Cfg().modAutoReload && IsGameRunning(g)) {
+
+    if (toggled && !t_inBatchPreset && Cfg().modAutoReload && IsGameRunning(g)) {
         GameDef gCopy = g;
         std::thread([gCopy]() { SendReloadKey(gCopy); }).detach();
     }
@@ -802,6 +902,9 @@ bool ApplyPreset(const GameDef& g, const std::wstring& name, std::wstring& err) 
         } batchGuard;
 
         for (auto& m : mods) {
+            if (m.excluded || IsModExcluded(g, m.folderName)) {
+                continue;
+            }
             bool desired = wanted.find(ToLowerW(TrimW(m.displayName))) != wanted.end();
             if (m.enabled != desired) {
                 ++attempted;

@@ -20,3 +20,9 @@ build/BUILD_LOG_*.txt
 # 0.0.5.1: GameBanana originals stay on the owner PC (sources: YomiHub-Project/Yomi-Game-Mod-Fix/upstream)
 third_party/gb_tools/
 !tools/ORFix/
+
+# 0.0.6: generated / staged by the build
+src/builtin_ext.inc
+appx/stage/*/7z/
+appx/stage/*/docs/
+Output/QA/

@@ -55,6 +55,8 @@ HWND CreateListView(HWND parent, int id, bool checkboxes);
 // accent colour when focused, with SetWindowRgn(CreateRoundRectRgn) so the corners are really cut. Must work in light + dark theme
 // and keep keyboard/IME behaviour. CreateEdit() and every CreateWindowExW(L"EDIT"/L"COMBOBOX") in ui_*.cpp must call it.
 void MakeRoundedInput(HWND ctl);
+// 0.0.6 (dlbar.cpp, Claude): window class of the rounded progress bar (drop-in for PROGRESS_CLASSW: same PBM_* messages).
+const wchar_t* RoundProgressClass();
 void ThemeListView(HWND lv);
 void SetFont(HWND h, HFONT f);
 
@@ -97,5 +99,14 @@ void Navigate(NavTarget t, int gameIndex = -1);   // gameIndex -1 = keep current
 HWND MainWindow();
 void BroadcastTheme();        // re-apply theme to all windows after Cfg().theme / Cfg().lang change
 void RefreshSidebar();
+
+// ---- 0.0.6 rounded multi-download bar (ui.cpp, Antigravity; hosted at bottom of main content area in main.cpp)
+// Thread-safe: DownloadBarBegin/Progress/End/Cancelled may be called from any worker thread.
+HWND CreateDownloadBar(HWND parent);
+int  DownloadBarPreferredHeight();   // 0 when idle (no active/queued/recent-error item), DPI-scaled when visible
+int  DownloadBarBegin(const std::wstring& name, ULONGLONG total = 0);
+void DownloadBarProgress(int id, ULONGLONG done, ULONGLONG total);
+void DownloadBarEnd(int id, bool ok, const std::wstring& msg = L"");
+bool DownloadBarCancelled(int id);
 
 } // namespace yomi

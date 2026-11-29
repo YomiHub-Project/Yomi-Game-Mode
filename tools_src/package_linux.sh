@@ -4,7 +4,7 @@
 #   Output/YomiGameModLauncher-<ver>-x86_64.AppImage        (when appimagetool is available: APPIMAGETOOL=/path)
 # The app itself is the signed Windows x64 build; on Linux it runs through Wine/Proton (see docs/LINUX.md).
 set -euo pipefail
-VER="${1:-0.0.5.1}"
+VER="${1:-0.0.6}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ZIP="$ROOT/Output/YomiGameModLauncher-$VER-Portable-x64.zip"
 WORK="$ROOT/build/linux"

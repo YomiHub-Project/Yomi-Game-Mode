@@ -1483,7 +1483,7 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         st->lblStatus = CreateLabel(hwnd, ID_LBL_STATUS, T("app.ready"), Th().fontSmall);
         st->progressBar = CreateWindowExW(
-            0, PROGRESS_CLASSW, nullptr,
+            0, RoundProgressClass(), nullptr,
             WS_CHILD | WS_VISIBLE | PBS_SMOOTH,
             0, 0, 150, 14, hwnd, (HMENU)(INT_PTR)ID_PROGRESS,
             GetModuleHandleW(nullptr), nullptr);
@@ -1992,6 +1992,17 @@ void SearchPage_SetGame(HWND page, int gameIndex) {
     UpdateControlsState(st);
     LayoutPage(st);
     InvalidateRect(page, nullptr, TRUE);
+}
+
+bool LinkLegacyGameBananaSource(const std::wstring& directory, const ModSearchItem& item) {
+    if (!IsDir(directory) || item.src != ModSource::GameBanana || item.id.empty() ||
+        item.id.find_first_not_of(L"0123456789") != std::wstring::npos) return false;
+    const auto metadata = JoinPath(directory, L".yomi_source.json");
+    const auto id = _wcstoui64(item.id.c_str(), nullptr, 10);
+    if (!id || PathExists(metadata)) return false;
+    // The publication date and the archive chosen for a legacy installation are unknown.
+    WriteGameBananaSourceMetadata({directory}, id, 0, 0);
+    return PathExists(metadata);
 }
 
 } // namespace yomi

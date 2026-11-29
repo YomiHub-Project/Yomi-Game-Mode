@@ -23,7 +23,8 @@
 #include <map>
 #include <functional>
 
-#define YOMI_VERSION      L"0.0.5.1"   // 0.0.5.1 (29/11/2026): GameBanana mod-fix tools (gbtools.cpp, Yomi-Game-Mod-Fix), mod manager batch/update features
+#define YOMI_VERSION      L"0.0.6"     // 0.0.6 (29/11/2026): HoyoModManagerGo parity (space saver, exclusions, playlists, alt textures, remote
+                                       // control server), 6 more GameBanana tools, companion apps, game-running guard. 0.0.5.1: gbtools.cpp
 #define YOMI_APP_NAME     L"Yomi-Game Mod Launcher"
 #define YOMI_REPO_OWNER   L"YomiHub-Project"
 #define YOMI_REPO_NAME    L"Yomi-Game-Mode"
@@ -115,6 +116,7 @@ bool GtaScriptHookInstalled(const GameDef& g);
 std::wstring EffectiveLaunchArgs(const GameDef& g);   // StateOf(g).launchArgs, or g.defaultLaunchArgs when empty
 
 // ---------------------------------------------------------------- config & paths (config.cpp, owner: Claude)
+struct CompanionApp { std::wstring path, args; };   // 0.0.6: app started together with a game (hmm.cpp)
 struct GameState {
     std::wstring exePath;       // full path to the game exe chosen/detected
     std::wstring launchArgs;    // extra command line
@@ -122,6 +124,11 @@ struct GameState {
     bool fpsUnlock = false;     // 0.0.2: launch through GI FPS Unlocker (only if GameDef::fpsUnlock)
     int  fpsTarget = 120;       // 0.0.2: FPS target written to fps_config.json (30..360)
     std::wstring customIcon;    // 0.0.4: user-chosen icon copied to DataDir()\Icons\<id>.<ext> ("" = icon of the game exe)
+    // ---- 0.0.6
+    std::vector<std::wstring> excluded;     // mod folder names batch actions never touch (HoyoModManagerGo exclusions)
+    std::vector<CompanionApp> companions; // apps started with the game (GB 15208 / 16627)
+    bool closeCompanions = true;            // close them again when the game exits
+    bool elevatedShortcut = false;          // Task Scheduler shortcut created (GB 19615)
 };
 struct AppConfig {
     int  lang = 0;                  // 0 = Tieng Viet, 1 = English
@@ -147,6 +154,12 @@ struct AppConfig {
     // ---- 0.0.5
     std::vector<std::wstring> extIndexes; // extension catalog URLs (websites). Default { YOMI_EXT_INDEX_URL }. Settings > Extensions > Thêm Repo Extension
     bool extAutoUpdate = false;       // install extension updates automatically after the catalog refresh at startup
+    // ---- 0.0.6
+    bool spaceSaver = false;          // pack disabled mods into ModArchive zips (HoyoModManagerGo "space saver")
+    bool remoteEnabled = false;       // remote-control server (phone companion web app)
+    int  remotePort = 8642;
+    std::wstring remoteToken;         // generated on first enable
+    bool warnGameRunning = true;      // ROADMAP #24
 };
 AppConfig& Cfg();
 void LoadConfig();
@@ -348,6 +361,10 @@ struct ModInfo {
     ULONGLONG size = 0;
     int  iniCount = 0;
     bool enabled = true;
+    // ---- 0.0.6
+    bool packed = false;       // stored as zip in ModArchiveDir(g) (space saver); path = zip path
+    bool excluded = false;     // IsModExcluded()
+    bool noIni = false;        // ROADMAP #26: image/texture-only mod without .ini -> UI shows "Không có INI" (not an error)
 };
 std::vector<ModInfo> ScanMods(const GameDef& g);   // never throws; logs problems with LOGW/LOGE
 bool SetModEnabled(const GameDef& g, ModInfo& m, bool enable, std::wstring& err); // rename with/without "DISABLED " prefix
@@ -532,7 +549,8 @@ enum class ModFixKind {
                     //   if/else branch that binds ps-t0..t2 (merged / many-toggle single .ini) — sections from ListFixSections()
     FaceFix,        // GB 21052 Face Fix (Sanddino) + ORFix Repair FACE-*: face Diffuse via "this =", stop makeup vanishing/rings
     Slot57,         // GB 20070 GI 5.7 fix (ZaRe4p3r): ps-t0/t1/t2 -> ps-t6/t0/t1 in texture sections; marker line keeps it idempotent
-    Slot57Undo      //   undo of Slot57 (only files carrying the Yomi/57fix marker)
+    Slot57Undo,     //   undo of Slot57 (only files carrying the Yomi/57fix marker)
+    Gi41            // 0.0.6: GB 14912 "4.1 Fix All Character Mods" (SilentNightSound v2.6) - old -> 4.1 hashes (Genshin only)
 };
 struct ModFixChange { std::wstring file /* relative to modDir */; int line = 0; std::wstring ruleId, before, after; };
 struct ModFixReport {
@@ -575,5 +593,95 @@ bool ImportAddedPeds(const std::wstring& trainerIni, const std::wstring& iniText
 // 0.0.5 update selftest of gbtools.cpp (temp folder; ORFix/NNFix, complex, face, 5.7 + undo, rollback, merge, AddedPeds).
 // Returns number of failures; lines "PASS ..."/"FAIL ...". Called by main.cpp --selftest (Antigravity wires it).
 int SelftestGbTools(std::vector<std::wstring>& lines);
+
+// ================================================================ 0.0.6 (SPEC docs/SPEC_0.0.6.md) =================================
+// ---------------------------------------------------------------- HoyoModManagerGo parity (hmm.cpp, owner: Claude)
+// (a) Space saver: a DISABLED 3Dmigoto mod can be packed into StorageDir()\ModArchive\<id>\<folderName>.zip (miniz, store+deflate)
+//     and its folder removed (Recycle Bin). ScanMods() lists packed mods too (ModInfo::packed = true, enabled = false).
+//     Enabling a packed mod unpacks it back into ModsDir(g) first. Cfg().spaceSaver = pack automatically when a mod is disabled.
+std::wstring ModArchiveDir(const GameDef& g);                                   // StorageDir()\ModArchive\<id>
+bool PackMod(const GameDef& g, const std::wstring& modFolder, std::wstring& err);      // folder (disabled) -> zip, folder to Recycle Bin
+bool UnpackMod(const GameDef& g, const std::wstring& folderName, std::wstring& err);   // zip -> ModsDir(g)\<folderName>, zip removed
+std::vector<std::wstring> ListPackedMods(const GameDef& g);                     // folder names stored as zip
+bool ZipFolder(const std::wstring& srcDir, const std::wstring& zipPath, std::wstring& err, std::function<void(int)> pct = nullptr);
+// (b) Exclusions: folders inside ModsDir(g) the batch actions never touch ("Chỉ bật mod này", presets, playlists, cleanup, pack,
+//     "Bật đã chọn"). Stored in GameState::excluded (folder names, case-insensitive). ModInfo::excluded = true for them.
+bool IsModExcluded(const GameDef& g, const std::wstring& folderName);
+void SetModExcluded(const GameDef& g, const std::wstring& folderName, bool excluded);   // caller SaveConfig()
+// (c) Playlists (HMMGo "Create and load playlists"): a playlist = named, shareable list of enabled mods (+ GameBanana ids) saved as
+//     PresetsDir(g)\<name>.yomiplaylist.json. Load = enable exactly those mods (excluded folders untouched); missing mods reported
+//     in missing[] (with their GameBanana link when known so the user can download them from Tìm kiếm Mod).
+struct PlaylistEntry { std::wstring folder, gbUrl; };
+struct Playlist { std::wstring name, game; std::vector<PlaylistEntry> mods; };
+std::vector<std::wstring> ListPlaylists(const GameDef& g);
+bool SavePlaylist(const GameDef& g, const std::wstring& name, std::wstring& err);       // from the currently enabled mods
+bool LoadPlaylist(const GameDef& g, const std::wstring& name, std::vector<std::wstring>& missing, std::wstring& err);
+bool DeletePlaylist(const GameDef& g, const std::wstring& name, std::wstring& err);
+bool ExportPlaylist(const GameDef& g, const std::wstring& name, const std::wstring& destFile, std::wstring& err);
+bool ImportPlaylist(const GameDef& g, const std::wstring& file, std::wstring& outName, std::wstring& err);
+// (d) Alternative textures (HMMGo "Use alternative textures"): sub-folders of a mod whose name starts with "alt", "texture",
+//     "textures", "variant" (case-insensitive) and that contain .dds files are texture packs. Applying copies the pack's .dds files over
+//     the same-named .dds files of the mod (originals backed up once to <mod>\_yomi_tex_backup\). "" = restore originals.
+struct AltTexturePack { std::wstring name, path; int files = 0; bool active = false; };
+std::vector<AltTexturePack> ListAltTextures(const ModInfo& m);
+bool ApplyAltTexture(const ModInfo& m, const std::wstring& packName, std::wstring& err);
+// (e) Community hash table (ROADMAP #14): downloads <YOMI_HASHFIX_BASE><id>.csv ("old,new,note") from Yomi-Website into
+//     DataDir()\HashFix\<id>.csv (cached 24 h). The skin-fix dialog merges it with ManifestHashFixes(g).
+bool FetchCommunityHashFixes(const GameDef& g, std::vector<HashFix>& out, std::wstring& err);
+// (f) Remote control (HMMGo "HTTP server" + companion app). Opt-in (Cfg().remoteEnabled, default OFF). Winsock server on
+//     Cfg().remotePort (default 8642) bound to 0.0.0.0 so a phone on the same Wi-Fi can open http://<pc-ip>:<port>/?t=<token>.
+//     Every request needs the token (Cfg().remoteToken, 16 random chars, generated on first enable). "/" serves a small
+//     mobile web app (the companion app - works in any phone browser, can be "Add to Home screen"). JSON API:
+//       GET  /api/games                       -> [{id,name}]
+//       GET  /api/mods?game=<id>              -> [{folder,name,enabled,packed,excluded}]
+//       POST /api/mods/toggle?game=&folder=&on=0|1
+//       GET  /api/playlists?game=             POST /api/playlists/load?game=&name=
+//       POST /api/reload?game=                (SendReloadKey)
+//     All mod changes run on the UI thread (SendMessage to MainWindow with WM_YOMI_REMOTE) so the UI and the server never race.
+#define WM_YOMI_REMOTE    (WM_APP + 7)  // 0.0.6: wParam = 0, lParam = RemoteCall*. main.cpp: HandleRemoteCall((RemoteCall*)lParam); NEVER delete it
+                                        // (the server thread owns and frees it after the done event)
+#define YOMI_HASHFIX_BASE L"https://yomihub-project.github.io/Yomi-Website/game-mod/hashfix/"   // + <game id>.csv
+struct RemoteCall { std::function<void()> fn; HANDLE done = nullptr; };
+bool StartRemoteServer(std::wstring& err);       // idempotent; LOGI the URL
+void StopRemoteServer();
+bool RemoteServerRunning();
+std::wstring RemoteServerUrl();                   // "http://192.168.1.5:8642/?t=abcd..." (first non-loopback IPv4) or ""
+void HandleRemoteCall(RemoteCall* c);             // main.cpp WM_YOMI_REMOTE handler calls this
+
+// ---------------------------------------------------------------- companion apps & launch guard (hmm.cpp, owner: Claude)
+// GB 15208 (GIMI Launcher+), GB 16627 (QuickModStarter), GB 19615 (Run 3dmigoto and Genshin in one click):
+//  - GameState::companions: apps started together with the game (only when not already running - QuickModStarter), closed again
+//    when the game exits if GameState::closeCompanions (GIMI Launcher+). LaunchGame() calls StartCompanions(g) after the game
+//    started and WatchCompanions(g) (background thread, waits for g.processExe to appear then exit).
+//  - CreateElevatedShortcut: one UAC prompt now, then a Task Scheduler task "Yomi\<id>" with "Run with highest privileges" starts
+//    "--launch <id> --mods" without UAC every time; Desktop shortcut runs "schtasks /run /tn Yomi\<id>" (GB 19615).
+bool StartCompanions(const GameDef& g, std::wstring& err);
+void WatchCompanions(const GameDef& g);
+bool CreateElevatedShortcut(const GameDef& g, std::wstring& err);
+bool RemoveElevatedShortcut(const GameDef& g, std::wstring& err);
+// ROADMAP #24: game already running when the user presses Khởi chạy / Khởi chạy + Mod. UI asks: "Đóng game rồi chạy lại" /
+// "Chỉ nạp lại mod (F10)" / "Huỷ". CloseGame = WM_CLOSE to its windows, waits 10 s (no TerminateProcess unless force).
+bool CloseGame(const GameDef& g, bool force, std::wstring& err);
+
+// ---------------------------------------------------------------- more GameBanana tools (gbtools.cpp, owner: Claude)
+// GB 14912 "4.1 Fix All Character Mods" (SilentNightSound, v2.6): ModFixKind::Gi41 = replace old VertexLimitRaise / buffer hashes
+//   by the 4.1 ones from the tool's table (run on one mod or, from the UI, on every mod of Genshin). Idempotent (already fixed = skip).
+// GB 15928 "Toggle merge mod with correct transparency" (golanah921): MergeSkinsIntoMaster(..., keepTransparency=true) keeps each
+//   merged mod's own transparency (per-namespace CustomShaderTransparency) instead of one shared value.
+// GB 16145 "NSFW ON/OFF Toggle for Merged Skins" (Freyzer, v2.2): sub-skins whose folder name contains "NSFW" are switched to the
+//   next safe skin while the global toggle is OFF. Writes ModsDir(g)\nsfw_toggle.ini (global $nsfw, key N) and edits the merged
+//   master .ini (backup batch like RunModFix). Undo = RollbackModFix. The UI offers it only when Cfg().showNsfw is on.
+bool MergeSkinsIntoMaster2(const std::wstring& masterIni, const std::vector<std::wstring>& newInis, const std::wstring& cycleKey,
+                           bool keepTransparency, bool preview, ModFixReport& rep, std::wstring& err);
+bool ApplyNsfwToggle(const GameDef& g, const std::wstring& masterIni, const std::wstring& toggleKey /* L"n" */, bool includeVanilla,
+                     bool preview, ModFixReport& rep, std::wstring& err);
+int  SelftestHmm(std::vector<std::wstring>& lines);   // 0.0.6 selftest of hmm.cpp + new gbtools kinds; main.cpp --selftest calls it
+
+// ---------------------------------------------------------------- 7-Zip updater (archive.cpp, owner: Claude)
+// gist dansmith65/Install-7zip.ps1 idea, without scraping 7-zip.org: latest release of ip7z/7zip on GitHub; "Cập nhật 7-Zip" in
+// Settings > Giải nén downloads 7z<ver>-<arch>.exe (official installer) and runs it with /S (UAC). Archive tools then prefer it when
+// newer than the bundled 7zz.exe.
+bool CheckSevenZipUpdate(std::wstring& bundled, std::wstring& installed, std::wstring& latest, std::wstring& err);
+bool InstallSevenZipLatest(std::function<void(int, const std::wstring&)> progress, std::wstring& err);
 
 } // namespace yomi

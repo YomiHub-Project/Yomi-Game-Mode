@@ -1891,4 +1891,37 @@ bool DownloadAndInstallMod(const GameDef& g, const ModFileItem& f,
     return true;
 }
 
+// Keep the API's relevance order for equally similar names.
+bool FindLegacyGameBananaSource(const GameDef& game, std::wstring folder,
+                               std::vector<ModSearchItem>& candidates, std::wstring& error) {
+    if (IStartsWith(folder, L"disabled") &&
+        (folder.size() == 8 || folder[8] == L' ' || folder[8] == L'_' || folder[8] == L'-'))
+        folder.erase(0, 8);
+    auto normalize = [](std::wstring name) {
+        for (auto& c : name) {
+            if (c == L'_' || c == L'-' || c == L'.') c = L' ';
+            else c = static_cast<wchar_t>(towlower(c));
+        }
+        return TrimW(name);
+    };
+    const auto query = normalize(folder);
+    if (query.empty()) return true;
+    if (!SearchMods(ModSource::GameBanana, game, query, 1, candidates, error)) return false;
+    candidates.erase(std::remove_if(candidates.begin(), candidates.end(), [](const ModSearchItem& item) {
+        return item.id.empty() || item.id.find_first_not_of(L"0123456789") != std::wstring::npos;
+    }), candidates.end());
+    auto rank = [&](const ModSearchItem& item) {
+        const auto title = normalize(item.name);
+        if (title == query) return 0;
+        if (!title.empty() && (title.find(query) != std::wstring::npos ||
+                               query.find(title) != std::wstring::npos)) return 1;
+        return 2;
+    };
+    std::stable_sort(candidates.begin(), candidates.end(), [&](const ModSearchItem& a, const ModSearchItem& b) {
+        return rank(a) < rank(b);
+    });
+    if (candidates.size() > 15) candidates.resize(15);
+    return true;
+}
+
 } // namespace yomi
