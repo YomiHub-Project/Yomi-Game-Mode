@@ -93,3 +93,4 @@ Ghi sau mỗi bước (nhịp ≤ 5 phút). Giờ Việt Nam (UTC+7).
 | 2026-11-29 03:25 | Claude | README 0.0.5, RELEASE_NOTES_v0.0.5, TECHNICAL_UPDATE_NOTES 0.0.5 (6 mục), A.I Brain 00–12 (bài học 43–57) | xong |
 | 2026-11-29 06:45 | Claude | Kiểm thử bản cài 0.0.5: Setup selftest ALL PASSED, MSIX 0.0.5.0 OK (7zz đi kèm, update check thấy v0.0.5), Authenticode Valid; QA 4_/6_/7b_ cập nhật 0.0.5; video quay lại sau UAC | xong (video chờ máy kết nối lại) |
 | 2026-11-29 07:30 | Claude | Ổ D: trống lại: ghi video bản cài (0.0.5_2_ban_cai_setup_msix.mkv, 226 s, đã remux) + 6 ảnh; đổi tên video Portable 0.0.5_1_…; đồng bộ TECHNICAL_UPDATE_NOTES 5b + A.I Brain 58–61 về D: | xong |
+| 2026-11-29 09:10 | Claude | Test thật Genshin 7.2: GIMI nạp, tìm + tải + cài FurinaSlacks, Mod Menu, tắt mod + F10 về skin gốc; ROADMAP #24 | xong |
