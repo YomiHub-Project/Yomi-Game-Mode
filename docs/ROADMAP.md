@@ -47,4 +47,6 @@
 | 22 | Giảm dung lượng Setup: chỉ tải `7zz.exe` đúng kiến trúc lúc cài (hiện kèm 3 bản) | QA 0.0.5 | 0.0.6 |
 | 23 | Nguồn mở web (Steam Workshop, GTA5-Mods, Mod The Sims, Planet Minecraft, Flightsim.to, RuneForge) → kết quả trong app khi có API công khai | sheet Website Game Mod | 0.0.6+ |
 | 24 | Phát hiện game đang chạy trước *Khởi chạy + Mod* (hỏi đóng game / báo game chưa có mod) | QA Genshin thật 0.0.5 | 0.0.6 |
-| 25 | Kiểm thử giao diện Công cụ sửa mod trên mod thật trong game (GI) | QA 0.0.5.1 | sau phát hành |
+| 25 | ~~Kiểm thử giao diện Công cụ sửa mod trên mod thật~~ (xong 29/11 10:29); còn: xem hiệu quả ORFix trong game | QA 0.0.5.1 | khi chủ dự án chơi |
+| 26 | Mod chỉ có ảnh (không INI) hiện "Không có INI" thay vì "Lỗi INI" | QA 0.0.5.1 | 0.0.6 |
+| 27 | Kiểm tra cập nhật cho mod cài trước 0.0.5.1 (nhận diện lại mod GameBanana theo tên) | QA 0.0.5.1 | 0.0.6 |

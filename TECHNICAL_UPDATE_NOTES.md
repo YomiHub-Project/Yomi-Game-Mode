@@ -575,7 +575,16 @@ WebFetch (GameBanana apiv11), git (shallow clone 7 repo nguồn), clang++ 18 + W
 - Harness Linux (đồng hồ đóng băng): 14/14 PASS; bản gbtools cũ tái hiện 3 FAIL của Windows.
 - `BUILD_WIN_0.0.5.1.bat all` (10:11): exit 0; **selftest x64 74/74 + x86 74/74 ALL PASSED** (gồm `version 0.0.5.1`, 12 `PASS gbtools …`, 2 `PASS gta5 AddedPeds …`); `FileVersion/ProductVersion 0.0.5.1`; ký `CN=Yomi-Project` Valid; không import `api-ms-win-*`/`ucrtbase`.
 - Claude kiểm độc lập: Portable x64 exe PE x64 subsystem 6.1 (Win7), chứa chuỗi 0.0.5.1, có `tools\ORFix\`, `7z\`, `docs\`; exe trong tar.gz và AppImage trùng byte với Portable x64; AppImage có `ORFix.ini`.
-- Chưa kiểm thử: giao diện Công cụ sửa mod trên mod thật trong game (chờ chủ dự án), cài Setup/MSIX 0.0.5.1 (UAC).
+- Đã kiểm thử thêm: bản cài Setup/MSIX 0.0.5.1 + giao diện Công cụ sửa mod/AddedPeds/quản lý mod (mục 5b). Chưa: hiệu quả ORFix nhìn trong game (cần chủ dự án), Windows 7/ARM64/Wine thật.
+
+### 5b. Kiểm thử bản cài 0.0.5.1 trên máy chủ dự án (29/11/2026 10:22–10:29, video `Output/QA/video/0.0.5.1_ban_cai_cong_cu_sua_mod.mkv` 5 phút 43 giây, 9 ảnh `Output/QA/0.0.5.1_screenshots/`)
+- `QA\4_…` (đổi sang 0.0.5.1, chủ dự án bấm UAC): Setup `/S` exit 0, có `tools\ORFix\{LICENSE,ORFix.ini,README.txt}`; MSIX `0.0.5.1` x64, Publisher `CN=Yomi-Project`, Status Ok. Quay video SAU UAC (bài học 59).
+- **GTA V → Danh sách skin cho Simple Trainer**: ghi công DeathOverload; CSV 3 dòng (có `;` chú thích, `%3`, `%1`, tiếng Việt) → xem trước đúng "Số dòng skin/ped: 3"; nhập vào `trainerv.ini` giả lập → hỏi xác nhận → `[AddedPeds]` cũ được thay, `[Settings]`/`[Bodyguards]` giữ nguyên, có `trainerv.ini.yomi.bak` ✔.
+- **Công cụ sửa mod** trên mod thật FurinaSlacks (GameBanana, 174,8 MB, 3 INI): ORFix/NNFix xem trước 2 thay đổi MAT-007 (`CommandListFurinaPonytailHead`), `CommandListFurinaHead` bỏ qua có lý do ✔ → Áp dụng (lô `20261129-102450-243-…`) ✔ → xem trước lại 0 thay đổi ✔ → *Khôi phục bản trước* (hỏi xác nhận) → xem trước lại đúng 2 thay đổi như ban đầu ✔. ORFix cho mod nhiều toggle: bảng 4 section (Bindings, "Đã có Fix"), tự tick 2 section chưa có fix, chỉ sửa section đã chọn ✔. Face Fix: hỏi xác nhận trước; mod đã dùng `this =` → bỏ qua ✔. Đủ 6 chế độ trong danh sách.
+- **Quản lý mod**: chọn 2 mod (Ctrl) → *Bật đã chọn* ✔; chuột phải → **Chỉ bật mod này** (tắt mod cùng nhóm) ✔; *Kiểm tra cập nhật mod* với mod cài trước 0.0.5.1 → "Chưa có mod nào cài từ GameBanana" (đúng, chưa có `.yomi_source.json`); cài mới "Icons - Focalors and Furina without hat" (hỏi chọn 1 trong 3 tệp → `furinasideico.rar` 13,4 KB, giải nén .rar) → kiểm tra cập nhật: cột Cập nhật "Mới nhất" ✔; xoá mod thử vào Thùng rác ✔.
+- **Cài đặt → Công cụ cộng đồng**: 10 công cụ, tác giả, giấy phép, "Tích hợp sẵn"/"Công cụ ngoài — chưa tải", dòng quyền dùng 29/11/2026, nút Trang GameBanana / Mã nguồn ✔. Không bấm *Tải & mở* (14–136 MB phần mềm ngoài).
+- Ghi chú: mod chỉ có ảnh (không có INI) hiện "Lỗi INI" — đúng hành vi cũ, có thể đổi thành nhãn "Không có INI" ở bản sau (ROADMAP #26). Mod cài từ bản cũ không có thông tin nguồn GameBanana để kiểm tra cập nhật (ROADMAP #27: nhận diện lại theo tên/ảnh).
+- Dọn dẹp: xoá 16 tệp `_sync\c005_*`/`c0051_*`; `D:\A.I Project\GitHub\Yomi-Website` `git pull` → `30d7afc` (bỏ thay đổi cục bộ chỉ khác kiểu xuống dòng).
 
 ### 6. Ngày thực hiện
 - 29/11/2026 09:23 → 10:30 (UTC+7).
