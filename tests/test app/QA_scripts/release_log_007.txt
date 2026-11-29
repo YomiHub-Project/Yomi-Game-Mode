@@ -1,0 +1,5 @@
+=== 2026-11-30T00:01:30 (QA\40_TAO_RELEASE_007.bat — log ghi nhầm tên release_log_006.txt trên máy; nội dung rút gọn, đã bỏ thông tin đăng nhập)
+created release id=462512658 url=https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.7
+uploaded 8/8 assets (Setup.exe, appxbundle, Portable x64/x86/arm64, AppImage, Linux tar.gz, Yomi-Project.cer) state=uploaded
+verify: tag=v0.0.7 draft=False prerelease=False latest=v0.0.7; size + sha256 digest remote == local for all 8 assets
+RESULT OK
