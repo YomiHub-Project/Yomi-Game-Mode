@@ -1,6 +1,7 @@
 // Yomi-Game Mod Launcher - Online mod search page (owner: Antigravity)
 // Target: C++17, Win32 API only (Win7 SP1+ x86/x64, Win10+ ARM64), mingw-w64 GCC 13 / llvm-mingw clang / MSVC v143.
 #include "ui.h"
+#include "json.h"
 #include <uxtheme.h>
 #include <commctrl.h>
 #include <shellapi.h>
@@ -189,6 +190,164 @@ std::wstring GetWindowTextStr(HWND h) {
     GetWindowTextW(h, &s[0], len + 1);
     s.resize((size_t)len);
     return s;
+}
+
+std::wstring ToLowerStr(std::wstring s) {
+    if (!s.empty()) {
+        CharLowerBuffW(&s[0], static_cast<DWORD>(s.size()));
+    }
+    return s;
+}
+
+bool EndsWithStrI(const std::wstring& s, const std::wstring& suffix) {
+    if (s.size() < suffix.size()) return false;
+    return IEquals(s.substr(s.size() - suffix.size()), suffix);
+}
+
+ULONGLONG ParseStrictU64(const std::wstring& s) {
+    if (s.empty()) return 0;
+    for (wchar_t ch : s) {
+        if (ch < L'0' || ch > L'9') return 0;
+    }
+    return _wcstoui64(s.c_str(), nullptr, 10);
+}
+
+ULONGLONG JsonU64Val(const JVal* obj, const char* key) {
+    if (!obj) return 0;
+    const JVal* v = obj->get(key);
+    if (!v) return 0;
+    if (v->type == JVal::Num && v->num >= 0) {
+        return static_cast<ULONGLONG>(v->num + 0.5);
+    }
+    if (v->type == JVal::Str && !v->str.empty()) {
+        return ParseStrictU64(Utf8ToW(v->str));
+    }
+    return 0;
+}
+
+ULONGLONG ExtractGbFileIdFromUrl(const std::wstring& url) {
+    if (url.empty()) return 0;
+    std::wstring lower = ToLowerStr(url);
+    size_t pos = lower.find(L"/dl/");
+    if (pos == std::wstring::npos) return 0;
+    pos += 4;
+    size_t start = pos;
+    while (pos < url.size() && url[pos] >= L'0' && url[pos] <= L'9') {
+        ++pos;
+    }
+    if (pos == start) return 0;
+    if (pos < url.size() && url[pos] != L'/' && url[pos] != L'?' && url[pos] != L'#') {
+        return 0;
+    }
+    return ParseStrictU64(url.substr(start, pos - start));
+}
+
+ULONGLONG FindGbFileIdInProfile(const JVal* root, const std::wstring& fileUrl, const std::wstring& fileName) {
+    if (!root) return 0;
+    const JVal* files = root->get("_aFiles");
+    if (!files) return 0;
+
+    ULONGLONG matched = 0;
+    auto checkFileObj = [&](const JVal& fObj) {
+        if (matched != 0 || fObj.type != JVal::Obj) return;
+        std::wstring dlUrl = fObj.wstr("_sDownloadUrl");
+        std::wstring fname = fObj.wstr("_sFile");
+        if ((!fileUrl.empty() && IEquals(dlUrl, fileUrl)) ||
+            (!fileName.empty() && IEquals(fname, fileName))) {
+            matched = JsonU64Val(&fObj, "_idRow");
+            if (matched == 0) matched = JsonU64Val(&fObj, "_idFile");
+        }
+    };
+
+    if (files->type == JVal::Arr) {
+        for (const JVal& fObj : files->arr) checkFileObj(fObj);
+    } else if (files->type == JVal::Obj) {
+        for (const auto& kv : files->obj) checkFileObj(kv.second);
+    }
+    return matched;
+}
+
+std::vector<std::pair<std::wstring, ULONGLONG>> CollectModTopDirs(const std::wstring& modsRoot) {
+    std::vector<std::pair<std::wstring, ULONGLONG>> dirs;
+    if (modsRoot.empty() || !IsDir(modsRoot)) return dirs;
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW(JoinPath(modsRoot, L"*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return dirs;
+    do {
+        if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+        if (fd.cFileName[0] == L'.') continue;
+        if (IEquals(fd.cFileName, L"_yomi_fix_backup")) continue;
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) continue;
+        ULONGLONG mtime = (static_cast<ULONGLONG>(fd.ftLastWriteTime.dwHighDateTime) << 32) |
+                          static_cast<ULONGLONG>(fd.ftLastWriteTime.dwLowDateTime);
+        dirs.emplace_back(JoinPath(modsRoot, fd.cFileName), mtime);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return dirs;
+}
+
+void SnapshotModInstallTargets(const GameDef& g,
+                               std::set<std::wstring>& outScanPaths,
+                               std::set<std::wstring>& outTopDirs) {
+    outScanPaths.clear();
+    outTopDirs.clear();
+    for (const auto& m : ScanMods(g)) {
+        if (!m.path.empty()) {
+            outScanPaths.insert(ToLowerStr(m.path));
+        }
+    }
+    for (const auto& entry : CollectModTopDirs(ModsDir(g))) {
+        outTopDirs.insert(ToLowerStr(entry.first));
+    }
+}
+
+std::vector<std::wstring> FindNewModInstallDirs(const GameDef& g,
+                                                const std::set<std::wstring>& beforeScanPaths,
+                                                const std::set<std::wstring>& beforeTopDirs) {
+    std::vector<std::wstring> out;
+    for (const auto& m : ScanMods(g)) {
+        if (!m.path.empty() && beforeScanPaths.find(ToLowerStr(m.path)) == beforeScanPaths.end()) {
+            out.push_back(m.path);
+        }
+    }
+    if (!out.empty()) return out;
+
+    auto topDirs = CollectModTopDirs(ModsDir(g));
+    for (const auto& entry : topDirs) {
+        if (beforeTopDirs.find(ToLowerStr(entry.first)) == beforeTopDirs.end()) {
+            out.push_back(entry.first);
+        }
+    }
+    if (!out.empty()) return out;
+
+    if (!topDirs.empty()) {
+        auto newest = std::max_element(topDirs.begin(), topDirs.end(),
+            [](const std::pair<std::wstring, ULONGLONG>& a, const std::pair<std::wstring, ULONGLONG>& b) {
+                return a.second < b.second;
+            });
+        if (newest != topDirs.end()) {
+            out.push_back(newest->first);
+        }
+    }
+    return out;
+}
+
+void WriteGameBananaSourceMetadata(const std::vector<std::wstring>& modDirs,
+                                   ULONGLONG modId, ULONGLONG fileId, ULONGLONG updatedTs) {
+    if (modDirs.empty() || modId == 0) return;
+    std::string json = "{\"source\":\"gamebanana\",\"id\":" + std::to_string(modId) +
+                       ",\"fileId\":" + std::to_string(fileId) +
+                       ",\"updated\":" + std::to_string(updatedTs) + "}\n";
+    for (const auto& dir : modDirs) {
+        if (dir.empty() || !IsDir(dir)) continue;
+        std::wstring metaPath = JoinPath(dir, L".yomi_source.json");
+        if (!WriteFileBytes(metaPath, json)) {
+            LOGW(L"Failed to write GameBanana source metadata: %ls", metaPath.c_str());
+        } else {
+            LOGI(L"Saved GameBanana source metadata -> %ls (id=%llu, fileId=%llu, updated=%llu)",
+                 metaPath.c_str(), modId, fileId, updatedTs);
+        }
+    }
 }
 
 std::wstring FormatWithInt(const char* key, int val) {
@@ -1091,7 +1250,7 @@ void StartSearch(SearchPageState* st, int targetPage) {
     }).detach();
 }
 
-void StartDownloadAndInstall(SearchPageState* st, const ModFileItem& file) {
+void StartDownloadAndInstall(SearchPageState* st, const ModSearchItem& item, const ModFileItem& file) {
     const auto& games = Games();
     if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
     int idx = st->gameIndex;
@@ -1101,12 +1260,49 @@ void StartDownloadAndInstall(SearchPageState* st, const ModFileItem& file) {
     auto alive = st->alive;
     HWND hwnd = st->hwnd;
 
-    std::thread([alive, hwnd, idx, g, file]() {
+    std::thread([alive, hwnd, idx, g, item, file]() {
+        const bool trackGb = (item.src == ModSource::GameBanana && !item.id.empty() &&
+                              g.modType == ModType::Migoto && !EndsWithStrI(file.name, L".pak"));
+        std::set<std::wstring> beforeScanPaths;
+        std::set<std::wstring> beforeTopDirs;
+        ULONGLONG modId = 0;
+        ULONGLONG fileId = 0;
+        ULONGLONG updatedTs = 0;
+
+        if (trackGb) {
+            SnapshotModInstallTargets(g, beforeScanPaths, beforeTopDirs);
+            modId = ParseStrictU64(item.id);
+            fileId = ExtractGbFileIdFromUrl(file.url);
+            if (modId > 0) {
+                std::string profileJson;
+                std::wstring profileErr;
+                std::wstring profileUrl = L"https://gamebanana.com/apiv11/Mod/" + std::to_wstring(modId) + L"/ProfilePage";
+                if (HttpGetString(profileUrl, profileJson, profileErr)) {
+                    JVal root;
+                    if (ParseJson(profileJson, root) && root.type == JVal::Obj) {
+                        updatedTs = JsonU64Val(&root, "_tsDateUpdated");
+                        if (updatedTs == 0) {
+                            updatedTs = JsonU64Val(&root, "_tsDateAdded");
+                        }
+                        if (fileId == 0) {
+                            fileId = FindGbFileIdInProfile(&root, file.url, file.name);
+                        }
+                    }
+                } else {
+                    LOGW(L"GameBanana ProfilePage fetch failed for mod %llu: %ls", modId, profileErr.c_str());
+                }
+            }
+        }
+
         std::wstring err;
         bool ok = DownloadAndInstallMod(g, file, [&](int pct, const std::wstring& msg) {
             std::wstring label = msg.empty() ? (pct < 85 ? T("search.downloading") : T("search.installing")) : msg;
             PostProgressMsg(alive, hwnd, pct, label);
         }, err);
+        if (ok && trackGb && modId > 0) {
+            std::vector<std::wstring> newDirs = FindNewModInstallDirs(g, beforeScanPaths, beforeTopDirs);
+            WriteGameBananaSourceMetadata(newDirs, modId, fileId, updatedTs);
+        }
         if (!*alive) return;
 
         auto* res = new InstallWorkerResult();
@@ -1480,7 +1676,7 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         }
 
         if (res->files.size() == 1) {
-            StartDownloadAndInstall(st, res->files[0]);
+            StartDownloadAndInstall(st, res->item, res->files[0]);
             return 0;
         }
 
@@ -1503,7 +1699,7 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         DestroyMenu(menu);
 
         if (cmd >= 1 && cmd <= maxItems) {
-            StartDownloadAndInstall(st, res->files[cmd - 1]);
+            StartDownloadAndInstall(st, res->item, res->files[cmd - 1]);
         } else {
             SetBusy(st, false, T("app.ready"));
         }

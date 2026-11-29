@@ -23,7 +23,7 @@
 #include <map>
 #include <functional>
 
-#define YOMI_VERSION      L"0.0.5"
+#define YOMI_VERSION      L"0.0.5.1"   // 0.0.5.1 (29/11/2026): GameBanana mod-fix tools (gbtools.cpp, Yomi-Game-Mod-Fix), mod manager batch/update features
 #define YOMI_APP_NAME     L"Yomi-Game Mod Launcher"
 #define YOMI_REPO_OWNER   L"YomiHub-Project"
 #define YOMI_REPO_NAME    L"Yomi-Game-Mode"
@@ -519,5 +519,61 @@ bool ApplyHashFixes(const GameDef& g, const ModInfo& m, const std::vector<HashFi
 //     .DS_Store, __MACOSX\, *.tmp), empty mod folders, duplicate [TextureOverride*] section names inside one .ini (report only),
 //     *.yomi.bak older than the current .ini (report only). Returns human-readable lines.
 std::vector<std::wstring> CleanupMods(const GameDef& g, bool fix, std::wstring& err);
+
+// ---------------------------------------------------------------- 0.0.5 update: GameBanana community tools (gbtools.cpp, owner: Claude)
+// Native C++ ports (no Python / no 8-50 MB PyInstaller exe) of GameBanana 3Dmigoto repair tools, used with the authors' permission
+// (confirmed by the project owner 29/11/2026, see docs/GB_TOOLS.md). All edits: preview first; before the first write of a batch every
+// touched file is copied to <modDir>\_yomi_fix_backup\<yyyymmdd-hhmmss>\<relative path>; RollbackModFix restores the newest batch.
+// Only .ini files are edited. Never touches files outside modDir. Works on one mod folder (refuses ModsDir(g) itself: "pick one mod").
+enum class ModFixKind {
+    ORFix,          // GB 25017 ORFix Repair (Flying Edelweiss / wonidie66) + LeoTools ORFixGuide: add/restore ORFix/NNFix runs in
+                    //   character [TextureOverride*] sections (standard 2/3/4-slot layouts, keeps t70 outline / TexFx masks)
+    ORFixComplex,   // GB 21138 ORFix Applier for Complex Toggle Mods (Sanddino): per selected section, insert run lines inside every
+                    //   if/else branch that binds ps-t0..t2 (merged / many-toggle single .ini) — sections from ListFixSections()
+    FaceFix,        // GB 21052 Face Fix (Sanddino) + ORFix Repair FACE-*: face Diffuse via "this =", stop makeup vanishing/rings
+    Slot57,         // GB 20070 GI 5.7 fix (ZaRe4p3r): ps-t0/t1/t2 -> ps-t6/t0/t1 in texture sections; marker line keeps it idempotent
+    Slot57Undo      //   undo of Slot57 (only files carrying the Yomi/57fix marker)
+};
+struct ModFixChange { std::wstring file /* relative to modDir */; int line = 0; std::wstring ruleId, before, after; };
+struct ModFixReport {
+    int filesScanned = 0, filesChanged = 0;
+    std::vector<ModFixChange> changes;      // preview == what will be / was written
+    std::vector<std::wstring> notes;        // skipped / unsupported (SAFE-001: unchanged when evidence is insufficient)
+    std::wstring backupDir;                 // set after a real run
+};
+struct FixSection { std::wstring file, section; int bindings = 0; bool hasFix = false; };
+std::vector<FixSection> ListFixSections(const std::wstring& modDir);              // [TextureOverride*]/[CommandList*] with ps-t binds
+bool RunModFix(const GameDef& g, const std::wstring& modDir, ModFixKind kind, bool preview, ModFixReport& rep, std::wstring& err,
+               const std::vector<FixSection>* onlySections = nullptr /* ORFixComplex: chosen sections; others: all */);
+bool RollbackModFix(const std::wstring& modDir, std::wstring& err);               // newest _yomi_fix_backup batch
+bool HasModFixBackup(const std::wstring& modDir);
+// ORFix.ini runtime library (LeoTools, MPL-2.0, bundled as ExeDir()\tools\ORFix\ORFix.ini): copies into ImporterDir(g)\Mods\
+// ORFix\ (or updates when older). GI/HI3/HSR/ZZZ importers only. Required by ORFix/NNFix runs added above.
+bool EnsureORFixLibrary(const GameDef& g, std::wstring& version, std::wstring& err);
+// GB 18776 Add_Skin (beast_w11 / CODER-T101): merge skin variant .ini files into one master .ini with namespaces + a $swapvar
+// cycle key. preview=true fills rep without writing. Originals renamed "DISABLED_<name>.ini" (+ backup batch like RunModFix).
+bool MergeSkinsIntoMaster(const std::wstring& masterIni, const std::vector<std::wstring>& newInis, const std::wstring& cycleKey,
+                          bool preview, ModFixReport& rep, std::wstring& err);
+
+// Community tools catalog (Settings -> "Công cụ cộng đồng"; UI owner: Antigravity). Script tools above are built in; full mod
+// managers are downloaded on demand from their official GameBanana file (not bundled: 14–136 MB each) into StorageDir()\Tools\<id>.
+struct CommunityTool {
+    const wchar_t* id; int gbId; const wchar_t* name; const wchar_t* author; const wchar_t* license;
+    const wchar_t* builtIn;       // L"" = external app; else short Vietnamese name of the built-in feature
+    const wchar_t* homepage;      // official GameBanana page
+    const wchar_t* source;        // GitHub / source URL or L""
+};
+const std::vector<CommunityTool>& CommunityTools();
+
+// GTA V skin list for Simple Trainer — port of "AddedPeds Generator and Importer for Simple Trainer" v1.1 (DeathOverload,
+// gta5-mods.com; the .bat + .NET importer from the project folder "Game - Grand Theft Auto V"). Cosmetic only: fills the
+// [AddedPeds] section (player skin / ped model list) of the user's own trainerv.ini. CSV: header "No,Enable,ModelName,DisplayName",
+// ";" = comment, %1..%4 in fields 3/4 = that line's fields 1..4 (not recursive). Output "<Key2><No>=<v>" lines like the .bat.
+bool GenerateAddedPeds(const std::wstring& csvPath, std::wstring& iniText, int& count, std::wstring& err);
+// Replaces (or appends) [AddedPeds] in trainerv.ini with iniText; trainerv.ini.yomi.bak written first. preview: no write.
+bool ImportAddedPeds(const std::wstring& trainerIni, const std::wstring& iniText, bool preview, std::wstring& err);
+// 0.0.5 update selftest of gbtools.cpp (temp folder; ORFix/NNFix, complex, face, 5.7 + undo, rollback, merge, AddedPeds).
+// Returns number of failures; lines "PASS ..."/"FAIL ...". Called by main.cpp --selftest (Antigravity wires it).
+int SelftestGbTools(std::vector<std::wstring>& lines);
 
 } // namespace yomi

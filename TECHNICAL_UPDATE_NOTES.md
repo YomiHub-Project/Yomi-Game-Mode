@@ -535,3 +535,47 @@ Visual Studio 2022 Build Tools (MSVC 14.44 `/MT /O1 /Os /GL`, nmake cho 7-Zip), 
 - **Mod hiển thị trong game**: Furina đổi mô hình khi mod bật — nhưng mô hình **vỡ** (mảng màu kéo dài) vì mod được làm cho bản game cũ, không khớp 7.2 (lỗi của mod, không phải launcher). **Tắt mod + F10 → Furina trở về trang phục gốc** bình thường ✔.
 - Hạn chế phát hiện: (22) `GenshinImpact.exe` chạy quyền Administrator (anti-cheat) → Windows (UIPI) chặn phím/nhấp từ công cụ tự động và cửa sổ game luôn giành lại tiền cảnh; Claude không thể bấm F10/đổi nhân vật trong game, cũng không đưa launcher lên trên được — chủ dự án thao tác trong game. Nút *Khởi chạy + Mod* khi game (không mod) đang mở: launcher không cảnh báo "game đang chạy" (đề xuất 0.0.6: phát hiện tiến trình game trước khi khởi chạy). (23) Không bật FPS Unlocker trên game online (ghi bộ nhớ game — rủi ro tài khoản).
 - Chưa thử: preset + phím Ctrl+Alt+PgDn/PgUp với mod thật, *Sửa skin sau cập nhật game* (cần bảng hash cho FurinaSlacks 7.2).
+
+---
+## Phiên bản 0.0.5.1 — 29/11/2026 09:23 → 10:30 (Claude + Antigravity `/swarm`)
+
+### 1. Hạng mục đã sửa / thêm
+| # | Hạng mục | Tệp | Người làm |
+|---|---|---|---|
+| A | Đọc 10 công cụ GameBanana (25017, 24597, 21138, 22534, 21052, 17415, 18776, 20486, 20342, 20070) qua API `apiv11/Tool/<id>/ProfilePage` (tên, tác giả, tệp, giấy phép) | — | Claude |
+| B | Tải bản gốc 10 công cụ + giải nén mã nguồn + `INFO.md` (SHA-256) vào `third_party/gb_tools/<id>/` (máy Claude bị chặn GameBanana) | `third_party/gb_tools/` (không commit) | Antigravity (W1) |
+| C | **Viết lại bằng C++** (không Python/regex): ORFix/NNFix (25017 MAT-001/002/003/007, TEX-001), ORFix mod nhiều toggle (21138), Face Fix (21052, FACE-001), sửa 5.7 + hoàn tác (20070, nhận cả dấu `;5.7modified` gốc), gộp skin (18776, `$swapvar` + `[KeySwap]`), danh mục `CommunityTools()`; xem trước / sao lưu theo lô / khôi phục; SAFE-001 | `src/gbtools.cpp` (mới), `src/core.h` | Claude |
+| D | ORFix.ini 0.9.21 (LeoTools, MPL-2.0) đóng gói `tools\ORFix\` + `EnsureORFixLibrary` (Genshin) | `tools/ORFix/` | Claude + Antigravity (đóng gói) |
+| E | GTA V: **AddedPeds Generator & Importer for Simple Trainer** (DeathOverload) từ thư mục dự án "Game - Grand Theft Auto V" → `GenerateAddedPeds` (giống hệt .bat) + `ImportAddedPeds` (thay `[AddedPeds]` trong trainerv.ini, sao lưu) + nút trang GTA V | `src/gbtools.cpp`, `src/ui_game.cpp` | Claude (lõi) + Antigravity (UI) |
+| F | Hộp thoại **Công cụ sửa mod**, quản lý mod hàng loạt, **Chỉ bật mod này**, `.yomi_source.json` + **Kiểm tra cập nhật mod GameBanana / Cập nhật tất cả**, *Cài đặt → Công cụ cộng đồng*, +107 khoá i18n | `ui_game.cpp`, `mods.cpp`, `ui_search.cpp`, `ui_settings.cpp`, `i18n.cpp`, `main.cpp` | Antigravity (W2–W4) |
+| G | Repo mới **YomiHub-Project/Yomi-Game-Mod-Fix** (GPL-3.0): `src/gbtools.cpp`, `tools/ORFix/`, `upstream/<id>/` (mã nguồn gốc + INFO.md + GAMEBANANA.md, không exe), `tests/` (Linux harness + Win32 giả lập), README tiếng Việt | repo ngoài (commit 46b9005 → 17332f8 → 2fadfd3) | Claude |
+| H | Nâng **0.0.5 → 0.0.5.1** (yêu cầu 09:54; Release v0.0.5 giữ nguyên): `YOMI_VERSION`, rc/manifest/AppxManifest/NSIS/package scripts/linux, `BUILD_WIN_0.0.5.1.bat` | `src/core.h` (Claude), build files (Antigravity) | Claude + Antigravity |
+| I | Gói Linux AppImage 0.0.5.1 (Windows không có appimagetool) | `Output/*0.0.5.1-x86_64.AppImage`, `-Linux-x86_64.tar.gz` | Claude |
+
+### 2. Lỗi phát hiện
+1. (Giấy phép) 9/10 công cụ CC BY-NC-ND 4.0 (FlairX GPL v3); repo GitHub của 25017/21138/21052 không có LICENSE → hỏi chủ dự án; chủ dự án xác nhận **tác giả đã đồng ý** (29/11/2026) — ghi vào INFO.md, README, Cài đặt.
+2. (Mạng) GameBanana trả 403 từ cả container Claude lẫn VM thiết bị → đọc trang qua WebFetch `apiv11`, tải tệp do Antigravity làm.
+3. (Nội dung) `20486/src` là gói mod khởi đầu (có mod 18+), không phải mã nguồn công cụ → loại khỏi repo; `20342/_internal` (thư viện PyInstaller) loại.
+4. (Thư mục GTA V) 3/4 tệp KHÔNG tích hợp: trainer gian lận `GrandTheftAutoV+23Tr-LNG`, bản vá xdelta "remove all http" cho exe GTA VI PC, xdeltaUI sửa để áp bản vá đó — vi phạm quy tắc dự án (không cheat / không sửa exe game / không vượt bản quyền).
+5. (Công cụ gốc 20070) `line.replace("ps-t1", …)` đổi nhầm cả `ps-t10…ps-t19` → bản C++ chỉ đổi đúng slot 0/1/2 (selftest có `ps-t10`).
+6. (**Selftest Windows** build đầu 09:58) 3 FAIL: rollback chain / ListFixSections / ORFix complex — nhiều lần sửa trong **cùng một giây** dùng chung thư mục `_yomi_fix_backup\yyyymmdd-hhmmss` → lô sau ghi đè lô trước. Harness Linux không lộ vì đồng hồ giả tăng 1 s mỗi lần. Sửa: `NewBatchDir` (ms + bộ đếm + hậu tố nếu trùng); harness đóng băng đồng hồ → bản cũ tái hiện đúng 3 FAIL, bản mới 14/14.
+7. (Đồng bộ) README trên D: vẫn là bản 0.0.4 → giữ README của repo; `.gitignore` trên D: mất các dòng 0.0.4 → gộp lại + `third_party/gb_tools/`; `tools/` bị bỏ qua → `git add -f tools/ORFix`.
+8. (Đóng gói) `c0051_out.tar` bỏ sót `.appxbundle` (mẫu `-0.0.5.1-*`) → kéo riêng.
+
+### 3. Dòng lệnh / tệp đã sửa
+- `src/core.h`: `YOMI_VERSION "0.0.5.1"`; khối "0.0.5 update: GameBanana community tools": `ModFixKind`, `ModFixChange`, `ModFixReport`, `FixSection`, `ListFixSections`, `RunModFix`, `RollbackModFix`, `HasModFixBackup`, `EnsureORFixLibrary`, `MergeSkinsIntoMaster`, `CommunityTool`/`CommunityTools`, `GenerateAddedPeds`, `ImportAddedPeds`, `SelftestGbTools`.
+- `src/gbtools.cpp` (mới, ~700 dòng): mô hình .ini theo dòng giữ nguyên byte, `ScanSectionFix`, `Classify`, `Variant`, `FaceSection`, `CommitFiles` + `NewBatchDir`, merge đổi tên section/biến/đường dẫn, AddedPeds, selftest 14 mục.
+- `docs/SPEC_0.0.5.md` §9; `tools/ORFix/{ORFix.ini,LICENSE,README.txt}`; `.gitignore`; README (v0.0.5.1, tính năng, tác giả, ghi công); `Output/RELEASE_NOTES_v0.0.5.1.md`.
+- Antigravity: `ui_game.cpp`, `ui_search.cpp`, `ui_settings.cpp`, `mods.cpp`, `i18n.cpp`, `main.cpp`, `res/*`, `appx/*`, `installer/*.nsi`, `tools_src/{BUILD_WIN_0.0.5.1.bat,build_win_impl.ps1,package_win.ps1,package_linux.sh}`, `linux/*`, `build.sh`.
+
+### 4. Công cụ đã dùng
+WebFetch (GameBanana apiv11), git (shallow clone 7 repo nguồn), clang++ 18 + Win32 giả lập (`tests/windows.h`) để chạy selftest trên Linux, MSVC 2022 `/MT` + signtool + makeappx + NSIS (Antigravity), appimagetool, Python (README/SHA), Claude computer use (Antigravity), Google Antigravity `/swarm` (Gemini 4 Hydrogen High).
+
+### 5. Kết quả kiểm thử
+- Harness Linux (đồng hồ đóng băng): 14/14 PASS; bản gbtools cũ tái hiện 3 FAIL của Windows.
+- `BUILD_WIN_0.0.5.1.bat all` (10:11): exit 0; **selftest x64 74/74 + x86 74/74 ALL PASSED** (gồm `version 0.0.5.1`, 12 `PASS gbtools …`, 2 `PASS gta5 AddedPeds …`); `FileVersion/ProductVersion 0.0.5.1`; ký `CN=Yomi-Project` Valid; không import `api-ms-win-*`/`ucrtbase`.
+- Claude kiểm độc lập: Portable x64 exe PE x64 subsystem 6.1 (Win7), chứa chuỗi 0.0.5.1, có `tools\ORFix\`, `7z\`, `docs\`; exe trong tar.gz và AppImage trùng byte với Portable x64; AppImage có `ORFix.ini`.
+- Chưa kiểm thử: giao diện Công cụ sửa mod trên mod thật trong game (chờ chủ dự án), cài Setup/MSIX 0.0.5.1 (UAC).
+
+### 6. Ngày thực hiện
+- 29/11/2026 09:23 → 10:30 (UTC+7).

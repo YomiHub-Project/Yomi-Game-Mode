@@ -1,8 +1,10 @@
 // Yomi-Game Mod Launcher - Settings page (Aniyomi/Mangayomi/Nekoyomi style), Extensions Dialog, Log Viewer, Projects Dialog.
 // Owner: Antigravity (ui_settings.cpp)
 #include "ui.h"
+#include "json.h"
 #include <uxtheme.h>
 #include <commctrl.h>
+#include <shellapi.h>
 #include <ole2.h>
 namespace Gdiplus { using std::min; using std::max; }
 #include <gdiplus.h>
@@ -28,15 +30,18 @@ HINSTANCE g_hInst = nullptr;
 HWND      g_logWnd = nullptr;
 HWND      g_projWnd = nullptr;
 HWND      g_extWnd = nullptr;
+HWND      g_commWnd = nullptr;
 
-constexpr wchar_t kSettingsClass[]     = L"YomiSettingsPage";
-constexpr wchar_t kFpsCardClass[]      = L"YomiFpsCard";
-constexpr wchar_t kExtAddCardClass[]   = L"YomiExtAddCard";
-constexpr wchar_t kExtIndexCardClass[] = L"YomiExtIndexCard";
-constexpr wchar_t kSrcCardClass[]      = L"YomiSrcCard";
-constexpr wchar_t kLogViewerClass[]    = L"YomiLogViewer";
-constexpr wchar_t kProjectsClass[]     = L"YomiProjectsDialog";
-constexpr wchar_t kExtensionsClass[]   = L"YomiExtensionsDialog";
+constexpr wchar_t kSettingsClass[]       = L"YomiSettingsPage";
+constexpr wchar_t kFpsCardClass[]        = L"YomiFpsCard";
+constexpr wchar_t kExtAddCardClass[]     = L"YomiExtAddCard";
+constexpr wchar_t kExtIndexCardClass[]   = L"YomiExtIndexCard";
+constexpr wchar_t kSrcCardClass[]        = L"YomiSrcCard";
+constexpr wchar_t kLogViewerClass[]      = L"YomiLogViewer";
+constexpr wchar_t kProjectsClass[]       = L"YomiProjectsDialog";
+constexpr wchar_t kExtensionsClass[]     = L"YomiExtensionsDialog";
+constexpr wchar_t kCommunityToolsClass[] = L"YomiCommunityToolsDialog";
+constexpr wchar_t kPickMigotoClass[]     = L"YomiPickMigotoGameDialog";
 
 enum SettingsControlId {
     ID_HDR_GENERAL = 1001,
@@ -73,6 +78,9 @@ enum SettingsControlId {
 
     ID_HDR_FPS,
     ID_FPS_SOURCE,
+
+    ID_HDR_COMMUNITY,
+    ID_COMMUNITY_MANAGE,
 
     ID_HDR_ABOUT,
     ID_ABOUT_VERSION,
@@ -349,6 +357,9 @@ struct SettingsState {
         HWND rToggle = nullptr;
     };
     std::vector<FpsGameRow> fpsRows;
+
+    HWND hdrCommunity    = nullptr;
+    HWND rCommunityTools = nullptr;
 
     HWND hdrAbout       = nullptr;
     HWND rVersion       = nullptr;
@@ -1213,6 +1224,8 @@ static void SetSettingsBusy(SettingsState* st, bool busy) {
     SetRowEnabled(st->rStorageReset, en);
 }
 
+static void ShowCommunityToolsDialog(HWND owner);
+
 static void RefreshSettingsRows(SettingsState* st) {
     if (!st) return;
 
@@ -1325,6 +1338,10 @@ static void RefreshSettingsRows(SettingsState* st) {
         }
     }
 
+    SetRowTitle(st->hdrCommunity, T("community.header"));
+    SetRowTitle(st->rCommunityTools, T("community.manage"));
+    SetRowSubtitle(st->rCommunityTools, T("community.manage_sub"));
+
     SetRowTitle(st->hdrAbout, T("about.header"));
 
     SetRowTitle(st->rVersion, T("about.version"));
@@ -1433,6 +1450,9 @@ static void LayoutSettingsPage(HWND hwnd, SettingsState* st) {
             st->stack.Add(st->fpsRows[i].rToggle, hToggle, last ? S(16) : S(8));
         }
     }
+
+    st->stack.Add(st->hdrCommunity,    hHeader, gap);
+    st->stack.Add(st->rCommunityTools, hAction, S(16));
 
     st->stack.Add(st->hdrAbout,       hHeader, gap);
     st->stack.Add(st->rVersion,       hValue,  gap);
@@ -1606,6 +1626,9 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             st->hdrFps         = CreateRow(hwnd, ID_HDR_FPS,            RowKind::Header, L"");
             st->lblFpsSource   = CreateLabel(hwnd, ID_FPS_SOURCE, L"", Th().fontSmall);
             RebuildFpsSection(hwnd, st);
+
+            st->hdrCommunity    = CreateRow(hwnd, ID_HDR_COMMUNITY,    RowKind::Header, L"");
+            st->rCommunityTools = CreateRow(hwnd, ID_COMMUNITY_MANAGE, RowKind::Action, L"");
 
             st->hdrAbout       = CreateRow(hwnd, ID_HDR_ABOUT,          RowKind::Header, L"");
             st->rVersion       = CreateRow(hwnd, ID_ABOUT_VERSION,      RowKind::Value,  L"");
@@ -2014,6 +2037,9 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
                     return 0;
                 case ID_ABOUT_PROJECTS:
                     ShowProjectsDialog(mainWnd);
+                    return 0;
+                case ID_COMMUNITY_MANAGE:
+                    ShowCommunityToolsDialog(mainWnd);
                     return 0;
                 case ID_ABOUT_REPORT_BUG:
                     OpenUrl(BuildBugReportUrl());
@@ -2453,6 +2479,7 @@ struct ProjectsState {
     HWND lv       = nullptr;
     HWND btnOpen  = nullptr;
     HWND btnClose = nullptr;
+    std::vector<std::wstring> urls;
 };
 
 static std::wstring ProjectUrl(size_t index) {
@@ -2488,8 +2515,8 @@ static void OpenSelectedProject(ProjectsState* st) {
     item.iItem = sel;
     if (ListView_GetItem(st->lv, &item)) {
         size_t idx = static_cast<size_t>(item.lParam);
-        if (idx < sizeof(kProjects) / sizeof(kProjects[0])) {
-            OpenUrl(ProjectUrl(idx));
+        if (idx < st->urls.size() && !st->urls[idx].empty()) {
+            OpenUrl(st->urls[idx]);
         }
     }
 }
@@ -2523,6 +2550,7 @@ static void InitProjectsColumns(ProjectsState* st) {
 static void PopulateProjectsList(ProjectsState* st) {
     if (!st || !st->lv) return;
     ListView_DeleteAllItems(st->lv);
+    st->urls.clear();
 
     const size_t count = sizeof(kProjects) / sizeof(kProjects[0]);
     int rowIdx = 0;
@@ -2532,14 +2560,63 @@ static void PopulateProjectsList(ProjectsState* st) {
         std::wstring url = ProjectUrl(i);
         std::wstring status = ProjectStatusText(kProjects[i]);
 
+        size_t urlIdx = st->urls.size();
+        st->urls.push_back(url);
+
         LVITEMW lvi{};
         lvi.mask = LVIF_TEXT | LVIF_PARAM;
         lvi.iItem = rowIdx;
         lvi.pszText = const_cast<LPWSTR>(grp);
-        lvi.lParam = static_cast<LPARAM>(i);
+        lvi.lParam = static_cast<LPARAM>(urlIdx);
         int row = ListView_InsertItem(st->lv, &lvi);
         if (row >= 0) {
             ListView_SetItemText(st->lv, row, 1, const_cast<LPWSTR>(kProjects[i].slug));
+            ListView_SetItemText(st->lv, row, 2, const_cast<LPWSTR>(url.c_str()));
+            ListView_SetItemText(st->lv, row, 3, const_cast<LPWSTR>(status.c_str()));
+            ++rowIdx;
+        }
+    }
+
+    for (const auto& ct : CommunityTools()) {
+        std::wstring name = (ct.name && *ct.name) ? ct.name : (ct.id ? ct.id : L"");
+        if (ct.author && *ct.author) {
+            name += std::wstring(L" (") + ct.author + L")";
+        }
+        std::wstring url = (ct.homepage && *ct.homepage) ? ct.homepage
+                         : ((ct.source && *ct.source) ? ct.source : L"");
+        std::wstring status = T("projects.status_integrated");
+        status += L" — ";
+        status += (ct.license && *ct.license) ? ct.license : L"-";
+        status += L"; ";
+        if (ct.builtIn && *ct.builtIn) {
+            std::wstring tmpl = T("projects.gb_builtin_fmt");
+            size_t pos = tmpl.find(L"%s");
+            if (pos != std::wstring::npos) {
+                tmpl.replace(pos, 2, ct.builtIn);
+            } else {
+                tmpl += std::wstring(L" ") + ct.builtIn;
+            }
+            status += tmpl;
+        } else {
+            status += T("projects.gb_external");
+        }
+        status += L"; ";
+        status += T("community.permission_banner");
+        if (ct.source && *ct.source) {
+            status += std::wstring(L" (") + ct.source + L")";
+        }
+
+        size_t urlIdx = st->urls.size();
+        st->urls.push_back(url);
+
+        LVITEMW lvi{};
+        lvi.mask = LVIF_TEXT | LVIF_PARAM;
+        lvi.iItem = rowIdx;
+        lvi.pszText = const_cast<LPWSTR>(L"GameBanana tools");
+        lvi.lParam = static_cast<LPARAM>(urlIdx);
+        int row = ListView_InsertItem(st->lv, &lvi);
+        if (row >= 0) {
+            ListView_SetItemText(st->lv, row, 1, const_cast<LPWSTR>(name.c_str()));
             ListView_SetItemText(st->lv, row, 2, const_cast<LPWSTR>(url.c_str()));
             ListView_SetItemText(st->lv, row, 3, const_cast<LPWSTR>(status.c_str()));
             ++rowIdx;
@@ -3427,6 +3504,1075 @@ static LRESULT CALLBACK ExtensionsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LP
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
+// ============================================================================
+// Community Tools Dialog (YomiCommunityToolsDialog) & Migoto Game Picker
+// ============================================================================
+
+enum CommunityControlId {
+    ID_COMM_BANNER = 5001,
+    ID_LV_COMM,
+    ID_COMM_LBL_DETAIL,
+    ID_COMM_BTN_HOME,
+    ID_COMM_BTN_SOURCE,
+    ID_COMM_BTN_DOWNLOAD,
+    ID_COMM_BTN_INSTALL_IMPORTER,
+    ID_COMM_BTN_CLOSE,
+    ID_COMM_STATUS,
+    ID_COMM_PROGRESS,
+
+    ID_PICK_MIGOTO_LBL = 5050,
+    ID_PICK_MIGOTO_CMB
+};
+
+enum CommunityPrivateMsg : UINT {
+    WM_COMM_PROGRESS      = WM_APP + 40,
+    WM_COMM_DOWNLOAD_DONE = WM_APP + 41,
+    WM_COMM_IMPORTER_DONE = WM_APP + 42
+};
+
+struct CommunityWorkerResult {
+    std::wstring toolId;
+    std::wstring toolName;
+    std::wstring dir;
+    std::wstring err;
+};
+
+struct PickMigotoCtx {
+    std::vector<int> indices;
+    int chosenIndex = -1;
+    bool ok = false;
+    bool done = false;
+    HWND cmb = nullptr;
+};
+
+static LRESULT CALLBACK PickMigotoWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    auto* ctx = reinterpret_cast<PickMigotoCtx*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    switch (msg) {
+        case WM_CREATE:
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams));
+            return 0;
+        case WM_COMMAND: {
+            if (!ctx) break;
+            int id = LOWORD(wp);
+            if (id == IDOK && (HIWORD(wp) == BN_CLICKED || HIWORD(wp) == 0)) {
+                int sel = ctx->cmb ? static_cast<int>(SendMessageW(ctx->cmb, CB_GETCURSEL, 0, 0)) : -1;
+                if (sel >= 0 && sel < static_cast<int>(ctx->indices.size())) {
+                    ctx->chosenIndex = ctx->indices[sel];
+                    ctx->ok = true;
+                }
+                ctx->done = true;
+                return 0;
+            }
+            if (id == IDCANCEL && (HIWORD(wp) == BN_CLICKED || HIWORD(wp) == 0)) {
+                ctx->done = true;
+                return 0;
+            }
+            break;
+        }
+        case WM_CLOSE:
+            if (ctx) ctx->done = true;
+            return 0;
+        case WM_DRAWITEM:
+            if (HandleDrawItem(reinterpret_cast<LPDRAWITEMSTRUCT>(lp))) return TRUE;
+            break;
+        case WM_CTLCOLORSTATIC:
+        case WM_CTLCOLOREDIT:
+        case WM_CTLCOLORLISTBOX:
+        case WM_CTLCOLORBTN:
+            return HandleCtlColor(msg, wp, lp);
+        case WM_ERASEBKGND: {
+            RECT rc{};
+            GetClientRect(hwnd, &rc);
+            FillRect(reinterpret_cast<HDC>(wp), &rc, Th().bgBrush);
+            return 1;
+        }
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+static bool ShowPickMigotoGameDialog(HWND owner, const std::vector<int>& gameIndices, int& outGameIndex) {
+    if (gameIndices.empty()) return false;
+    PickMigotoCtx ctx;
+    ctx.indices = gameIndices;
+
+    int W = S(440), H = S(195);
+    HWND h = CreateWindowExW(
+        WS_EX_DLGMODALFRAME, kPickMigotoClass, T("community.igmm_pick_title"),
+        WS_POPUP | WS_CAPTION | WS_SYSMENU,
+        0, 0, W, H, owner, nullptr, AppInstance(), &ctx);
+    if (!h) return false;
+    CenterWindowOverOwner(h, owner);
+
+    RECT cr{};
+    GetClientRect(h, &cr);
+    int cw = cr.right;
+    int pad = S(16);
+
+    HWND lbl = CreateLabel(h, ID_PICK_MIGOTO_LBL, T("community.igmm_pick_prompt"));
+    MoveWindow(lbl, pad, S(12), cw - pad * 2, S(34), FALSE);
+
+    ctx.cmb = CreateWindowExW(
+        0, L"COMBOBOX", L"",
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
+        pad, S(52), cw - pad * 2, S(220), h,
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_PICK_MIGOTO_CMB)),
+        AppInstance(), nullptr);
+    SetFont(ctx.cmb, Th().font);
+    SetWindowTheme(ctx.cmb, Th().dark ? L"DarkMode_CFD" : L"Explorer", nullptr);
+    MakeRoundedInput(ctx.cmb);
+
+    const auto& games = Games();
+    for (int gi : gameIndices) {
+        if (gi < 0 || gi >= static_cast<int>(games.size())) continue;
+        const auto& g = games[gi];
+        std::wstring gName = (Cfg().lang == 0 && g.nameVi && *g.nameVi) ? g.nameVi
+                           : (g.nameEn && *g.nameEn ? g.nameEn : g.id);
+        if (g.importer && *g.importer) {
+            gName += std::wstring(L" (") + g.importer + L")";
+        }
+        SendMessageW(ctx.cmb, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(gName.c_str()));
+    }
+    SendMessageW(ctx.cmb, CB_SETCURSEL, 0, 0);
+
+    int btnH = RowPreferredHeight(RowKind::Button);
+    int btnW = S(104);
+    HWND okBtn = CreateRow(h, IDOK, RowKind::Button, T("app.ok"), L"", true);
+    HWND cancelBtn = CreateRow(h, IDCANCEL, RowKind::Button, T("app.cancel"));
+    MoveWindow(okBtn, cw - pad - btnW * 2 - S(8), cr.bottom - pad - btnH, btnW, btnH, FALSE);
+    MoveWindow(cancelBtn, cw - pad - btnW, cr.bottom - pad - btnH, btnW, btnH, FALSE);
+
+    if (owner) EnableWindow(owner, FALSE);
+    ShowWindow(h, SW_SHOW);
+    SetFocus(ctx.cmb);
+
+    MSG m{};
+    while (!ctx.done && GetMessageW(&m, nullptr, 0, 0)) {
+        if (m.message == WM_KEYDOWN && m.wParam == VK_RETURN && (m.hwnd == h || IsChild(h, m.hwnd))) {
+            SendMessageW(h, WM_COMMAND, IDOK, 0);
+            continue;
+        }
+        if (m.message == WM_KEYDOWN && m.wParam == VK_ESCAPE && (m.hwnd == h || IsChild(h, m.hwnd))) {
+            SendMessageW(h, WM_COMMAND, IDCANCEL, 0);
+            continue;
+        }
+        if (!IsDialogMessageW(h, &m)) {
+            TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+    }
+    if (owner) {
+        EnableWindow(owner, TRUE);
+        SetForegroundWindow(owner);
+    }
+    DestroyWindow(h);
+    if (ctx.ok) {
+        outGameIndex = ctx.chosenIndex;
+        return true;
+    }
+    return false;
+}
+
+static std::wstring CommunityToolDir(const CommunityTool& t) {
+    std::wstring id = (t.id && *t.id) ? std::wstring(t.id) : std::to_wstring(t.gbId);
+    return JoinPath(JoinPath(StorageDir(), L"Tools"), id);
+}
+
+static bool HasToolFiles(const std::wstring& dir) {
+    if (!IsDir(dir)) return false;
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW(JoinPath(dir, L"*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    bool found = false;
+    do {
+        if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
+        std::wstring fn = fd.cFileName;
+        if (fn.size() >= 5 && IEquals(fn.substr(fn.size() - 5), L".part")) continue;
+        found = true;
+        break;
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return found;
+}
+
+static std::wstring FormatWithOneStr(const wchar_t* tmplRaw, const std::wstring& val) {
+    std::wstring tmpl = tmplRaw ? tmplRaw : L"";
+    size_t pos = tmpl.find(L"%s");
+    if (pos != std::wstring::npos) {
+        tmpl.replace(pos, 2, val);
+    } else if (!val.empty()) {
+        tmpl += L" " + val;
+    }
+    return tmpl;
+}
+
+static std::wstring SanitizeToolFileName(const std::wstring& raw, const std::wstring& fallback) {
+    std::wstring fn = FileNameOf(TrimWS(raw));
+    std::wstring clean;
+    clean.reserve(fn.size());
+    for (wchar_t c : fn) {
+        if (c < 32 || wcschr(L"<>:\"/\\|?*", c)) {
+            clean.push_back(L'_');
+        } else {
+            clean.push_back(c);
+        }
+    }
+    clean = TrimWS(clean);
+    if (clean.empty() || clean == L"." || clean == L"..") return fallback;
+    return clean;
+}
+
+static std::wstring ToLowerW(std::wstring s) {
+    for (wchar_t& c : s) c = static_cast<wchar_t>(towlower(c));
+    return s;
+}
+
+static bool IsIgnoredHelperExe(const std::wstring& fileName) {
+    std::wstring low = ToLowerW(fileName);
+    return IStartsWith(low, L"unins") ||
+           low.find(L"uninstall") != std::wstring::npos ||
+           low.find(L"crashreport") != std::wstring::npos ||
+           low.find(L"createdump") != std::wstring::npos ||
+           low.find(L"vc_redist") != std::wstring::npos ||
+           low.find(L"dotnet") != std::wstring::npos;
+}
+
+static std::wstring FindToolExe(const std::wstring& dir, const std::wstring& toolId, const std::wstring& toolName) {
+    if (!IsDir(dir)) return L"";
+    std::vector<std::wstring> currentLevel = { dir };
+    std::vector<std::wstring> foundExes;
+    int visitedDirs = 0;
+
+    for (int depth = 0; depth < 5 && !currentLevel.empty() && visitedDirs < 500; ++depth) {
+        std::vector<std::wstring> nextLevel;
+        for (const auto& cur : currentLevel) {
+            if (++visitedDirs > 500) break;
+            WIN32_FIND_DATAW fd{};
+            HANDLE h = FindFirstFileW(JoinPath(cur, L"*").c_str(), &fd);
+            if (h == INVALID_HANDLE_VALUE) continue;
+            do {
+                if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
+                std::wstring full = JoinPath(cur, fd.cFileName);
+                if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                    nextLevel.push_back(full);
+                } else {
+                    std::wstring fn = fd.cFileName;
+                    if (fn.size() > 4 && IEquals(fn.substr(fn.size() - 4), L".exe") && !IsIgnoredHelperExe(fn)) {
+                        foundExes.push_back(full);
+                    }
+                }
+            } while (FindNextFileW(h, &fd));
+            FindClose(h);
+        }
+        if (!foundExes.empty()) break;
+        currentLevel = std::move(nextLevel);
+    }
+
+    if (foundExes.empty()) return L"";
+    if (foundExes.size() == 1) return foundExes[0];
+
+    std::wstring idLow = ToLowerW(toolId);
+    std::wstring nameLow = ToLowerW(toolName);
+    for (const auto& exe : foundExes) {
+        std::wstring stem = ToLowerW(FileNameOf(exe));
+        if (stem.size() > 4) stem.resize(stem.size() - 4);
+        if (!idLow.empty() && stem.find(idLow) != std::wstring::npos) return exe;
+        if (!nameLow.empty() && nameLow.find(stem) != std::wstring::npos) return exe;
+    }
+    return foundExes[0];
+}
+
+static void LaunchToolOrFolder(const std::wstring& dir, const std::wstring& toolId, const std::wstring& toolName) {
+    std::wstring exe = FindToolExe(dir, toolId, toolName);
+    if (!exe.empty()) {
+        std::wstring workDir = ParentOf(exe);
+        HINSTANCE res = ShellExecuteW(nullptr, L"open", exe.c_str(), nullptr,
+                                      workDir.empty() ? nullptr : workDir.c_str(), SW_SHOWNORMAL);
+        if (reinterpret_cast<INT_PTR>(res) > 32) {
+            return;
+        }
+        LOGW(L"ShellExecuteW failed for %ls (code=%Id), opening folder instead",
+             exe.c_str(), reinterpret_cast<INT_PTR>(res));
+    }
+    OpenInExplorer(dir);
+}
+
+static bool FetchGameBananaToolFile(int gbId, std::wstring& outUrl, std::wstring& outFileName, std::wstring& err) {
+    outUrl.clear();
+    outFileName.clear();
+    std::wstring apiUrl = L"https://gamebanana.com/apiv11/Tool/" + std::to_wstring(gbId) + L"/ProfilePage";
+    std::string body;
+    if (!HttpGetString(apiUrl, body, err)) {
+        return false;
+    }
+    JVal root;
+    if (!ParseJson(body, root) || root.type != JVal::Obj) {
+        err = T("err.network");
+        return false;
+    }
+    const JVal* files = root.get("_aFiles");
+    if (!files) {
+        err = T("community.no_download_file");
+        return false;
+    }
+
+    struct GbFile { std::wstring url, name; bool archived = false; };
+    std::vector<GbFile> list;
+    auto pushObj = [&](const JVal& obj) {
+        if (obj.type != JVal::Obj) return;
+        GbFile f;
+        f.url = obj.wstr("_sDownloadUrl");
+        f.name = obj.wstr("_sFile");
+        const JVal* arch = obj.get("_bIsArchived");
+        f.archived = (arch && arch->type == JVal::Bool && arch->b);
+        if (!f.url.empty()) list.push_back(std::move(f));
+    };
+
+    if (files->type == JVal::Arr) {
+        for (const auto& it : files->arr) pushObj(it);
+    } else if (files->type == JVal::Obj) {
+        for (const auto& kv : files->obj) pushObj(kv.second);
+    }
+
+    for (const auto& f : list) {
+        if (!f.archived) {
+            outUrl = f.url;
+            outFileName = f.name;
+            return true;
+        }
+    }
+    if (!list.empty()) {
+        outUrl = list[0].url;
+        outFileName = list[0].name;
+        return true;
+    }
+    err = T("community.no_download_file");
+    return false;
+}
+
+static bool EnsureCommunityToolDownloaded(
+    int gbId, const std::wstring& toolId, const std::wstring& toolDir,
+    const std::function<void(int, const std::wstring&)>& progress, std::wstring& err)
+{
+    if (HasToolFiles(toolDir)) return true;
+
+    if (progress) progress(10, T("community.fetching_info"));
+    std::wstring dlUrl, rawName;
+    if (!FetchGameBananaToolFile(gbId, dlUrl, rawName, err)) {
+        return false;
+    }
+
+    std::wstring safeName = SanitizeToolFileName(rawName, toolId + L".zip");
+    EnsureDir(TempDir());
+    std::wstring tmpFile = JoinPath(TempDir(), L"yomi_gbtool_" + std::to_wstring(gbId) + L"_" +
+                                    std::to_wstring(GetTickCount64()) + L"_" + safeName);
+
+    if (progress) progress(15, T("community.downloading"));
+    int lastPct = 15;
+    ULONGLONG lastBytes = 0;
+    bool dlOk = HttpDownloadFile(dlUrl, tmpFile, err, [&](ULONGLONG done, ULONGLONG total) {
+        if (!progress) return;
+        if (total > 0) {
+            int pct = 15 + static_cast<int>((done * 60ULL) / total);
+            if (pct > 75) pct = 75;
+            if (pct != lastPct) {
+                lastPct = pct;
+                progress(pct, std::wstring(T("community.downloading")) + L" (" + FormatSize(done) + L" / " + FormatSize(total) + L")");
+            }
+        } else if (done - lastBytes >= 256ULL * 1024ULL) {
+            lastBytes = done;
+            progress(40, std::wstring(T("community.downloading")) + L" (" + FormatSize(done) + L")");
+        }
+    });
+    if (!dlOk) {
+        DeleteFileW(tmpFile.c_str());
+        return false;
+    }
+
+    bool isArch = (DetectArchiveFormat(tmpFile) != ArchiveFormat::Unknown) || IsArchiveFile(tmpFile);
+    if (isArch) {
+        std::wstring stageDir = JoinPath(TempDir(), L"yomi_gbtool_stage_" + std::to_wstring(gbId) + L"_" +
+                                         std::to_wstring(GetTickCount64()));
+        if (progress) progress(80, T("community.extracting"));
+        int lastExPct = 80;
+        bool exOk = ExtractArchive(tmpFile, stageDir, err, [&](int pct) {
+            if (!progress) return;
+            int mapped = 80 + (std::max)(0, (std::min)(100, pct)) * 15 / 100;
+            if (mapped != lastExPct) {
+                lastExPct = mapped;
+                progress(mapped, T("community.extracting"));
+            }
+        });
+        DeleteFileW(tmpFile.c_str());
+        if (!exOk) {
+            DeleteDirRecursive(stageDir);
+            return false;
+        }
+        if (!CopyDirRecursive(stageDir, toolDir)) {
+            err = T("err.extract_failed");
+            DeleteDirRecursive(stageDir);
+            return false;
+        }
+        DeleteDirRecursive(stageDir);
+    } else {
+        if (!CopyFileReplace(tmpFile, JoinPath(toolDir, safeName))) {
+            err = T("err.extract_failed");
+            DeleteFileW(tmpFile.c_str());
+            return false;
+        }
+        DeleteFileW(tmpFile.c_str());
+    }
+    return true;
+}
+
+static bool InstallToolScriptsToMods(const std::wstring& toolDir, const std::wstring& modsDir,
+                                     std::wstring& outDestDir, std::wstring& err) {
+    if (!IsDir(toolDir)) {
+        err = T("err.not_found");
+        return false;
+    }
+    int dirCount = 0, fileCount = 0;
+    std::wstring singleSub;
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW(JoinPath(toolDir, L"*").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                ++dirCount;
+                if (dirCount == 1) singleSub = fd.cFileName;
+            } else {
+                ++fileCount;
+            }
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+
+    std::wstring srcRoot = (dirCount == 1 && fileCount == 0 && !singleSub.empty())
+                         ? JoinPath(toolDir, singleSub)
+                         : toolDir;
+    std::wstring baseName = (dirCount == 1 && fileCount == 0 && !singleSub.empty())
+                          ? singleSub
+                          : std::wstring(L"In-Game Mod Manager");
+
+    if (!EnsureDir(modsDir)) {
+        err = T("err.access_denied");
+        return false;
+    }
+    std::wstring dest = JoinPath(modsDir, baseName);
+    if (PathExists(dest)) {
+        bool foundFree = false;
+        for (int n = 2; n <= 99; ++n) {
+            std::wstring cand = JoinPath(modsDir, baseName + L" (" + std::to_wstring(n) + L")");
+            if (!PathExists(cand)) {
+                dest = cand;
+                foundFree = true;
+                break;
+            }
+        }
+        if (!foundFree) {
+            err = T("err.already_exists");
+            return false;
+        }
+    }
+
+    if (!CopyDirRecursive(srcRoot, dest)) {
+        err = T("err.unknown");
+        return false;
+    }
+    outDestDir = dest;
+    return true;
+}
+
+struct CommunityToolsState {
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
+    bool busy = false;
+    int progressPct = 0;
+    std::wstring statusText;
+
+    HWND lblBanner          = nullptr;
+    HWND lv                 = nullptr;
+    HWND lblDetail          = nullptr;
+    HWND btnHome            = nullptr;
+    HWND btnSource          = nullptr;
+    HWND btnDownloadOpen    = nullptr;
+    HWND btnInstallImporter = nullptr;
+    HWND btnClose           = nullptr;
+    HWND lblStatus          = nullptr;
+    HWND progress           = nullptr;
+};
+
+static int SelectedCommunityToolIndex(CommunityToolsState* st) {
+    if (!st || !st->lv) return -1;
+    int row = ListView_GetNextItem(st->lv, -1, LVNI_SELECTED);
+    if (row < 0) return -1;
+    LVITEMW item{};
+    item.mask = LVIF_PARAM;
+    item.iItem = row;
+    if (!ListView_GetItem(st->lv, &item)) return -1;
+    int idx = static_cast<int>(item.lParam);
+    const auto& tools = CommunityTools();
+    if (idx < 0 || idx >= static_cast<int>(tools.size())) return -1;
+    return idx;
+}
+
+static void UpdateCommunityDetail(CommunityToolsState* st) {
+    if (!st || !st->lblDetail) return;
+    int idx = SelectedCommunityToolIndex(st);
+    const auto& tools = CommunityTools();
+    if (idx < 0 || idx >= static_cast<int>(tools.size())) {
+        SetWindowTextW(st->lblDetail, L"");
+        return;
+    }
+    const auto& t = tools[idx];
+    std::wstring name = (t.name && *t.name) ? t.name : (t.id ? t.id : L"");
+    std::wstring author = (t.author && *t.author) ? t.author : L"-";
+    std::wstring lic = (t.license && *t.license) ? t.license : L"-";
+
+    std::wstring text = name + L" — " + author + L" (" + lic + L")";
+    text += L"\r\n";
+    text += T("community.permission_banner");
+    text += L" · ";
+    if (t.builtIn && *t.builtIn) {
+        text += FormatWithOneStr(T("community.builtin_fmt"), t.builtIn);
+    } else {
+        std::wstring dir = CommunityToolDir(t);
+        text += std::wstring(T("community.detail_storage")) + L" " + dir;
+    }
+    text += L"\r\n";
+    text += std::wstring(T("community.detail_homepage")) + L" " + ((t.homepage && *t.homepage) ? t.homepage : L"-");
+    if (t.source && *t.source) {
+        text += std::wstring(L"  |  ") + T("community.detail_source") + L" " + t.source;
+    }
+    SetWindowTextW(st->lblDetail, text.c_str());
+}
+
+static void UpdateCommunityButtons(CommunityToolsState* st) {
+    if (!st) return;
+    int idx = SelectedCommunityToolIndex(st);
+    const auto& tools = CommunityTools();
+    bool hasSel = (idx >= 0 && idx < static_cast<int>(tools.size()));
+    bool en = !st->busy;
+
+    bool hasHome = false, hasSource = false, isExternal = false, isIgmm = false;
+    if (hasSel) {
+        const auto& t = tools[idx];
+        hasHome = (t.homepage && *t.homepage);
+        hasSource = (t.source && *t.source);
+        isExternal = !(t.builtIn && *t.builtIn);
+        isIgmm = (t.gbId == 17415);
+    }
+    SetRowEnabled(st->btnHome, en && hasHome);
+    SetRowEnabled(st->btnSource, en && hasSource);
+    SetRowEnabled(st->btnDownloadOpen, en && isExternal);
+    SetRowEnabled(st->btnInstallImporter, en && isIgmm);
+    UpdateCommunityDetail(st);
+}
+
+static void InitCommunityColumns(CommunityToolsState* st) {
+    if (!st || !st->lv) return;
+    LVCOLUMNW col{};
+    col.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+
+    col.cx = S(185);
+    col.pszText = const_cast<LPWSTR>(T("community.col_name"));
+    col.iSubItem = 0;
+    ListView_InsertColumn(st->lv, 0, &col);
+
+    col.cx = S(130);
+    col.pszText = const_cast<LPWSTR>(T("community.col_author"));
+    col.iSubItem = 1;
+    ListView_InsertColumn(st->lv, 1, &col);
+
+    col.cx = S(105);
+    col.pszText = const_cast<LPWSTR>(T("community.col_license"));
+    col.iSubItem = 2;
+    ListView_InsertColumn(st->lv, 2, &col);
+
+    col.cx = S(235);
+    col.pszText = const_cast<LPWSTR>(T("community.col_status"));
+    col.iSubItem = 3;
+    ListView_InsertColumn(st->lv, 3, &col);
+
+    col.cx = S(245);
+    col.pszText = const_cast<LPWSTR>(T("community.col_note"));
+    col.iSubItem = 4;
+    ListView_InsertColumn(st->lv, 4, &col);
+}
+
+static void PopulateCommunityToolsList(CommunityToolsState* st) {
+    if (!st || !st->lv) return;
+    int prevIdx = SelectedCommunityToolIndex(st);
+    ListView_DeleteAllItems(st->lv);
+
+    const auto& tools = CommunityTools();
+    for (int i = 0; i < static_cast<int>(tools.size()); ++i) {
+        const auto& t = tools[i];
+        std::wstring name = (t.name && *t.name) ? t.name : (t.id ? t.id : L"");
+        std::wstring author = (t.author && *t.author) ? t.author : L"-";
+        std::wstring license = (t.license && *t.license) ? t.license : L"-";
+        std::wstring status;
+        if (t.builtIn && *t.builtIn) {
+            status = FormatWithOneStr(T("community.builtin_fmt"), t.builtIn);
+        } else {
+            std::wstring idStr = (t.id && *t.id) ? std::wstring(t.id) : std::to_wstring(t.gbId);
+            if (HasToolFiles(CommunityToolDir(t))) {
+                status = FormatWithOneStr(T("community.external_downloaded"), idStr);
+            } else {
+                status = T("community.external_not_downloaded");
+            }
+        }
+        std::wstring note = T("community.permission_banner");
+
+        LVITEMW lvi{};
+        lvi.mask = LVIF_TEXT | LVIF_PARAM;
+        lvi.iItem = i;
+        lvi.pszText = const_cast<LPWSTR>(name.c_str());
+        lvi.lParam = static_cast<LPARAM>(i);
+        int row = ListView_InsertItem(st->lv, &lvi);
+        if (row >= 0) {
+            ListView_SetItemText(st->lv, row, 1, const_cast<LPWSTR>(author.c_str()));
+            ListView_SetItemText(st->lv, row, 2, const_cast<LPWSTR>(license.c_str()));
+            ListView_SetItemText(st->lv, row, 3, const_cast<LPWSTR>(status.c_str()));
+            ListView_SetItemText(st->lv, row, 4, const_cast<LPWSTR>(note.c_str()));
+        }
+    }
+
+    int restoreRow = (prevIdx >= 0 && prevIdx < static_cast<int>(tools.size())) ? prevIdx : (tools.empty() ? -1 : 0);
+    if (restoreRow >= 0) {
+        ListView_SetItemState(st->lv, restoreRow, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    }
+    UpdateCommunityButtons(st);
+}
+
+static void RefreshCommunityTheme(HWND hwnd, CommunityToolsState* st) {
+    if (!st) return;
+    SetWindowTextW(hwnd, T("community.title"));
+    if (st->lblBanner) {
+        SetFont(st->lblBanner, Th().fontBold ? Th().fontBold : Th().font);
+        SetWindowTextW(st->lblBanner, T("community.permission_banner"));
+    }
+    if (st->lblDetail) {
+        SetFont(st->lblDetail, Th().fontSmall);
+    }
+    SetRowTitle(st->btnHome,            T("community.btn_home"));
+    SetRowTitle(st->btnSource,          T("community.btn_source"));
+    SetRowTitle(st->btnDownloadOpen,    T("community.btn_download_open"));
+    SetRowTitle(st->btnInstallImporter, T("community.btn_install_importer"));
+    SetRowTitle(st->btnClose,           T("app.close"));
+
+    if (st->lblStatus) {
+        SetFont(st->lblStatus, Th().fontSmall);
+        SetWindowTextW(st->lblStatus, st->statusText.empty() ? T("app.ready") : st->statusText.c_str());
+    }
+    StyleExtProgressBar(st->progress);
+
+    if (st->lv) {
+        ThemeListView(st->lv);
+        LVCOLUMNW col{};
+        col.mask = LVCF_TEXT;
+        col.pszText = const_cast<LPWSTR>(T("community.col_name"));
+        ListView_SetColumn(st->lv, 0, &col);
+        col.pszText = const_cast<LPWSTR>(T("community.col_author"));
+        ListView_SetColumn(st->lv, 1, &col);
+        col.pszText = const_cast<LPWSTR>(T("community.col_license"));
+        ListView_SetColumn(st->lv, 2, &col);
+        col.pszText = const_cast<LPWSTR>(T("community.col_status"));
+        ListView_SetColumn(st->lv, 3, &col);
+        col.pszText = const_cast<LPWSTR>(T("community.col_note"));
+        ListView_SetColumn(st->lv, 4, &col);
+    }
+}
+
+static void LayoutCommunityDialog(HWND hwnd, CommunityToolsState* st) {
+    if (!st) return;
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    int cw = static_cast<int>(rc.right - rc.left);
+    int ch = static_cast<int>(rc.bottom - rc.top);
+
+    int pad  = S(12);
+    int gap  = S(8);
+    int banH = S(22);
+    int detH = S(58);
+    int btnH = S(34);
+    int botH = S(22);
+
+    int lvW = (std::max)(S(240), cw - pad * 2);
+    if (st->lblBanner) MoveWindow(st->lblBanner, pad, pad, lvW, banH, TRUE);
+
+    int lvY = pad * 2 + banH;
+    int lvH = (std::max)(S(120), ch - lvY - pad * 4 - detH - btnH - botH);
+    if (st->lv) MoveWindow(st->lv, pad, lvY, lvW, lvH, TRUE);
+
+    int col0 = S(180);
+    int col1 = S(125);
+    int col2 = S(95);
+    int col3 = S(230);
+    int col4 = (std::max)(S(180), lvW - col0 - col1 - col2 - col3 - S(24));
+    ListView_SetColumnWidth(st->lv, 0, col0);
+    ListView_SetColumnWidth(st->lv, 1, col1);
+    ListView_SetColumnWidth(st->lv, 2, col2);
+    ListView_SetColumnWidth(st->lv, 3, col3);
+    ListView_SetColumnWidth(st->lv, 4, col4);
+
+    int detY = lvY + lvH + pad / 2;
+    if (st->lblDetail) MoveWindow(st->lblDetail, pad, detY, lvW, detH, TRUE);
+
+    int wHome     = MeasureButtonWidth(hwnd, T("community.btn_home"),             S(136));
+    int wSource   = MeasureButtonWidth(hwnd, T("community.btn_source"),           S(96));
+    int wDownload = MeasureButtonWidth(hwnd, T("community.btn_download_open"),    S(112));
+    int wImporter = MeasureButtonWidth(hwnd, T("community.btn_install_importer"), S(138));
+    int wClose    = MeasureButtonWidth(hwnd, T("app.close"),                      S(80));
+
+    int by = detY + detH + pad;
+    int x = pad;
+    MoveWindow(st->btnHome,            x, by, wHome,     btnH, TRUE); x += wHome + gap;
+    MoveWindow(st->btnSource,          x, by, wSource,   btnH, TRUE); x += wSource + gap;
+    MoveWindow(st->btnDownloadOpen,    x, by, wDownload, btnH, TRUE); x += wDownload + gap;
+    MoveWindow(st->btnInstallImporter, x, by, wImporter, btnH, TRUE);
+
+    int closeX = (std::max)(x + wImporter + gap, cw - pad - wClose);
+    MoveWindow(st->btnClose, closeX, by, wClose, btnH, TRUE);
+
+    int sy = by + btnH + pad;
+    int progW = S(200);
+    int progH = S(16);
+    int lblW = (std::max)(S(120), cw - pad * 2 - progW - gap);
+    MoveWindow(st->lblStatus, pad, sy + S(2), lblW, botH, TRUE);
+    MoveWindow(st->progress, cw - pad - progW, sy + S(3), progW, progH, TRUE);
+}
+
+static void StartCommunityDownloadOpenWorker(HWND hwnd, CommunityToolsState* st, const CommunityTool& t) {
+    if (!st || st->busy) return;
+    std::wstring toolDir = CommunityToolDir(t);
+    std::wstring toolId = (t.id && *t.id) ? std::wstring(t.id) : std::to_wstring(t.gbId);
+    std::wstring toolName = (t.name && *t.name) ? std::wstring(t.name) : toolId;
+
+    if (HasToolFiles(toolDir)) {
+        LaunchToolOrFolder(toolDir, toolId, toolName);
+        st->statusText = T("community.open_ok");
+        SetWindowTextW(st->lblStatus, st->statusText.c_str());
+        return;
+    }
+
+    int gbId = t.gbId;
+    st->busy = true;
+    st->progressPct = 5;
+    st->statusText = T("community.fetching_info");
+    SetWindowTextW(st->lblStatus, st->statusText.c_str());
+    SendMessageW(st->progress, PBM_SETPOS, 5, 0);
+    UpdateCommunityButtons(st);
+
+    auto alive = st->alive;
+    std::thread([hwnd, alive, gbId, toolId, toolName, toolDir]() {
+        std::wstring err;
+        bool ok = EnsureCommunityToolDownloaded(gbId, toolId, toolDir, [hwnd, alive](int pct, const std::wstring& msg) {
+            if (!*alive) return;
+            auto* txt = new std::wstring(msg);
+            if (!PostMessageW(hwnd, WM_COMM_PROGRESS, static_cast<WPARAM>(pct), reinterpret_cast<LPARAM>(txt))) {
+                delete txt;
+            }
+        }, err);
+        if (*alive) {
+            auto* res = new CommunityWorkerResult{ toolId, toolName, toolDir, err };
+            if (!PostMessageW(hwnd, WM_COMM_DOWNLOAD_DONE, ok ? 1 : 0, reinterpret_cast<LPARAM>(res))) {
+                delete res;
+            }
+        }
+    }).detach();
+}
+
+static void StartCommunityInstallImporterWorker(HWND hwnd, CommunityToolsState* st, const CommunityTool& t) {
+    if (!st || st->busy) return;
+    std::vector<int> candidates;
+    const auto& games = Games();
+    for (int i = 0; i < static_cast<int>(games.size()); ++i) {
+        if (games[i].modType == ModType::Migoto && GetImporterStatus(games[i]).installed) {
+            candidates.push_back(i);
+        }
+    }
+    if (candidates.empty()) {
+        Msg(hwnd, T("community.igmm_no_importer"), MB_OK | MB_ICONWARNING);
+        return;
+    }
+    int chosenIdx = candidates[0];
+    if (candidates.size() > 1) {
+        if (!ShowPickMigotoGameDialog(hwnd, candidates, chosenIdx)) {
+            return;
+        }
+    }
+    if (chosenIdx < 0 || chosenIdx >= static_cast<int>(games.size())) return;
+
+    std::wstring modsDir = ModsDir(games[chosenIdx]);
+    std::wstring toolDir = CommunityToolDir(t);
+    std::wstring toolId = (t.id && *t.id) ? std::wstring(t.id) : std::to_wstring(t.gbId);
+    std::wstring toolName = (t.name && *t.name) ? std::wstring(t.name) : toolId;
+    int gbId = t.gbId;
+
+    st->busy = true;
+    st->progressPct = 5;
+    st->statusText = HasToolFiles(toolDir) ? T("community.copying") : T("community.fetching_info");
+    SetWindowTextW(st->lblStatus, st->statusText.c_str());
+    SendMessageW(st->progress, PBM_SETPOS, 5, 0);
+    UpdateCommunityButtons(st);
+
+    auto alive = st->alive;
+    std::thread([hwnd, alive, gbId, toolId, toolName, toolDir, modsDir]() {
+        std::wstring err;
+        std::wstring destDir;
+        bool ok = EnsureCommunityToolDownloaded(gbId, toolId, toolDir, [hwnd, alive](int pct, const std::wstring& msg) {
+            if (!*alive) return;
+            auto* txt = new std::wstring(msg);
+            if (!PostMessageW(hwnd, WM_COMM_PROGRESS, static_cast<WPARAM>(pct * 90 / 100), reinterpret_cast<LPARAM>(txt))) {
+                delete txt;
+            }
+        }, err);
+        if (ok) {
+            if (*alive) {
+                auto* txt = new std::wstring(T("community.copying"));
+                if (!PostMessageW(hwnd, WM_COMM_PROGRESS, 95, reinterpret_cast<LPARAM>(txt))) {
+                    delete txt;
+                }
+            }
+            ok = InstallToolScriptsToMods(toolDir, modsDir, destDir, err);
+        }
+        if (*alive) {
+            auto* res = new CommunityWorkerResult{ toolId, toolName, destDir, err };
+            if (!PostMessageW(hwnd, WM_COMM_IMPORTER_DONE, ok ? 1 : 0, reinterpret_cast<LPARAM>(res))) {
+                delete res;
+            }
+        }
+    }).detach();
+}
+
+static LRESULT CALLBACK CommunityToolsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    auto* st = reinterpret_cast<CommunityToolsState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+
+    switch (msg) {
+        case WM_CREATE: {
+            st = new CommunityToolsState();
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
+
+            st->lblBanner = CreateLabel(hwnd, ID_COMM_BANNER, L"", Th().fontBold);
+            st->lv = CreateListView(hwnd, ID_LV_COMM, false);
+            st->lblDetail = CreateWindowExW(
+                0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX,
+                0, 0, 100, 48, hwnd,
+                reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_COMM_LBL_DETAIL)),
+                AppInstance(), nullptr);
+            st->btnHome            = CreateRow(hwnd, ID_COMM_BTN_HOME,             RowKind::Button, L"");
+            st->btnSource          = CreateRow(hwnd, ID_COMM_BTN_SOURCE,           RowKind::Button, L"");
+            st->btnDownloadOpen    = CreateRow(hwnd, ID_COMM_BTN_DOWNLOAD,         RowKind::Button, L"", L"", true);
+            st->btnInstallImporter = CreateRow(hwnd, ID_COMM_BTN_INSTALL_IMPORTER, RowKind::Button, L"", L"", true);
+            st->btnClose           = CreateRow(hwnd, ID_COMM_BTN_CLOSE,            RowKind::Button, L"");
+            st->lblStatus          = CreateLabel(hwnd, ID_COMM_STATUS, T("app.ready"), Th().fontSmall);
+            st->progress           = CreateWindowExW(
+                0, PROGRESS_CLASSW, L"", WS_CHILD | WS_VISIBLE,
+                0, 0, 100, 16, hwnd,
+                reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_COMM_PROGRESS)),
+                AppInstance(), nullptr);
+            SendMessageW(st->progress, PBM_SETRANGE32, 0, 100);
+            SendMessageW(st->progress, PBM_SETPOS, 0, 0);
+
+            InitCommunityColumns(st);
+            RefreshCommunityTheme(hwnd, st);
+            PopulateCommunityToolsList(st);
+            LayoutCommunityDialog(hwnd, st);
+            return 0;
+        }
+        case WM_GETMINMAXINFO: {
+            auto* mmi = reinterpret_cast<MINMAXINFO*>(lParam);
+            mmi->ptMinTrackSize.x = S(820);
+            mmi->ptMinTrackSize.y = S(460);
+            return 0;
+        }
+        case WM_SIZE:
+            LayoutCommunityDialog(hwnd, st);
+            return 0;
+        case WM_YOMI_THEME:
+            RefreshCommunityTheme(hwnd, st);
+            PopulateCommunityToolsList(st);
+            LayoutCommunityDialog(hwnd, st);
+            InvalidateRect(hwnd, nullptr, TRUE);
+            return 0;
+        case WM_COMM_PROGRESS: {
+            auto* msgPtr = reinterpret_cast<std::wstring*>(lParam);
+            std::wstring text = msgPtr ? *msgPtr : L"";
+            delete msgPtr;
+            if (!st) return 0;
+            st->progressPct = (std::max)(0, (std::min)(100, static_cast<int>(wParam)));
+            SendMessageW(st->progress, PBM_SETPOS, static_cast<WPARAM>(st->progressPct), 0);
+            if (!text.empty()) {
+                st->statusText = text;
+                SetWindowTextW(st->lblStatus, st->statusText.c_str());
+            }
+            return 0;
+        }
+        case WM_COMM_DOWNLOAD_DONE: {
+            auto* res = reinterpret_cast<CommunityWorkerResult*>(lParam);
+            std::unique_ptr<CommunityWorkerResult> guard(res);
+            if (!st) return 0;
+            st->busy = false;
+            PopulateCommunityToolsList(st);
+            if (wParam && res) {
+                st->progressPct = 100;
+                st->statusText = T("community.download_ok");
+                SetWindowTextW(st->lblStatus, st->statusText.c_str());
+                SendMessageW(st->progress, PBM_SETPOS, 100, 0);
+                LaunchToolOrFolder(res->dir, res->toolId, res->toolName);
+            } else {
+                std::wstring err = (res && !res->err.empty()) ? res->err : T("err.network");
+                LOGE(L"Community tool download failed: %ls", err.c_str());
+                st->progressPct = 0;
+                st->statusText = err;
+                SetWindowTextW(st->lblStatus, st->statusText.c_str());
+                SendMessageW(st->progress, PBM_SETPOS, 0, 0);
+                Msg(hwnd, err, MB_OK | MB_ICONERROR);
+            }
+            return 0;
+        }
+        case WM_COMM_IMPORTER_DONE: {
+            auto* res = reinterpret_cast<CommunityWorkerResult*>(lParam);
+            std::unique_ptr<CommunityWorkerResult> guard(res);
+            if (!st) return 0;
+            st->busy = false;
+            PopulateCommunityToolsList(st);
+            if (wParam && res) {
+                st->progressPct = 100;
+                st->statusText = T("community.igmm_install_ok");
+                SetWindowTextW(st->lblStatus, st->statusText.c_str());
+                SendMessageW(st->progress, PBM_SETPOS, 100, 0);
+                std::wstring info = std::wstring(T("community.igmm_install_ok")) + L"\n" + res->dir +
+                                    L"\n\n" + T("community.igmm_python_note");
+                Msg(hwnd, info, MB_OK | MB_ICONINFORMATION);
+            } else {
+                std::wstring err = (res && !res->err.empty()) ? res->err : T("err.unknown");
+                LOGE(L"In-Game Mod Manager install failed: %ls", err.c_str());
+                st->progressPct = 0;
+                st->statusText = err;
+                SetWindowTextW(st->lblStatus, st->statusText.c_str());
+                SendMessageW(st->progress, PBM_SETPOS, 0, 0);
+                Msg(hwnd, err, MB_OK | MB_ICONERROR);
+            }
+            return 0;
+        }
+        case WM_ERASEBKGND: {
+            RECT rc{};
+            GetClientRect(hwnd, &rc);
+            FillRect(reinterpret_cast<HDC>(wParam), &rc, Th().bgBrush);
+            return 1;
+        }
+        case WM_DRAWITEM:
+            if (HandleDrawItem(reinterpret_cast<LPDRAWITEMSTRUCT>(lParam))) return TRUE;
+            break;
+        case WM_CTLCOLORSTATIC:
+        case WM_CTLCOLOREDIT:
+        case WM_CTLCOLORLISTBOX:
+        case WM_CTLCOLORBTN:
+            return HandleCtlColor(msg, wParam, lParam);
+        case WM_NOTIFY: {
+            if (!st) break;
+            auto* nm = reinterpret_cast<LPNMHDR>(lParam);
+            if (nm && nm->idFrom == ID_LV_COMM) {
+                if (nm->code == LVN_ITEMCHANGED) {
+                    UpdateCommunityButtons(st);
+                    return 0;
+                }
+                if (nm->code == NM_DBLCLK && !st->busy) {
+                    int idx = SelectedCommunityToolIndex(st);
+                    const auto& tools = CommunityTools();
+                    if (idx >= 0 && idx < static_cast<int>(tools.size())) {
+                        const auto& t = tools[idx];
+                        if (!(t.builtIn && *t.builtIn)) {
+                            StartCommunityDownloadOpenWorker(hwnd, st, t);
+                        } else if (t.homepage && *t.homepage) {
+                            OpenUrl(t.homepage);
+                        }
+                    }
+                    return 0;
+                }
+            }
+            break;
+        }
+        case WM_KEYDOWN:
+            if (wParam == VK_ESCAPE) {
+                DestroyWindow(hwnd);
+                return 0;
+            }
+            break;
+        case WM_COMMAND: {
+            if (!st) break;
+            int id = LOWORD(wParam);
+            if (id != IDCANCEL && HIWORD(wParam) != BN_CLICKED && HIWORD(wParam) != 0) break;
+            int idx = SelectedCommunityToolIndex(st);
+            const auto& tools = CommunityTools();
+            switch (id) {
+                case ID_COMM_BTN_HOME:
+                    if (idx >= 0 && idx < static_cast<int>(tools.size()) && tools[idx].homepage && *tools[idx].homepage) {
+                        OpenUrl(tools[idx].homepage);
+                    }
+                    return 0;
+                case ID_COMM_BTN_SOURCE:
+                    if (idx >= 0 && idx < static_cast<int>(tools.size()) && tools[idx].source && *tools[idx].source) {
+                        OpenUrl(tools[idx].source);
+                    }
+                    return 0;
+                case ID_COMM_BTN_DOWNLOAD:
+                    if (!st->busy && idx >= 0 && idx < static_cast<int>(tools.size()) &&
+                        !(tools[idx].builtIn && *tools[idx].builtIn)) {
+                        StartCommunityDownloadOpenWorker(hwnd, st, tools[idx]);
+                    }
+                    return 0;
+                case ID_COMM_BTN_INSTALL_IMPORTER:
+                    if (!st->busy && idx >= 0 && idx < static_cast<int>(tools.size()) && tools[idx].gbId == 17415) {
+                        StartCommunityInstallImporterWorker(hwnd, st, tools[idx]);
+                    }
+                    return 0;
+                case ID_COMM_BTN_CLOSE:
+                case IDCANCEL:
+                    DestroyWindow(hwnd);
+                    return 0;
+                default:
+                    break;
+            }
+            break;
+        }
+        case WM_CLOSE:
+            DestroyWindow(hwnd);
+            return 0;
+        case WM_DESTROY:
+            if (HWND mw = MainWindow()) SetForegroundWindow(mw);
+            if (st) {
+                *st->alive = false;
+                SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+                delete st;
+            }
+            g_commWnd = nullptr;
+            return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+static void ShowCommunityToolsDialog(HWND owner) {
+    if (g_commWnd && IsWindow(g_commWnd)) {
+        if (IsIconic(g_commWnd)) ShowWindow(g_commWnd, SW_RESTORE);
+        ShowWindow(g_commWnd, SW_SHOW);
+        SetForegroundWindow(g_commWnd);
+        return;
+    }
+
+    g_commWnd = CreateWindowExW(
+        0, kCommunityToolsClass, T("community.title"),
+        WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+        CW_USEDEFAULT, CW_USEDEFAULT, S(940), S(560),
+        owner, nullptr, AppInstance(), nullptr);
+    if (g_commWnd) {
+        CenterWindowOverOwner(g_commWnd, owner);
+        ShowWindow(g_commWnd, SW_SHOW);
+        UpdateWindow(g_commWnd);
+    }
+}
+
 } // namespace
 
 // ============================================================================
@@ -3481,6 +4627,14 @@ void RegisterPageClasses(HINSTANCE hi) {
 
     wc.lpfnWndProc = ExtensionsWndProc;
     wc.lpszClassName = kExtensionsClass;
+    RegisterClassExW(&wc);
+
+    wc.lpfnWndProc = CommunityToolsWndProc;
+    wc.lpszClassName = kCommunityToolsClass;
+    RegisterClassExW(&wc);
+
+    wc.lpfnWndProc = PickMigotoWndProc;
+    wc.lpszClassName = kPickMigotoClass;
     RegisterClassExW(&wc);
 }
 

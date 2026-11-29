@@ -769,7 +769,7 @@ static int RunSelfTest() {
         DeleteFileW(a.c_str()); DeleteDirRecursive(d);
     }
     check(!StorageDir().empty() && IsDir(StorageDir()), L"StorageDir available");
-    check(std::wstring(YOMI_VERSION) == L"0.0.5", L"version 0.0.5");
+    check(std::wstring(YOMI_VERSION) == L"0.0.5.1", L"version 0.0.5.1");
     // ---- 0.0.3 selftests (SPEC §4.3)
     {
         std::wstring modDir = JoinPath(TempDir(), L"selftest_modmenu");
@@ -1330,6 +1330,14 @@ static int RunSelfTest() {
     ShowProjectsDialog(g_main);
     ShowExtensionsDialog(g_main);
     check(true, L"pages + log viewer + projects + extensions dialogs created");
+    {
+        std::vector<std::wstring> gbLines;
+        int gbFails = SelftestGbTools(gbLines);
+        for (const auto& ln : gbLines) {
+            LOGI(L"SELFTEST %ls", ln.c_str());
+        }
+        fails += gbFails;
+    }
     LOGI(L"SELFTEST RESULT: %ls (%d failures)", fails ? L"FAILED" : L"ALL PASSED", fails);
     return fails;
 }

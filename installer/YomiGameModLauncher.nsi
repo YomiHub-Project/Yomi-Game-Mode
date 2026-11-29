@@ -1,4 +1,4 @@
-; Yomi-Game Mod Launcher 0.0.5 - NSIS installer (owner: Claude)
+; Yomi-Game Mod Launcher 0.0.5.1 - NSIS installer (owner: Claude)
 ; One setup.exe for x86 / x64 / ARM64: picks the native build at install time. Works on Windows 7 SP1+.
 Unicode true
 SetCompressor /SOLID lzma
@@ -7,7 +7,7 @@ ManifestSupportedOS all
 
 !define APPNAME   "Yomi-Game Mod Launcher"
 !define APPEXE    "YomiGameModLauncher.exe"
-!define VERSION   "0.0.5"
+!define VERSION   "0.0.5.1"
 !define PUBLISHER "Yomi-Project"
 !define URL       "https://github.com/YomiHub-Project/Yomi-Game-Mode"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\YomiGameModLauncher"
@@ -28,7 +28,7 @@ InstallDir "$PROGRAMFILES\${APPNAME}"
 InstallDirRegKey HKLM "${UNINSTKEY}" "InstallLocation"
 RequestExecutionLevel admin
 BrandingText "${APPNAME} ${VERSION} - ${PUBLISHER}"
-VIProductVersion "0.0.5.0"
+VIProductVersion "0.0.5.1"
 VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "FileDescription" "${APPNAME} Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
@@ -110,6 +110,10 @@ Section "!$(SecApp)" SEC_APP
   File "..\LICENSE"
   SetOutPath "$INSTDIR\docs"
   File "..\docs\EXTENSION_GUIDE.html"
+  SetOutPath "$INSTDIR\tools\ORFix"
+  File "..\tools\ORFix\ORFix.ini"
+  File "..\tools\ORFix\LICENSE"
+  File "..\tools\ORFix\README.txt"
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   ; 0.0.3: per-machine install -> shortcuts for all users. Remove per-user shortcuts left by 0.0.1/0.0.2.
@@ -152,6 +156,11 @@ Section "un.!$(SecApp)" UNSEC_APP
   RMDir "$INSTDIR\7z"
   Delete "$INSTDIR\docs\EXTENSION_GUIDE.html"
   RMDir "$INSTDIR\docs"
+  Delete "$INSTDIR\tools\ORFix\ORFix.ini"
+  Delete "$INSTDIR\tools\ORFix\LICENSE"
+  Delete "$INSTDIR\tools\ORFix\README.txt"
+  RMDir "$INSTDIR\tools\ORFix"
+  RMDir "$INSTDIR\tools"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   SetShellVarContext all

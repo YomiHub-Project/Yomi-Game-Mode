@@ -126,3 +126,15 @@ Ký hiệu: ✔ = tích hợp tính năng, ◐ = tham khảo dữ liệu/cách l
 - **Grand Theft Auto V**: LukeRoss00/gta5-real-mod ◐ (mod hình ảnh, người dùng nhập), Fontaine512/…-legacy-pc-mod-menu ✖ (mod menu gian lận; chỉ giữ ý tưởng đổi skin → Skin Menu), NarutoUA/gta5_fsr ◐ (ASI hình ảnh), Pocakking/BigBaseV2 ✖ (base menu online), FranklinClintonDev/gta-v-source-code-guide ◐, Simon4188/…-patcher-installe ◐, Guad/NativeUI ◐
 - **Rar/Zip Unpack**: peazip/PeaZip ✔ (dò 7z.exe của PeaZip), mholt/archiver ◐ (nhận dạng định dạng), libarchive/libarchive ✔ (tar.exe), xevrion/hatchzip ◐, bitcookies/winrar-keygen ✖ (bẻ khoá bản quyền), sarensw/MacPacker ◐, mxmlnkn/ratarmount ◐, WirelessAlien/ZipXtract ◐ (giải nén lồng/chia phần), aonez/Keka ◐
 - **Ứng dụng nền**: aniyomiorg/aniyomi ✔, kodjodevf/mangayomi ✔, Seguaz/Nekoyomi ✔ (mô hình extension/repo/cài đặt), richgel999/miniz ✔, ip7z/7zip ✔ (LZMA SDK)
+
+## 9. Cập nhật 0.0.5 (29/11/2026) — Công cụ cộng đồng GameBanana (dùng với sự đồng ý của tác giả)
+Nguồn: GB tools 25017 (ORFix Repair), 24597 (ARG Mod Manager), 21138 (ORFix cho mod nhiều toggle), 22534 (Mod Manager Pro), 21052 (Face Fix), 17415 (In-Game Mod Manager / Global Merger), 18776 (Add_Skin), 20486 (FlairX Mod Manager), 20342 (EMMM), 20070 (GI 5.7 fix). Chủ dự án xác nhận các tác giả đã đồng ý cho sửa/tích hợp (29/11/2026). Ghi công đầy đủ trong `docs/GB_TOOLS.md` + *Cài đặt → Công cụ cộng đồng* + *Dự án GitHub đã sử dụng*.
+
+| Phần | Tệp | Chủ |
+|---|---|---|
+| API `ModFixKind`, `RunModFix`, `RollbackModFix`, `ListFixSections`, `EnsureORFixLibrary`, `MergeSkinsIntoMaster`, `CommunityTools` (core.h) | `src/gbtools.cpp` (mới), `tools/ORFix/ORFix.ini` (LeoTools, MPL-2.0) | Claude |
+| Tải bản gốc 10 công cụ từ GameBanana → `third_party/gb_tools/<id>/` (+ SHA-256, không commit exe > 5 MB) | `third_party/gb_tools/` | Antigravity |
+| Hộp thoại **Công cụ sửa mod** (trang game 3Dmigoto): ORFix / ORFix mod phức tạp (chọn section) / Face Fix (xác nhận) / Sửa 5.7 + Hoàn tác / Gộp skin / Khôi phục bản trước; Xem trước → Áp dụng | `ui_game.cpp`, `i18n.cpp` | Antigravity |
+| Quản lý mod (học từ ARG / Mod Manager Pro / EMMM / FlairX): chọn nhiều + bật/tắt/xoá hàng loạt, **Chỉ bật mod này** (tắt các mod cùng nhóm/nhân vật), **Kiểm tra cập nhật mod GameBanana / Cập nhật tất cả** (lưu `gbModId` khi cài từ Tìm mod) | `mods.cpp`, `ui_game.cpp`, `ui_search.cpp` | Antigravity |
+| *Cài đặt → Công cụ cộng đồng*: 10 công cụ (tác giả, giấy phép, quyền dùng, "Tích hợp sẵn" hoặc **Tải & mở** bản gốc vào `StorageDir()\Tools\<id>`) | `ui_settings.cpp` | Antigravity |
+| Build + selftest + đóng gói + thay asset Release v0.0.5 | build scripts | Antigravity |

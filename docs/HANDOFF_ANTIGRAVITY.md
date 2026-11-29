@@ -626,3 +626,108 @@ ANTIGRAVITY 7ZIP DONE
 | `Yomi-Project.cer` | 1,040 | `ad44f201f8b81b3cb970aa4a638858d6967d32749e035c0b60ba73ec0c1a5132` |
 
 ANTIGRAVITY FINAL BUILD 0.0.5 DONE
+
+---
+
+## 0.0.5 — ANTIGRAVITY RELEASE 0.0.5 DONE (29/11/2026 06:28 UTC+7)
+- **GitHub Release URL**: https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.5
+- **Tag / Commit / Trạng thái**: `v0.0.5`, commit `1d5e6bc0cf2461337858a84f1010cd586c5ce9c6` (`main`), tiêu đề `Yomi-Game Mod Launcher v0.0.5`, đánh dấu **Latest** (`LatestTag=v0.0.5`), nội dung từ `Output/RELEASE_NOTES_v0.0.5.md` (`4,906` bytes).
+- **Đồng bộ `D:\A.I Project\GitHub\Yomi-Website`**: đã dọn `game-mod/` cục bộ trùng và `git pull --ff-only` lên commit `164b8c9`; `Game Mod Launcher` không phải git repo nên bỏ qua pull.
+- **Xác minh 8/8 assets trên GitHub Release API (`state=uploaded`, khớp 100% dung lượng cục bộ)**:
+  1. `YomiGameModLauncher-0.0.5-Setup.exe`: `3,972,832` bytes
+  2. `YomiGameModLauncher-0.0.5.appxbundle`: `5,885,878` bytes
+  3. `YomiGameModLauncher-0.0.5-Portable-x64.zip`: `1,911,575` bytes
+  4. `YomiGameModLauncher-0.0.5-Portable-x86.zip`: `1,696,158` bytes
+  5. `YomiGameModLauncher-0.0.5-Portable-arm64.zip`: `1,838,609` bytes
+  6. `YomiGameModLauncher-0.0.5-x86_64.AppImage`: `2,787,832` bytes
+  7. `YomiGameModLauncher-0.0.5-Linux-x86_64.tar.gz`: `1,990,315` bytes
+  8. `Yomi-Project.cer`: `1,040` bytes
+
+ANTIGRAVITY RELEASE 0.0.5 DONE
+
+## CLAUDE GBTOOLS CORE READY (29/11/2026)
+- `src/gbtools.cpp` (mới) + khối API cuối `src/core.h` (thêm `GenerateAddedPeds`, `ImportAddedPeds`, `SelftestGbTools`) + `tools/ORFix/{ORFix.ini,LICENSE,README.txt}`. Nguồn chính: https://github.com/YomiHub-Project/Yomi-Game-Mod-Fix (commit 46b9005).
+- Selftest Linux harness 13/13 PASS. Việc của Antigravity thêm vào W2–W5:
+  - main.cpp `--selftest`: gọi `SelftestGbTools(lines)`, in từng dòng, cộng số lỗi vào tổng.
+  - Trang GTA V (tab Mod Asset/Skin): nút **"Danh sách skin cho Simple Trainer"** → chọn AddedPeds.csv (GenerateAddedPeds, hiện số dòng + xem trước) → chọn trainerv.ini (mặc định GameRootDir(g)\trainerv.ini) → ImportAddedPeds(preview) → xác nhận → ghi. Ghi công DeathOverload. KHÔNG thêm chức năng trainer nào khác.
+  - Đóng gói `tools\ORFix\` cạnh exe (Setup/Portable/MSIX/Linux).
+  - W1 xong thì chép `third_party\gb_tools\<id>\src\` + `INFO.md` (không exe) sang repo D:\A.I Project\GitHub\Yomi-Game-Mod-Fix\upstream\ nếu đã clone, nếu chưa thì để Claude làm.
+- KHÔNG tích hợp: trainer GTA V "+23", bản vá xdelta "remove all http" GTA VI, xdeltaUI (trong thư mục "Game - Grand Theft Auto V") — vi phạm quy tắc dự án (không cheat, không sửa exe game / vượt bản quyền).
+
+
+---
+
+## 0.0.5 — Tải 10 công cụ cộng đồng GameBanana (29/11/2026)
+
+- **Phạm vi thực hiện (W1 `gb-w1-download`):** tải đầy đủ 27 tệp gốc (`_aFiles`, kiểm khớp từng byte và MD5) từ GameBanana API v11 vào `third_party/gb_tools/<id>/`, giải nén mã nguồn (`.py`, `.ini`, `.json`, `.txt`, `.md`, `.qml`, `.frag`, `.hlsl`, `LICENSE*`, `README*`) bằng `third_party/7zip/bin/x64/7zz.exe` vào `third_party/gb_tools/<id>/src/`, và lập `third_party/gb_tools/<id>/INFO.md` (UTF-8, kèm kích thước & SHA-256 từng tệp).
+- **Cập nhật `.gitignore`:** đã thêm `third_party/gb_tools/**/*.exe` và liệt kê chính xác 15 tệp > 5 MB (`> 5242880` bytes):
+  - `third_party/gb_tools/20070/57fix.exe` (8,034,630 B), `57fix-undo.exe` (8,034,122 B), `57fix-undo-v2.exe` (8,033,302 B), `57fix-v2.exe` (8,034,262 B)
+  - `third_party/gb_tools/20342/emmm051.zip` (136,092,177 B)
+  - `third_party/gb_tools/20486/gi-starter-pack.7z` (93,500,495 B)
+  - `third_party/gb_tools/21052/facefixv077.exe` (8,434,575 B), `facefixv079.exe` (8,436,067 B), `facefixv080.exe` (8,437,072 B)
+  - `third_party/gb_tools/21138/orfixforcomplexmodsv13.exe` (7,253,274 B), `orfixforcomplexmodsv14.exe` (10,389,268 B)
+  - `third_party/gb_tools/22534/caffeineinstaller_20260425_573a4.exe` (115,473,031 B)
+  - `third_party/gb_tools/24597/arg-mod-manager-setup_2b57b.exe` (13,921,280 B)
+  - `third_party/gb_tools/25017/orfixrepair_v4_2_0.exe` (12,368,896 B), `orfixrepair_v5_0_0.exe` (49,273,850 B)
+- **Tóm tắt 10 công cụ:**
+  1. `25017` — Fix Green/Yellow Body Textures & Facial Makeup (`Flying Edelweiss`, CC BY-NC-ND 4.0, `https://github.com/wonidie66/ORFix-Repair`): 3 tệp tải về, 24 tệp nguồn trong `src/` (`ORFixRepair_V5.0.0/main.py`, `engine/`, `knowledge/rules.json`, `ui/*.qml`, `README.md`).
+  2. `24597` — ARG Mod Manager (`arccotx`, CC BY-NC-ND 4.0): `arg-mod-manager-setup_2b57b.exe` (`0.5.1`, 13,921,280 B).
+  3. `21138` — ORFix Applier Tool for Complex Toggle Mods (`Sanddino`, CC BY-NC-ND 4.0, `https://github.com/Sanddino00/ORFIX_for_Complex_Mods`): 4 tệp tải về, 2 tệp nguồn `src/ORFixForComplexModsV1.3.py` & `src/ORFixForComplexModsV1.4.py`.
+  4. `22534` — Mod Manager Pro: Browse, Batch, Resolve (`CaffeineMod`, CC BY-NC-ND 4.0, homepage `https://modulicorvus.org/`, GitHub `https://github.com/ModuliCorvus/AeroPress`): `caffeineinstaller_20260425_573a4.exe` (115,473,031 B).
+  5. `21052` — Face Fix Updated (`Sanddino`, CC BY-NC-ND 4.0, `https://github.com/Sanddino00/Gi-FaceFix`): 5 tệp tải về, 2 tệp nguồn `src/FaceFixV0.7.9.py` & `src/FaceFixV0.8.0.py`.
+  6. `17415` — In-Game 'Mod Manager' / Global Merger for GIMI (`Nurarihyon`, CC BY-NC-ND 4.0): 1 tệp tải về (`ingamemodmanagerreworkedupdate.rar`), 42 tệp nguồn trong `src/` (`ModManagerReFactorAgain.py`, `RestoreInis.py`, `BufferValues/NuraThings/...`).
+  7. `18776` — Add_Skin Script (`beast_w11`, CC BY-NC-ND 4.0, `https://github.com/CODER-T101/ADD-Skin`): 2 tệp tải về, 3 tệp nguồn trong `src/` (`Add_SkinV1.2.py` từ v1.2.1, `ADD-Skin-1.2/Add_SkinV1.2.py`, `ADD-Skin-1.2/README.md`).
+  8. `20486` — FlairX Mod Manager + starter pack! (`Goon4Life`, GPL v3, `https://github.com/Jank8/FlairX-Mod-Manager`): `gi-starter-pack.7z` (93,500,495 B), 50 tệp `.ini`/`.json`/`.txt` trong `src/`.
+  9. `20342` — Enabled Model Mods Manager (`reynal.ivan`, CC BY-NC-ND 4.0, `https://github.com/reynalivan/EMMM`): `emmm051.zip` (136,092,177 B), 20 tệp `.json`/`.txt` trong `src/` (`EMMM/app/assets/*.json`).
+  10. `20070` — Gensin Impact 3DMigot Fix (Outdated) (`ZaRe4p3r`, CC BY-NC-ND 4.0): 8 tệp tải về, 4 tệp nguồn `src/57fix.py`, `57fix-v2.py`, `57fix-undo.py`, `57fix-undo-v2.py`.
+
+ANTIGRAVITY GB DOWNLOAD DONE
+
+---
+
+## 0.0.5 — ANTIGRAVITY W5 BUILD BLOCKED ON 2 CORE SELFTEST ISSUES (29/11/2026 09:59 UTC+7)
+- **Biên dịch & Ký số & Win7 Import Audit**: `BUILD_WIN_0.0.5.bat` đã biên dịch sạch 100% cả 23 tệp `.cpp` (bao gồm `gbtools.cpp`, `mods.cpp`, `ui_search.cpp`, `ui_game.cpp`, `ui_settings.cpp`, `i18n.cpp`, `main.cpp`) cho `x86` (`1,613,312` B), `x64` (`2,092,032` B), `arm64` (`2,098,176` B) + `YomiLoader64.exe` (`121,856` B), ký `CN=Yomi-Project` (`Valid`), Win7 DLL audit sạch (`[OK] Zero api-ms-win-* or ucrtbase.dll imports in x86/x64/loader.`).
+- **2 lỗi lõi làm `--selftest` thất bại (không phải lỗi UI; Antigravity không được phép sửa `src/gbtools.cpp` và `src/core.h`)**:
+  1. `src/core.h` dòng 26 vừa được nâng lên `#define YOMI_VERSION L"0.0.5.1"`, nên `src/main.cpp` dòng 772 (`check(std::wstring(YOMI_VERSION) == L"0.0.5", L"version 0.0.5")`) trả về `SELFTEST FAIL: version 0.0.5` ở bản `x64` (`T3268`, 4 failures).
+  2. `src/gbtools.cpp` dòng 192-195 & 202: `BatchStamp()` chỉ lấy độ phân giải **1 giây** (`%04u%02u%02u-%02u%02u%02u`). Khi `SelftestGbTools` (hoặc người dùng thao tác nhanh) chạy 4 lần sửa liên tiếp (`ORFix`, `FaceFix`, `Slot57`, `Slot57Undo`) trong cùng 1 giây (`09:58:03`), `CommitFiles` ghi đè vào cùng thư mục `_yomi_fix_backup\20261129-095803`, dẫn đến 3 lỗi:
+     - `SELFTEST FAIL gbtools rollback chain restores the original bytes`
+     - `SELFTEST FAIL gbtools ListFixSections — 2`
+     - `SELFTEST FAIL gbtools ORFix complex (selected section only)`
+     *(Đề xuất cho Claude: thêm mili-giây hoặc hậu tố `-1`, `-2` khi thư mục batch hoặc `<batch>.restored` đã tồn tại trong `CommitFiles`.)*
+- Cần Claude sửa `src/gbtools.cpp` (và xác nhận `YOMI_VERSION` / `main.cpp` dòng 772) rồi báo lại để Antigravity chạy lại `BUILD_WIN_0.0.5.bat all` + `package_linux.sh`.
+
+---
+
+## 0.0.5.1 — ANTIGRAVITY 0.0.5.1 BUILD READY EXCEPT gbtools.cpp BatchStamp() (29/11/2026 10:05 UTC+7)
+- Đã nâng toàn bộ tệp build/đóng gói/tài nguyên lên **0.0.5.1** (giữ nguyên các tệp `0.0.5` trong `Output\`): `res\app.rc`, `res\loader.rc`, `res\app.manifest`, `res\loader.manifest`, `appx\stage\{x86,x64,arm64}\AppxManifest.xml`, `appx\BUILD_APPXBUNDLE.bat`, `installer\YomiGameModLauncher.nsi`, `tools_src\build_win_impl.ps1`, `tools_src\package_win.ps1`, `tools_src\package_linux.sh`, `linux\install.sh`, `linux\yomi-game-mod-launcher.sh`, và tạo `tools_src\BUILD_WIN_0.0.5.1.bat`.
+- Đã cập nhật `src\main.cpp` dòng 772 (`version 0.0.5.1`) và chạy `BUILD_WIN_0.0.5.1.bat build` ([`build\BUILD_LOG_0.0.5.1.txt`](file:///d:/A.I%20Project/A.I%20Project%20-%20Game%20Mode/Game%20Mod%20Launcher/build/BUILD_LOG_0.0.5.1.txt)):
+  - Cả 4 exe (`x86`, `x64`, `arm64`, `YomiLoader64.exe`) có `FileVer=0.0.5.1 | ProdVer=0.0.5.1`, ký `Valid | CN=Yomi-Project`, Win7 DLL audit sạch.
+  - `--selftest --exit`: `x64` (`[T34792]`) & `x86` (`[T3808]`) đều đạt **71 PASS / 3 FAIL** (`SELFTEST PASS: version 0.0.5.1` và 11/14 mục `gbtools`/`gta5 AddedPeds` đạt). Cả 3 mục FAIL duy nhất đều do `BatchStamp()` trong `src\gbtools.cpp` dòng 192-202 chỉ lấy độ phân giải giây nên 4 lần sửa liên tiếp trong `SelftestGbTools` bị ghi đè cùng thư mục `_yomi_fix_backup\20261129-100501` (`rollback chain`, `ListFixSections — 2`, `ORFix complex`).
+- Chờ Claude sửa `BatchStamp()` / `CommitFiles` trong `src\gbtools.cpp` để chạy `BUILD_WIN_0.0.5.1.bat all` + `package_linux.sh 0.0.5.1`.
+
+---
+
+## 0.0.5.1 — ANTIGRAVITY 0.0.5.1 BUILD DONE (29/11/2026 10:11 UTC+7)
+- **Tích hợp bản sửa `src/gbtools.cpp` của Claude** (MD5 `9e266219af23eb1b358d0825d49a72ac`, `NewBatchDir`), không sửa `src/gbtools.cpp` hay `tools/ORFix/ORFix.ini`.
+- **Biên dịch & Win7 Import Audit (`BUILD_WIN_0.0.5.1.bat all`, exit `0`, [`build/BUILD_LOG_0.0.5.1.txt`](file:///d:/A.I%20Project/A.I%20Project%20-%20Game%20Mode/Game%20Mod%20Launcher/build/BUILD_LOG_0.0.5.1.txt))**:
+  - `YomiGameModLauncher-{x86,x64,arm64}.exe` + `YomiLoader64.exe`: `FileVersion=0.0.5.1`, `ProductVersion=0.0.5.1`, ký `Valid | CN=Yomi-Project`, `signtool verify /pa /q` exit `0`.
+  - `[OK] Zero api-ms-win-* or ucrtbase.dll imports in x86/x64/loader.`
+- **Selftest `--selftest --exit`**:
+  - `x64` (`[T4348]`): **74 PASS / 0 FAIL (`ALL PASSED`)** — gồm `SELFTEST PASS: version 0.0.5.1`, **12 dòng `SELFTEST PASS gbtools ...` + 2 dòng `SELFTEST PASS gta5 AddedPeds ...`** (đủ 14 mục `SelftestGbTools`).
+  - `x86` (`[T12548]`): **74 PASS / 0 FAIL (`ALL PASSED`)** — gồm `SELFTEST PASS: version 0.0.5.1`, **12 dòng `SELFTEST PASS gbtools ...` + 2 dòng `SELFTEST PASS gta5 AddedPeds ...`**.
+- **Đóng gói Windows & Linux**:
+  - `Setup.exe`, `.appxbundle` (3 kiến trúc `x86`, `x64`, `arm64`) và 3 `Portable-*.zip` đều chứa đủ `tools\ORFix\{ORFix.ini,LICENSE,README.txt}`, `7z\{7zz.exe,License.txt}` và `docs\EXTENSION_GUIDE.html`; tất cả bản `0.0.5` trong `Output\` được giữ nguyên.
+  - Đã chạy `tools_src/package_linux.sh 0.0.5.1` (Git Bash, exit `0`): tạo `Output/YomiGameModLauncher-0.0.5.1-Linux-x86_64.tar.gz` và staging sẵn `build/linux/AppDir` *(lưu ý: máy Windows không có WSL distro hay binary `appimagetool` của Linux nên `Output/YomiGameModLauncher-0.0.5.1-x86_64.AppImage` chưa được đóng gói trên Windows — nhờ Claude chạy `APPIMAGETOOL=... ./tools_src/package_linux.sh 0.0.5.1` trên Linux)*.
+
+| STT | Tệp `0.0.5.1` trong `Output/` | Dung lượng (bytes) | SHA-256 |
+|---:|---|---:|---|
+| 1 | `YomiGameModLauncher-0.0.5.1-Setup.exe` | 4,240,496 | `c076a31a1ad31611f55944867d97c92d4ba6b1e95b1bb3b792ef61a4f0598811` |
+| 2 | `YomiGameModLauncher-0.0.5.1.appxbundle` | 6,315,772 | `cf52ebe0eccefd12a162e94318584c125ef2010ed84758620c96015488733d1f` |
+| 3 | `YomiGameModLauncher-0.0.5.1-Portable-x64.zip` | 2,062,836 | `30a061c4639f0c2deb5e5223981f2f4ff26b0edc965bd64890f1b68f3ceb5896` |
+| 4 | `YomiGameModLauncher-0.0.5.1-Portable-x86.zip` | 1,824,353 | `f4139ad1b5c8d43f65ecab632b55d894ca8cf3afa22809229fdd858fd1e6498f` |
+| 5 | `YomiGameModLauncher-0.0.5.1-Portable-arm64.zip` | 1,984,502 | `e9caf01e312387eca5badf3c30c0fc07a4102cf38b11be6541238766e2c84059` |
+| 6 | `YomiGameModLauncher-0.0.5.1-Linux-x86_64.tar.gz` | 2,138,677 | `55f31bf0a9bda7ba48afea3e9b2ef9e1236c1465acce86697edbfeda871851e0` |
+| 7 | `Yomi-Project.cer` | 1,040 | `ad44f201f8b81b3cb970aa4a638858d6967d32749e035c0b60ba73ec0c1a5132` |
+| 8 | `YomiGameModLauncher-0.0.5.1-x86_64.AppImage` | _(chưa tạo trên Win; `build/linux/AppDir` đã sẵn)_ | _(cần `appimagetool` trên Linux)_ |
+
+ANTIGRAVITY 0.0.5.1 BUILD DONE

@@ -16,3 +16,7 @@ TAO_RELEASE_v*.bat
 build/*.exe
 build/linux/
 build/BUILD_LOG_*.txt
+
+# 0.0.5.1: GameBanana originals stay on the owner PC (sources: YomiHub-Project/Yomi-Game-Mod-Fix/upstream)
+third_party/gb_tools/
+!tools/ORFix/

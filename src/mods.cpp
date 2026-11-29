@@ -133,6 +133,10 @@ bool HasDirectIni(const std::wstring& dir) {
     return false;
 }
 
+bool IsBackupDirName(const wchar_t* name) {
+    return name && IEquals(name, L"_yomi_fix_backup");
+}
+
 bool HasIniRecursive(const std::wstring& dir, int maxSubdirDepth) {
     std::vector<WIN32_FIND_DATAW> entries;
     EnumDirEntries(dir, entries, true);
@@ -148,6 +152,7 @@ bool HasIniRecursive(const std::wstring& dir, int maxSubdirDepth) {
     }
     for (const auto& fd : entries) {
         if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            if (IsBackupDirName(fd.cFileName)) continue;
             if (HasIniRecursive(JoinPath(dir, fd.cFileName), maxSubdirDepth - 1)) {
                 return true;
             }
@@ -171,6 +176,7 @@ void CollectIniFiles(const std::wstring& dir, int maxSubdirDepth, std::vector<st
     }
     for (const auto& fd : entries) {
         if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            if (IsBackupDirName(fd.cFileName)) continue;
             CollectIniFiles(JoinPath(dir, fd.cFileName), maxSubdirDepth - 1, out);
         }
     }
@@ -368,6 +374,9 @@ std::vector<ModInfo> ScanMods(const GameDef& g) {
                 continue;
             }
             std::wstring d1Name = d1.cFileName;
+            if (IsBackupDirName(d1Name.c_str())) {
+                continue;
+            }
             std::wstring d1Path = JoinPath(modsRoot, d1Name);
 
             if (HasDirectIni(d1Path)) {
@@ -384,6 +393,9 @@ std::vector<ModInfo> ScanMods(const GameDef& g) {
                     continue;
                 }
                 std::wstring d2Name = d2.cFileName;
+                if (IsBackupDirName(d2Name.c_str())) {
+                    continue;
+                }
                 std::wstring d2Path = JoinPath(d1Path, d2Name);
                 if (HasIniRecursive(d2Path, 2)) {
                     childModNames.push_back(std::move(d2Name));

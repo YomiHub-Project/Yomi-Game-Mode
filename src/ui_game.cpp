@@ -1,6 +1,7 @@
 // Yomi-Game Mod Launcher - Game management page (owner: Antigravity)
 // Target: C++17, Win32 API only (Win7 SP1+ x86/x64, Win10+ ARM64), mingw-w64 GCC 13 / llvm-mingw clang / MSVC v143.
 #include "ui.h"
+#include "json.h"
 #include <uxtheme.h>
 #include <commctrl.h>
 #include <commdlg.h>
@@ -10,7 +11,9 @@
 #include <atomic>
 #include <cstring>
 #include <cwctype>
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -56,6 +59,8 @@ constexpr wchar_t kChangeKeyDialogClass[] = L"YomiModChangeKeyDialog";
 constexpr wchar_t kSetDefaultDialogClass[]= L"YomiModSetDefaultDialog";
 constexpr wchar_t kHashFixDialogClass[]   = L"YomiHashFixDialog";
 constexpr wchar_t kCleanupDialogClass[]   = L"YomiCleanupDialog";
+constexpr wchar_t kModFixDialogClass[]    = L"YomiModFixDialog";
+constexpr wchar_t kAddedPedsDialogClass[] = L"YomiAddedPedsDialog";
 
 constexpr UINT_PTR TIMER_GAME_RUNNING = 1;
 
@@ -104,9 +109,15 @@ enum ControlId {
     ID_BTN_REFRESH,
     ID_BTN_ENABLE_ALL,
     ID_BTN_DISABLE_ALL,
+    ID_BTN_ENABLE_SEL,
+    ID_BTN_DISABLE_SEL,
+    ID_BTN_DELETE_SEL,
     ID_BTN_MODMENU,
     ID_BTN_HASHFIX,
+    ID_BTN_MODFIXTOOLS,
     ID_BTN_CLEANUP,
+    ID_BTN_CHECK_UPDATES,
+    ID_BTN_UPDATE_ALL,
     ID_LBL_PRESET,
     ID_CMB_PRESETS,
     ID_BTN_PRESET_SAVE,
@@ -129,6 +140,7 @@ enum ControlId {
     ID_BTN_ASSET_OPEN_DIR,
     ID_BTN_ASSET_DELETE,
     ID_BTN_ASSET_REFRESH,
+    ID_BTN_GTA5_ADDEDPEDS,
     ID_LV_ASSET_MODS,
     ID_SKIN_PANEL,
 
@@ -139,21 +151,25 @@ enum ControlId {
 enum ContextMenuId : UINT {
     ID_CTX_MODMENU = 2001,
     ID_CTX_TOGGLE,
+    ID_CTX_ENABLE_ONLY,
+    ID_CTX_ENABLE_SEL,
+    ID_CTX_DISABLE_SEL,
     ID_CTX_OPEN_FOLDER,
     ID_CTX_DELETE
 };
 
 enum PrivateMsg : UINT {
-    WM_GAME_SCAN_DONE       = WM_APP + 10,
-    WM_GAME_DETECT_DONE     = WM_APP + 11,
-    WM_GAME_OP_DONE         = WM_APP + 12,
-    WM_GAME_PAK_SCAN_DONE   = WM_APP + 13,
-    WM_GAME_RELOAD_DONE     = WM_APP + 14,
-    WM_GAME_INTEGRITY_DONE  = WM_APP + 15,
-    WM_GAME_CONFLICTS_DONE  = WM_APP + 16,
-    WM_GAME_ASSET_SCAN_DONE = WM_APP + 17,
-    WM_GAME_SKIN_SELECT     = WM_APP + 18,
-    WM_GAME_SKIN_PREVIEW    = WM_APP + 19
+    WM_GAME_SCAN_DONE        = WM_APP + 10,
+    WM_GAME_DETECT_DONE      = WM_APP + 11,
+    WM_GAME_OP_DONE          = WM_APP + 12,
+    WM_GAME_PAK_SCAN_DONE    = WM_APP + 13,
+    WM_GAME_RELOAD_DONE      = WM_APP + 14,
+    WM_GAME_INTEGRITY_DONE   = WM_APP + 15,
+    WM_GAME_CONFLICTS_DONE   = WM_APP + 16,
+    WM_GAME_ASSET_SCAN_DONE  = WM_APP + 17,
+    WM_GAME_SKIN_SELECT      = WM_APP + 18,
+    WM_GAME_SKIN_PREVIEW     = WM_APP + 19,
+    WM_GAME_MOD_UPDATES_DONE = WM_APP + 20
 };
 
 enum class OpKind {
@@ -161,6 +177,9 @@ enum class OpKind {
     Launch,
     Import,
     ToggleAll,
+    ToggleSelected,
+    EnableOnly,
+    UpdateAllMods,
     ApplyPreset,
     DeleteMods,
     DeletePakMods,
@@ -171,11 +190,30 @@ enum class OpKind {
     SelectSkin
 };
 
+struct ModGbMeta {
+    bool valid = false;
+    ULONGLONG modId = 0;
+    ULONGLONG fileId = 0;
+    ULONGLONG localUpdated = 0;
+    ULONGLONG remoteUpdated = 0;
+    std::wstring remoteName;
+    bool hasUpdate = false;
+};
+
 struct ScanResult {
     int gameIndex = -1;
     uint64_t gen = 0;
     std::vector<ModInfo> mods;
+    std::vector<ModGbMeta> metas;
     std::vector<ModConflict> conflicts;
+};
+
+struct ModUpdatesResult {
+    int gameIndex = -1;
+    uint64_t gen = 0;
+    int checkedCount = 0;
+    int errCount = 0;
+    std::map<ULONGLONG, std::pair<ULONGLONG, std::wstring>> remoteInfo;
 };
 
 struct AssetScanResult {
@@ -242,6 +280,9 @@ struct GamePageState {
     int assetTab = 0;  // 0 = Asset Mods, 1 = Skin Menu
 
     std::vector<ModInfo> allMods;
+    std::vector<ModGbMeta> modMetas;
+    std::map<ULONGLONG, std::pair<ULONGLONG, std::wstring>> gbRemoteCache;
+    std::set<ULONGLONG> gbCheckedIds;
     std::vector<int> filteredIdx;
     std::vector<ModConflict> conflicts;
     int selectedAllIdx = -1;
@@ -309,9 +350,15 @@ struct GamePageState {
     HWND btnRefresh = nullptr;
     HWND btnEnableAll = nullptr;
     HWND btnDisableAll = nullptr;
+    HWND btnEnableSel = nullptr;
+    HWND btnDisableSel = nullptr;
+    HWND btnDeleteSel = nullptr;
     HWND btnModMenu = nullptr;
     HWND btnHashFix = nullptr;
+    HWND btnModFixTools = nullptr;
     HWND btnCleanup = nullptr;
+    HWND btnCheckModUpdates = nullptr;
+    HWND btnUpdateAllMods = nullptr;
 
     HWND lblPreset = nullptr;
     HWND cmbPresets = nullptr;
@@ -336,6 +383,7 @@ struct GamePageState {
     HWND btnAssetOpenDir = nullptr;
     HWND btnAssetDelete = nullptr;
     HWND btnAssetRefresh = nullptr;
+    HWND btnGtaAddedPeds = nullptr;
     HWND lvAssetMods = nullptr;
     HWND skinPanel = nullptr;
 
@@ -460,6 +508,204 @@ std::vector<std::wstring> SplitCommaValues(const std::wstring& csv) {
         }
         if (comma == std::wstring::npos) break;
         start = comma + 1;
+    }
+    return out;
+}
+
+std::wstring FormatInt2TT(const char* key, const wchar_t* vi, const wchar_t* en, int a, int b) {
+    std::wstring s = TT(key, vi, en);
+    size_t p1 = s.find(L"%d");
+    if (p1 != std::wstring::npos) {
+        std::wstring sa = std::to_wstring(a);
+        s.replace(p1, 2, sa);
+        size_t p2 = s.find(L"%d", p1 + sa.size());
+        if (p2 != std::wstring::npos) {
+            s.replace(p2, 2, std::to_wstring(b));
+        }
+    }
+    return s;
+}
+
+std::wstring FormatUpdatingModMsg(int idx, int total, const std::wstring& name) {
+    std::wstring s = FormatInt2TT("game.mod_updating_fmt",
+                                  L"Đang cập nhật mod (%d/%d): %s",
+                                  L"Updating mod (%d/%d): %s", idx, total);
+    size_t ps = s.find(L"%s");
+    if (ps != std::wstring::npos) {
+        s.replace(ps, 2, name);
+    }
+    return s;
+}
+
+std::wstring StripDisabledPrefixW(const std::wstring& name) {
+    if (!IStartsWith(name, L"DISABLED")) return name;
+    std::wstring rest = name.substr(8);
+    if (!rest.empty() && (rest[0] == L' ' || rest[0] == L'_')) {
+        rest.erase(0, 1);
+    }
+    return rest;
+}
+
+ULONGLONG ParseStrictU64(const std::wstring& s) {
+    if (s.empty()) return 0;
+    for (wchar_t ch : s) {
+        if (ch < L'0' || ch > L'9') return 0;
+    }
+    return _wcstoui64(s.c_str(), nullptr, 10);
+}
+
+ULONGLONG JsonU64Val(const JVal* obj, const char* key) {
+    if (!obj) return 0;
+    const JVal* v = obj->get(key);
+    if (!v) return 0;
+    if (v->type == JVal::Num && v->num >= 0) {
+        return static_cast<ULONGLONG>(v->num + 0.5);
+    }
+    if (v->type == JVal::Str && !v->str.empty()) {
+        return ParseStrictU64(Utf8ToW(v->str));
+    }
+    return 0;
+}
+
+ULONGLONG ExtractGbFileIdFromUrl(const std::wstring& url) {
+    if (url.empty()) return 0;
+    std::wstring lower = ToLowerW(url);
+    size_t pos = lower.find(L"/dl/");
+    if (pos == std::wstring::npos) return 0;
+    pos += 4;
+    size_t start = pos;
+    while (pos < url.size() && url[pos] >= L'0' && url[pos] <= L'9') {
+        ++pos;
+    }
+    if (pos == start) return 0;
+    if (pos < url.size() && url[pos] != L'/' && url[pos] != L'?' && url[pos] != L'#') {
+        return 0;
+    }
+    return ParseStrictU64(url.substr(start, pos - start));
+}
+
+ULONGLONG FindGbFileIdInProfile(const JVal* root, const std::wstring& fileUrl, const std::wstring& fileName) {
+    if (!root) return 0;
+    const JVal* files = root->get("_aFiles");
+    if (!files) return 0;
+
+    ULONGLONG matched = 0;
+    auto checkFileObj = [&](const JVal& fObj) {
+        if (matched != 0 || fObj.type != JVal::Obj) return;
+        std::wstring dlUrl = fObj.wstr("_sDownloadUrl");
+        std::wstring fname = fObj.wstr("_sFile");
+        if ((!fileUrl.empty() && IEquals(dlUrl, fileUrl)) ||
+            (!fileName.empty() && IEquals(fname, fileName))) {
+            matched = JsonU64Val(&fObj, "_idRow");
+            if (matched == 0) matched = JsonU64Val(&fObj, "_idFile");
+        }
+    };
+
+    if (files->type == JVal::Arr) {
+        for (const JVal& fObj : files->arr) checkFileObj(fObj);
+    } else if (files->type == JVal::Obj) {
+        for (const auto& kv : files->obj) checkFileObj(kv.second);
+    }
+    return matched;
+}
+
+bool ReadModGbSourceFile(const std::wstring& metaPath, ModGbMeta& out) {
+    out = {};
+    if (metaPath.empty() || !PathExists(metaPath)) return false;
+    std::string raw;
+    if (!ReadFileBytes(metaPath, raw) || raw.empty()) return false;
+    JVal root;
+    if (!ParseJson(raw, root) || root.type != JVal::Obj) return false;
+    if (!IEquals(root.wstr("source"), L"gamebanana")) return false;
+    ULONGLONG id = JsonU64Val(&root, "id");
+    if (id == 0) return false;
+    out.valid = true;
+    out.modId = id;
+    out.fileId = JsonU64Val(&root, "fileId");
+    out.localUpdated = JsonU64Val(&root, "updated");
+    return true;
+}
+
+bool ReadModGbSource(const ModInfo& m, ModGbMeta& out) {
+    if (ReadModGbSourceFile(JoinPath(m.path, L".yomi_source.json"), out)) {
+        return true;
+    }
+    if (!m.category.empty()) {
+        std::wstring parent = ParentOf(m.path);
+        if (!parent.empty() && ReadModGbSourceFile(JoinPath(parent, L".yomi_source.json"), out)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool WriteModGbSource(const std::wstring& modDir, ULONGLONG modId, ULONGLONG fileId, ULONGLONG updatedTs) {
+    if (modDir.empty() || !IsDir(modDir) || modId == 0) return false;
+    std::string json = "{\"source\":\"gamebanana\",\"id\":" + std::to_string(modId) +
+                       ",\"fileId\":" + std::to_string(fileId) +
+                       ",\"updated\":" + std::to_string(updatedTs) + "}\n";
+    return WriteFileBytes(JoinPath(modDir, L".yomi_source.json"), json);
+}
+
+std::vector<std::pair<std::wstring, ULONGLONG>> CollectModTopDirs(const std::wstring& modsRoot) {
+    std::vector<std::pair<std::wstring, ULONGLONG>> dirs;
+    if (modsRoot.empty() || !IsDir(modsRoot)) return dirs;
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW(JoinPath(modsRoot, L"*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return dirs;
+    do {
+        if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+        if (fd.cFileName[0] == L'.') continue;
+        if (IEquals(fd.cFileName, L"_yomi_fix_backup")) continue;
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) continue;
+        ULONGLONG mtime = (static_cast<ULONGLONG>(fd.ftLastWriteTime.dwHighDateTime) << 32) |
+                          static_cast<ULONGLONG>(fd.ftLastWriteTime.dwLowDateTime);
+        dirs.emplace_back(JoinPath(modsRoot, fd.cFileName), mtime);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return dirs;
+}
+
+void SnapshotModInstallTargets(const GameDef& g,
+                               std::set<std::wstring>& outScanPaths,
+                               std::set<std::wstring>& outTopDirs) {
+    outScanPaths.clear();
+    outTopDirs.clear();
+    for (const auto& m : ScanMods(g)) {
+        if (!m.path.empty()) outScanPaths.insert(ToLowerW(m.path));
+    }
+    for (const auto& entry : CollectModTopDirs(ModsDir(g))) {
+        outTopDirs.insert(ToLowerW(entry.first));
+    }
+}
+
+std::vector<std::wstring> FindNewModInstallDirs(const GameDef& g,
+                                                const std::set<std::wstring>& beforeScanPaths,
+                                                const std::set<std::wstring>& beforeTopDirs) {
+    std::vector<std::wstring> out;
+    for (const auto& m : ScanMods(g)) {
+        if (!m.path.empty() && beforeScanPaths.find(ToLowerW(m.path)) == beforeScanPaths.end()) {
+            out.push_back(m.path);
+        }
+    }
+    if (!out.empty()) return out;
+
+    auto topDirs = CollectModTopDirs(ModsDir(g));
+    for (const auto& entry : topDirs) {
+        if (beforeTopDirs.find(ToLowerW(entry.first)) == beforeTopDirs.end()) {
+            out.push_back(entry.first);
+        }
+    }
+    if (!out.empty()) return out;
+
+    if (!topDirs.empty()) {
+        auto newest = std::max_element(topDirs.begin(), topDirs.end(),
+            [](const std::pair<std::wstring, ULONGLONG>& a, const std::pair<std::wstring, ULONGLONG>& b) {
+                return a.second < b.second;
+            });
+        if (newest != topDirs.end()) {
+            out.push_back(newest->first);
+        }
     }
     return out;
 }
@@ -983,6 +1229,8 @@ void ShowConflictsDialog(HWND owner, const std::vector<ModConflict>& conflicts, 
 void ShowModMenuDialog(HWND owner, const GameDef& g, const ModInfo& m);
 void ShowHashFixDialog(HWND owner, const GameDef& g, const std::vector<ModInfo>& mods, int initialModIdx);
 void ShowCleanupDialog(HWND owner, const GameDef& g);
+void ShowModFixDialog(HWND owner, const GameDef& g, const ModInfo& m);
+void ShowAddedPedsDialog(HWND owner, const GameDef& g);
 
 std::wstring FormatSummary(int enabledCount, size_t totalCount) {
     return std::wstring(T("game.mods_summary")) + L": " +
@@ -1197,12 +1445,19 @@ void UpdateConflictsBanner(GamePageState* st) {
 
 void UpdateModSelectionButtons(GamePageState* st) {
     if (!st) return;
-    if (st->btnModMenu) {
-        bool hasSel = (st->selectedAllIdx >= 0 && st->selectedAllIdx < (int)st->allMods.size());
-        SetRowEnabled(st->btnModMenu, !st->busy && hasSel);
-    }
+    int selCount = st->lvMods ? ListView_GetSelectedCount(st->lvMods) : 0;
+    bool hasAnySel = (selCount >= 1);
+    bool oneSel = (selCount == 1 && st->selectedAllIdx >= 0 && st->selectedAllIdx < (int)st->allMods.size());
+
+    if (st->btnEnableSel) SetRowEnabled(st->btnEnableSel, !st->busy && hasAnySel);
+    if (st->btnDisableSel) SetRowEnabled(st->btnDisableSel, !st->busy && hasAnySel);
+    if (st->btnDeleteSel) SetRowEnabled(st->btnDeleteSel, !st->busy && hasAnySel);
+    if (st->btnModMenu) SetRowEnabled(st->btnModMenu, !st->busy && oneSel);
+    if (st->btnModFixTools) SetRowEnabled(st->btnModFixTools, !st->busy && (selCount == 0 || oneSel));
+    if (st->btnHashFix) SetRowEnabled(st->btnHashFix, !st->busy && (selCount == 0 || oneSel));
     if (st->btnAssetDelete) {
-        bool hasAssetSel = (st->selectedAssetIdx >= 0 && st->selectedAssetIdx < (int)st->assetMods.size());
+        int assetSel = st->lvAssetMods ? ListView_GetSelectedCount(st->lvAssetMods) : 0;
+        bool hasAssetSel = (assetSel >= 1) || (st->selectedAssetIdx >= 0 && st->selectedAssetIdx < (int)st->assetMods.size());
         SetRowEnabled(st->btnAssetDelete, !st->busy && hasAssetSel);
     }
 }
@@ -1278,9 +1533,15 @@ void UpdateTabVisibility(GamePageState* st, const GameDef* gp) {
     ShowWindow(st->btnRefresh, sw3d);
     ShowWindow(st->btnEnableAll, sw3d);
     ShowWindow(st->btnDisableAll, sw3d);
+    ShowWindow(st->btnEnableSel, sw3d);
+    ShowWindow(st->btnDisableSel, sw3d);
+    ShowWindow(st->btnDeleteSel, sw3d);
     ShowWindow(st->btnModMenu, sw3d);
     ShowWindow(st->btnHashFix, sw3d);
+    ShowWindow(st->btnModFixTools, sw3d);
     ShowWindow(st->btnCleanup, sw3d);
+    ShowWindow(st->btnCheckModUpdates, sw3d);
+    ShowWindow(st->btnUpdateAllMods, sw3d);
     ShowWindow(st->lblPreset, sw3d);
     ShowWindow(st->cmbPresets, sw3d);
     ShowWindow(st->btnPresetSave, sw3d);
@@ -1306,6 +1567,8 @@ void UpdateTabVisibility(GamePageState* st, const GameDef* gp) {
     ShowWindow(st->btnAssetOpenDir, swAssetInfo);
     ShowWindow(st->btnAssetDelete, swAssetList);
     ShowWindow(st->btnAssetRefresh, swAssetInfo);
+    bool showGtaAddedPeds = (isAsset && gp->id && IEquals(gp->id, L"gta5"));
+    ShowWindow(st->btnGtaAddedPeds, showGtaAddedPeds ? SW_SHOW : SW_HIDE);
     ShowWindow(st->lvAssetMods, swAssetList);
     ShowWindow(st->skinPanel, swAssetSkin);
 
@@ -1341,8 +1604,15 @@ void UpdateHeaderAndButtons(GamePageState* st) {
         SetRowEnabled(st->btnAssetOpenDir, false);
         SetRowEnabled(st->btnAssetDelete, false);
         SetRowEnabled(st->btnAssetRefresh, false);
+        SetRowEnabled(st->btnGtaAddedPeds, false);
         SetRowEnabled(st->btnHashFix, false);
+        SetRowEnabled(st->btnModFixTools, false);
         SetRowEnabled(st->btnCleanup, false);
+        if (st->btnEnableSel) SetRowEnabled(st->btnEnableSel, false);
+        if (st->btnDisableSel) SetRowEnabled(st->btnDisableSel, false);
+        if (st->btnDeleteSel) SetRowEnabled(st->btnDeleteSel, false);
+        if (st->btnCheckModUpdates) SetRowEnabled(st->btnCheckModUpdates, false);
+        if (st->btnUpdateAllMods) SetRowEnabled(st->btnUpdateAllMods, false);
         SetRowEnabled(st->btnScriptHookUrl, false);
         st->scriptHookInstalled = false;
         UpdateMimiToolsControls(st, nullptr);
@@ -1408,6 +1678,7 @@ void UpdateHeaderAndButtons(GamePageState* st) {
         SetRowEnabled(st->btnAssetReapply, !st->busy && anyAssetEnabled);
         SetRowEnabled(st->btnAssetRestore, !st->busy && anyAssetEnabled);
         SetRowEnabled(st->btnAssetOpenDir, !st->busy);
+        SetRowEnabled(st->btnGtaAddedPeds, !st->busy && g.id && IEquals(g.id, L"gta5"));
         UpdateModSelectionButtons(st);
 
         UpdateMimiToolsControls(st, &g);
@@ -1469,8 +1740,13 @@ void UpdateHeaderAndButtons(GamePageState* st) {
     SetRowEnabled(st->btnRefresh, !st->busy);
     SetRowEnabled(st->btnEnableAll, !st->busy && !st->allMods.empty());
     SetRowEnabled(st->btnDisableAll, !st->busy && !st->allMods.empty());
-    SetRowEnabled(st->btnHashFix, !st->busy);
     SetRowEnabled(st->btnCleanup, !st->busy);
+    int updatableCount = 0;
+    for (const auto& meta : st->modMetas) {
+        if (meta.valid && meta.hasUpdate) ++updatableCount;
+    }
+    if (st->btnCheckModUpdates) SetRowEnabled(st->btnCheckModUpdates, !st->busy && !st->allMods.empty());
+    if (st->btnUpdateAllMods) SetRowEnabled(st->btnUpdateAllMods, !st->busy && updatableCount > 0);
     UpdateModSelectionButtons(st);
 
     SetRowEnabled(st->btnPresetSave, !st->busy);
@@ -1548,6 +1824,19 @@ std::wstring ModStatusText(const ModInfo& m) {
     return m.enabled ? T("game.status_on") : T("game.status_off");
 }
 
+std::wstring ModUpdateText(const GamePageState* st, int allIdx) {
+    if (!st || allIdx < 0 || allIdx >= (int)st->modMetas.size()) return L"";
+    const ModGbMeta& meta = st->modMetas[allIdx];
+    if (!meta.valid) return L"";
+    if (meta.hasUpdate) {
+        return std::wstring(L"⬆ ") + TT("game.mod_update_avail", L"Có bản mới", L"Update available");
+    }
+    if (st->gbCheckedIds.find(meta.modId) != st->gbCheckedIds.end()) {
+        return TT("game.mod_up_to_date", L"Mới nhất", L"Up to date");
+    }
+    return L"";
+}
+
 void PopulateModsListView(GamePageState* st) {
     st->filteredIdx.clear();
     for (int i = 0; i < (int)st->allMods.size(); ++i) {
@@ -1580,6 +1869,7 @@ void PopulateModsListView(GamePageState* st) {
         std::wstring iniCol = std::to_wstring(m.iniCount);
         std::wstring sizeCol = FormatSize(m.size);
         std::wstring statusCol = ModStatusText(m);
+        std::wstring updateCol = ModUpdateText(st, allIdx);
 
         LVITEMW item{};
         item.mask = LVIF_TEXT | LVIF_PARAM;
@@ -1595,6 +1885,7 @@ void PopulateModsListView(GamePageState* st) {
             ListView_SetItemText(st->lvMods, inserted, 3, const_cast<wchar_t*>(iniCol.c_str()));
             ListView_SetItemText(st->lvMods, inserted, 4, const_cast<wchar_t*>(sizeCol.c_str()));
             ListView_SetItemText(st->lvMods, inserted, 5, const_cast<wchar_t*>(statusCol.c_str()));
+            ListView_SetItemText(st->lvMods, inserted, 6, const_cast<wchar_t*>(updateCol.c_str()));
             ListView_SetCheckState(st->lvMods, inserted, m.enabled ? TRUE : FALSE);
             if (allIdx == prevSelected) {
                 newSelRow = inserted;
@@ -1733,12 +2024,17 @@ void StartScanMods(GamePageState* st) {
     std::thread([alive, hwnd, idx, gen, g]() {
         std::vector<ModInfo> mods = ScanMods(g);
         if (!*alive) return;
+        std::vector<ModGbMeta> metas(mods.size());
+        for (size_t i = 0; i < mods.size(); ++i) {
+            ReadModGbSource(mods[i], metas[i]);
+        }
         std::vector<ModConflict> conflicts = FindModConflicts(g);
         if (!*alive) return;
         auto* res = new ScanResult();
         res->gameIndex = idx;
         res->gen = gen;
         res->mods = std::move(mods);
+        res->metas = std::move(metas);
         res->conflicts = std::move(conflicts);
         if (!PostMessageW(hwnd, WM_GAME_SCAN_DONE, (WPARAM)gen, (LPARAM)res)) {
             delete res;
@@ -1844,26 +2140,26 @@ void StartScanAssetMods(GamePageState* st) {
 }
 
 void SetupListViewColumns(HWND lv) {
-    const char* keys[6] = {
-        "game.col_name",
-        "game.col_category",
-        "game.col_keys",
-        "game.col_ini",
-        "game.col_size",
-        "game.col_status"
+    const std::wstring titles[7] = {
+        T("game.col_name"),
+        T("game.col_category"),
+        T("game.col_keys"),
+        T("game.col_ini"),
+        T("game.col_size"),
+        T("game.col_status"),
+        TT("game.col_update", L"Cập nhật", L"Update")
     };
-    int widths[6] = { S(180), S(105), S(115), S(48), S(78), S(92) };
+    int widths[7] = { S(170), S(100), S(105), S(46), S(74), S(86), S(96) };
 
     HWND hdr = ListView_GetHeader(lv);
     int existing = hdr ? Header_GetItemCount(hdr) : 0;
 
-    for (int i = 0; i < 6; ++i) {
-        std::wstring title = T(keys[i]);
+    for (int i = 0; i < 7; ++i) {
         LVCOLUMNW col{};
         col.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
         col.cx = widths[i];
         col.iSubItem = i;
-        col.pszText = const_cast<wchar_t*>(title.c_str());
+        col.pszText = const_cast<wchar_t*>(titles[i].c_str());
         if (i < existing) {
             col.mask = LVCF_TEXT;
             ListView_SetColumn(lv, i, &col);
@@ -2154,6 +2450,9 @@ void LayoutPage(GamePageState* st) {
             assetBtns.push_back({ st->btnAssetDelete, TT("asset.btn_delete", L"Xoá mod", L"Delete Mod") });
         }
         assetBtns.push_back({ st->btnAssetRefresh, T("game.btn_refresh") });
+        if (gp && gp->id && IEquals(gp->id, L"gta5")) {
+            assetBtns.push_back({ st->btnGtaAddedPeds, TT("gta.addedpeds_btn", L"Danh sách skin cho Simple Trainer", L"Simple Trainer Skin List") });
+        }
         layoutButtonRow(assetBtns, pad, w - pad);
         y += S(10);
 
@@ -2186,14 +2485,20 @@ void LayoutPage(GamePageState* st) {
         MoveWindow(st->editSearch, pad, y + (btnH - editH) / 2, searchW, editH, TRUE);
 
         std::vector<std::pair<HWND, std::wstring>> modBtns = {
-            { st->btnImportZip,    T("game.btn_import_archive") },
-            { st->btnImportFolder, T("game.btn_import_folder") },
-            { st->btnRefresh,      T("game.btn_refresh") },
-            { st->btnEnableAll,    T("game.btn_enable_all") },
-            { st->btnDisableAll,   T("game.btn_disable_all") },
-            { st->btnModMenu,      T("settings.modmenu") },
-            { st->btnHashFix,      TT("hashfix.btn", L"Sửa skin sau cập nhật game", L"Fix skin after game update") },
-            { st->btnCleanup,      TT("cleanup.btn", L"Dọn & kiểm tra mod", L"Clean & check mods") }
+            { st->btnImportZip,       T("game.btn_import_archive") },
+            { st->btnImportFolder,    T("game.btn_import_folder") },
+            { st->btnRefresh,         T("game.btn_refresh") },
+            { st->btnEnableAll,       T("game.btn_enable_all") },
+            { st->btnDisableAll,      T("game.btn_disable_all") },
+            { st->btnEnableSel,       TT("game.btn_enable_selected",  L"Bật đã chọn",            L"Enable Selected") },
+            { st->btnDisableSel,      TT("game.btn_disable_selected", L"Tắt đã chọn",            L"Disable Selected") },
+            { st->btnDeleteSel,       TT("game.btn_delete_selected",  L"Xoá đã chọn",            L"Delete Selected") },
+            { st->btnModMenu,         T("settings.modmenu") },
+            { st->btnHashFix,         TT("hashfix.btn",               L"Sửa skin sau cập nhật game", L"Fix skin after game update") },
+            { st->btnModFixTools,     TT("modfix.btn",                L"Công cụ sửa mod",        L"Mod Repair Tools") },
+            { st->btnCleanup,         TT("cleanup.btn",               L"Dọn & kiểm tra mod",     L"Clean & check mods") },
+            { st->btnCheckModUpdates, TT("game.btn_check_mod_updates",L"Kiểm tra cập nhật mod",  L"Check Mod Updates") },
+            { st->btnUpdateAllMods,   TT("game.btn_update_all_mods",  L"Cập nhật tất cả",        L"Update All") }
         };
         int modStartX = pad + searchW + S(8);
         if (modStartX + S(120) > w - pad) {
@@ -2243,8 +2548,8 @@ void LayoutPage(GamePageState* st) {
         int midH = std::max(S(80), botY - S(8) - y);
         MoveWindow(st->lvMods, pad, y, lvW, midH, TRUE);
 
-        int fixedCols = S(105) + S(115) + S(48) + S(78) + S(92) + S(24);
-        int col0 = std::max(S(150), lvW - fixedCols);
+        int fixedCols = S(100) + S(105) + S(46) + S(74) + S(86) + S(96) + S(24);
+        int col0 = std::max(S(140), lvW - fixedCols);
         ListView_SetColumnWidth(st->lvMods, 0, col0);
     } else {
         // Tab 1: .pak Mods
@@ -2590,6 +2895,428 @@ void OnToggleAll(GamePageState* st, bool enable) {
         res->ok = (failCount == 0);
         res->rescan = true;
         res->message = (failCount == 0) ? T("app.ready") : firstErr;
+        if (!PostMessageW(hwnd, WM_GAME_OP_DONE, (WPARAM)(res->ok ? 1 : 0), (LPARAM)res)) {
+            delete res;
+        }
+    }).detach();
+}
+
+std::vector<int> GetSelectedModIndices(GamePageState* st) {
+    std::vector<int> indices;
+    if (!st || !st->lvMods) return indices;
+    int pos = -1;
+    while ((pos = ListView_GetNextItem(st->lvMods, pos, LVNI_SELECTED)) != -1) {
+        LVITEMW it{};
+        it.mask = LVIF_PARAM;
+        it.iItem = pos;
+        if (ListView_GetItem(st->lvMods, &it)) {
+            int allIdx = (int)it.lParam;
+            if (allIdx >= 0 && allIdx < (int)st->allMods.size()) {
+                indices.push_back(allIdx);
+            }
+        }
+    }
+    return indices;
+}
+
+void OnToggleSelectedMods(GamePageState* st, bool enable) {
+    const auto& games = Games();
+    if (st->busy || st->gameIndex < 0 || st->gameIndex >= (int)games.size()) {
+        SetStatus(st, T("err.busy"));
+        return;
+    }
+    std::vector<int> indices = GetSelectedModIndices(st);
+    if (indices.empty()) return;
+
+    std::vector<ModInfo> targets;
+    targets.reserve(indices.size());
+    for (int allIdx : indices) {
+        targets.push_back(st->allMods[allIdx]);
+    }
+
+    int idx = st->gameIndex;
+    GameDef g = games[idx];
+    SetBusy(st, true, T("app.working"));
+
+    auto alive = st->alive;
+    HWND hwnd = st->hwnd;
+
+    std::thread([alive, hwnd, idx, g, targets = std::move(targets), enable]() mutable {
+        int total = (int)targets.size();
+        int failCount = 0;
+        std::wstring firstErr;
+        for (int i = 0; i < total; ++i) {
+            if (!*alive) return;
+            if (targets[i].enabled != enable) {
+                std::wstring err;
+                if (!SetModEnabled(g, targets[i], enable, err)) {
+                    ++failCount;
+                    if (firstErr.empty()) firstErr = err;
+                }
+            }
+            PostProgressMsg(alive, hwnd, ((i + 1) * 100) / std::max(1, total), T("app.working"));
+        }
+        if (!*alive) return;
+
+        auto* res = new OpResult();
+        res->kind = OpKind::ToggleSelected;
+        res->gameIndex = idx;
+        res->ok = (failCount == 0);
+        res->rescan = true;
+        res->message = (failCount == 0) ? T("app.ready") : firstErr;
+        if (!PostMessageW(hwnd, WM_GAME_OP_DONE, (WPARAM)(res->ok ? 1 : 0), (LPARAM)res)) {
+            delete res;
+        }
+    }).detach();
+}
+
+void OnEnableOnlyThisMod(GamePageState* st, int targetAllIdx) {
+    const auto& games = Games();
+    if (st->busy || st->gameIndex < 0 || st->gameIndex >= (int)games.size()) {
+        SetStatus(st, T("err.busy"));
+        return;
+    }
+    if (targetAllIdx < 0 || targetAllIdx >= (int)st->allMods.size()) return;
+
+    ModInfo target = st->allMods[targetAllIdx];
+    std::wstring targetCatNorm = ToLowerW(StripDisabledPrefixW(target.category));
+    std::vector<ModInfo> toDisable;
+    for (int i = 0; i < (int)st->allMods.size(); ++i) {
+        if (i == targetAllIdx) continue;
+        const ModInfo& other = st->allMods[i];
+        if (!other.enabled) continue;
+        std::wstring otherCatNorm = ToLowerW(StripDisabledPrefixW(other.category));
+        if (targetCatNorm.empty()) {
+            if (otherCatNorm.empty()) {
+                toDisable.push_back(other);
+            }
+        } else if (otherCatNorm == targetCatNorm) {
+            toDisable.push_back(other);
+        }
+    }
+
+    int idx = st->gameIndex;
+    GameDef g = games[idx];
+    SetBusy(st, true, T("app.working"));
+
+    auto alive = st->alive;
+    HWND hwnd = st->hwnd;
+
+    std::thread([alive, hwnd, idx, g, target, toDisable = std::move(toDisable)]() mutable {
+        int total = (int)toDisable.size() + 1;
+        int done = 0;
+        int failCount = 0;
+        bool anyChanged = false;
+        std::wstring firstErr;
+
+        for (auto& other : toDisable) {
+            if (!*alive) return;
+            std::wstring err;
+            if (SetModEnabled(g, other, false, err)) {
+                anyChanged = true;
+            } else {
+                ++failCount;
+                if (firstErr.empty()) firstErr = err;
+            }
+            ++done;
+            PostProgressMsg(alive, hwnd, (done * 100) / std::max(1, total), T("app.working"));
+        }
+
+        if (!*alive) return;
+        if (!target.enabled) {
+            std::wstring err;
+            if (SetModEnabled(g, target, true, err)) {
+                anyChanged = true;
+            } else {
+                ++failCount;
+                if (firstErr.empty()) firstErr = err;
+            }
+        }
+        PostProgressMsg(alive, hwnd, 100, T("app.working"));
+
+        if (anyChanged && Cfg().modAutoReload && IsGameRunning(g)) {
+            SendReloadKey(g);
+        }
+        if (!*alive) return;
+
+        auto* res = new OpResult();
+        res->kind = OpKind::EnableOnly;
+        res->gameIndex = idx;
+        res->ok = (failCount == 0);
+        res->rescan = true;
+        res->message = (failCount == 0)
+            ? FormatSafe1TT("game.enable_only_done", L"Đã chỉ bật mod '%s' trong nhóm.", L"Enabled only '%s' in its group.", target.displayName)
+            : firstErr;
+        if (!PostMessageW(hwnd, WM_GAME_OP_DONE, (WPARAM)(res->ok ? 1 : 0), (LPARAM)res)) {
+            delete res;
+        }
+    }).detach();
+}
+
+void OnCheckModUpdates(GamePageState* st) {
+    const auto& games = Games();
+    if (st->busy || st->gameIndex < 0 || st->gameIndex >= (int)games.size()) {
+        SetStatus(st, T("err.busy"));
+        return;
+    }
+
+    std::set<ULONGLONG> uniqueIds;
+    for (size_t i = 0; i < st->allMods.size(); ++i) {
+        ModGbMeta meta;
+        if (i < st->modMetas.size() && st->modMetas[i].valid) {
+            meta = st->modMetas[i];
+        } else {
+            ReadModGbSource(st->allMods[i], meta);
+        }
+        if (meta.valid && meta.modId > 0) {
+            uniqueIds.insert(meta.modId);
+        }
+    }
+
+    if (uniqueIds.empty()) {
+        const wchar_t* msg = TT("game.mod_update_none_tracked",
+                                L"Chưa có mod nào cài từ GameBanana để kiểm tra.",
+                                L"No GameBanana-installed mods found to check.");
+        SetStatus(st, msg, 0);
+        Msg(st->hwnd, msg, MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+
+    int idx = st->gameIndex;
+    uint64_t gen = st->scanGen;
+    std::vector<ULONGLONG> ids(uniqueIds.begin(), uniqueIds.end());
+    SetBusy(st, true, TT("game.mod_checking_updates", L"Đang kiểm tra cập nhật mod GameBanana…", L"Checking GameBanana mod updates…"));
+
+    auto alive = st->alive;
+    HWND hwnd = st->hwnd;
+
+    std::thread([alive, hwnd, idx, gen, ids = std::move(ids)]() {
+        auto* res = new ModUpdatesResult();
+        res->gameIndex = idx;
+        res->gen = gen;
+        int total = (int)ids.size();
+        for (int i = 0; i < total; ++i) {
+            if (!*alive) {
+                delete res;
+                return;
+            }
+            ULONGLONG modId = ids[i];
+            std::wstring url = L"https://gamebanana.com/apiv11/Mod/" + std::to_wstring(modId) + L"/ProfilePage";
+            std::string body;
+            std::wstring err;
+            if (HttpGetString(url, body, err)) {
+                JVal root;
+                if (ParseJson(body, root) && root.type == JVal::Obj) {
+                    ULONGLONG ts = JsonU64Val(&root, "_tsDateUpdated");
+                    if (ts == 0) ts = JsonU64Val(&root, "_tsDateAdded");
+                    std::wstring name = root.wstr("_sName");
+                    res->remoteInfo[modId] = { ts, name };
+                    ++res->checkedCount;
+                } else {
+                    ++res->errCount;
+                }
+            } else {
+                LOGW(L"GameBanana update check failed for mod %llu: %ls", modId, err.c_str());
+                ++res->errCount;
+            }
+            PostProgressMsg(alive, hwnd, ((i + 1) * 100) / std::max(1, total),
+                            TT("game.mod_checking_updates", L"Đang kiểm tra cập nhật mod GameBanana…", L"Checking GameBanana mod updates…"));
+        }
+        if (!*alive) {
+            delete res;
+            return;
+        }
+        if (!PostMessageW(hwnd, WM_GAME_MOD_UPDATES_DONE, 0, (LPARAM)res)) {
+            delete res;
+        }
+    }).detach();
+}
+
+void OnUpdateAllMods(GamePageState* st) {
+    const auto& games = Games();
+    if (st->busy || st->gameIndex < 0 || st->gameIndex >= (int)games.size()) {
+        SetStatus(st, T("err.busy"));
+        return;
+    }
+
+    struct UpdateJob {
+        ULONGLONG modId = 0;
+        ULONGLONG remoteUpdated = 0;
+        std::wstring remoteName;
+        bool wasEnabled = true;
+        std::vector<ModInfo> oldMods;
+    };
+    std::map<ULONGLONG, size_t> jobIdxById;
+    std::vector<UpdateJob> jobs;
+
+    for (size_t i = 0; i < st->allMods.size() && i < st->modMetas.size(); ++i) {
+        const ModGbMeta& meta = st->modMetas[i];
+        if (!meta.valid || !meta.hasUpdate || meta.modId == 0) continue;
+        auto it = jobIdxById.find(meta.modId);
+        if (it == jobIdxById.end()) {
+            jobIdxById[meta.modId] = jobs.size();
+            UpdateJob job;
+            job.modId = meta.modId;
+            job.remoteUpdated = meta.remoteUpdated;
+            job.remoteName = !meta.remoteName.empty() ? meta.remoteName : st->allMods[i].displayName;
+            job.wasEnabled = st->allMods[i].enabled;
+            job.oldMods.push_back(st->allMods[i]);
+            jobs.push_back(std::move(job));
+        } else {
+            UpdateJob& job = jobs[it->second];
+            if (st->allMods[i].enabled) job.wasEnabled = true;
+            job.oldMods.push_back(st->allMods[i]);
+        }
+    }
+
+    if (jobs.empty()) return;
+
+    std::wstring confirmMsg = FormatWithIntTT(
+        "game.mod_update_confirm",
+        L"Cập nhật %d mod GameBanana lên bản mới nhất? Bản cũ sẽ được đưa vào Thùng rác.",
+        L"Update %d GameBanana mod(s) to the latest version? Old folders will be moved to the Recycle Bin.",
+        (int)jobs.size());
+    if (Msg(st->hwnd, confirmMsg, MB_YESNO | MB_ICONQUESTION) != IDYES) {
+        return;
+    }
+
+    FreePreviewImage(st);
+    st->selectedAllIdx = -1;
+    InvalidateRect(st->hwnd, &st->previewRect, FALSE);
+
+    int idx = st->gameIndex;
+    GameDef g = games[idx];
+    SetBusy(st, true, T("app.working"));
+
+    auto alive = st->alive;
+    HWND hwnd = st->hwnd;
+
+    std::thread([alive, hwnd, idx, g, jobs = std::move(jobs)]() mutable {
+        int total = (int)jobs.size();
+        int okCount = 0;
+        int failCount = 0;
+        std::wstring firstErr;
+
+        for (int i = 0; i < total; ++i) {
+            if (!*alive) return;
+            UpdateJob& job = jobs[i];
+            std::wstring statusLabel = FormatUpdatingModMsg(i + 1, total, job.remoteName);
+            int basePct = (i * 100) / std::max(1, total);
+            int spanPct = std::max(1, 100 / std::max(1, total));
+            PostProgressMsg(alive, hwnd, basePct, statusLabel);
+
+            ModSearchItem searchItem;
+            searchItem.src = ModSource::GameBanana;
+            searchItem.id = std::to_wstring(job.modId);
+            searchItem.name = job.remoteName;
+
+            std::vector<ModFileItem> files;
+            std::wstring err;
+            if (!GetModFiles(searchItem, files, err) || files.empty()) {
+                ++failCount;
+                if (firstErr.empty()) firstErr = err.empty() ? T("err.not_found") : err;
+                continue;
+            }
+
+            ModFileItem chosen = files[0];
+            for (const auto& f : files) {
+                if (IsArchiveFile(f.name)) {
+                    chosen = f;
+                    break;
+                }
+            }
+
+            std::set<std::wstring> beforeScanPaths;
+            std::set<std::wstring> beforeTopDirs;
+            SnapshotModInstallTargets(g, beforeScanPaths, beforeTopDirs);
+
+            bool dlOk = DownloadAndInstallMod(g, chosen, [&](int pct, const std::wstring&) {
+                int mapped = basePct + (pct * spanPct) / 100;
+                PostProgressMsg(alive, hwnd, mapped, statusLabel);
+            }, err);
+
+            if (!dlOk) {
+                ++failCount;
+                if (firstErr.empty()) firstErr = err.empty() ? T("search.install_fail") : err;
+                continue;
+            }
+
+            std::vector<std::wstring> newDirs = FindNewModInstallDirs(g, beforeScanPaths, beforeTopDirs);
+
+            for (const auto& oldM : job.oldMods) {
+                std::wstring delErr;
+                if (!DeleteMod(g, oldM, delErr)) {
+                    LOGW(L"UpdateAllMods: failed moving old mod to Recycle Bin (%ls): %ls",
+                         oldM.path.c_str(), delErr.c_str());
+                }
+            }
+
+            if (job.oldMods.size() == 1 && job.oldMods[0].category.empty() && newDirs.size() == 1) {
+                if (EndsWithInsensitive(newDirs[0], L" (2)") && !job.oldMods[0].displayName.empty()) {
+                    std::wstring desiredPath = JoinPath(ModsDir(g), job.oldMods[0].displayName);
+                    if (!IEquals(newDirs[0], desiredPath) && !PathExists(desiredPath)) {
+                        if (MoveFileW(newDirs[0].c_str(), desiredPath.c_str())) {
+                            newDirs[0] = desiredPath;
+                        }
+                    }
+                }
+            }
+
+            ULONGLONG newFileId = ExtractGbFileIdFromUrl(chosen.url);
+            ULONGLONG finalUpdated = job.remoteUpdated;
+            if (newFileId == 0 || finalUpdated == 0) {
+                std::string profJson;
+                std::wstring profErr;
+                std::wstring profUrl = L"https://gamebanana.com/apiv11/Mod/" + std::to_wstring(job.modId) + L"/ProfilePage";
+                if (HttpGetString(profUrl, profJson, profErr)) {
+                    JVal root;
+                    if (ParseJson(profJson, root) && root.type == JVal::Obj) {
+                        if (finalUpdated == 0) {
+                            finalUpdated = JsonU64Val(&root, "_tsDateUpdated");
+                            if (finalUpdated == 0) finalUpdated = JsonU64Val(&root, "_tsDateAdded");
+                        }
+                        if (newFileId == 0) {
+                            newFileId = FindGbFileIdInProfile(&root, chosen.url, chosen.name);
+                        }
+                    }
+                }
+            }
+
+            for (std::wstring& dir : newDirs) {
+                if (dir.empty() || !IsDir(dir)) continue;
+                ModInfo nm;
+                nm.path = dir;
+                nm.folderName = FileNameOf(dir);
+                nm.enabled = !IStartsWith(nm.folderName, L"DISABLED");
+                nm.displayName = StripDisabledPrefixW(nm.folderName);
+                if (nm.enabled != job.wasEnabled) {
+                    std::wstring togErr;
+                    if (SetModEnabled(g, nm, job.wasEnabled, togErr)) {
+                        dir = nm.path;
+                    }
+                }
+                WriteModGbSource(dir, job.modId, newFileId, finalUpdated);
+            }
+            ++okCount;
+        }
+
+        if (okCount > 0 && Cfg().modAutoReload && IsGameRunning(g)) {
+            SendReloadKey(g);
+        }
+        if (!*alive) return;
+
+        auto* res = new OpResult();
+        res->kind = OpKind::UpdateAllMods;
+        res->gameIndex = idx;
+        res->ok = (failCount == 0 && okCount > 0);
+        res->rescan = true;
+        res->message = FormatInt2TT("game.mod_update_done_fmt",
+                                    L"Đã cập nhật %d/%d mod GameBanana.",
+                                    L"Updated %d/%d GameBanana mod(s).",
+                                    okCount, total);
+        if (failCount > 0 && !firstErr.empty()) {
+            res->message += L" (" + firstErr + L")";
+        }
         if (!PostMessageW(hwnd, WM_GAME_OP_DONE, (WPARAM)(res->ok ? 1 : 0), (LPARAM)res)) {
             delete res;
         }
@@ -3112,9 +3839,15 @@ void ApplyThemeAndTexts(GamePageState* st) {
     SetRowTitle(st->btnRefresh,         T("game.btn_refresh"));
     SetRowTitle(st->btnEnableAll,       T("game.btn_enable_all"));
     SetRowTitle(st->btnDisableAll,      T("game.btn_disable_all"));
+    SetRowTitle(st->btnEnableSel,       TT("game.btn_enable_selected",   L"Bật đã chọn",            L"Enable Selected"));
+    SetRowTitle(st->btnDisableSel,      TT("game.btn_disable_selected",  L"Tắt đã chọn",            L"Disable Selected"));
+    SetRowTitle(st->btnDeleteSel,       TT("game.btn_delete_selected",   L"Xoá đã chọn",            L"Delete Selected"));
     SetRowTitle(st->btnModMenu,         T("settings.modmenu"));
-    SetRowTitle(st->btnHashFix,         TT("hashfix.btn", L"Sửa skin sau cập nhật game", L"Fix skin after game update"));
-    SetRowTitle(st->btnCleanup,         TT("cleanup.btn", L"Dọn & kiểm tra mod", L"Clean & check mods"));
+    SetRowTitle(st->btnHashFix,         TT("hashfix.btn",                L"Sửa skin sau cập nhật game", L"Fix skin after game update"));
+    SetRowTitle(st->btnModFixTools,     TT("modfix.btn",                 L"Công cụ sửa mod",        L"Mod Repair Tools"));
+    SetRowTitle(st->btnCleanup,         TT("cleanup.btn",                L"Dọn & kiểm tra mod",     L"Clean & check mods"));
+    SetRowTitle(st->btnCheckModUpdates, TT("game.btn_check_mod_updates", L"Kiểm tra cập nhật mod",  L"Check Mod Updates"));
+    SetRowTitle(st->btnUpdateAllMods,   TT("game.btn_update_all_mods",   L"Cập nhật tất cả",        L"Update All"));
     SetFont(st->btnConflicts, Th().fontBold ? Th().fontBold : Th().font);
 
     SetWindowTextW(st->lblPreset,       T("game.preset_label"));
@@ -3135,6 +3868,7 @@ void ApplyThemeAndTexts(GamePageState* st) {
     SetRowTitle(st->btnAssetOpenDir,    TT("asset.btn_open_dir", L"Mở thư mục mod",      L"Open Mods Folder"));
     SetRowTitle(st->btnAssetDelete,     TT("asset.btn_delete",   L"Xoá mod",             L"Delete Mod"));
     SetRowTitle(st->btnAssetRefresh,    T("game.btn_refresh"));
+    SetRowTitle(st->btnGtaAddedPeds,    TT("gta.addedpeds_btn",  L"Danh sách skin cho Simple Trainer", L"Simple Trainer Skin List"));
 
     SendMessageW(st->editSearch, EM_SETCUEBANNER, FALSE, (LPARAM)T("game.search_placeholder"));
 
@@ -3335,6 +4069,12 @@ void PaintPage(GamePageState* st, HDC hdc, const RECT& rc) {
                     std::wstring meta = FormatSize(m.size) + L"  |  " + std::to_wstring(m.iniCount) + L" INI";
                     drawWrapped(meta, Th().fontSmall, Th().subtext, S(20));
 
+                    if (st->selectedAllIdx >= 0 && st->selectedAllIdx < (int)st->modMetas.size() &&
+                        st->modMetas[st->selectedAllIdx].valid && st->modMetas[st->selectedAllIdx].hasUpdate) {
+                        std::wstring updTxt = std::wstring(L"⬆ ") + TT("game.mod_update_avail", L"Có bản mới", L"Update available");
+                        drawWrapped(updTxt, Th().fontSmall, Th().accent, S(20));
+                    }
+
                     if (!m.iniError.empty()) {
                         drawWrapped(m.iniError, Th().fontSmall, Th().danger, std::max(S(20), infoBottom - infoTop));
                     }
@@ -3443,11 +4183,17 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         st->btnImportZip    = CreateRow(hwnd, ID_BTN_IMPORT_ZIP,    RowKind::Button, T("game.btn_import_archive"));
         st->btnImportFolder = CreateRow(hwnd, ID_BTN_IMPORT_FOLDER, RowKind::Button, T("game.btn_import_folder"));
         st->btnRefresh      = CreateRow(hwnd, ID_BTN_REFRESH,       RowKind::Button, T("game.btn_refresh"));
-        st->btnEnableAll    = CreateRow(hwnd, ID_BTN_ENABLE_ALL,    RowKind::Button, T("game.btn_enable_all"));
-        st->btnDisableAll   = CreateRow(hwnd, ID_BTN_DISABLE_ALL,   RowKind::Button, T("game.btn_disable_all"));
-        st->btnModMenu      = CreateRow(hwnd, ID_BTN_MODMENU,       RowKind::Button, T("settings.modmenu"));
-        st->btnHashFix      = CreateRow(hwnd, ID_BTN_HASHFIX,       RowKind::Button, TT("hashfix.btn", L"Sửa skin sau cập nhật game", L"Fix skin after game update"));
-        st->btnCleanup      = CreateRow(hwnd, ID_BTN_CLEANUP,       RowKind::Button, TT("cleanup.btn", L"Dọn & kiểm tra mod", L"Clean & check mods"));
+        st->btnEnableAll       = CreateRow(hwnd, ID_BTN_ENABLE_ALL,    RowKind::Button, T("game.btn_enable_all"));
+        st->btnDisableAll      = CreateRow(hwnd, ID_BTN_DISABLE_ALL,   RowKind::Button, T("game.btn_disable_all"));
+        st->btnEnableSel       = CreateRow(hwnd, ID_BTN_ENABLE_SEL,    RowKind::Button, TT("game.btn_enable_selected",   L"Bật đã chọn",            L"Enable Selected"));
+        st->btnDisableSel      = CreateRow(hwnd, ID_BTN_DISABLE_SEL,   RowKind::Button, TT("game.btn_disable_selected",  L"Tắt đã chọn",            L"Disable Selected"));
+        st->btnDeleteSel       = CreateRow(hwnd, ID_BTN_DELETE_SEL,    RowKind::Button, TT("game.btn_delete_selected",   L"Xoá đã chọn",            L"Delete Selected"));
+        st->btnModMenu         = CreateRow(hwnd, ID_BTN_MODMENU,       RowKind::Button, T("settings.modmenu"));
+        st->btnHashFix         = CreateRow(hwnd, ID_BTN_HASHFIX,       RowKind::Button, TT("hashfix.btn",                L"Sửa skin sau cập nhật game", L"Fix skin after game update"));
+        st->btnModFixTools     = CreateRow(hwnd, ID_BTN_MODFIXTOOLS,   RowKind::Button, TT("modfix.btn",                 L"Công cụ sửa mod",        L"Mod Repair Tools"));
+        st->btnCleanup         = CreateRow(hwnd, ID_BTN_CLEANUP,       RowKind::Button, TT("cleanup.btn",                L"Dọn & kiểm tra mod",     L"Clean & check mods"));
+        st->btnCheckModUpdates = CreateRow(hwnd, ID_BTN_CHECK_UPDATES, RowKind::Button, TT("game.btn_check_mod_updates", L"Kiểm tra cập nhật mod",  L"Check Mod Updates"));
+        st->btnUpdateAllMods   = CreateRow(hwnd, ID_BTN_UPDATE_ALL,    RowKind::Button, TT("game.btn_update_all_mods",   L"Cập nhật tất cả",        L"Update All"));
 
         st->lblPreset       = CreateLabel(hwnd, ID_LBL_PRESET, T("game.preset_label"), Th().fontSmall);
         st->cmbPresets      = CreateWindowExW(
@@ -3471,7 +4217,14 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         SetPropW(st->btnConflicts, L"YomiConfBtn", new ConflictsBtnData());
         SetWindowSubclass(st->btnConflicts, ConflictsBtnSubclass, 3, 0);
 
+        auto enableMultiSelect = [](HWND lv) {
+            if (!lv) return;
+            LONG_PTR style = GetWindowLongPtrW(lv, GWL_STYLE);
+            SetWindowLongPtrW(lv, GWL_STYLE, style & ~static_cast<LONG_PTR>(LVS_SINGLESEL));
+        };
+
         st->lvMods = CreateListView(hwnd, ID_LV_MODS, true);
+        enableMultiSelect(st->lvMods);
         SetupListViewColumns(st->lvMods);
 
         st->lblPakWarning   = CreateLabel(hwnd, ID_LBL_PAK_WARNING, T("pak.warning"), Th().fontHeader ? Th().fontHeader : Th().fontBold);
@@ -3480,6 +4233,7 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         st->btnPakDelete    = CreateRow(hwnd, ID_BTN_PAK_DELETE,   RowKind::Button, T("pak.btn_delete"));
         st->btnPakOpenDir   = CreateRow(hwnd, ID_BTN_PAK_OPEN_DIR, RowKind::Button, T("pak.btn_open_dir"));
         st->lvPakMods       = CreateListView(hwnd, ID_LV_PAK_MODS, true);
+        enableMultiSelect(st->lvPakMods);
         SetupPakListViewColumns(st->lvPakMods);
 
         st->lblAssetInfo    = CreateWindowExW(
@@ -3497,7 +4251,9 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         st->btnAssetOpenDir = CreateRow(hwnd, ID_BTN_ASSET_OPEN_DIR, RowKind::Button, TT("asset.btn_open_dir", L"Mở thư mục mod",      L"Open Mods Folder"));
         st->btnAssetDelete  = CreateRow(hwnd, ID_BTN_ASSET_DELETE,   RowKind::Button, TT("asset.btn_delete",   L"Xoá mod",             L"Delete Mod"));
         st->btnAssetRefresh = CreateRow(hwnd, ID_BTN_ASSET_REFRESH,  RowKind::Button, T("game.btn_refresh"));
+        st->btnGtaAddedPeds = CreateRow(hwnd, ID_BTN_GTA5_ADDEDPEDS, RowKind::Button, TT("gta.addedpeds_btn",  L"Danh sách skin cho Simple Trainer", L"Simple Trainer Skin List"));
         st->lvAssetMods     = CreateListView(hwnd, ID_LV_ASSET_MODS, true);
+        enableMultiSelect(st->lvAssetMods);
         SetupAssetListViewColumns(st->lvAssetMods);
         st->skinPanel       = CreateWindowExW(
             0, kSkinMenuPanelClass, L"",
@@ -3709,6 +4465,19 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         if (st && res && res->gameIndex == st->gameIndex && res->gen == st->scanGen) {
             bool prevConfEmpty = st->conflicts.empty();
             st->allMods = std::move(res->mods);
+            st->modMetas = std::move(res->metas);
+            if (st->modMetas.size() != st->allMods.size()) {
+                st->modMetas.resize(st->allMods.size());
+            }
+            for (auto& meta : st->modMetas) {
+                if (!meta.valid) continue;
+                auto it = st->gbRemoteCache.find(meta.modId);
+                if (it != st->gbRemoteCache.end()) {
+                    meta.remoteUpdated = it->second.first;
+                    meta.remoteName = it->second.second;
+                    meta.hasUpdate = (meta.remoteUpdated > meta.localUpdated);
+                }
+            }
             st->conflicts = std::move(res->conflicts);
             PopulateModsListView(st);
             UpdateHeaderAndButtons(st);
@@ -3723,6 +4492,51 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 }
                 std::wstring summary = FormatSummary(enabledCount, st->allMods.size());
                 SetStatus(st, summary, st->busy ? -1 : 0);
+            }
+        }
+        return 0;
+    }
+
+    case WM_GAME_MOD_UPDATES_DONE: {
+        std::unique_ptr<ModUpdatesResult> res(reinterpret_cast<ModUpdatesResult*>(lParam));
+        if (st && res && res->gameIndex == st->gameIndex) {
+            SetBusy(st, false);
+            for (const auto& kv : res->remoteInfo) {
+                st->gbRemoteCache[kv.first] = kv.second;
+                st->gbCheckedIds.insert(kv.first);
+            }
+            int updateCount = 0;
+            for (size_t i = 0; i < st->allMods.size(); ++i) {
+                if (i >= st->modMetas.size()) break;
+                ModGbMeta& meta = st->modMetas[i];
+                if (!meta.valid) continue;
+                auto it = st->gbRemoteCache.find(meta.modId);
+                if (it != st->gbRemoteCache.end()) {
+                    meta.remoteUpdated = it->second.first;
+                    meta.remoteName = it->second.second;
+                    meta.hasUpdate = (meta.remoteUpdated > meta.localUpdated);
+                    if (meta.hasUpdate) ++updateCount;
+                }
+            }
+            PopulateModsListView(st);
+            UpdateHeaderAndButtons(st);
+
+            if (res->checkedCount == 0 && res->errCount > 0) {
+                SetStatus(st, T("err.network"), 0);
+                Msg(hwnd, T("err.network"), MB_OK | MB_ICONWARNING);
+            } else if (updateCount > 0) {
+                std::wstring msg = FormatWithIntTT("game.mod_updates_found",
+                                                   L"Tìm thấy %d mod có bản cập nhật mới.",
+                                                   L"Found %d mod(s) with available updates.",
+                                                   updateCount);
+                SetStatus(st, msg, 0);
+                Msg(hwnd, msg, MB_OK | MB_ICONINFORMATION);
+            } else {
+                const wchar_t* msg = TT("game.mod_updates_none",
+                                        L"Tất cả mod GameBanana đều đã là bản mới nhất.",
+                                        L"All GameBanana mods are up to date.");
+                SetStatus(st, msg, 0);
+                Msg(hwnd, msg, MB_OK | MB_ICONINFORMATION);
             }
         }
         return 0;
@@ -3965,6 +4779,8 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 if (res->kind == OpKind::InstallImporter && res->isRepair) {
                     SetStatus(st, T("game.integrity_ok"));
                     Msg(hwnd, T("game.integrity_ok"), MB_OK | MB_ICONINFORMATION);
+                } else if (res->kind == OpKind::UpdateAllMods && !res->message.empty()) {
+                    Msg(hwnd, res->message, MB_OK | MB_ICONINFORMATION);
                 }
             } else {
                 if (res->kind == OpKind::ToggleAsset &&
@@ -4272,8 +5088,30 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         case ID_BTN_DISABLE_ALL:
             OnToggleAll(st, false);
             return 0;
+        case ID_BTN_ENABLE_SEL:
+            OnToggleSelectedMods(st, true);
+            return 0;
+        case ID_BTN_DISABLE_SEL:
+            OnToggleSelectedMods(st, false);
+            return 0;
+        case ID_BTN_DELETE_SEL:
+            OnDeleteSelectedMods(st);
+            return 0;
+        case ID_BTN_CHECK_UPDATES:
+            OnCheckModUpdates(st);
+            return 0;
+        case ID_BTN_UPDATE_ALL:
+            OnUpdateAllMods(st);
+            return 0;
         case ID_BTN_MODMENU: {
             const auto& games = Games();
+            int selCount = ListView_GetSelectedCount(st->lvMods);
+            if (selCount != 1) {
+                Msg(hwnd,
+                    TT("game.select_one_mod", L"Vui lòng chọn đúng 1 mod trong danh sách.", L"Please select exactly 1 mod from the list."),
+                    MB_OK | MB_ICONINFORMATION);
+                return 0;
+            }
             if (st->gameIndex >= 0 && st->gameIndex < (int)games.size() &&
                 st->selectedAllIdx >= 0 && st->selectedAllIdx < (int)st->allMods.size()) {
                 ShowModMenuDialog(hwnd, games[st->gameIndex], st->allMods[st->selectedAllIdx]);
@@ -4284,9 +5122,56 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         }
         case ID_BTN_HASHFIX: {
             const auto& games = Games();
+            int selCount = ListView_GetSelectedCount(st->lvMods);
+            if (selCount > 1) {
+                Msg(hwnd,
+                    TT("game.select_one_mod", L"Vui lòng chọn đúng 1 mod trong danh sách.", L"Please select exactly 1 mod from the list."),
+                    MB_OK | MB_ICONINFORMATION);
+                return 0;
+            }
             if (st->gameIndex >= 0 && st->gameIndex < (int)games.size()) {
                 ShowHashFixDialog(hwnd, games[st->gameIndex], st->allMods, st->selectedAllIdx);
             }
+            return 0;
+        }
+        case ID_BTN_MODFIXTOOLS: {
+            const auto& games = Games();
+            if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return 0;
+            int selCount = ListView_GetSelectedCount(st->lvMods);
+            int selRow = ListView_GetNextItem(st->lvMods, -1, LVNI_SELECTED);
+            if (selCount != 1 || selRow < 0) {
+                Msg(hwnd,
+                    TT("modfix.select_one_mod",
+                       L"Vui lòng chọn đúng 1 mod trong danh sách trước khi mở Công cụ sửa mod.",
+                       L"Please select exactly 1 mod from the list before opening Mod Repair Tools."),
+                    MB_OK | MB_ICONINFORMATION);
+                return 0;
+            }
+            LVITEMW it{};
+            it.mask = LVIF_PARAM;
+            it.iItem = selRow;
+            if (!ListView_GetItem(st->lvMods, &it)) {
+                Msg(hwnd,
+                    TT("modfix.select_one_mod",
+                       L"Vui lòng chọn đúng 1 mod trong danh sách trước khi mở Công cụ sửa mod.",
+                       L"Please select exactly 1 mod from the list before opening Mod Repair Tools."),
+                    MB_OK | MB_ICONINFORMATION);
+                return 0;
+            }
+            int allIdx = (int)it.lParam;
+            if (allIdx < 0 || allIdx >= (int)st->allMods.size()) return 0;
+            const ModInfo& m = st->allMods[allIdx];
+            const GameDef& g = games[st->gameIndex];
+            std::wstring modsRoot = ModsDir(g);
+            if (m.path.empty() || (!modsRoot.empty() && IEquals(m.path, modsRoot)) || !IsDir(m.path)) {
+                Msg(hwnd,
+                    TT("modfix.select_one_mod",
+                       L"Vui lòng chọn đúng 1 mod trong danh sách trước khi mở Công cụ sửa mod.",
+                       L"Please select exactly 1 mod from the list before opening Mod Repair Tools."),
+                    MB_OK | MB_ICONINFORMATION);
+                return 0;
+            }
+            ShowModFixDialog(hwnd, g, m);
             return 0;
         }
         case ID_BTN_CLEANUP: {
@@ -4382,6 +5267,11 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 StartScanAssetMods(st);
             }
             return 0;
+        case ID_BTN_GTA5_ADDEDPEDS:
+            if (st->gameIndex >= 0 && st->gameIndex < (int)Games().size()) {
+                ShowAddedPedsDialog(hwnd, Games()[st->gameIndex]);
+            }
+            return 0;
         }
         break;
     }
@@ -4401,8 +5291,16 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 if (diff & LVIS_SELECTED) {
                     if (nm->uNewState & LVIS_SELECTED) {
                         st->selectedAllIdx = (int)nm->lParam;
-                    } else if (ListView_GetNextItem(st->lvMods, -1, LVNI_SELECTED) == -1) {
-                        st->selectedAllIdx = -1;
+                    } else {
+                        int firstSel = ListView_GetNextItem(st->lvMods, -1, LVNI_SELECTED);
+                        if (firstSel == -1) {
+                            st->selectedAllIdx = -1;
+                        } else {
+                            LVITEMW selIt{};
+                            selIt.mask = LVIF_PARAM;
+                            selIt.iItem = firstSel;
+                            st->selectedAllIdx = ListView_GetItem(st->lvMods, &selIt) ? (int)selIt.lParam : -1;
+                        }
                     }
                     UpdatePreviewForSelection(st);
                     UpdateModSelectionButtons(st);
@@ -4459,24 +5357,46 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                     hitRow = ListView_GetNextItem(st->lvMods, -1, LVNI_SELECTED);
                 }
                 if (hitRow >= 0) {
+                    UINT curState = ListView_GetItemState(st->lvMods, hitRow, LVIS_SELECTED);
+                    if ((curState & LVIS_SELECTED) == 0) {
+                        ListView_SetItemState(st->lvMods, -1, 0, LVIS_SELECTED);
+                        ListView_SetItemState(st->lvMods, hitRow, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+                    } else {
+                        ListView_SetItemState(st->lvMods, hitRow, LVIS_FOCUSED, LVIS_FOCUSED);
+                    }
                     LVITEMW it{};
                     it.mask = LVIF_PARAM;
                     it.iItem = hitRow;
                     if (ListView_GetItem(st->lvMods, &it)) {
                         int allIdx = (int)it.lParam;
                         if (allIdx >= 0 && allIdx < (int)st->allMods.size()) {
-                            ListView_SetItemState(st->lvMods, hitRow, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
-                            st->selectedAllIdx = allIdx;
+                            int selCount = ListView_GetSelectedCount(st->lvMods);
+                            if (selCount <= 1) {
+                                st->selectedAllIdx = allIdx;
+                            }
                             UpdatePreviewForSelection(st);
                             UpdateModSelectionButtons(st);
 
                             HMENU menu = CreatePopupMenu();
                             if (menu) {
-                                AppendMenuW(menu, MF_STRING, ID_CTX_MODMENU, T("settings.modmenu"));
-                                AppendMenuW(menu, MF_STRING | (st->busy ? MF_GRAYED : 0), ID_CTX_TOGGLE, T("ext.btn_toggle"));
-                                AppendMenuW(menu, MF_STRING, ID_CTX_OPEN_FOLDER, T("log.open_folder"));
-                                AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-                                AppendMenuW(menu, MF_STRING | (st->busy ? MF_GRAYED : 0), ID_CTX_DELETE, T("app.delete"));
+                                if (selCount <= 1) {
+                                    AppendMenuW(menu, MF_STRING, ID_CTX_MODMENU, T("settings.modmenu"));
+                                    AppendMenuW(menu, MF_STRING | (st->busy ? MF_GRAYED : 0), ID_CTX_TOGGLE, T("ext.btn_toggle"));
+                                    AppendMenuW(menu, MF_STRING | (st->busy ? MF_GRAYED : 0), ID_CTX_ENABLE_ONLY,
+                                                TT("game.ctx_enable_only", L"Chỉ bật mod này", L"Enable Only This Mod"));
+                                    AppendMenuW(menu, MF_STRING, ID_CTX_OPEN_FOLDER, T("log.open_folder"));
+                                    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+                                    AppendMenuW(menu, MF_STRING | (st->busy ? MF_GRAYED : 0), ID_CTX_DELETE, T("app.delete"));
+                                } else {
+                                    AppendMenuW(menu, MF_STRING | (st->busy ? MF_GRAYED : 0), ID_CTX_ENABLE_SEL,
+                                                TT("game.btn_enable_selected", L"Bật đã chọn", L"Enable Selected"));
+                                    AppendMenuW(menu, MF_STRING | (st->busy ? MF_GRAYED : 0), ID_CTX_DISABLE_SEL,
+                                                TT("game.btn_disable_selected", L"Tắt đã chọn", L"Disable Selected"));
+                                    AppendMenuW(menu, MF_STRING, ID_CTX_OPEN_FOLDER, T("log.open_folder"));
+                                    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+                                    AppendMenuW(menu, MF_STRING | (st->busy ? MF_GRAYED : 0), ID_CTX_DELETE,
+                                                TT("game.btn_delete_selected", L"Xoá đã chọn", L"Delete Selected"));
+                                }
 
                                 POINT pt{};
                                 GetCursorPos(&pt);
@@ -4511,6 +5431,12 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                                             Msg(hwnd, err.empty() ? T("err.mod_toggle") : err, MB_OK | MB_ICONERROR);
                                         }
                                     }
+                                } else if (cmd == ID_CTX_ENABLE_ONLY && !st->busy) {
+                                    OnEnableOnlyThisMod(st, allIdx);
+                                } else if (cmd == ID_CTX_ENABLE_SEL && !st->busy) {
+                                    OnToggleSelectedMods(st, true);
+                                } else if (cmd == ID_CTX_DISABLE_SEL && !st->busy) {
+                                    OnToggleSelectedMods(st, false);
                                 } else if (cmd == ID_CTX_OPEN_FOLDER) {
                                     OpenInExplorer(st->allMods[allIdx].path);
                                 } else if (cmd == ID_CTX_DELETE && !st->busy) {
@@ -4632,8 +5558,16 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 if (diff & LVIS_SELECTED) {
                     if (nm->uNewState & LVIS_SELECTED) {
                         st->selectedAssetIdx = (int)nm->lParam;
-                    } else if (ListView_GetNextItem(st->lvAssetMods, -1, LVNI_SELECTED) == -1) {
-                        st->selectedAssetIdx = -1;
+                    } else {
+                        int firstSel = ListView_GetNextItem(st->lvAssetMods, -1, LVNI_SELECTED);
+                        if (firstSel == -1) {
+                            st->selectedAssetIdx = -1;
+                        } else {
+                            LVITEMW selIt{};
+                            selIt.mask = LVIF_PARAM;
+                            selIt.iItem = firstSel;
+                            st->selectedAssetIdx = ListView_GetItem(st->lvAssetMods, &selIt) ? (int)selIt.lParam : -1;
+                        }
                     }
                     UpdatePreviewForSelection(st);
                     UpdateModSelectionButtons(st);
@@ -4669,8 +5603,16 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                     if (ListView_GetItem(st->lvAssetMods, &it)) {
                         int aIdx = (int)it.lParam;
                         if (aIdx >= 0 && aIdx < (int)st->assetMods.size()) {
-                            ListView_SetItemState(st->lvAssetMods, hitRow, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
-                            st->selectedAssetIdx = aIdx;
+                            UINT curState = ListView_GetItemState(st->lvAssetMods, hitRow, LVIS_SELECTED);
+                            if ((curState & LVIS_SELECTED) == 0) {
+                                ListView_SetItemState(st->lvAssetMods, -1, 0, LVIS_SELECTED);
+                                ListView_SetItemState(st->lvAssetMods, hitRow, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+                            } else {
+                                ListView_SetItemState(st->lvAssetMods, hitRow, LVIS_FOCUSED, LVIS_FOCUSED);
+                            }
+                            if (ListView_GetSelectedCount(st->lvAssetMods) <= 1) {
+                                st->selectedAssetIdx = aIdx;
+                            }
                             UpdatePreviewForSelection(st);
                             UpdateModSelectionButtons(st);
 
@@ -6486,6 +7428,1862 @@ void ShowCleanupDialog(HWND owner, const GameDef& g) {
     }
 }
 
+// ============================================================================
+// Mod Repair Tools Dialog (YomiModFixDialog) — "Công cụ sửa mod"
+// ============================================================================
+
+enum ModFixCtrlId {
+    ID_MF_LBL_MOD = 3501,
+    ID_MF_LBL_CREDITS,
+    ID_MF_LBL_MODE,
+    ID_MF_CMB_MODE,
+    ID_MF_BTN_ORFIX_LIB,
+    ID_MF_BTN_ROLLBACK,
+    ID_MF_LBL_MODE_DESC,
+    ID_MF_LBL_SECTIONS,
+    ID_MF_BTN_SEC_ALL,
+    ID_MF_BTN_SEC_NONE,
+    ID_MF_LV_SECTIONS,
+    ID_MF_LBL_MASTER,
+    ID_MF_CMB_MASTER,
+    ID_MF_BTN_MASTER_BROWSE,
+    ID_MF_LBL_CYCLE_KEY,
+    ID_MF_EDIT_CYCLE_KEY,
+    ID_MF_LBL_SUBINIS,
+    ID_MF_BTN_SUB_BROWSE,
+    ID_MF_LV_SUBINIS,
+    ID_MF_LBL_PREVIEW,
+    ID_MF_LV_PREVIEW,
+    ID_MF_LBL_NOTES,
+    ID_MF_EDIT_NOTES,
+    ID_MF_BTN_PREVIEW,
+    ID_MF_BTN_APPLY,
+    ID_MF_BTN_CLOSE,
+    ID_MF_LBL_STATUS
+};
+
+constexpr UINT WM_MF_SECTIONS_DONE = WM_APP + 21;
+constexpr UINT WM_MF_RUN_DONE      = WM_APP + 22;
+constexpr UINT WM_MF_ORFIX_DONE    = WM_APP + 23;
+constexpr UINT WM_MF_ROLLBACK_DONE = WM_APP + 24;
+
+enum class ModFixMode : int {
+    ORFix = 0,
+    ORFixComplex = 1,
+    FaceFix = 2,
+    Slot57 = 3,
+    Slot57Undo = 4,
+    MergeSkins = 5
+};
+
+struct ModFixIniEntry {
+    std::wstring fullPath;
+    std::wstring relPath;
+    ULONGLONG size = 0;
+};
+
+struct ModFixRunResultMsg {
+    bool preview = true;
+    bool ok = false;
+    bool isMerge = false;
+    ModFixReport rep;
+    std::wstring err;
+};
+
+struct ModFixOrfixLibMsg {
+    bool ok = false;
+    std::wstring version;
+    std::wstring err;
+};
+
+struct ModFixRollbackMsg {
+    bool ok = false;
+    std::wstring err;
+};
+
+struct ModFixState {
+    GameDef game{};
+    ModInfo mod{};
+    std::wstring modDir;
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
+    bool busy = false;
+    bool done = false;
+    bool sectionsLoaded = false;
+    bool statusIsSuccess = false;
+    bool statusIsError = false;
+    int mode = (int)ModFixMode::ORFix;
+
+    std::vector<FixSection> sections;
+    std::vector<ModFixIniEntry> iniFiles;
+    ModFixReport lastReport{};
+    bool lastWasPreview = true;
+    bool hasReport = false;
+
+    HWND lblMod = nullptr;
+    HWND lblCredits = nullptr;
+    HWND lblMode = nullptr;
+    HWND cmbMode = nullptr;
+    HWND btnOrfixLib = nullptr;
+    HWND btnRollback = nullptr;
+    HWND lblModeDesc = nullptr;
+
+    HWND lblSections = nullptr;
+    HWND btnSecAll = nullptr;
+    HWND btnSecNone = nullptr;
+    HWND lvSections = nullptr;
+
+    HWND lblMaster = nullptr;
+    HWND cmbMaster = nullptr;
+    HWND btnMasterBrowse = nullptr;
+    HWND lblCycleKey = nullptr;
+    HWND editCycleKey = nullptr;
+    HWND lblSubInis = nullptr;
+    HWND btnSubBrowse = nullptr;
+    HWND lvSubInis = nullptr;
+
+    HWND lblPreview = nullptr;
+    HWND lvPreview = nullptr;
+    HWND lblNotes = nullptr;
+    HWND editNotes = nullptr;
+
+    HWND btnPreview = nullptr;
+    HWND btnApply = nullptr;
+    HWND btnClose = nullptr;
+    HWND lblStatus = nullptr;
+};
+
+void DrawModFixCreditsBanner(LPDRAWITEMSTRUCT dis) {
+    if (!dis) return;
+    RECT rc = dis->rcItem;
+    int w = rc.right - rc.left;
+    int h = rc.bottom - rc.top;
+    if (w <= 0 || h <= 0) return;
+
+    HDC mem = CreateCompatibleDC(dis->hDC);
+    HBITMAP bmp = mem ? CreateCompatibleBitmap(dis->hDC, w, h) : nullptr;
+    HGDIOBJ oldBmp = (mem && bmp) ? SelectObject(mem, bmp) : nullptr;
+    HDC drawDC = (mem && bmp) ? mem : dis->hDC;
+
+    RECT local = { 0, 0, w, h };
+    FillRect(drawDC, &local, Th().bgBrush);
+
+    COLORREF bgCol = Blend(Th().panel, Th().accent, Th().dark ? 0.14 : 0.08);
+    COLORREF bdCol = Blend(Th().border, Th().accent, 0.35);
+    COLORREF txCol = Th().subtext;
+
+    {
+        Gdiplus::Graphics gfx(drawDC);
+        gfx.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        Gdiplus::GraphicsPath path;
+        float r = (float)S(7);
+        float d2 = r * 2.0f;
+        float wf = (float)w - 1.5f;
+        float hf = (float)h - 1.5f;
+        if (d2 > hf) d2 = hf;
+        if (d2 > wf) d2 = wf;
+        path.AddArc(0.5f, 0.5f, d2, d2, 180, 90);
+        path.AddArc(0.5f + wf - d2, 0.5f, d2, d2, 270, 90);
+        path.AddArc(0.5f + wf - d2, 0.5f + hf - d2, d2, d2, 0, 90);
+        path.AddArc(0.5f, 0.5f + hf - d2, d2, d2, 90, 90);
+        path.CloseFigure();
+
+        Gdiplus::SolidBrush br(Gdiplus::Color(255, GetRValue(bgCol), GetGValue(bgCol), GetBValue(bgCol)));
+        Gdiplus::Pen pen(Gdiplus::Color(255, GetRValue(bdCol), GetGValue(bdCol), GetBValue(bdCol)), 1.0f);
+        gfx.FillPath(&br, &path);
+        gfx.DrawPath(&pen, &path);
+    }
+
+    int len = GetWindowTextLengthW(dis->hwndItem);
+    std::wstring text(len > 0 ? (size_t)len + 1 : 0, L'\0');
+    if (len > 0) {
+        GetWindowTextW(dis->hwndItem, &text[0], len + 1);
+        text.resize((size_t)len);
+    }
+
+    SetBkMode(drawDC, TRANSPARENT);
+    SetTextColor(drawDC, txCol);
+    HFONT f = Th().fontSmall ? Th().fontSmall : Th().font;
+    HFONT oldF = (HFONT)SelectObject(drawDC, f);
+    RECT tr = { S(10), S(5), w - S(10), h - S(5) };
+    DrawTextW(drawDC, text.c_str(), -1, &tr, DT_LEFT | DT_VCENTER | DT_WORDBREAK | DT_NOPREFIX);
+    SelectObject(drawDC, oldF);
+
+    if (mem && bmp) {
+        BitBlt(dis->hDC, rc.left, rc.top, w, h, mem, 0, 0, SRCCOPY);
+        SelectObject(mem, oldBmp);
+        DeleteObject(bmp);
+    }
+    if (mem) DeleteDC(mem);
+}
+
+void CollectModIniEntries(const std::wstring& rootDir, const std::wstring& relPrefix, int depth,
+                          std::vector<ModFixIniEntry>& out) {
+    if (depth > 5) return;
+    std::wstring curDir = relPrefix.empty() ? rootDir : JoinPath(rootDir, relPrefix);
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW(JoinPath(curDir, L"*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+        if (fd.cFileName[0] == L'.') continue;
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) continue;
+        std::wstring name = fd.cFileName;
+        if (IEquals(name, L"_yomi_fix_backup")) continue;
+        std::wstring rel = relPrefix.empty() ? name : (relPrefix + L"\\" + name);
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            CollectModIniEntries(rootDir, rel, depth + 1, out);
+        } else if (EndsWithInsensitive(name, L".ini") && !IStartsWith(name, L"DISABLED") && !IEquals(name, L"desktop.ini")) {
+            ULONGLONG sz = ((ULONGLONG)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
+            out.push_back({ JoinPath(curDir, name), rel, sz });
+        }
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+}
+
+std::wstring FormatModFixSummaryText(bool preview, const ModFixReport& rep) {
+    std::wstring tmpl = preview
+        ? TT("modfix.summary_preview",
+             L"Xem trước: quét %d tệp, dự kiến sửa %d tệp (%d thay đổi).",
+             L"Preview: scanned %d file(s), %d file(s) would change (%d change(s)).")
+        : TT("modfix.summary_applied",
+             L"Đã áp dụng: quét %d tệp, đã sửa %d tệp (%d thay đổi).",
+             L"Applied: scanned %d file(s), modified %d file(s) (%d change(s)).");
+    int vals[3] = { rep.filesScanned, rep.filesChanged, (int)rep.changes.size() };
+    size_t searchPos = 0;
+    for (int i = 0; i < 3; ++i) {
+        size_t p = tmpl.find(L"%d", searchPos);
+        if (p == std::wstring::npos) break;
+        std::wstring s = std::to_wstring(vals[i]);
+        tmpl.replace(p, 2, s);
+        searchPos = p + s.size();
+    }
+    return tmpl;
+}
+
+std::wstring FormatModFixNotesText(const ModFixReport& rep) {
+    std::wstring out;
+    if (!rep.backupDir.empty()) {
+        out += L"Backup: " + rep.backupDir;
+    }
+    for (const auto& n : rep.notes) {
+        if (!out.empty()) out += L"\r\n";
+        out += n;
+    }
+    if (out.empty()) {
+        out = TT("modfix.no_notes", L"Không có ghi chú.", L"No notes.");
+    }
+    return out;
+}
+
+const wchar_t* ModFixModeDescText(int mode) {
+    switch ((ModFixMode)mode) {
+    case ModFixMode::ORFix:
+        return TT("modfix.desc_orfix",
+                  L"Thêm hoặc khôi phục lệnh chạy ORFix / NNFix trong các section [TextureOverride*] chuẩn (giữ nguyên viền t70 / TexFx).",
+                  L"Adds or restores ORFix / NNFix run calls in standard character [TextureOverride*] sections (keeps t70 outline / TexFx masks).");
+    case ModFixMode::FaceFix:
+        return TT("modfix.desc_facefix",
+                  L"Sửa lỗi khuôn mặt / trang điểm biến mất hoặc vòng tròn (dùng 'this =' cho face Diffuse). Cần xác nhận trước khi chạy.",
+                  L"Fixes vanishing face makeup or rings (uses 'this =' for face Diffuse). Requires confirmation before running.");
+    case ModFixMode::Slot57:
+        return TT("modfix.desc_slot57",
+                  L"Cập nhật slot texture Genshin 5.7 (ps-t0/t1/t2 → ps-t6/t0/t1) kèm dấu nhận dạng chống sửa lặp lại.",
+                  L"Updates Genshin 5.7 texture slots (ps-t0/t1/t2 -> ps-t6/t0/t1) with an idempotent marker.");
+    case ModFixMode::Slot57Undo:
+        return TT("modfix.desc_slot57_undo",
+                  L"Hoàn tác thay đổi sửa mod 5.7 đối với các tệp .ini có dấu nhận dạng Yomi/57fix.",
+                  L"Reverts 5.7 slot fix changes on .ini files carrying the Yomi/57fix marker.");
+    default:
+        return L"";
+    }
+}
+
+void SetupModFixListColumns(HWND lv, const char* const* keys, const wchar_t* const* viDef, const wchar_t* const* enDef,
+                            const int* widths, int count) {
+    if (!lv) return;
+    HWND hdr = ListView_GetHeader(lv);
+    int existing = hdr ? Header_GetItemCount(hdr) : 0;
+    for (int i = 0; i < count; ++i) {
+        std::wstring title = (viDef && enDef) ? TT(keys[i], viDef[i], enDef[i]) : T(keys[i]);
+        LVCOLUMNW col{};
+        col.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+        col.cx = widths[i];
+        col.iSubItem = i;
+        col.pszText = const_cast<wchar_t*>(title.c_str());
+        if (i < existing) {
+            col.mask = LVCF_TEXT;
+            ListView_SetColumn(lv, i, &col);
+        } else {
+            ListView_InsertColumn(lv, i, &col);
+        }
+    }
+}
+
+void SetupModFixColumns(ModFixState* st) {
+    if (!st) return;
+    {
+        const char* keys[4] = { "modfix.col_file", "modfix.col_section", "modfix.col_bindings", "modfix.col_hasfix" };
+        const wchar_t* vi[4] = { L"Tệp", L"Section", L"Bindings", L"Đã có Fix" };
+        const wchar_t* en[4] = { L"File", L"Section", L"Bindings", L"Has Fix" };
+        int widths[4] = { S(180), S(260), S(90), S(90) };
+        SetupModFixListColumns(st->lvSections, keys, vi, en, widths, 4);
+    }
+    {
+        const char* keys[2] = { "modfix.col_file", "game.col_size" };
+        const wchar_t* vi[2] = { L"Tệp", T("game.col_size") };
+        const wchar_t* en[2] = { L"File", T("game.col_size") };
+        int widths[2] = { S(480), S(100) };
+        SetupModFixListColumns(st->lvSubInis, keys, vi, en, widths, 2);
+    }
+    {
+        const char* keys[5] = { "modfix.col_file", "modfix.col_line", "modfix.col_rule", "modfix.col_before", "modfix.col_after" };
+        const wchar_t* vi[5] = { L"Tệp", L"Dòng", L"Quy tắc", L"Trước", L"Sau" };
+        const wchar_t* en[5] = { L"File", L"Line", L"Rule", L"Before", L"After" };
+        int widths[5] = { S(140), S(56), S(110), S(210), S(210) };
+        SetupModFixListColumns(st->lvPreview, keys, vi, en, widths, 5);
+    }
+}
+
+void PopulateModFixSectionsList(ModFixState* st) {
+    if (!st || !st->lvSections) return;
+    SendMessageW(st->lvSections, WM_SETREDRAW, FALSE, 0);
+    ListView_DeleteAllItems(st->lvSections);
+    for (int i = 0; i < (int)st->sections.size(); ++i) {
+        const FixSection& s = st->sections[i];
+        std::wstring bindStr = std::to_wstring(s.bindings);
+        std::wstring hasFixStr = s.hasFix ? T("app.yes") : T("app.no");
+        LVITEMW it{};
+        it.mask = LVIF_TEXT | LVIF_PARAM;
+        it.iItem = i;
+        it.pszText = const_cast<wchar_t*>(s.file.c_str());
+        it.lParam = (LPARAM)i;
+        int row = ListView_InsertItem(st->lvSections, &it);
+        if (row >= 0) {
+            ListView_SetItemText(st->lvSections, row, 1, const_cast<wchar_t*>(s.section.c_str()));
+            ListView_SetItemText(st->lvSections, row, 2, const_cast<wchar_t*>(bindStr.c_str()));
+            ListView_SetItemText(st->lvSections, row, 3, const_cast<wchar_t*>(hasFixStr.c_str()));
+            ListView_SetCheckState(st->lvSections, row, s.hasFix ? FALSE : TRUE);
+        }
+    }
+    SendMessageW(st->lvSections, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(st->lvSections, nullptr, TRUE);
+}
+
+std::wstring SelectedMasterIniPath(ModFixState* st) {
+    if (!st || !st->cmbMaster) return L"";
+    LRESULT sel = SendMessageW(st->cmbMaster, CB_GETCURSEL, 0, 0);
+    if (sel == CB_ERR || sel < 0 || sel >= (LRESULT)st->iniFiles.size()) return L"";
+    return st->iniFiles[(size_t)sel].fullPath;
+}
+
+void PopulateSubInisList(ModFixState* st) {
+    if (!st || !st->lvSubInis) return;
+    std::vector<std::wstring> prevChecked;
+    int existingCount = ListView_GetItemCount(st->lvSubInis);
+    for (int r = 0; r < existingCount; ++r) {
+        if (!ListView_GetCheckState(st->lvSubInis, r)) continue;
+        LVITEMW it{};
+        it.mask = LVIF_PARAM;
+        it.iItem = r;
+        if (ListView_GetItem(st->lvSubInis, &it)) {
+            int idx = (int)it.lParam;
+            if (idx >= 0 && idx < (int)st->iniFiles.size()) {
+                prevChecked.push_back(st->iniFiles[(size_t)idx].fullPath);
+            }
+        }
+    }
+
+    std::wstring masterPath = SelectedMasterIniPath(st);
+
+    SendMessageW(st->lvSubInis, WM_SETREDRAW, FALSE, 0);
+    ListView_DeleteAllItems(st->lvSubInis);
+    for (int i = 0; i < (int)st->iniFiles.size(); ++i) {
+        const auto& e = st->iniFiles[(size_t)i];
+        if (!masterPath.empty() && IEquals(e.fullPath, masterPath)) continue;
+        std::wstring sizeStr = FormatSize(e.size);
+        LVITEMW it{};
+        it.mask = LVIF_TEXT | LVIF_PARAM;
+        it.iItem = ListView_GetItemCount(st->lvSubInis);
+        it.pszText = const_cast<wchar_t*>(e.relPath.c_str());
+        it.lParam = (LPARAM)i;
+        int row = ListView_InsertItem(st->lvSubInis, &it);
+        if (row >= 0) {
+            ListView_SetItemText(st->lvSubInis, row, 1, const_cast<wchar_t*>(sizeStr.c_str()));
+            bool wasChecked = false;
+            for (const auto& p : prevChecked) {
+                if (IEquals(p, e.fullPath)) { wasChecked = true; break; }
+            }
+            if (wasChecked) ListView_SetCheckState(st->lvSubInis, row, TRUE);
+        }
+    }
+    SendMessageW(st->lvSubInis, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(st->lvSubInis, nullptr, TRUE);
+}
+
+void ReloadMergeIniControls(ModFixState* st, const std::wstring& keepMasterPath = L"") {
+    if (!st) return;
+    std::wstring prevMaster = keepMasterPath.empty() ? SelectedMasterIniPath(st) : keepMasterPath;
+    st->iniFiles.clear();
+    if (!st->modDir.empty() && IsDir(st->modDir)) {
+        CollectModIniEntries(st->modDir, L"", 0, st->iniFiles);
+    }
+
+    SendMessageW(st->cmbMaster, CB_RESETCONTENT, 0, 0);
+    int selIdx = 0;
+    for (int i = 0; i < (int)st->iniFiles.size(); ++i) {
+        SendMessageW(st->cmbMaster, CB_ADDSTRING, 0, (LPARAM)st->iniFiles[(size_t)i].relPath.c_str());
+        if (!prevMaster.empty() && IEquals(st->iniFiles[(size_t)i].fullPath, prevMaster)) {
+            selIdx = i;
+        }
+    }
+    if (!st->iniFiles.empty()) {
+        SendMessageW(st->cmbMaster, CB_SETCURSEL, (WPARAM)selIdx, 0);
+    }
+    PopulateSubInisList(st);
+}
+
+void PopulateModFixPreviewList(ModFixState* st, const ModFixReport& rep) {
+    if (!st || !st->lvPreview) return;
+    SendMessageW(st->lvPreview, WM_SETREDRAW, FALSE, 0);
+    ListView_DeleteAllItems(st->lvPreview);
+    for (int i = 0; i < (int)rep.changes.size(); ++i) {
+        const ModFixChange& c = rep.changes[(size_t)i];
+        std::wstring lineStr = (c.line > 0) ? std::to_wstring(c.line) : L"-";
+        LVITEMW it{};
+        it.mask = LVIF_TEXT | LVIF_PARAM;
+        it.iItem = i;
+        it.pszText = const_cast<wchar_t*>(c.file.c_str());
+        it.lParam = (LPARAM)i;
+        int row = ListView_InsertItem(st->lvPreview, &it);
+        if (row >= 0) {
+            ListView_SetItemText(st->lvPreview, row, 1, const_cast<wchar_t*>(lineStr.c_str()));
+            ListView_SetItemText(st->lvPreview, row, 2, const_cast<wchar_t*>(c.ruleId.c_str()));
+            ListView_SetItemText(st->lvPreview, row, 3, const_cast<wchar_t*>(c.before.c_str()));
+            ListView_SetItemText(st->lvPreview, row, 4, const_cast<wchar_t*>(c.after.c_str()));
+        }
+    }
+    SendMessageW(st->lvPreview, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(st->lvPreview, nullptr, TRUE);
+
+    SetWindowTextW(st->editNotes, FormatModFixNotesText(rep).c_str());
+}
+
+void UpdateModFixButtons(ModFixState* st) {
+    if (!st) return;
+    bool en = !st->busy;
+    EnableWindow(st->cmbMode, en);
+    SetRowEnabled(st->btnOrfixLib, en);
+    SetRowEnabled(st->btnRollback, en && !st->modDir.empty() && HasModFixBackup(st->modDir));
+    SetRowEnabled(st->btnSecAll, en);
+    SetRowEnabled(st->btnSecNone, en);
+    EnableWindow(st->cmbMaster, en && !st->iniFiles.empty());
+    SetRowEnabled(st->btnMasterBrowse, en);
+    EnableWindow(st->editCycleKey, en);
+    SetRowEnabled(st->btnSubBrowse, en);
+    SetRowEnabled(st->btnPreview, en);
+    SetRowEnabled(st->btnApply, en);
+    SetRowEnabled(st->btnClose, true);
+}
+
+void UpdateModFixModeVisibility(ModFixState* st) {
+    if (!st) return;
+    bool isComplex = (st->mode == (int)ModFixMode::ORFixComplex);
+    bool isMerge   = (st->mode == (int)ModFixMode::MergeSkins);
+    bool isDesc    = !isComplex && !isMerge;
+
+    ShowWindow(st->lblModeDesc, isDesc ? SW_SHOW : SW_HIDE);
+    if (isDesc) {
+        SetWindowTextW(st->lblModeDesc, ModFixModeDescText(st->mode));
+    }
+
+    int swC = isComplex ? SW_SHOW : SW_HIDE;
+    ShowWindow(st->lblSections, swC);
+    ShowWindow(st->btnSecAll, swC);
+    ShowWindow(st->btnSecNone, swC);
+    ShowWindow(st->lvSections, swC);
+
+    int swM = isMerge ? SW_SHOW : SW_HIDE;
+    ShowWindow(st->lblMaster, swM);
+    ShowWindow(st->cmbMaster, swM);
+    ShowWindow(st->btnMasterBrowse, swM);
+    ShowWindow(st->lblCycleKey, swM);
+    ShowWindow(st->editCycleKey, swM);
+    ShowWindow(st->lblSubInis, swM);
+    ShowWindow(st->btnSubBrowse, swM);
+    ShowWindow(st->lvSubInis, swM);
+}
+
+void LayoutModFixDialog(HWND hwnd, ModFixState* st) {
+    if (!st) return;
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    int cw = (int)(rc.right - rc.left);
+    int ch = (int)(rc.bottom - rc.top);
+    int pad = S(14);
+    int gap = S(8);
+    int btnH = RowPreferredHeight(RowKind::Button);
+    int ctlH = S(26);
+    int statusH = S(20);
+    int contentW = std::max(S(240), cw - pad * 2);
+
+    HDC hdc = GetDC(hwnd);
+    HFONT btnFont = Th().fontBold ? Th().fontBold : Th().font;
+    HFONT uiFont = Th().font;
+    HFONT smallFont = Th().fontSmall ? Th().fontSmall : Th().font;
+
+    const wchar_t* creditsTxt = TT(
+        "modfix.credits",
+        L"Tác giả gốc (dùng với sự cho phép 29/11/2026): Flying Edelweiss / wonidie66, LeoTools, Sanddino, ZaRe4p3r, beast_w11 / CODER-T101.",
+        L"Original authors (used with permission, 29/11/2026): Flying Edelweiss / wonidie66, LeoTools, Sanddino, ZaRe4p3r, beast_w11 / CODER-T101.");
+    RECT credRc = { pad + S(10), 0, pad + contentW - S(10), S(100) };
+    HFONT oldF = (HFONT)SelectObject(hdc, smallFont);
+    int credTextH = DrawTextW(hdc, creditsTxt, -1, &credRc, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+    SelectObject(hdc, oldF);
+    int creditsH = std::max(S(30), credTextH + S(12));
+
+    std::wstring modeLblTxt = TT("modfix.mode_label", L"Chế độ:", L"Mode:");
+    int modeLblW = MeasureButtonWidth(hdc, uiFont, modeLblTxt, S(60), S(8));
+    int orfixBtnW = MeasureButtonWidth(hdc, btnFont, TT("modfix.btn_orfix_lib", L"Cài / Cập nhật ORFix.ini", L"Install / Update ORFix.ini"), S(160), S(24));
+    int rbBtnW = MeasureButtonWidth(hdc, btnFont, TT("modfix.btn_rollback", L"Khôi phục bản trước", L"Rollback previous backup"), S(150), S(24));
+
+    int descH = S(24);
+    if (st->mode != (int)ModFixMode::ORFixComplex && st->mode != (int)ModFixMode::MergeSkins) {
+        RECT dRc = { pad, 0, pad + contentW, S(90) };
+        oldF = (HFONT)SelectObject(hdc, smallFont);
+        int dh = DrawTextW(hdc, ModFixModeDescText(st->mode), -1, &dRc, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+        SelectObject(hdc, oldF);
+        descH = std::max(S(20), dh + S(4));
+    }
+
+    int secAllW = MeasureButtonWidth(hdc, btnFont, TT("modfix.sec_select_all", L"Chọn tất cả", L"Select all"), S(90), S(22));
+    int secNoneW = MeasureButtonWidth(hdc, btnFont, TT("modfix.sec_clear_all", L"Bỏ chọn", L"Clear all"), S(80), S(22));
+    int masterLblW = MeasureButtonWidth(hdc, uiFont, TT("modfix.master_label", L"Master .ini:", L"Master .ini:"), S(86), S(8));
+    int browseW = MeasureButtonWidth(hdc, btnFont, T("app.browse"), S(84), S(22));
+    int keyLblW = MeasureButtonWidth(hdc, uiFont, TT("modfix.cycle_key_label", L"Phím đổi:", L"Cycle key:"), S(74), S(8));
+    int subBrowseW = MeasureButtonWidth(hdc, btnFont, TT("modfix.add_sub_ini", L"Thêm .ini…", L"Add .ini…"), S(96), S(22));
+
+    int previewBtnW = MeasureButtonWidth(hdc, btnFont, TT("modfix.btn_preview", L"Xem trước", L"Preview"), S(104), S(24));
+    int applyBtnW = MeasureButtonWidth(hdc, btnFont, T("app.apply"), S(104), S(24));
+    int closeBtnW = MeasureButtonWidth(hdc, btnFont, T("app.close"), S(88), S(24));
+    ReleaseDC(hwnd, hdc);
+
+    int y = pad;
+    MoveWindow(st->lblMod, pad, y, contentW, S(20), TRUE);
+    y += S(20) + S(6);
+
+    MoveWindow(st->lblCredits, pad, y, contentW, creditsH, TRUE);
+    y += creditsH + S(10);
+
+    int cmbModeW = std::min(S(280), std::max(S(180), contentW - modeLblW - orfixBtnW - rbBtnW - gap * 3));
+    if (modeLblW + cmbModeW + orfixBtnW + rbBtnW + gap * 3 <= contentW) {
+        int x = pad;
+        MoveWindow(st->lblMode, x, y + (btnH - S(18)) / 2, modeLblW, S(18), TRUE);
+        x += modeLblW + S(6);
+        MoveWindow(st->cmbMode, x, y + (btnH - ctlH) / 2, cmbModeW, S(220), TRUE);
+        x += cmbModeW + gap;
+        MoveWindow(st->btnOrfixLib, x, y, orfixBtnW, btnH, TRUE);
+        x += orfixBtnW + gap;
+        MoveWindow(st->btnRollback, x, y, rbBtnW, btnH, TRUE);
+        y += btnH + S(10);
+    } else {
+        int row1CmbW = std::max(S(160), contentW - modeLblW - S(6));
+        MoveWindow(st->lblMode, pad, y + (ctlH - S(18)) / 2, modeLblW, S(18), TRUE);
+        MoveWindow(st->cmbMode, pad + modeLblW + S(6), y, row1CmbW, S(220), TRUE);
+        y += ctlH + S(6);
+        MoveWindow(st->btnOrfixLib, pad, y, orfixBtnW, btnH, TRUE);
+        MoveWindow(st->btnRollback, pad + orfixBtnW + gap, y, rbBtnW, btnH, TRUE);
+        y += btnH + S(10);
+    }
+
+    int notesH = S(46);
+    int botBlock = S(18) + S(4) + notesH + S(10) + btnH + S(8) + statusH + pad;
+    int availMid = std::max(S(140), ch - y - botBlock);
+
+    if (st->mode == (int)ModFixMode::ORFixComplex) {
+        int secBtnH = std::max(S(26), btnH - S(4));
+        int lblSecW = std::max(S(120), contentW - secAllW - secNoneW - gap * 2);
+        MoveWindow(st->lblSections, pad, y + (secBtnH - S(18)) / 2, lblSecW, S(18), TRUE);
+        MoveWindow(st->btnSecAll, pad + contentW - secAllW - secNoneW - S(6), y, secAllW, secBtnH, TRUE);
+        MoveWindow(st->btnSecNone, pad + contentW - secNoneW, y, secNoneW, secBtnH, TRUE);
+        y += secBtnH + S(6);
+
+        int secLvH = std::min(S(180), std::max(S(95), (availMid - secBtnH - S(28)) * 42 / 100));
+        MoveWindow(st->lvSections, pad, y, contentW, secLvH, TRUE);
+        int c0 = std::max(S(120), contentW * 28 / 100);
+        int c2 = S(78), c3 = S(82);
+        int c1 = std::max(S(140), contentW - c0 - c2 - c3 - S(24));
+        ListView_SetColumnWidth(st->lvSections, 0, c0);
+        ListView_SetColumnWidth(st->lvSections, 1, c1);
+        ListView_SetColumnWidth(st->lvSections, 2, c2);
+        ListView_SetColumnWidth(st->lvSections, 3, c3);
+        y += secLvH + S(10);
+    } else if (st->mode == (int)ModFixMode::MergeSkins) {
+        int cmbMasterW = std::max(S(150), contentW - masterLblW - browseW - gap * 2);
+        MoveWindow(st->lblMaster, pad, y + (ctlH - S(18)) / 2, masterLblW, S(18), TRUE);
+        MoveWindow(st->cmbMaster, pad + masterLblW + S(6), y, cmbMasterW, S(220), TRUE);
+        MoveWindow(st->btnMasterBrowse, pad + contentW - browseW, y + (ctlH - btnH) / 2, browseW, btnH, TRUE);
+        y += std::max(ctlH, btnH) + S(6);
+
+        int keyEditW = std::min(S(240), std::max(S(120), contentW - keyLblW - S(6)));
+        MoveWindow(st->lblCycleKey, pad, y + (ctlH - S(18)) / 2, keyLblW, S(18), TRUE);
+        MoveWindow(st->editCycleKey, pad + keyLblW + S(6), y, keyEditW, ctlH, TRUE);
+        y += ctlH + S(8);
+
+        int subBtnH = std::max(S(26), btnH - S(4));
+        int lblSubW = std::max(S(120), contentW - subBrowseW - gap);
+        MoveWindow(st->lblSubInis, pad, y + (subBtnH - S(18)) / 2, lblSubW, S(18), TRUE);
+        MoveWindow(st->btnSubBrowse, pad + contentW - subBrowseW, y, subBrowseW, subBtnH, TRUE);
+        y += subBtnH + S(6);
+
+        int subLvH = std::min(S(155), std::max(S(85), (availMid - std::max(ctlH, btnH) - ctlH - subBtnH - S(40)) * 42 / 100));
+        MoveWindow(st->lvSubInis, pad, y, contentW, subLvH, TRUE);
+        int sc1 = S(96);
+        int sc0 = std::max(S(180), contentW - sc1 - S(24));
+        ListView_SetColumnWidth(st->lvSubInis, 0, sc0);
+        ListView_SetColumnWidth(st->lvSubInis, 1, sc1);
+        y += subLvH + S(10);
+    } else {
+        MoveWindow(st->lblModeDesc, pad, y, contentW, descH, TRUE);
+        y += descH + S(8);
+    }
+
+    MoveWindow(st->lblPreview, pad, y, contentW, S(18), TRUE);
+    y += S(18) + S(4);
+
+    int prevLvH = std::max(S(95), ch - y - botBlock);
+    MoveWindow(st->lvPreview, pad, y, contentW, prevLvH, TRUE);
+    int pc0 = std::max(S(110), contentW * 19 / 100);
+    int pc1 = S(52);
+    int pc2 = S(105);
+    int rem = std::max(S(160), contentW - pc0 - pc1 - pc2 - S(24));
+    int pc3 = rem / 2;
+    int pc4 = rem - pc3;
+    ListView_SetColumnWidth(st->lvPreview, 0, pc0);
+    ListView_SetColumnWidth(st->lvPreview, 1, pc1);
+    ListView_SetColumnWidth(st->lvPreview, 2, pc2);
+    ListView_SetColumnWidth(st->lvPreview, 3, pc3);
+    ListView_SetColumnWidth(st->lvPreview, 4, pc4);
+    y += prevLvH + S(8);
+
+    MoveWindow(st->lblNotes, pad, y, contentW, S(18), TRUE);
+    y += S(18) + S(4);
+    MoveWindow(st->editNotes, pad, y, contentW, notesH, TRUE);
+    y += notesH + S(10);
+
+    MoveWindow(st->btnPreview, pad, y, previewBtnW, btnH, TRUE);
+    MoveWindow(st->btnApply, pad + previewBtnW + gap, y, applyBtnW, btnH, TRUE);
+    MoveWindow(st->btnClose, std::max(pad + previewBtnW + applyBtnW + gap * 2, pad + contentW - closeBtnW), y, closeBtnW, btnH, TRUE);
+    y += btnH + S(8);
+
+    MoveWindow(st->lblStatus, pad, y, contentW, statusH, TRUE);
+}
+
+void RefreshModFixTheme(HWND hwnd, ModFixState* st) {
+    if (!st) return;
+    SetWindowTextW(hwnd, TT("modfix.title", L"Công cụ sửa mod (3Dmigoto)", L"Mod Repair Tools (3Dmigoto)"));
+
+    SetFont(st->lblMod, Th().fontBold ? Th().fontBold : Th().font);
+    SetFont(st->lblCredits, Th().fontSmall ? Th().fontSmall : Th().font);
+    SetFont(st->lblMode, Th().font);
+    SetFont(st->cmbMode, Th().font);
+    SetFont(st->lblModeDesc, Th().fontSmall ? Th().fontSmall : Th().font);
+    SetFont(st->lblSections, Th().font);
+    SetFont(st->lblMaster, Th().font);
+    SetFont(st->cmbMaster, Th().font);
+    SetFont(st->lblCycleKey, Th().font);
+    SetFont(st->editCycleKey, Th().font);
+    SetFont(st->lblSubInis, Th().font);
+    SetFont(st->lblPreview, Th().fontBold ? Th().fontBold : Th().font);
+    SetFont(st->lblNotes, Th().fontSmall ? Th().fontSmall : Th().font);
+    SetFont(st->editNotes, Th().fontSmall ? Th().fontSmall : Th().font);
+    SetFont(st->lblStatus, Th().fontSmall ? Th().fontSmall : Th().font);
+
+    SendMessageW(st->cmbMode, WM_YOMI_THEME, 0, 0);
+    SendMessageW(st->cmbMaster, WM_YOMI_THEME, 0, 0);
+    SendMessageW(st->editCycleKey, WM_YOMI_THEME, 0, 0);
+    SendMessageW(st->editNotes, WM_YOMI_THEME, 0, 0);
+
+    SetWindowTextW(st->lblCredits, TT(
+        "modfix.credits",
+        L"Tác giả gốc (dùng với sự cho phép 29/11/2026): Flying Edelweiss / wonidie66, LeoTools, Sanddino, ZaRe4p3r, beast_w11 / CODER-T101.",
+        L"Original authors (used with permission, 29/11/2026): Flying Edelweiss / wonidie66, LeoTools, Sanddino, ZaRe4p3r, beast_w11 / CODER-T101."));
+    SetWindowTextW(st->lblMode, TT("modfix.mode_label", L"Chế độ:", L"Mode:"));
+    SetWindowTextW(st->lblSections, TT("modfix.sections_label", L"Chọn các section áp dụng ORFix:", L"Select sections to apply ORFix:"));
+    SetWindowTextW(st->lblMaster, TT("modfix.master_label", L"Master .ini:", L"Master .ini:"));
+    SetWindowTextW(st->lblCycleKey, TT("modfix.cycle_key_label", L"Phím đổi:", L"Cycle key:"));
+    SetWindowTextW(st->lblSubInis, TT("modfix.subinis_label", L"Chọn các tệp .ini con để gộp:", L"Select sub .ini files to merge:"));
+    SetWindowTextW(st->lblPreview, TT("modfix.preview_label", L"Bảng xem trước / kết quả:", L"Preview / Results:"));
+    SetWindowTextW(st->lblNotes, TT("modfix.notes_label", L"Ghi chú:", L"Notes:"));
+
+    int curMode = st->mode;
+    SendMessageW(st->cmbMode, CB_RESETCONTENT, 0, 0);
+    SendMessageW(st->cmbMode, CB_ADDSTRING, 0, (LPARAM)TT("modfix.mode_orfix", L"ORFix / NNFix", L"ORFix / NNFix"));
+    SendMessageW(st->cmbMode, CB_ADDSTRING, 0, (LPARAM)TT("modfix.mode_orfix_complex", L"ORFix cho mod nhiều toggle", L"ORFix for complex toggle mods"));
+    SendMessageW(st->cmbMode, CB_ADDSTRING, 0, (LPARAM)TT("modfix.mode_facefix", L"Face Fix", L"Face Fix"));
+    SendMessageW(st->cmbMode, CB_ADDSTRING, 0, (LPARAM)TT("modfix.mode_slot57", L"Sửa mod 5.7", L"Fix 5.7 mod"));
+    SendMessageW(st->cmbMode, CB_ADDSTRING, 0, (LPARAM)TT("modfix.mode_slot57_undo", L"Hoàn tác 5.7", L"Undo 5.7 fix"));
+    SendMessageW(st->cmbMode, CB_ADDSTRING, 0, (LPARAM)TT("modfix.mode_merge_skins", L"Gộp skin (Add_Skin)", L"Merge skins (Add_Skin)"));
+    SendMessageW(st->cmbMode, CB_SETCURSEL, (WPARAM)curMode, 0);
+
+    SetRowTitle(st->btnOrfixLib, TT("modfix.btn_orfix_lib", L"Cài / Cập nhật ORFix.ini", L"Install / Update ORFix.ini"));
+    SetRowTitle(st->btnRollback, TT("modfix.btn_rollback", L"Khôi phục bản trước", L"Rollback previous backup"));
+    SetRowTitle(st->btnSecAll, TT("modfix.sec_select_all", L"Chọn tất cả", L"Select all"));
+    SetRowTitle(st->btnSecNone, TT("modfix.sec_clear_all", L"Bỏ chọn", L"Clear all"));
+    SetRowTitle(st->btnMasterBrowse, T("app.browse"));
+    SetRowTitle(st->btnSubBrowse, TT("modfix.add_sub_ini", L"Thêm .ini…", L"Add .ini…"));
+    SetRowTitle(st->btnPreview, TT("modfix.btn_preview", L"Xem trước", L"Preview"));
+    SetRowTitle(st->btnApply, T("app.apply"));
+    SetRowTitle(st->btnClose, T("app.close"));
+    SetRowAccent(st->btnApply, st->game.accent);
+
+    ThemeListView(st->lvSections);
+    ThemeListView(st->lvSubInis);
+    ThemeListView(st->lvPreview);
+    SetupModFixColumns(st);
+    UpdateModFixModeVisibility(st);
+    UpdateModFixButtons(st);
+    LayoutModFixDialog(hwnd, st);
+    InvalidateRect(hwnd, nullptr, TRUE);
+}
+
+void StartLoadFixSectionsAsync(HWND hwnd, ModFixState* st) {
+    if (!st || st->busy) return;
+    st->busy = true;
+    st->statusIsSuccess = false;
+    st->statusIsError = false;
+    UpdateModFixButtons(st);
+    SetWindowTextW(st->lblStatus, TT("modfix.loading_sections", L"Đang quét danh sách section…", L"Scanning sections…"));
+
+    std::wstring modDir = st->modDir;
+    auto alive = st->alive;
+    std::thread([alive, hwnd, modDir]() {
+        auto* secs = new std::vector<FixSection>(ListFixSections(modDir));
+        if (!*alive) {
+            delete secs;
+            return;
+        }
+        if (!PostMessageW(hwnd, WM_MF_SECTIONS_DONE, 0, reinterpret_cast<LPARAM>(secs))) {
+            delete secs;
+        }
+    }).detach();
+}
+
+void StartEnsureORFixLibAsync(HWND hwnd, ModFixState* st) {
+    if (!st || st->busy) return;
+    st->busy = true;
+    st->statusIsSuccess = false;
+    st->statusIsError = false;
+    UpdateModFixButtons(st);
+    SetWindowTextW(st->lblStatus, T("app.working"));
+
+    GameDef g = st->game;
+    auto alive = st->alive;
+    std::thread([alive, hwnd, g]() {
+        std::wstring ver, err;
+        bool ok = EnsureORFixLibrary(g, ver, err);
+        if (!*alive) return;
+        auto* msg = new ModFixOrfixLibMsg{ ok, std::move(ver), std::move(err) };
+        if (!PostMessageW(hwnd, WM_MF_ORFIX_DONE, 0, reinterpret_cast<LPARAM>(msg))) {
+            delete msg;
+        }
+    }).detach();
+}
+
+void StartRollbackModFixAsync(HWND hwnd, ModFixState* st) {
+    if (!st || st->busy) return;
+    if (!HasModFixBackup(st->modDir)) {
+        UpdateModFixButtons(st);
+        return;
+    }
+    int ans = MessageBoxW(
+        hwnd,
+        TT("modfix.rollback_confirm",
+           L"Khôi phục lại toàn bộ tệp .ini từ bản sao lưu gần nhất của mod này?",
+           L"Restore .ini files from the latest backup of this mod?"),
+        TT("modfix.title", L"Công cụ sửa mod (3Dmigoto)", L"Mod Repair Tools (3Dmigoto)"),
+        MB_YESNO | MB_ICONQUESTION);
+    if (ans != IDYES) return;
+
+    st->busy = true;
+    st->statusIsSuccess = false;
+    st->statusIsError = false;
+    UpdateModFixButtons(st);
+    SetWindowTextW(st->lblStatus, T("app.working"));
+
+    std::wstring modDir = st->modDir;
+    auto alive = st->alive;
+    std::thread([alive, hwnd, modDir]() {
+        std::wstring err;
+        bool ok = RollbackModFix(modDir, err);
+        if (!*alive) return;
+        auto* msg = new ModFixRollbackMsg{ ok, std::move(err) };
+        if (!PostMessageW(hwnd, WM_MF_ROLLBACK_DONE, 0, reinterpret_cast<LPARAM>(msg))) {
+            delete msg;
+        }
+    }).detach();
+}
+
+void StartRunModFixAsync(HWND hwnd, ModFixState* st, bool preview) {
+    if (!st || st->busy) return;
+    if (st->modDir.empty() || !IsDir(st->modDir) || IEquals(st->modDir, ModsDir(st->game))) {
+        Msg(hwnd,
+            TT("modfix.select_one_mod",
+               L"Vui lòng chọn đúng 1 mod trong danh sách trước khi mở Công cụ sửa mod.",
+               L"Please select exactly 1 mod from the list before opening Mod Repair Tools."),
+            MB_OK | MB_ICONWARNING);
+        return;
+    }
+
+    ModFixMode mode = (ModFixMode)st->mode;
+
+    if (mode == ModFixMode::FaceFix) {
+        const wchar_t* confirmTxt = preview
+            ? TT("modfix.facefix_confirm_preview",
+                 L"Face Fix dành riêng cho mod khuôn mặt nhân vật bị lỗi mất trang điểm hoặc vòng tròn. Bạn có muốn xem trước thay đổi Face Fix cho mod này không?",
+                 L"Face Fix is intended for character face mods with vanishing makeup or ring artifacts. Preview Face Fix changes for this mod?")
+            : TT("modfix.facefix_confirm_apply",
+                 L"Face Fix sẽ sửa dòng face Diffuse sang 'this =' trong các tệp .ini của mod (có sao lưu để khôi phục). Bạn có chắc muốn áp dụng Face Fix không?",
+                 L"Face Fix will rewrite face Diffuse lines to 'this =' in the mod's .ini files (with backup for rollback). Apply Face Fix now?");
+        int ans = MessageBoxW(
+            hwnd,
+            confirmTxt,
+            TT("modfix.title", L"Công cụ sửa mod (3Dmigoto)", L"Mod Repair Tools (3Dmigoto)"),
+            MB_YESNO | MB_ICONQUESTION);
+        if (ans != IDYES) return;
+    }
+
+    std::vector<FixSection> chosenSections;
+    if (mode == ModFixMode::ORFixComplex) {
+        int count = ListView_GetItemCount(st->lvSections);
+        for (int r = 0; r < count; ++r) {
+            if (!ListView_GetCheckState(st->lvSections, r)) continue;
+            LVITEMW it{};
+            it.mask = LVIF_PARAM;
+            it.iItem = r;
+            if (ListView_GetItem(st->lvSections, &it)) {
+                int idx = (int)it.lParam;
+                if (idx >= 0 && idx < (int)st->sections.size()) {
+                    chosenSections.push_back(st->sections[(size_t)idx]);
+                }
+            }
+        }
+        if (chosenSections.empty()) {
+            Msg(hwnd,
+                TT("modfix.no_section_selected",
+                   L"Vui lòng tick chọn ít nhất 1 section để xử lý.",
+                   L"Please check at least 1 section to process."),
+                MB_OK | MB_ICONINFORMATION);
+            return;
+        }
+    }
+
+    std::wstring masterIni, cycleKey;
+    std::vector<std::wstring> subInis;
+    if (mode == ModFixMode::MergeSkins) {
+        masterIni = SelectedMasterIniPath(st);
+        if (masterIni.empty() || !PathExists(masterIni)) {
+            Msg(hwnd,
+                TT("modfix.need_master_ini",
+                   L"Vui lòng chọn tệp master .ini hợp lệ.",
+                   L"Please select a valid master .ini file."),
+                MB_OK | MB_ICONINFORMATION);
+            return;
+        }
+        int keyLen = GetWindowTextLengthW(st->editCycleKey);
+        if (keyLen > 0) {
+            cycleKey.resize((size_t)keyLen + 1, L'\0');
+            GetWindowTextW(st->editCycleKey, &cycleKey[0], keyLen + 1);
+            cycleKey.resize((size_t)keyLen);
+        }
+        cycleKey = TrimW(cycleKey);
+        if (cycleKey.empty()) {
+            Msg(hwnd,
+                TT("modfix.need_cycle_key",
+                   L"Vui lòng nhập phím đổi (ví dụ: VK_RIGHT hoặc ctrl 1).",
+                   L"Please enter a cycle key (e.g. VK_RIGHT or ctrl 1)."),
+                MB_OK | MB_ICONINFORMATION);
+            return;
+        }
+        int subCount = ListView_GetItemCount(st->lvSubInis);
+        for (int r = 0; r < subCount; ++r) {
+            if (!ListView_GetCheckState(st->lvSubInis, r)) continue;
+            LVITEMW it{};
+            it.mask = LVIF_PARAM;
+            it.iItem = r;
+            if (ListView_GetItem(st->lvSubInis, &it)) {
+                int idx = (int)it.lParam;
+                if (idx >= 0 && idx < (int)st->iniFiles.size()) {
+                    const std::wstring& p = st->iniFiles[(size_t)idx].fullPath;
+                    if (!IEquals(p, masterIni)) {
+                        subInis.push_back(p);
+                    }
+                }
+            }
+        }
+        if (subInis.empty()) {
+            Msg(hwnd,
+                TT("modfix.need_sub_inis",
+                   L"Vui lòng chọn ít nhất 1 tệp .ini con (khác master .ini) để gộp.",
+                   L"Please select at least 1 sub .ini file (different from master .ini) to merge."),
+                MB_OK | MB_ICONINFORMATION);
+            return;
+        }
+    }
+
+    st->busy = true;
+    st->statusIsSuccess = false;
+    st->statusIsError = false;
+    UpdateModFixButtons(st);
+    SetWindowTextW(st->lblStatus, T("app.working"));
+
+    GameDef g = st->game;
+    std::wstring modDir = st->modDir;
+    auto alive = st->alive;
+    std::thread([alive, hwnd, g, modDir, mode, preview,
+                 chosenSections = std::move(chosenSections),
+                 masterIni = std::move(masterIni),
+                 subInis = std::move(subInis),
+                 cycleKey = std::move(cycleKey)]() {
+        ModFixReport rep;
+        std::wstring err;
+        bool ok = false;
+        bool isMerge = (mode == ModFixMode::MergeSkins);
+        if (isMerge) {
+            ok = MergeSkinsIntoMaster(masterIni, subInis, cycleKey, preview, rep, err);
+        } else {
+            ModFixKind kind = ModFixKind::ORFix;
+            switch (mode) {
+            case ModFixMode::ORFix:        kind = ModFixKind::ORFix; break;
+            case ModFixMode::ORFixComplex: kind = ModFixKind::ORFixComplex; break;
+            case ModFixMode::FaceFix:      kind = ModFixKind::FaceFix; break;
+            case ModFixMode::Slot57:       kind = ModFixKind::Slot57; break;
+            case ModFixMode::Slot57Undo:   kind = ModFixKind::Slot57Undo; break;
+            default: break;
+            }
+            const std::vector<FixSection>* pSecs = (mode == ModFixMode::ORFixComplex) ? &chosenSections : nullptr;
+            ok = RunModFix(g, modDir, kind, preview, rep, err, pSecs);
+        }
+        if (!*alive) return;
+        auto* msg = new ModFixRunResultMsg{ preview, ok, isMerge, std::move(rep), std::move(err) };
+        if (!PostMessageW(hwnd, WM_MF_RUN_DONE, 0, reinterpret_cast<LPARAM>(msg))) {
+            delete msg;
+        }
+    }).detach();
+}
+
+LRESULT CALLBACK ModFixWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    auto* st = reinterpret_cast<ModFixState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    switch (msg) {
+    case WM_CREATE: {
+        auto* cs = reinterpret_cast<CREATESTRUCTW*>(lParam);
+        st = reinterpret_cast<ModFixState*>(cs->lpCreateParams);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
+        if (!st) return 0;
+
+        HINSTANCE hi = g_hInst ? g_hInst : GetModuleHandleW(nullptr);
+        std::wstring modTitle = L"Mod: " + st->mod.displayName + L"  (" + st->modDir + L")";
+        st->lblMod = CreateLabel(hwnd, ID_MF_LBL_MOD, modTitle, Th().fontBold ? Th().fontBold : Th().font);
+
+        st->lblCredits = CreateWindowExW(
+            0, L"STATIC", L"",
+            WS_CHILD | WS_VISIBLE | SS_OWNERDRAW | SS_NOPREFIX,
+            0, 0, 10, 10, hwnd, (HMENU)(INT_PTR)ID_MF_LBL_CREDITS, hi, nullptr);
+
+        st->lblMode = CreateLabel(hwnd, ID_MF_LBL_MODE, L"");
+        st->cmbMode = CreateWindowExW(
+            0, L"COMBOBOX", L"",
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
+            0, 0, 220, 220, hwnd, (HMENU)(INT_PTR)ID_MF_CMB_MODE, hi, nullptr);
+        SetFont(st->cmbMode, Th().font);
+        MakeRoundedInput(st->cmbMode);
+
+        st->btnOrfixLib = CreateRow(hwnd, ID_MF_BTN_ORFIX_LIB, RowKind::Button, L"");
+        st->btnRollback = CreateRow(hwnd, ID_MF_BTN_ROLLBACK, RowKind::Button, L"");
+
+        st->lblModeDesc = CreateWindowExW(
+            0, L"STATIC", L"",
+            WS_CHILD | SS_LEFT | SS_NOPREFIX,
+            0, 0, 10, 10, hwnd, (HMENU)(INT_PTR)ID_MF_LBL_MODE_DESC, hi, nullptr);
+
+        st->lblSections = CreateLabel(hwnd, ID_MF_LBL_SECTIONS, L"");
+        st->btnSecAll = CreateRow(hwnd, ID_MF_BTN_SEC_ALL, RowKind::Button, L"");
+        st->btnSecNone = CreateRow(hwnd, ID_MF_BTN_SEC_NONE, RowKind::Button, L"");
+        st->lvSections = CreateListView(hwnd, ID_MF_LV_SECTIONS, true);
+
+        st->lblMaster = CreateLabel(hwnd, ID_MF_LBL_MASTER, L"");
+        st->cmbMaster = CreateWindowExW(
+            0, L"COMBOBOX", L"",
+            WS_CHILD | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
+            0, 0, 220, 220, hwnd, (HMENU)(INT_PTR)ID_MF_CMB_MASTER, hi, nullptr);
+        SetFont(st->cmbMaster, Th().font);
+        MakeRoundedInput(st->cmbMaster);
+        st->btnMasterBrowse = CreateRow(hwnd, ID_MF_BTN_MASTER_BROWSE, RowKind::Button, T("app.browse"));
+
+        st->lblCycleKey = CreateLabel(hwnd, ID_MF_LBL_CYCLE_KEY, L"");
+        st->editCycleKey = CreateEdit(hwnd, ID_MF_EDIT_CYCLE_KEY, L"VK_RIGHT");
+        MakeRoundedInput(st->editCycleKey);
+
+        st->lblSubInis = CreateLabel(hwnd, ID_MF_LBL_SUBINIS, L"");
+        st->btnSubBrowse = CreateRow(hwnd, ID_MF_BTN_SUB_BROWSE, RowKind::Button, L"");
+        st->lvSubInis = CreateListView(hwnd, ID_MF_LV_SUBINIS, true);
+
+        st->lblPreview = CreateLabel(hwnd, ID_MF_LBL_PREVIEW, L"");
+        st->lvPreview = CreateListView(hwnd, ID_MF_LV_PREVIEW, false);
+        st->lblNotes = CreateLabel(hwnd, ID_MF_LBL_NOTES, L"");
+        st->editNotes = CreateEdit(hwnd, ID_MF_EDIT_NOTES, L"", true, true);
+        MakeRoundedInput(st->editNotes);
+
+        st->btnPreview = CreateRow(hwnd, ID_MF_BTN_PREVIEW, RowKind::Button, L"");
+        st->btnApply = CreateRow(hwnd, ID_MF_BTN_APPLY, RowKind::Button, T("app.apply"), L"", true);
+        st->btnClose = CreateRow(hwnd, ID_MF_BTN_CLOSE, RowKind::Button, T("app.close"));
+        st->lblStatus = CreateLabel(hwnd, ID_MF_LBL_STATUS, T("app.ready"), Th().fontSmall);
+
+        ReloadMergeIniControls(st);
+        RefreshModFixTheme(hwnd, st);
+        return 0;
+    }
+    case WM_GETMINMAXINFO: {
+        RECT wa{};
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
+        auto* mmi = reinterpret_cast<MINMAXINFO*>(lParam);
+        mmi->ptMinTrackSize.x = std::min<LONG>(S(640), std::max<LONG>(S(480), wa.right - wa.left - S(20)));
+        mmi->ptMinTrackSize.y = std::min<LONG>(S(500), std::max<LONG>(S(400), wa.bottom - wa.top - S(20)));
+        return 0;
+    }
+    case WM_SIZE:
+        LayoutModFixDialog(hwnd, st);
+        return 0;
+    case WM_YOMI_THEME:
+        RefreshModFixTheme(hwnd, st);
+        return 0;
+    case WM_ERASEBKGND: {
+        RECT rc{};
+        GetClientRect(hwnd, &rc);
+        FillRect(reinterpret_cast<HDC>(wParam), &rc, Th().bgBrush);
+        return 1;
+    }
+    case WM_DRAWITEM: {
+        auto* dis = reinterpret_cast<LPDRAWITEMSTRUCT>(lParam);
+        if (dis && dis->CtlID == ID_MF_LBL_CREDITS) {
+            DrawModFixCreditsBanner(dis);
+            return TRUE;
+        }
+        if (HandleDrawItem(dis)) return TRUE;
+        break;
+    }
+    case WM_CTLCOLORSTATIC:
+        if (st && (HWND)lParam == st->lblStatus) {
+            COLORREF col = st->statusIsError ? Th().danger : (st->statusIsSuccess ? Th().success : Th().subtext);
+            SetTextColor((HDC)wParam, col);
+            SetBkColor((HDC)wParam, Th().bg);
+            SetBkMode((HDC)wParam, TRANSPARENT);
+            return (LRESULT)Th().bgBrush;
+        }
+        if (st && ((HWND)lParam == st->lblModeDesc || (HWND)lParam == st->lblNotes)) {
+            SetTextColor((HDC)wParam, Th().subtext);
+            SetBkColor((HDC)wParam, Th().bg);
+            SetBkMode((HDC)wParam, TRANSPARENT);
+            return (LRESULT)Th().bgBrush;
+        }
+        return HandleCtlColor(msg, wParam, lParam);
+    case WM_CTLCOLOREDIT:
+    case WM_CTLCOLORLISTBOX:
+    case WM_CTLCOLORBTN:
+        return HandleCtlColor(msg, wParam, lParam);
+    case WM_MF_SECTIONS_DONE: {
+        std::unique_ptr<std::vector<FixSection>> secs(reinterpret_cast<std::vector<FixSection>*>(lParam));
+        if (st && secs) {
+            st->busy = false;
+            st->sectionsLoaded = true;
+            st->sections = std::move(*secs);
+            PopulateModFixSectionsList(st);
+            if (st->sections.empty()) {
+                st->statusIsSuccess = false;
+                st->statusIsError = false;
+                SetWindowTextW(st->lblStatus, TT("modfix.no_sections",
+                    L"Không tìm thấy section [TextureOverride*] / [CommandList*] có ps-t phù hợp.",
+                    L"No matching [TextureOverride*] / [CommandList*] sections with ps-t bindings found."));
+            } else {
+                SetWindowTextW(st->lblStatus, T("app.ready"));
+            }
+            UpdateModFixButtons(st);
+            InvalidateRect(st->lblStatus, nullptr, TRUE);
+        }
+        return 0;
+    }
+    case WM_MF_RUN_DONE: {
+        std::unique_ptr<ModFixRunResultMsg> res(reinterpret_cast<ModFixRunResultMsg*>(lParam));
+        if (st && res) {
+            st->busy = false;
+            st->lastReport = res->rep;
+            st->lastWasPreview = res->preview;
+            st->hasReport = true;
+            PopulateModFixPreviewList(st, st->lastReport);
+
+            if (!res->ok) {
+                st->statusIsSuccess = false;
+                st->statusIsError = true;
+                std::wstring errText = res->err.empty() ? T("err.unknown") : res->err;
+                SetWindowTextW(st->lblStatus, errText.c_str());
+                UpdateModFixButtons(st);
+                InvalidateRect(st->lblStatus, nullptr, TRUE);
+                Msg(hwnd, errText, MB_OK | MB_ICONERROR);
+                return 0;
+            }
+
+            st->statusIsSuccess = !res->preview;
+            st->statusIsError = false;
+            std::wstring summary = FormatModFixSummaryText(res->preview, st->lastReport);
+            if (st->lastReport.changes.empty() && st->lastReport.notes.empty()) {
+                summary += L" " + std::wstring(TT("modfix.no_changes", L"Không có thay đổi nào cần áp dụng.", L"No changes needed."));
+            }
+            SetWindowTextW(st->lblStatus, summary.c_str());
+            InvalidateRect(st->lblStatus, nullptr, TRUE);
+
+            if (!res->preview) {
+                if (res->isMerge) {
+                    ReloadMergeIniControls(st);
+                }
+                if (st->mode == (int)ModFixMode::ORFixComplex) {
+                    st->sectionsLoaded = false;
+                    StartLoadFixSectionsAsync(hwnd, st);
+                }
+                NotifyGamePageRefresh();
+                if (Cfg().modAutoReload && IsGameRunning(st->game)) {
+                    GameDef gCopy = st->game;
+                    std::thread([gCopy]() { SendReloadKey(gCopy); }).detach();
+                }
+            }
+            UpdateModFixButtons(st);
+        }
+        return 0;
+    }
+    case WM_MF_ORFIX_DONE: {
+        std::unique_ptr<ModFixOrfixLibMsg> res(reinterpret_cast<ModFixOrfixLibMsg*>(lParam));
+        if (st && res) {
+            st->busy = false;
+            UpdateModFixButtons(st);
+            if (res->ok) {
+                st->statusIsSuccess = true;
+                st->statusIsError = false;
+                std::wstring verText = res->version.empty() ? L"ORFix.ini" : res->version;
+                std::wstring msgTxt = FormatSafe1TT(
+                    "modfix.orfix_lib_ok",
+                    L"Đã cài / cập nhật ORFix.ini thành công (phiên bản: %s).",
+                    L"ORFix.ini installed / updated successfully (version: %s).",
+                    verText);
+                SetWindowTextW(st->lblStatus, msgTxt.c_str());
+                InvalidateRect(st->lblStatus, nullptr, TRUE);
+                Msg(hwnd, msgTxt, MB_OK | MB_ICONINFORMATION);
+            } else {
+                st->statusIsSuccess = false;
+                st->statusIsError = true;
+                std::wstring errText = res->err.empty() ? T("err.unknown") : res->err;
+                SetWindowTextW(st->lblStatus, errText.c_str());
+                InvalidateRect(st->lblStatus, nullptr, TRUE);
+                Msg(hwnd, errText, MB_OK | MB_ICONWARNING);
+            }
+        }
+        return 0;
+    }
+    case WM_MF_ROLLBACK_DONE: {
+        std::unique_ptr<ModFixRollbackMsg> res(reinterpret_cast<ModFixRollbackMsg*>(lParam));
+        if (st && res) {
+            st->busy = false;
+            if (res->ok) {
+                st->statusIsSuccess = true;
+                st->statusIsError = false;
+                st->hasReport = false;
+                ListView_DeleteAllItems(st->lvPreview);
+                SetWindowTextW(st->editNotes, L"");
+                const wchar_t* okTxt = TT("modfix.rollback_ok",
+                                          L"Đã khôi phục bản sao lưu gần nhất thành công.",
+                                          L"Successfully rolled back to the latest backup.");
+                SetWindowTextW(st->lblStatus, okTxt);
+                InvalidateRect(st->lblStatus, nullptr, TRUE);
+                ReloadMergeIniControls(st);
+                if (st->mode == (int)ModFixMode::ORFixComplex) {
+                    st->sectionsLoaded = false;
+                    StartLoadFixSectionsAsync(hwnd, st);
+                }
+                NotifyGamePageRefresh();
+                if (Cfg().modAutoReload && IsGameRunning(st->game)) {
+                    GameDef gCopy = st->game;
+                    std::thread([gCopy]() { SendReloadKey(gCopy); }).detach();
+                }
+            } else {
+                st->statusIsSuccess = false;
+                st->statusIsError = true;
+                std::wstring errText = res->err.empty() ? T("err.unknown") : res->err;
+                SetWindowTextW(st->lblStatus, errText.c_str());
+                InvalidateRect(st->lblStatus, nullptr, TRUE);
+                Msg(hwnd, errText, MB_OK | MB_ICONERROR);
+            }
+            UpdateModFixButtons(st);
+        }
+        return 0;
+    }
+    case WM_COMMAND: {
+        if (!st) break;
+        int id = LOWORD(wParam);
+        int code = HIWORD(wParam);
+        if (id == ID_MF_CMB_MODE && code == CBN_SELCHANGE) {
+            LRESULT sel = SendMessageW(st->cmbMode, CB_GETCURSEL, 0, 0);
+            int newMode = (sel == CB_ERR) ? 0 : (int)sel;
+            if (newMode != st->mode) {
+                st->mode = newMode;
+                st->hasReport = false;
+                st->statusIsSuccess = false;
+                st->statusIsError = false;
+                ListView_DeleteAllItems(st->lvPreview);
+                SetWindowTextW(st->editNotes, L"");
+                SetWindowTextW(st->lblStatus, T("app.ready"));
+                UpdateModFixModeVisibility(st);
+                LayoutModFixDialog(hwnd, st);
+                InvalidateRect(hwnd, nullptr, TRUE);
+                if (st->mode == (int)ModFixMode::ORFixComplex && !st->sectionsLoaded) {
+                    StartLoadFixSectionsAsync(hwnd, st);
+                } else if (st->mode == (int)ModFixMode::MergeSkins) {
+                    ReloadMergeIniControls(st);
+                }
+                UpdateModFixButtons(st);
+            }
+            return 0;
+        }
+        if (id == ID_MF_CMB_MASTER && code == CBN_SELCHANGE) {
+            PopulateSubInisList(st);
+            return 0;
+        }
+        if (id != IDCANCEL && code != BN_CLICKED && code != 0) break;
+        switch (id) {
+        case ID_MF_BTN_ORFIX_LIB:
+            StartEnsureORFixLibAsync(hwnd, st);
+            return 0;
+        case ID_MF_BTN_ROLLBACK:
+            StartRollbackModFixAsync(hwnd, st);
+            return 0;
+        case ID_MF_BTN_SEC_ALL:
+        case ID_MF_BTN_SEC_NONE: {
+            BOOL chk = (id == ID_MF_BTN_SEC_ALL) ? TRUE : FALSE;
+            int cnt = ListView_GetItemCount(st->lvSections);
+            for (int r = 0; r < cnt; ++r) {
+                ListView_SetCheckState(st->lvSections, r, chk);
+            }
+            return 0;
+        }
+        case ID_MF_BTN_MASTER_BROWSE: {
+            std::wstring picked;
+            if (PickFile(hwnd, L"INI Files (*.ini)\0*.ini\0All Files (*.*)\0*.*\0", picked)) {
+                int found = -1;
+                for (int i = 0; i < (int)st->iniFiles.size(); ++i) {
+                    if (IEquals(st->iniFiles[(size_t)i].fullPath, picked)) { found = i; break; }
+                }
+                if (found < 0) {
+                    std::wstring rel = FileNameOf(picked);
+                    if (IStartsWith(picked, st->modDir + L"\\")) {
+                        rel = picked.substr(st->modDir.size() + 1);
+                    }
+                    WIN32_FILE_ATTRIBUTE_DATA fad{};
+                    ULONGLONG sz = 0;
+                    if (GetFileAttributesExW(picked.c_str(), GetFileExInfoStandard, &fad)) {
+                        sz = ((ULONGLONG)fad.nFileSizeHigh << 32) | fad.nFileSizeLow;
+                    }
+                    st->iniFiles.push_back({ picked, rel, sz });
+                    SendMessageW(st->cmbMaster, CB_ADDSTRING, 0, (LPARAM)rel.c_str());
+                    found = (int)st->iniFiles.size() - 1;
+                }
+                SendMessageW(st->cmbMaster, CB_SETCURSEL, (WPARAM)found, 0);
+                PopulateSubInisList(st);
+                UpdateModFixButtons(st);
+            }
+            return 0;
+        }
+        case ID_MF_BTN_SUB_BROWSE: {
+            std::wstring picked;
+            if (PickFile(hwnd, L"INI Files (*.ini)\0*.ini\0All Files (*.*)\0*.*\0", picked)) {
+                int found = -1;
+                for (int i = 0; i < (int)st->iniFiles.size(); ++i) {
+                    if (IEquals(st->iniFiles[(size_t)i].fullPath, picked)) { found = i; break; }
+                }
+                if (found < 0) {
+                    std::wstring rel = FileNameOf(picked);
+                    if (IStartsWith(picked, st->modDir + L"\\")) {
+                        rel = picked.substr(st->modDir.size() + 1);
+                    }
+                    WIN32_FILE_ATTRIBUTE_DATA fad{};
+                    ULONGLONG sz = 0;
+                    if (GetFileAttributesExW(picked.c_str(), GetFileExInfoStandard, &fad)) {
+                        sz = ((ULONGLONG)fad.nFileSizeHigh << 32) | fad.nFileSizeLow;
+                    }
+                    st->iniFiles.push_back({ picked, rel, sz });
+                    SendMessageW(st->cmbMaster, CB_ADDSTRING, 0, (LPARAM)rel.c_str());
+                    found = (int)st->iniFiles.size() - 1;
+                }
+                std::wstring masterPath = SelectedMasterIniPath(st);
+                if (!IEquals(picked, masterPath)) {
+                    PopulateSubInisList(st);
+                    int cnt = ListView_GetItemCount(st->lvSubInis);
+                    for (int r = 0; r < cnt; ++r) {
+                        LVITEMW it{};
+                        it.mask = LVIF_PARAM;
+                        it.iItem = r;
+                        if (ListView_GetItem(st->lvSubInis, &it) && (int)it.lParam == found) {
+                            ListView_SetCheckState(st->lvSubInis, r, TRUE);
+                            break;
+                        }
+                    }
+                }
+                UpdateModFixButtons(st);
+            }
+            return 0;
+        }
+        case ID_MF_BTN_PREVIEW:
+            StartRunModFixAsync(hwnd, st, true);
+            return 0;
+        case ID_MF_BTN_APPLY:
+            StartRunModFixAsync(hwnd, st, false);
+            return 0;
+        case ID_MF_BTN_CLOSE:
+        case IDCANCEL:
+            *st->alive = false;
+            st->done = true;
+            return 0;
+        }
+        break;
+    }
+    case WM_CLOSE:
+        if (st) {
+            *st->alive = false;
+            st->done = true;
+        }
+        return 0;
+    case WM_DESTROY:
+        if (st) {
+            *st->alive = false;
+            st->done = true;
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+        }
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+void ShowModFixDialog(HWND owner, const GameDef& g, const ModInfo& m) {
+    std::wstring modsRoot = ModsDir(g);
+    if (m.path.empty() || (!modsRoot.empty() && IEquals(m.path, modsRoot)) || !IsDir(m.path)) {
+        Msg(owner,
+            TT("modfix.select_one_mod",
+               L"Vui lòng chọn đúng 1 mod trong danh sách trước khi mở Công cụ sửa mod.",
+               L"Please select exactly 1 mod from the list before opening Mod Repair Tools."),
+            MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+
+    HWND topOwner = owner ? GetAncestor(owner, GA_ROOT) : MainWindow();
+    if (!topOwner || !IsWindow(topOwner)) topOwner = MainWindow();
+
+    ModFixState st;
+    st.game = g;
+    st.mod = m;
+    st.modDir = m.path;
+
+    RECT wa{};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
+    int maxW = std::max(S(640), (int)(wa.right - wa.left) - S(40));
+    int maxH = std::max(S(500), (int)(wa.bottom - wa.top) - S(40));
+    int dlgW = std::min(S(860), maxW);
+    int dlgH = std::min(S(700), maxH);
+
+    HINSTANCE hi = g_hInst ? g_hInst : GetModuleHandleW(nullptr);
+    HWND h = CreateWindowExW(
+        WS_EX_DLGMODALFRAME, kModFixDialogClass,
+        TT("modfix.title", L"Công cụ sửa mod (3Dmigoto)", L"Mod Repair Tools (3Dmigoto)"),
+        WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+        CW_USEDEFAULT, CW_USEDEFAULT, dlgW, dlgH,
+        topOwner, nullptr, hi, &st);
+    if (!h) return;
+
+    CenterOverOwner(h, topOwner);
+    if (topOwner) EnableWindow(topOwner, FALSE);
+    ShowWindow(h, SW_SHOW);
+    UpdateWindow(h);
+
+    MSG msg{};
+    while (!st.done && GetMessageW(&msg, nullptr, 0, 0)) {
+        if (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE && (msg.hwnd == h || IsChild(h, msg.hwnd))) {
+            SendMessageW(h, WM_COMMAND, IDCANCEL, 0);
+            continue;
+        }
+        if (!IsDialogMessageW(h, &msg)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+
+    *st.alive = false;
+    if (topOwner) {
+        EnableWindow(topOwner, TRUE);
+        SetForegroundWindow(topOwner);
+    }
+    if (IsWindow(h)) DestroyWindow(h);
+}
+
+// ============================================================================
+// GTA V Simple Trainer [AddedPeds] Dialog (YomiAddedPedsDialog)
+// ============================================================================
+
+enum AddedPedsCtrlId {
+    ID_AP_LBL_CREDITS = 3601,
+    ID_AP_LBL_CSV,
+    ID_AP_EDIT_CSV,
+    ID_AP_BTN_BROWSE_CSV,
+    ID_AP_BTN_GENERATE,
+    ID_AP_LBL_COUNT,
+    ID_AP_LBL_PREVIEW,
+    ID_AP_EDIT_PREVIEW,
+    ID_AP_LBL_INI,
+    ID_AP_EDIT_INI,
+    ID_AP_BTN_BROWSE_INI,
+    ID_AP_BTN_IMPORT,
+    ID_AP_BTN_CLOSE,
+    ID_AP_LBL_STATUS
+};
+
+struct AddedPedsState {
+    GameDef game{};
+    bool done = false;
+    bool statusIsSuccess = false;
+    bool statusIsError = false;
+    int entryCount = 0;
+    std::wstring iniText;
+
+    HWND lblCredits = nullptr;
+    HWND lblCsv = nullptr;
+    HWND editCsv = nullptr;
+    HWND btnBrowseCsv = nullptr;
+    HWND btnGenerate = nullptr;
+    HWND lblCount = nullptr;
+    HWND lblPreview = nullptr;
+    HWND editPreview = nullptr;
+    HWND lblIni = nullptr;
+    HWND editIni = nullptr;
+    HWND btnBrowseIni = nullptr;
+    HWND btnImport = nullptr;
+    HWND btnClose = nullptr;
+    HWND lblStatus = nullptr;
+};
+
+std::wstring ReadEditTextW(HWND h) {
+    if (!h || !IsWindow(h)) return L"";
+    int n = GetWindowTextLengthW(h);
+    if (n <= 0) return L"";
+    std::wstring s((size_t)n + 1, L'\0');
+    GetWindowTextW(h, &s[0], n + 1);
+    s.resize((size_t)n);
+    return TrimW(s);
+}
+
+std::wstring ToCrLfW(const std::wstring& s) {
+    std::wstring out;
+    out.reserve(s.size() + 32);
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (s[i] == L'\n' && (i == 0 || s[i - 1] != L'\r')) {
+            out.push_back(L'\r');
+        }
+        out.push_back(s[i]);
+    }
+    return out;
+}
+
+void UpdateAddedPedsCountLabel(AddedPedsState* st) {
+    if (!st || !st->lblCount) return;
+    std::wstring txt = FormatWithIntTT(
+        "gta.addedpeds_count",
+        L"Số dòng skin/ped: %d",
+        L"Skin/ped entries: %d",
+        st->entryCount);
+    SetWindowTextW(st->lblCount, txt.c_str());
+}
+
+void LayoutAddedPedsDialog(HWND hwnd, AddedPedsState* st) {
+    if (!st) return;
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    int cw = (int)(rc.right - rc.left);
+    int ch = (int)(rc.bottom - rc.top);
+    int pad = S(14);
+    int gap = S(8);
+    int btnH = RowPreferredHeight(RowKind::Button);
+    int ctlH = S(26);
+    int statusH = S(20);
+    int contentW = std::max(S(240), cw - pad * 2);
+
+    HDC hdc = GetDC(hwnd);
+    HFONT btnFont = Th().fontBold ? Th().fontBold : Th().font;
+    HFONT smallFont = Th().fontSmall ? Th().fontSmall : Th().font;
+
+    const wchar_t* credTxt = TT(
+        "gta.addedpeds_credits",
+        L"Ghi công: DeathOverload — AddedPeds Generator and Importer for Simple Trainer v1.1 (gta5-mods.com). Chỉ quản lý danh sách skin/ped [AddedPeds].",
+        L"Credit: DeathOverload — AddedPeds Generator and Importer for Simple Trainer v1.1 (gta5-mods.com). Manages [AddedPeds] skin/ped list only.");
+    RECT credRc = { pad + S(10), 0, pad + contentW - S(10), S(100) };
+    HFONT oldF = (HFONT)SelectObject(hdc, smallFont);
+    int credTextH = DrawTextW(hdc, credTxt, -1, &credRc, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+    SelectObject(hdc, oldF);
+    int creditsH = std::max(S(30), credTextH + S(12));
+
+    int browseW = MeasureButtonWidth(hdc, btnFont, T("app.browse"), S(84), S(22));
+    int genW = MeasureButtonWidth(hdc, btnFont, TT("gta.addedpeds_generate", L"Tạo xem trước", L"Generate preview"), S(120), S(24));
+    int impW = MeasureButtonWidth(hdc, btnFont, TT("gta.addedpeds_import", L"Nhập vào trainerv.ini", L"Import to trainerv.ini"), S(160), S(24));
+    int closeW = MeasureButtonWidth(hdc, btnFont, T("app.close"), S(88), S(24));
+    ReleaseDC(hwnd, hdc);
+
+    int y = pad;
+    MoveWindow(st->lblCredits, pad, y, contentW, creditsH, TRUE);
+    y += creditsH + S(10);
+
+    MoveWindow(st->lblCsv, pad, y, contentW, S(18), TRUE);
+    y += S(18) + S(4);
+    int csvEditW = std::max(S(140), contentW - browseW - genW - gap * 2);
+    MoveWindow(st->editCsv, pad, y + (btnH - ctlH) / 2, csvEditW, ctlH, TRUE);
+    MoveWindow(st->btnBrowseCsv, pad + csvEditW + gap, y, browseW, btnH, TRUE);
+    MoveWindow(st->btnGenerate, pad + csvEditW + browseW + gap * 2, y, genW, btnH, TRUE);
+    y += btnH + S(8);
+
+    int lblPrevW = std::max(S(140), contentW / 2);
+    MoveWindow(st->lblPreview, pad, y, lblPrevW, S(18), TRUE);
+    MoveWindow(st->lblCount, pad + lblPrevW, y, contentW - lblPrevW, S(18), TRUE);
+    y += S(18) + S(4);
+
+    int botBlock = S(18) + S(4) + btnH + S(12) + btnH + S(8) + statusH + pad;
+    int prevH = std::max(S(110), ch - y - botBlock);
+    MoveWindow(st->editPreview, pad, y, contentW, prevH, TRUE);
+    y += prevH + S(10);
+
+    MoveWindow(st->lblIni, pad, y, contentW, S(18), TRUE);
+    y += S(18) + S(4);
+    int iniEditW = std::max(S(160), contentW - browseW - gap);
+    MoveWindow(st->editIni, pad, y + (btnH - ctlH) / 2, iniEditW, ctlH, TRUE);
+    MoveWindow(st->btnBrowseIni, pad + contentW - browseW, y, browseW, btnH, TRUE);
+    y += btnH + S(12);
+
+    MoveWindow(st->btnImport, pad, y, impW, btnH, TRUE);
+    MoveWindow(st->btnClose, std::max(pad + impW + gap, pad + contentW - closeW), y, closeW, btnH, TRUE);
+    y += btnH + S(8);
+
+    MoveWindow(st->lblStatus, pad, y, contentW, statusH, TRUE);
+}
+
+void RefreshAddedPedsTheme(HWND hwnd, AddedPedsState* st) {
+    if (!st) return;
+    SetWindowTextW(hwnd, TT("gta.addedpeds_title", L"Danh sách skin cho Simple Trainer (AddedPeds)", L"Simple Trainer Skin List (AddedPeds)"));
+    SetFont(st->lblCredits, Th().fontSmall ? Th().fontSmall : Th().font);
+    SetFont(st->lblCsv, Th().font);
+    SetFont(st->editCsv, Th().font);
+    SetFont(st->lblCount, Th().fontBold ? Th().fontBold : Th().font);
+    SetFont(st->lblPreview, Th().font);
+    SetFont(st->editPreview, Th().fontSmall ? Th().fontSmall : Th().font);
+    SetFont(st->lblIni, Th().font);
+    SetFont(st->editIni, Th().font);
+    SetFont(st->lblStatus, Th().fontSmall ? Th().fontSmall : Th().font);
+
+    SendMessageW(st->editCsv, WM_YOMI_THEME, 0, 0);
+    SendMessageW(st->editPreview, WM_YOMI_THEME, 0, 0);
+    SendMessageW(st->editIni, WM_YOMI_THEME, 0, 0);
+
+    SetWindowTextW(st->lblCredits, TT(
+        "gta.addedpeds_credits",
+        L"Ghi công: DeathOverload — AddedPeds Generator and Importer for Simple Trainer v1.1 (gta5-mods.com). Chỉ quản lý danh sách skin/ped [AddedPeds].",
+        L"Credit: DeathOverload — AddedPeds Generator and Importer for Simple Trainer v1.1 (gta5-mods.com). Manages [AddedPeds] skin/ped list only."));
+    SetWindowTextW(st->lblCsv, TT("gta.addedpeds_csv_label", L"Tệp AddedPeds.csv:", L"AddedPeds.csv file:"));
+    SetRowTitle(st->btnBrowseCsv, T("app.browse"));
+    SetRowTitle(st->btnGenerate, TT("gta.addedpeds_generate", L"Tạo xem trước", L"Generate preview"));
+    SetWindowTextW(st->lblPreview, TT("gta.addedpeds_preview", L"Xem trước nội dung [AddedPeds]:", L"[AddedPeds] preview:"));
+    UpdateAddedPedsCountLabel(st);
+    SetWindowTextW(st->lblIni, TT("gta.addedpeds_ini_label", L"Tệp trainerv.ini:", L"trainerv.ini file:"));
+    SetRowTitle(st->btnBrowseIni, T("app.browse"));
+    SetRowTitle(st->btnImport, TT("gta.addedpeds_import", L"Nhập vào trainerv.ini", L"Import to trainerv.ini"));
+    SetRowTitle(st->btnClose, T("app.close"));
+    SetRowAccent(st->btnImport, st->game.accent);
+
+    LayoutAddedPedsDialog(hwnd, st);
+    InvalidateRect(hwnd, nullptr, TRUE);
+}
+
+bool RunGenerateAddedPeds(HWND hwnd, AddedPedsState* st) {
+    std::wstring csvPath = ReadEditTextW(st->editCsv);
+    if (csvPath.empty() || !PathExists(csvPath)) {
+        st->statusIsSuccess = false;
+        st->statusIsError = true;
+        const wchar_t* errTxt = TT("gta.addedpeds_need_csv",
+                                   L"Vui lòng chọn tệp AddedPeds.csv hợp lệ trước.",
+                                   L"Please select a valid AddedPeds.csv file first.");
+        SetWindowTextW(st->lblStatus, errTxt);
+        InvalidateRect(st->lblStatus, nullptr, TRUE);
+        Msg(hwnd, errTxt, MB_OK | MB_ICONWARNING);
+        return false;
+    }
+
+    std::wstring iniText, err;
+    int count = 0;
+    if (!GenerateAddedPeds(csvPath, iniText, count, err)) {
+        st->entryCount = 0;
+        st->iniText.clear();
+        UpdateAddedPedsCountLabel(st);
+        SetWindowTextW(st->editPreview, L"");
+        st->statusIsSuccess = false;
+        st->statusIsError = true;
+        std::wstring msgTxt = err.empty() ? T("err.unknown") : err;
+        SetWindowTextW(st->lblStatus, msgTxt.c_str());
+        InvalidateRect(st->lblStatus, nullptr, TRUE);
+        Msg(hwnd, msgTxt, MB_OK | MB_ICONWARNING);
+        return false;
+    }
+
+    st->iniText = std::move(iniText);
+    st->entryCount = count;
+    st->statusIsSuccess = false;
+    st->statusIsError = false;
+    UpdateAddedPedsCountLabel(st);
+    SetWindowTextW(st->editPreview, ToCrLfW(st->iniText).c_str());
+    SetWindowTextW(st->lblStatus, T("app.ready"));
+    InvalidateRect(st->lblStatus, nullptr, TRUE);
+    return true;
+}
+
+LRESULT CALLBACK AddedPedsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    auto* st = reinterpret_cast<AddedPedsState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    switch (msg) {
+    case WM_CREATE: {
+        auto* cs = reinterpret_cast<CREATESTRUCTW*>(lParam);
+        st = reinterpret_cast<AddedPedsState*>(cs->lpCreateParams);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
+        if (!st) return 0;
+
+        HINSTANCE hi = g_hInst ? g_hInst : GetModuleHandleW(nullptr);
+        st->lblCredits = CreateWindowExW(
+            0, L"STATIC", L"",
+            WS_CHILD | WS_VISIBLE | SS_OWNERDRAW | SS_NOPREFIX,
+            0, 0, 10, 10, hwnd, (HMENU)(INT_PTR)ID_AP_LBL_CREDITS, hi, nullptr);
+
+        st->lblCsv = CreateLabel(hwnd, ID_AP_LBL_CSV, L"");
+        st->editCsv = CreateEdit(hwnd, ID_AP_EDIT_CSV, L"");
+        MakeRoundedInput(st->editCsv);
+        st->btnBrowseCsv = CreateRow(hwnd, ID_AP_BTN_BROWSE_CSV, RowKind::Button, T("app.browse"));
+        st->btnGenerate = CreateRow(hwnd, ID_AP_BTN_GENERATE, RowKind::Button, L"");
+
+        st->lblPreview = CreateLabel(hwnd, ID_AP_LBL_PREVIEW, L"");
+        st->lblCount = CreateWindowExW(
+            0, L"STATIC", L"",
+            WS_CHILD | WS_VISIBLE | SS_RIGHT | SS_NOPREFIX,
+            0, 0, 10, 10, hwnd, (HMENU)(INT_PTR)ID_AP_LBL_COUNT, hi, nullptr);
+        st->editPreview = CreateEdit(hwnd, ID_AP_EDIT_PREVIEW, L"", true, true);
+        MakeRoundedInput(st->editPreview);
+
+        std::wstring rootDir = GameRootDir(st->game);
+        std::wstring defaultIni = rootDir.empty() ? L"" : JoinPath(rootDir, L"trainerv.ini");
+        st->lblIni = CreateLabel(hwnd, ID_AP_LBL_INI, L"");
+        st->editIni = CreateEdit(hwnd, ID_AP_EDIT_INI, defaultIni);
+        MakeRoundedInput(st->editIni);
+        st->btnBrowseIni = CreateRow(hwnd, ID_AP_BTN_BROWSE_INI, RowKind::Button, T("app.browse"));
+
+        st->btnImport = CreateRow(hwnd, ID_AP_BTN_IMPORT, RowKind::Button, L"", L"", true);
+        st->btnClose = CreateRow(hwnd, ID_AP_BTN_CLOSE, RowKind::Button, T("app.close"));
+        st->lblStatus = CreateLabel(hwnd, ID_AP_LBL_STATUS, T("app.ready"), Th().fontSmall);
+
+        RefreshAddedPedsTheme(hwnd, st);
+        return 0;
+    }
+    case WM_GETMINMAXINFO: {
+        RECT wa{};
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
+        auto* mmi = reinterpret_cast<MINMAXINFO*>(lParam);
+        mmi->ptMinTrackSize.x = std::min<LONG>(S(560), std::max<LONG>(S(440), wa.right - wa.left - S(20)));
+        mmi->ptMinTrackSize.y = std::min<LONG>(S(440), std::max<LONG>(S(360), wa.bottom - wa.top - S(20)));
+        return 0;
+    }
+    case WM_SIZE:
+        LayoutAddedPedsDialog(hwnd, st);
+        return 0;
+    case WM_YOMI_THEME:
+        RefreshAddedPedsTheme(hwnd, st);
+        return 0;
+    case WM_ERASEBKGND: {
+        RECT rc{};
+        GetClientRect(hwnd, &rc);
+        FillRect(reinterpret_cast<HDC>(wParam), &rc, Th().bgBrush);
+        return 1;
+    }
+    case WM_DRAWITEM: {
+        auto* dis = reinterpret_cast<LPDRAWITEMSTRUCT>(lParam);
+        if (dis && dis->CtlID == ID_AP_LBL_CREDITS) {
+            DrawModFixCreditsBanner(dis);
+            return TRUE;
+        }
+        if (HandleDrawItem(dis)) return TRUE;
+        break;
+    }
+    case WM_CTLCOLORSTATIC:
+        if (st && (HWND)lParam == st->lblStatus) {
+            COLORREF col = st->statusIsError ? Th().danger : (st->statusIsSuccess ? Th().success : Th().subtext);
+            SetTextColor((HDC)wParam, col);
+            SetBkColor((HDC)wParam, Th().bg);
+            SetBkMode((HDC)wParam, TRANSPARENT);
+            return (LRESULT)Th().bgBrush;
+        }
+        return HandleCtlColor(msg, wParam, lParam);
+    case WM_CTLCOLOREDIT:
+    case WM_CTLCOLORLISTBOX:
+    case WM_CTLCOLORBTN:
+        return HandleCtlColor(msg, wParam, lParam);
+    case WM_COMMAND: {
+        if (!st) break;
+        int id = LOWORD(wParam);
+        int code = HIWORD(wParam);
+        if (id != IDCANCEL && code != BN_CLICKED && code != 0) break;
+        switch (id) {
+        case ID_AP_BTN_BROWSE_CSV: {
+            std::wstring picked;
+            if (PickFile(hwnd, L"CSV / Text (*.csv;*.txt)\0*.csv;*.txt\0All Files (*.*)\0*.*\0", picked)) {
+                SetWindowTextW(st->editCsv, picked.c_str());
+                RunGenerateAddedPeds(hwnd, st);
+            }
+            return 0;
+        }
+        case ID_AP_BTN_GENERATE:
+            RunGenerateAddedPeds(hwnd, st);
+            return 0;
+        case ID_AP_BTN_BROWSE_INI: {
+            std::wstring picked;
+            if (PickFile(hwnd, L"INI Files (*.ini)\0*.ini\0All Files (*.*)\0*.*\0", picked)) {
+                SetWindowTextW(st->editIni, picked.c_str());
+            }
+            return 0;
+        }
+        case ID_AP_BTN_IMPORT: {
+            if (st->iniText.empty()) {
+                if (!RunGenerateAddedPeds(hwnd, st)) return 0;
+            }
+            std::wstring trainerIni = ReadEditTextW(st->editIni);
+            if (trainerIni.empty()) {
+                const wchar_t* errTxt = TT("gta.addedpeds_need_ini",
+                                           L"Vui lòng chọn hoặc nhập đường dẫn tệp trainerv.ini.",
+                                           L"Please select or enter the trainerv.ini file path.");
+                st->statusIsSuccess = false;
+                st->statusIsError = true;
+                SetWindowTextW(st->lblStatus, errTxt);
+                InvalidateRect(st->lblStatus, nullptr, TRUE);
+                Msg(hwnd, errTxt, MB_OK | MB_ICONWARNING);
+                return 0;
+            }
+            std::wstring err;
+            if (!ImportAddedPeds(trainerIni, st->iniText, true, err)) {
+                st->statusIsSuccess = false;
+                st->statusIsError = true;
+                std::wstring msgTxt = err.empty() ? T("err.unknown") : err;
+                SetWindowTextW(st->lblStatus, msgTxt.c_str());
+                InvalidateRect(st->lblStatus, nullptr, TRUE);
+                Msg(hwnd, msgTxt, MB_OK | MB_ICONWARNING);
+                return 0;
+            }
+            std::wstring confirmTxt = FormatWithIntTT(
+                "gta.addedpeds_confirm",
+                L"Kiểm tra hợp lệ thành công (%d mục). Ghi mục [AddedPeds] vào trainerv.ini? (Sẽ sao lưu trainerv.ini.yomi.bak trước khi ghi.)",
+                L"Validation passed (%d entries). Write [AddedPeds] section to trainerv.ini? (trainerv.ini.yomi.bak will be saved first.)",
+                st->entryCount);
+            int ans = MessageBoxW(
+                hwnd,
+                confirmTxt.c_str(),
+                TT("gta.addedpeds_title", L"Danh sách skin cho Simple Trainer (AddedPeds)", L"Simple Trainer Skin List (AddedPeds)"),
+                MB_YESNO | MB_ICONQUESTION);
+            if (ans != IDYES) return 0;
+
+            if (!ImportAddedPeds(trainerIni, st->iniText, false, err)) {
+                st->statusIsSuccess = false;
+                st->statusIsError = true;
+                std::wstring msgTxt = err.empty() ? T("err.unknown") : err;
+                SetWindowTextW(st->lblStatus, msgTxt.c_str());
+                InvalidateRect(st->lblStatus, nullptr, TRUE);
+                Msg(hwnd, msgTxt, MB_OK | MB_ICONERROR);
+                return 0;
+            }
+            st->statusIsSuccess = true;
+            st->statusIsError = false;
+            const wchar_t* okTxt = TT("gta.addedpeds_ok",
+                                      L"Đã cập nhật [AddedPeds] vào trainerv.ini thành công (đã sao lưu .yomi.bak).",
+                                      L"Successfully updated [AddedPeds] in trainerv.ini (.yomi.bak backup created).");
+            SetWindowTextW(st->lblStatus, okTxt);
+            InvalidateRect(st->lblStatus, nullptr, TRUE);
+            Msg(hwnd, okTxt, MB_OK | MB_ICONINFORMATION);
+            return 0;
+        }
+        case ID_AP_BTN_CLOSE:
+        case IDCANCEL:
+            st->done = true;
+            return 0;
+        }
+        break;
+    }
+    case WM_CLOSE:
+        if (st) st->done = true;
+        return 0;
+    case WM_DESTROY:
+        if (st) {
+            st->done = true;
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+        }
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+void ShowAddedPedsDialog(HWND owner, const GameDef& g) {
+    HWND topOwner = owner ? GetAncestor(owner, GA_ROOT) : MainWindow();
+    if (!topOwner || !IsWindow(topOwner)) topOwner = MainWindow();
+
+    AddedPedsState st;
+    st.game = g;
+
+    RECT wa{};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
+    int maxW = std::max(S(560), (int)(wa.right - wa.left) - S(40));
+    int maxH = std::max(S(440), (int)(wa.bottom - wa.top) - S(40));
+    int dlgW = std::min(S(720), maxW);
+    int dlgH = std::min(S(560), maxH);
+
+    HINSTANCE hi = g_hInst ? g_hInst : GetModuleHandleW(nullptr);
+    HWND h = CreateWindowExW(
+        WS_EX_DLGMODALFRAME, kAddedPedsDialogClass,
+        TT("gta.addedpeds_title", L"Danh sách skin cho Simple Trainer (AddedPeds)", L"Simple Trainer Skin List (AddedPeds)"),
+        WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+        CW_USEDEFAULT, CW_USEDEFAULT, dlgW, dlgH,
+        topOwner, nullptr, hi, &st);
+    if (!h) return;
+
+    CenterOverOwner(h, topOwner);
+    if (topOwner) EnableWindow(topOwner, FALSE);
+    ShowWindow(h, SW_SHOW);
+    UpdateWindow(h);
+
+    MSG msg{};
+    while (!st.done && GetMessageW(&msg, nullptr, 0, 0)) {
+        if (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE && (msg.hwnd == h || IsChild(h, msg.hwnd))) {
+            SendMessageW(h, WM_COMMAND, IDCANCEL, 0);
+            continue;
+        }
+        if (!IsDialogMessageW(h, &msg)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+
+    if (topOwner) {
+        EnableWindow(topOwner, TRUE);
+        SetForegroundWindow(topOwner);
+    }
+    if (IsWindow(h)) DestroyWindow(h);
+}
+
 void RegisterClassIfNeeded(const WNDCLASSEXW& wc) {
     WNDCLASSEXW existing{};
     existing.cbSize = sizeof(existing);
@@ -6556,6 +9354,14 @@ void RegisterGamePageClass(HINSTANCE hi) {
     wc.lpfnWndProc = CleanupWndProc;
     wc.lpszClassName = kCleanupDialogClass;
     RegisterClassIfNeeded(wc);
+
+    wc.lpfnWndProc = ModFixWndProc;
+    wc.lpszClassName = kModFixDialogClass;
+    RegisterClassIfNeeded(wc);
+
+    wc.lpfnWndProc = AddedPedsWndProc;
+    wc.lpszClassName = kAddedPedsDialogClass;
+    RegisterClassIfNeeded(wc);
 }
 
 HWND CreateGamePage(HWND parent) {
@@ -6582,6 +9388,9 @@ void GamePage_SetGame(HWND page, int gameIndex) {
         ++st->pakScanGen;
         ++st->assetScanGen;
         st->allMods.clear();
+        st->modMetas.clear();
+        st->gbRemoteCache.clear();
+        st->gbCheckedIds.clear();
         st->filteredIdx.clear();
         st->conflicts.clear();
         st->pakMods.clear();
@@ -6620,6 +9429,9 @@ void GamePage_SetGame(HWND page, int gameIndex) {
     ++st->pakScanGen;
     ++st->assetScanGen;
     st->allMods.clear();
+    st->modMetas.clear();
+    st->gbRemoteCache.clear();
+    st->gbCheckedIds.clear();
     st->filteredIdx.clear();
     st->conflicts.clear();
     st->pakMods.clear();

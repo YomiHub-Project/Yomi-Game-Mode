@@ -68,3 +68,6 @@
 - 23:29/23:46: build QA-FIX + FPS ALL PASSED; kiểm thử lại đạt (tar tiếng Việt, Skin Menu, lồng, chia phần, ModWorkshop, FPS, nâng cấp 0.0.4).
 - 23:54: tích hợp 7-Zip (ip7z/7zip 26.06); 23:56 hẹn 03:10. 00:00: "theme tối lỗi logo" → nguyên nhân dữ liệu nâng cấp, sửa #8/#8b; 00:19 build cuối ALL PASSED.
 - 03:10–03:40: gói Linux (sửa #9), README, RELEASE_NOTES, TECHNICAL_UPDATE_NOTES, A.I Brain, đẩy GitHub; còn kiểm thử Setup/MSIX (UAC) + Release.
+
+## 2026-11-29 09:23 → 10:30 — 0.0.5.1 (Claude + Antigravity)
+- 10 công cụ GameBanana → gbtools.cpp (C++) + repo Yomi-Game-Mod-Fix; AddedPeds GTA V; từ chối trainer/bản vá GTA VI; Antigravity UI + build; lỗi lô sao lưu trùng giây (selftest Windows) → sửa; build 0.0.5.1 74/74 x64+x86; Release v0.0.5.1.

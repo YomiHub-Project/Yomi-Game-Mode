@@ -6,7 +6,7 @@
 )
 $ErrorActionPreference = 'Stop'
 
-Write-Output '==== Yomi-Game Mod Launcher 0.0.5 Windows Build ===='
+Write-Output '==== Yomi-Game Mod Launcher 0.0.5.1 Windows Build ===='
 Write-Output ("Date: " + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
 Write-Output ("Mode: " + $Mode)
 Write-Output ("Toolchain: MSVC Build Tools ($VsBuild) with static CRT (/MT)")
@@ -22,7 +22,7 @@ function Invoke-BuildTarget([string]$arch, [string]$vcvarsName, [string]$subVer)
     Write-Output "== [$arch] Initializing $vcvars =="
 
     $lzmaList = @('7zAlloc','7zArcIn','7zBuf','7zCrc','7zCrcOpt','7zDec','7zStream','Bcj2','Bra','Bra86','BraIA64','CpuArch','Delta','Lzma2Dec','LzmaDec','Ppmd7','Ppmd7Dec')
-    $cppList = @('main','ui','games','config','util','log','net','i18n','mods','packages','ui_game','ui_settings','extensions','archive','platforms','fps','search','ui_search','pakmods','modmenu','assetmods','fomod')
+    $cppList = @('main','ui','games','config','util','log','net','i18n','mods','packages','ui_game','ui_settings','extensions','archive','platforms','fps','search','ui_search','pakmods','modmenu','assetmods','fomod','gbtools')
     $lzmaCmds = ($lzmaList | ForEach-Object { "cl %CFLAGS_LZMA% /Fo`"$obj\lz_$_.obj`" `"$Root\third_party\lzma\$_.c`" || exit /b 1" }) -join "`r`n"
     $cppFiles = ($cppList | ForEach-Object { "`"$Root\src\$_.cpp`"" }) -join ' '
 
@@ -116,6 +116,10 @@ if ($Mode -ne 'package') {
     Copy-Item -Force (Join-Path $Root 'third_party\7zip\bin\x64\7zz.exe') (Join-Path $build7z '7zz.exe')
     Copy-Item -Force (Join-Path $Root 'third_party\7zip\License.txt') (Join-Path $build7z 'License.txt')
 
+    $buildOrfix = Join-Path $Root 'build\tools\ORFix'
+    New-Item -ItemType Directory -Force -Path $buildOrfix | Out-Null
+    Copy-Item -Force (Join-Path $Root 'tools\ORFix\*') $buildOrfix
+
     Write-Output ''
     Write-Output '== Selftest =='
     $p64 = Start-Process -FilePath (Join-Path $Root 'build\YomiGameModLauncher-x64.exe') -ArgumentList '--selftest --exit' -Wait -PassThru
@@ -131,7 +135,7 @@ if ($Mode -ne 'package') {
 
 if ($Mode -ne 'build') {
     Write-Output ''
-    Write-Output '== Packaging 0.0.5 =='
+    Write-Output '== Packaging 0.0.5.1 =='
     foreach ($oldV in @('0.0.1','0.0.2','0.0.3','0.0.4')) {
         $oldDir = Join-Path $Root "Output\old_$oldV"
         New-Item -ItemType Directory -Force -Path $oldDir | Out-Null
@@ -161,7 +165,7 @@ if ($Mode -ne 'build') {
     $nsisRc = $LASTEXITCODE
     Pop-Location
     if ($nsisRc -ne 0) { throw "NSIS failed ($nsisRc)" }
-    $setupInfo = Get-Item (Join-Path $Root 'Output\YomiGameModLauncher-0.0.5-Setup.exe')
+    $setupInfo = Get-Item (Join-Path $Root 'Output\YomiGameModLauncher-0.0.5.1-Setup.exe')
     Write-Output "[nsis] Built $($setupInfo.Name) ($($setupInfo.Length) bytes)"
 
     & (Join-Path $Root 'tools_src\package_win.ps1') -Root $Root
@@ -176,14 +180,19 @@ if ($Mode -ne 'build') {
         New-Item -ItemType Directory -Force -Path $stage7z | Out-Null
         Copy-Item -Force (Join-Path $Root "third_party\7zip\bin\$a\7zz.exe") (Join-Path $stage7z '7zz.exe')
         Copy-Item -Force (Join-Path $Root 'third_party\7zip\License.txt') (Join-Path $stage7z 'License.txt')
+        $stageOrfix = Join-Path $Root "appx\stage\$a\tools\ORFix"
+        New-Item -ItemType Directory -Force -Path $stageOrfix | Out-Null
+        Copy-Item -Force (Join-Path $Root 'tools\ORFix\ORFix.ini') (Join-Path $stageOrfix 'ORFix.ini')
+        Copy-Item -Force (Join-Path $Root 'tools\ORFix\LICENSE') (Join-Path $stageOrfix 'LICENSE')
+        Copy-Item -Force (Join-Path $Root 'tools\ORFix\README.txt') (Join-Path $stageOrfix 'README.txt')
     }
     & cmd.exe /c "`"$Root\appx\BUILD_APPXBUNDLE.bat`"" 2>&1 | ForEach-Object { "$_" }
     Get-Content (Join-Path $Root 'appx\build_appx_log.txt') | ForEach-Object { $_ }
-    $bundlePath = Join-Path $Root 'Output\YomiGameModLauncher-0.0.5.appxbundle'
+    $bundlePath = Join-Path $Root 'Output\YomiGameModLauncher-0.0.5.1.appxbundle'
     if (-not (Test-Path $bundlePath)) { throw 'Missing .appxbundle' }
 
     Write-Output ''
-    Write-Output '== Output 0.0.5 Checksums =='
+    Write-Output '== Output 0.0.5.1 Checksums =='
     Get-ChildItem (Join-Path $Root 'Output') -File | Sort-Object Name | ForEach-Object {
         $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
         Write-Output ("{0} | {1} bytes | {2}" -f $_.Name, $_.Length, $h)
@@ -191,4 +200,4 @@ if ($Mode -ne 'build') {
 }
 
 Write-Output ''
-Write-Output '==== BUILD_WIN_0.0.5 COMPLETED SUCCESSFULLY ===='
+Write-Output '==== BUILD_WIN_0.0.5.1 COMPLETED SUCCESSFULLY ===='
