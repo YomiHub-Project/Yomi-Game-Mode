@@ -80,3 +80,16 @@
 - Chủ dự án: "thanh tiến trình chưa bo tròn" → RoundProgressClass (6 chỗ); sửa playlist/loại trừ, quét lại sau giải nén, ứng dụng chạy kèm, ghi công; build 14:25 ALL PASSED; thanh bo tròn + thanh Tải xuống đạt; 7-Zip đạt.
 - 14:28 chủ dự án: FPS Unlocker (.NET) để sau → ROADMAP #28. 14:32 cài Setup + MSIX 0.0.6 đạt (chủ dự án bấm UAC).
 - Gói Linux, README chỉ giữ 0.0.6, notes 1–6, push 3 repo (275983e), Release v0.0.6 qua git credential trên máy (8/8, SHA-256 khớp, link 200).
+
+## 2026-11-29 — 0.0.7, lượt Codex
+
+Codex ghi CODEX REVIEW 0.0.7, thực hiện sáu tệp giao diện/entry point được phân công và ghi CODEX 0.0.7 UI DONE. /Zs x86/x64 đều PASS. Handoff ghi rõ lỗi macro ReShade, phụ thuộc cấu hình và danh sách nguồn build, cùng kịch bản QA chờ ghép lõi.
+
+
+### 29/11/2026 — Codex, UI 0.0.7 đợt 2
+- Hoàn thiện năm mục tích hợp sau rà soát. Kiểm tra cú pháp MSVC x86 và x64 đều đạt; ghi CODEX 0.0.7 UI DONE 2 để Claude build chính thức.
+
+
+### 29/11/2026 — Claude, 0.0.7 (điều phối Claude + ChatGPT Codex + một phần Gemini)
+- Lõi: FPS native (xiaonian233), hashdb nhân vật, Công cụ Genshin (tokafew420), ReShade, Gi72 (GB 16433), lưu trang mod (GB 23016), CurseForge ForgeCDN, mod gợi ý, selftest_v7. Codex: UI. Gemini: nội dung website/hướng dẫn (đã soát lại).
+- QA giao diện 23:20–23:40: phát hiện & sửa 5 lỗi UI (cột Nhân vật, bóng ma khung xem trước, giấy phép HTML, trạng thái FPS native, ghi chú công cụ mã nguồn mở) → build lại.

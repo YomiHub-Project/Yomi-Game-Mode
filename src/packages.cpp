@@ -981,16 +981,21 @@ bool LaunchGame(const GameDef& g, bool withMods, std::wstring& err) {
     bool usedFps = false;
     if (g.fpsUnlock && st.fpsUnlock) {
         if (!PrepareFpsUnlocker(g, launchExe, err)) {
-            if (err.empty()) err = T("err.launch_failed");
-            LOGE(L"LaunchGame: PrepareFpsUnlocker failed (%ls): %ls", g.id ? g.id : L"?", err.c_str());
-            return false;
+            // 0.0.7 (ROADMAP #28): FPS Unlocker unusable (no .NET for the SpectrumQT package, path the native exe cannot read...) ->
+            // start the game normally; the UI shows err as a warning after a successful launch.
+            LOGW(L"LaunchGame: FPS Unlocker skipped (%ls): %ls", g.id ? g.id : L"?", err.c_str());
+            SetLastFpsWarning(err);
+            err.clear();
+            launchExe = exePath;
+        } else {
+            usedFps = true;
         }
-        usedFps = true;
     }
 
     if (g.inject == InjectMode::None || !withMods) {
         std::wstring workDir = ParentOf(launchExe);
-        std::wstring launchArgs = usedFps ? std::wstring() : TrimW(EffectiveLaunchArgs(g));
+        // SpectrumQT unlocker reads AdditionalCommandLine from its json; the native one forwards its own command line to the game.
+        std::wstring launchArgs = (usedFps && !IsNativeFpsExe(launchExe)) ? std::wstring() : TrimW(EffectiveLaunchArgs(g));
         std::wstring cmdLine = L"\"" + launchExe + L"\"";
         if (!launchArgs.empty()) {
             cmdLine += L" " + launchArgs;
@@ -1074,7 +1079,7 @@ bool LaunchGame(const GameDef& g, bool withMods, std::wstring& err) {
     std::wstring xxmiLoaderDll = JoinPath(JoinPath(PackagesDir(), L"XXMI"), L"3dmloader.dll");
     std::wstring logPath = JoinPath(LogsDir(), L"loader.log");
     std::wstring procExe = g.processExe ? g.processExe : L"";
-    std::wstring loaderArgs = usedFps ? std::wstring() : TrimW(EffectiveLaunchArgs(g));
+    std::wstring loaderArgs = (usedFps && !IsNativeFpsExe(launchExe)) ? std::wstring() : TrimW(EffectiveLaunchArgs(g));
 
     std::wstring cmdArgs = L"--mode ";
     cmdArgs += modeStr;

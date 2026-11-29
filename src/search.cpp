@@ -776,6 +776,7 @@ bool GetCurseForgeFiles(const ModSearchItem& item, std::vector<ModFileItem>& out
         mf.name = f.wstr("fileName");
         mf.url = f.wstr("downloadUrl");
         mf.size = JU64(&f, "fileLength");
+        if (mf.url.empty() && !mf.name.empty()) mf.url = CurseForgeDirectUrl(JU64(&f, "id"), mf.name);   // 0.0.7 gist FaustVX
         if (!mf.name.empty() && !mf.url.empty()) {
             out.push_back(std::move(mf));
         }
@@ -1921,6 +1922,168 @@ bool FindLegacyGameBananaSource(const GameDef& game, std::wstring folder,
         return rank(a) < rank(b);
     });
     if (candidates.size() > 15) candidates.resize(15);
+    return true;
+}
+
+
+// ================================================================ 0.0.7 (owner: Claude) — SPEC 0.0.7 G/H/I/J
+std::wstring CurseForgeDirectUrl(ULONGLONG fileId, const std::wstring& fileName) {
+    // gist FaustVX/CurseForgeDDL.js: files are served from ForgeCDN as /files/<id / 1000>/<id % 1000>/<file name>
+    if (!fileId || fileName.empty()) return L"";
+    return L"https://mediafilez.forgecdn.net/files/" + std::to_wstring(fileId / 1000) + L"/" + std::to_wstring(fileId % 1000) + L"/" +
+           UrlEncodeW(fileName);
+}
+
+const std::vector<SuggestedMod>& SuggestedMods() {
+    // Installed from their GameBanana page with the normal downloader (nothing redistributed). Licences as shown on GameBanana.
+    static const std::vector<SuggestedMod> k = {
+        { L"gi", 500840, L"Hide/Remove UI (7.2.1)", L"fickfick", L"CC BY-NC-ND 4.0", false },
+        { L"gi", 485763, L"TexFx - Texture Controlled Effect Shaders", L"SinsOfSeven", L"CC BY-SA 4.0", false },
+        { L"gi", 462790, L"Remove Underwater Censorship", L"a4happy20", L"CC BY-NC-ND 4.0", true },
+    };
+    return k;
+}
+
+static std::wstring StripHtml(const std::wstring& h) {
+    std::wstring o;
+    o.reserve(h.size());
+    for (size_t i = 0; i < h.size();) {
+        if (h[i] == L'<') {
+            size_t e = h.find(L'>', i);
+            if (e == std::wstring::npos) break;
+            std::wstring tag = h.substr(i + 1, std::min<size_t>(e - i - 1, 6));
+            for (auto& c : tag) c = (wchar_t)towlower(c);
+            if (tag.rfind(L"br", 0) == 0 || tag.rfind(L"/p", 0) == 0 || tag.rfind(L"/li", 0) == 0 || tag.rfind(L"/h", 0) == 0 ||
+                tag.rfind(L"/div", 0) == 0) o += L"\r\n";
+            else if (tag.rfind(L"li", 0) == 0) o += L"\x2022 ";
+            i = e + 1;
+            continue;
+        }
+        if (h[i] == L'&') {
+            size_t e = h.find(L';', i);
+            if (e != std::wstring::npos && e - i <= 8) {
+                std::wstring ent = h.substr(i + 1, e - i - 1);
+                wchar_t c = 0;
+                if (ent == L"amp") c = L'&'; else if (ent == L"lt") c = L'<'; else if (ent == L"gt") c = L'>';
+                else if (ent == L"quot") c = L'"'; else if (ent == L"apos" || ent == L"#39") c = L'\''; else if (ent == L"nbsp") c = L' ';
+                else if (!ent.empty() && ent[0] == L'#') c = (wchar_t)wcstoul(ent.c_str() + (ent.size() > 1 && (ent[1] == L'x' || ent[1] == L'X') ? 2 : 1), nullptr, (ent.size() > 1 && (ent[1] == L'x' || ent[1] == L'X')) ? 16 : 10);
+                if (c) { o += c; i = e + 1; continue; }
+            }
+        }
+        o += h[i++];
+    }
+    // collapse 3+ blank lines
+    std::wstring r;
+    int nl = 0;
+    for (wchar_t c : o) {
+        if (c == L'\r') continue;
+        if (c == L'\n') { if (++nl <= 2) r += L"\r\n"; continue; }
+        nl = 0; r += c;
+    }
+    return TrimW(r);
+}
+static std::wstring DateFromTs(ULONGLONG ts) {
+    if (!ts) return L"";
+    ULONGLONG ft = (ts + 11644473600ULL) * 10000000ULL;
+    FILETIME f; f.dwLowDateTime = (DWORD)ft; f.dwHighDateTime = (DWORD)(ft >> 32);
+    SYSTEMTIME st; FileTimeToSystemTime(&f, &st);
+    wchar_t b[16]; swprintf(b, 16, L"%04u-%02u-%02u", st.wYear, st.wMonth, st.wDay);
+    return b;
+}
+
+static bool DetailGameBanana(const ModSearchItem& item, ModDetail& d, std::wstring& err) {
+    std::wstring url = L"https://gamebanana.com/apiv11/Mod/" + UrlEncodeW(item.id) + L"/ProfilePage";
+    std::string body;
+    if (!HttpRequest(L"GET", url, "", L"Accept: application/json\r\n", body, err)) return false;
+    JVal r;
+    if (!ParseJson(body, r) || r.type != JVal::Obj) { err = L"Invalid JSON from GameBanana"; return false; }
+    d.title = r.wstr("_sName");
+    if (const JVal* sub = r.get("_aSubmitter")) d.author = sub->wstr("_sName");
+    d.description = StripHtml(r.wstr("_sText"));
+    if (d.description.empty()) d.description = r.wstr("_sDescription");
+    // 0.0.7 QA fix (Claude): GameBanana returns the licence as entity-encoded HTML
+    // ("&lt;a rel=license ...&gt;"); decode, then strip tags, so only text is shown.
+    d.license = StripHtml(StripHtml(r.wstr("_sLicense")));
+    while (!d.license.empty() && iswspace(d.license.back())) d.license.pop_back();
+    while (!d.license.empty() && iswspace(d.license.front())) d.license.erase(d.license.begin());
+    if (d.license.empty() && r.get("_aLicenseChecklist")) d.license = TT("search.license_page", L"Xem trang mod (danh sách quyền)", L"See the mod page (permission checklist)");
+    d.updated = DateFromTs(JU64(&r, "_tsDateUpdated")); if (d.updated.empty()) d.updated = DateFromTs(JU64(&r, "_tsDateAdded"));
+    if (const JVal* c = r.get("_aCategory")) d.category = c->wstr("_sName");
+    d.url = r.wstr("_sProfileUrl"); if (d.url.empty()) d.url = item.url;
+    d.likes = JU64(&r, "_nLikeCount"); d.downloads = JU64(&r, "_nDownloadCount"); d.views = JU64(&r, "_nViewCount");
+    if (const JVal* cr = r.get("_aContentRatings")) d.nsfw = (cr->type == JVal::Obj && !cr->obj.empty()) || (cr->type == JVal::Arr && !cr->arr.empty());
+    d.nsfw = d.nsfw || item.nsfw;
+    if (const JVal* pm = r.get("_aPreviewMedia")) if (const JVal* im = pm->get("_aImages")) if (im->type == JVal::Arr)
+        for (auto& x : im->arr) {
+            std::wstring b = x.wstr("_sBaseUrl"), f = x.wstr("_sFile");
+            if (f.empty()) f = x.wstr("_sFile220");                       // GB 23016 build_image_url() fallbacks
+            if (!b.empty() && b.back() == L'/') b.pop_back();
+            if (!b.empty() && !f.empty()) d.images.push_back(b + L"/" + f);
+            else if (!x.wstr("_sUrl").empty()) d.images.push_back(x.wstr("_sUrl"));
+        }
+    std::wstring e2;
+    GetModFiles(item, d.files, e2);   // non-fatal
+    return true;
+}
+static bool DetailModrinth(const ModSearchItem& item, ModDetail& d, std::wstring& err) {
+    std::string body;
+    if (!HttpRequest(L"GET", L"https://api.modrinth.com/v2/project/" + UrlEncodeW(item.id), "", L"Accept: application/json\r\n", body, err)) return false;
+    JVal r;
+    if (!ParseJson(body, r) || r.type != JVal::Obj) { err = L"Invalid JSON from Modrinth"; return false; }
+    d.title = r.wstr("title");
+    std::wstring md = r.wstr("body");
+    d.description = md.empty() ? r.wstr("description") : StripHtml(md);
+    if (const JVal* l = r.get("license")) d.license = l->type == JVal::Obj ? l->wstr("id") : L"";
+    std::wstring up = r.wstr("updated"); d.updated = up.substr(0, 10);
+    d.downloads = JU64(&r, "downloads"); d.likes = JU64(&r, "followers");
+    if (const JVal* g = r.get("gallery")) if (g->type == JVal::Arr) for (auto& x : g->arr) { std::wstring u = x.wstr("url"); if (!u.empty()) d.images.push_back(u); }
+    d.author = item.author; d.url = item.url; d.category = item.category;
+    std::wstring e2; GetModFiles(item, d.files, e2);
+    return true;
+}
+
+bool GetModDetail(const ModSearchItem& item, ModDetail& out, std::wstring& err) {
+    err.clear();
+    out = ModDetail();
+    bool ok = false;
+    if (item.src == ModSource::GameBanana && !item.id.empty()) ok = DetailGameBanana(item, out, err);
+    else if (item.src == ModSource::Modrinth && !item.id.empty()) ok = DetailModrinth(item, out, err);
+    if (!ok) {
+        // other sources (and API failures): what the search result already has + files
+        if (!err.empty()) LOGW(L"GetModDetail(%ls): %ls -> using search result", item.id.c_str(), err.c_str());
+        err.clear();
+        out.title = item.name; out.author = item.author; out.description = item.summary; out.url = item.url; out.category = item.category;
+        out.likes = item.likes; out.downloads = item.downloads; out.views = item.views; out.nsfw = item.nsfw;
+        if (!item.thumbUrl.empty()) out.images.push_back(item.thumbUrl);
+        std::wstring e2; GetModFiles(item, out.files, e2);
+    }
+    if (out.title.empty()) out.title = item.name;
+    if (out.url.empty()) out.url = item.url;
+    return true;
+}
+
+bool SaveModPageExtras(const std::wstring& modDir, const ModDetail& d, bool allShots, std::wstring& err) {
+    // GB 23016 "Arknights download tool" (zzninj4) behaviour, for every game: first screenshot = preview, others "screenshot N",
+    // source_url.txt = link to the mod page.
+    err.clear();
+    if (modDir.empty() || !IsDir(modDir)) { err = L"Mod folder not found"; return false; }
+    if (!d.url.empty()) WriteFileBytes(JoinPath(modDir, L"source_url.txt"), WToUtf8(d.url + L"\r\n"));
+    bool hasPreview = false;
+    for (const wchar_t* n : { L"preview.png", L"preview.jpg", L"preview.jpeg", L"preview.webp", L"preview.gif" })
+        if (PathExists(JoinPath(modDir, n))) hasPreview = true;
+    for (size_t i = 0; i < d.images.size(); ++i) {
+        if (i > 0 && !allShots) break;
+        if (i == 0 && hasPreview && !allShots) break;
+        std::wstring u = d.images[i];
+        std::wstring ext = L".jpg";
+        size_t dot = u.find_last_of(L'.'), q = u.find(L'?', dot == std::wstring::npos ? 0 : dot);
+        if (dot != std::wstring::npos && dot > u.find_last_of(L'/')) { ext = u.substr(dot, (q == std::wstring::npos ? u.size() : q) - dot); if (ext.size() > 5) ext = L".jpg"; }
+        std::wstring name = (i == 0 && !hasPreview) ? (L"preview" + ext) : (L"screenshot " + std::to_wstring(i + 1) + ext);
+        if (i == 0 && hasPreview) continue;
+        std::wstring dst = JoinPath(modDir, name), e2;
+        if (!HttpDownloadFile(u, dst, e2)) { LOGW(L"SaveModPageExtras: %ls: %ls", u.c_str(), e2.c_str()); if (err.empty()) err = e2; }
+    }
+    LOGI(L"SaveModPageExtras: %ls (images %zu, all=%d)", modDir.c_str(), d.images.size(), allShots ? 1 : 0);
     return true;
 }
 

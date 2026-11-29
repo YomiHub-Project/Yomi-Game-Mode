@@ -50,6 +50,9 @@
 | 25 | ~~Kiểm thử giao diện Công cụ sửa mod trên mod thật~~ (xong 29/11 10:29); còn: xem hiệu quả ORFix trong game | QA 0.0.5.1 | khi chủ dự án chơi |
 | 26 | ~~Mod chỉ có ảnh hiện "Không có INI"~~ | QA 0.0.5.1 | **xong 0.0.6** |
 | 27 | ~~Nhận diện lại mod GameBanana cài trước 0.0.5.1~~ | QA 0.0.5.1 | **xong 0.0.6** |
-| 28 | GI FPS Unlocker cần .NET Desktop Runtime: kiểm tra runtime trước khi chạy, thiếu thì chạy game trực tiếp + thông báo | QA 0.0.6 (chủ dự án: "để sau") | 0.0.7 |
+| 28 | ~~GI FPS Unlocker cần .NET Desktop Runtime~~ → bản native xiaonian233 đi kèm; gói .NET thiếu runtime thì báo + chạy game thường | QA 0.0.6 | **xong 0.0.7** |
 | 29 | Bảng hash cộng đồng `hashfix/*.csv` còn trống — nhận đóng góp | 0.0.6 | liên tục |
 | 30 | Kiểm thử trên mod thật: gộp skin giữ trong suốt, NSFW toggle (phím N), lối tắt không UAC | QA 0.0.6 | khi chủ dự án chơi |
+| 31 | Kiểm thử FPS Unlocker native trên Genshin thật (cần UAC + game) | QA 0.0.7 | khi chủ dự án chơi |
+| 32 | Bổ sung nhân vật mới vào dữ liệu Công cụ Genshin (tokafew420 hiện 118 nhân vật) và bảng `hashdb` | 0.0.7 | liên tục (cập nhật trên Yomi-Website) |
+| 33 | Glacier (chỉ có exe, không có mã nguồn) và các repo bị loại ở sheet: không tích hợp | sheet 0.0.7 | — |

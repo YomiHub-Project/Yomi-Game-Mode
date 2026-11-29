@@ -476,6 +476,11 @@ std::vector<ModInfo> ScanMods(const GameDef& g) {
             result.push_back(std::move(m));
         }
 
+        // 0.0.7: character column (hashdb.cpp). Only when the game's table is cached; detection itself is cached by (path, mtime).
+        if (HashDbAvailable(g)) {
+            for (auto& m : result) if (!m.packed) m.character = DetectModCharacter(g, m);
+        }
+
         std::sort(result.begin(), result.end(), [](const ModInfo& a, const ModInfo& b) {
             int catCmp = ICompareW(a.category, b.category);
             if (catCmp != 0) return catCmp < 0;

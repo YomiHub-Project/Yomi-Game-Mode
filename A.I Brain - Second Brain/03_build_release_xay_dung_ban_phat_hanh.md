@@ -55,3 +55,8 @@ LLVM_MINGW=/path/llvm-mingw ./build.sh all   # build/YomiGameModLauncher-{x86,x6
 - `sign_file.ps1`: signtool chạy với `ErrorActionPreference=Continue`, thử DigiCert → Sectigo → ký không timestamp.
 - Gói Linux trong container: chép Portable x64 vào `Output/`, `APPIMAGETOOL=/home/claude/tools/appimagetool APPIMAGE_EXTRACT_AND_RUN=1 bash tools_src/package_linux.sh <ver>`.
 - Release: `QA\40_TAO_RELEASE_006.bat` (sửa số phiên bản trong `.ps1` cho bản sau) — tạo Release, tải tệp, kiểm tra `digest` = SHA-256 cục bộ, `latest`.
+
+### 0.0.7
+- `BUILD_WIN_0.0.7.bat` còn build thêm `tools\FpsUnlock\unlockfps.exe` (x64, ký số) từ `third_party/genshin-fps-unlock`; `tools/` nằm trong `.gitignore` → `git add -f tools/FpsUnlock/LICENSE tools/FpsUnlock/README.txt` (không commit exe).
+- Sau QA có sửa mã thì **build lại toàn bộ** rồi mới phát hành; SHA-256 trong README/Release phải lấy từ build cuối (`build\BUILD_LOG_0.0.7.txt`, cuối log).
+- Video QA tải lên GitHub: cắt bỏ đoạn chỉ có cửa sổ chat, làm mờ khung chat nổi và tên tài khoản (ffmpeg `crop+boxblur+overlay`, chia đoạn ≤ 160 s vì lệnh device_bash tối đa 180 s và tiến trình nền bị dừng khi lệnh kết thúc).

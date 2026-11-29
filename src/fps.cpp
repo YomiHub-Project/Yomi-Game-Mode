@@ -127,8 +127,113 @@ static bool ProcessRunning(const wchar_t* exe) {
     return found;
 }
 
+// ---------------------------------------------------------------- 0.0.7 native unlocker (xiaonian233/genshin-fps-unlock, MIT)
+// ExeDir()\tools\FpsUnlock\unlockfps.exe is built from third_party/genshin-fps-unlock and shipped with every package (sheet: "toàn bộ
+// FPS Unlocker phải tải sẵn và tích hợp sẵn"). It needs no .NET runtime. It reads fps_config.ini from its working directory
+// ([Setting] Path / FPS / hide), starts the game itself (passing its own command line on) and patches only the frame-rate value.
+static std::wstring NativeFpsSrc() { return JoinPath(JoinPath(JoinPath(ExeDir(), L"tools"), L"FpsUnlock"), L"unlockfps.exe"); }
+static std::wstring NativeFpsDir() { return JoinPath(PackagesDir(), L"GI-FPS-Native"); }
+bool NativeFpsUnlockerAvailable() { return PathExists(NativeFpsSrc()); }
+
+bool NetDesktopRuntimeInstalled() {
+    // Microsoft.WindowsDesktop.App shared framework (what unlockfps_nc.exe of the SpectrumQT package needs).
+    const wchar_t* archs[] = { L"x64", L"x86", L"arm64" };
+    for (const wchar_t* a : archs) {
+        std::wstring key = std::wstring(L"SOFTWARE\\dotnet\\Setup\\InstalledVersions\\") + a + L"\\sharedfx\\Microsoft.WindowsDesktop.App";
+        HKEY h;
+        for (REGSAM view : { (REGSAM)KEY_WOW64_64KEY, (REGSAM)KEY_WOW64_32KEY }) {
+            if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, key.c_str(), 0, KEY_READ | view, &h) == ERROR_SUCCESS) {
+                DWORD n = 0; RegQueryInfoKeyW(h, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &n, nullptr, nullptr, nullptr, nullptr);
+                RegCloseKey(h);
+                if (n > 0) return true;
+            }
+        }
+    }
+    // Fallback: dotnet\shared\Microsoft.WindowsDesktop.App folder exists and is not empty
+    wchar_t pf[MAX_PATH];
+    if (GetEnvironmentVariableW(L"ProgramFiles", pf, MAX_PATH)) {
+        std::wstring dir = std::wstring(pf) + L"\\dotnet\\shared\\Microsoft.WindowsDesktop.App";
+        if (IsDir(dir)) {
+            WIN32_FIND_DATAW fd; HANDLE f = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+            if (f != INVALID_HANDLE_VALUE) {
+                bool any = false;
+                do { if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && fd.cFileName[0] != L'.') any = true; } while (!any && FindNextFileW(f, &fd));
+                FindClose(f);
+                if (any) return true;
+            }
+        }
+    }
+    return false;
+}
+
+// unlockfps.exe reads the game path with the ANSI API: refuse paths the ANSI code page cannot represent.
+static bool ToAnsiExact(const std::wstring& w, std::string& out) {
+    BOOL lost = FALSE;
+    int n = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w.c_str(), (int)w.size(), nullptr, 0, nullptr, &lost);
+    if (n <= 0 || lost) return false;
+    out.resize(n);
+    WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w.c_str(), (int)w.size(), &out[0], n, nullptr, &lost);
+    return !lost;
+}
+
+static bool PrepareNativeFps(const GameDef& g, std::wstring& unlockerExe, std::wstring& err) {
+    GameState& st = StateOf(g);
+    std::string gameA;
+    if (!ToAnsiExact(st.exePath, gameA)) {
+        err = TT("fps.native_path", L"Đường dẫn game có ký tự mà FPS Unlocker native không đọc được. Hãy dùng gói SpectrumQT (Cài đặt → FPS Unlocker) hoặc chuyển game sang thư mục tên không dấu.",
+                 L"The game path has characters the native FPS Unlocker cannot read. Use the SpectrumQT package (Settings > FPS Unlocker) or move the game to a plain-ASCII folder.");
+        LOGW(L"%ls (%ls)", err.c_str(), st.exePath.c_str());
+        return false;
+    }
+    if (ProcessRunning(L"unlockfps.exe")) {
+        err = TT("fps.running", L"FPS Unlocker đang chạy. Hãy đóng nó (và game) rồi thử lại.", L"FPS Unlocker is already running. Close it (and the game) and try again.");
+        LOGW(L"%ls", err.c_str());
+        return false;
+    }
+    std::wstring dir = NativeFpsDir();
+    EnsureDir(dir);
+    std::wstring dst = JoinPath(dir, L"unlockfps.exe");
+    // copy (or refresh) the bundled exe: the package folder is writable, the install folder may not be (fps_config.ini lives next to it)
+    WIN32_FILE_ATTRIBUTE_DATA a{}, b{};
+    bool fresh = GetFileAttributesExW(dst.c_str(), GetFileExInfoStandard, &b) && GetFileAttributesExW(NativeFpsSrc().c_str(), GetFileExInfoStandard, &a) &&
+                 a.nFileSizeLow == b.nFileSizeLow && CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) == 0;
+    if (!fresh && !CopyFileW(NativeFpsSrc().c_str(), dst.c_str(), FALSE)) {
+        err = L"Cannot copy unlockfps.exe (error " + std::to_wstring(GetLastError()) + L")";
+        LOGE(L"%ls", err.c_str());
+        return false;
+    }
+    int fps = st.fpsTarget < 30 ? 30 : st.fpsTarget > 360 ? 360 : st.fpsTarget;
+    std::string ini = "[Setting]\nPath=" + gameA + "\nFPS=" + std::to_string(fps) + "\nhide=1\n";
+    std::wstring cfg = JoinPath(dir, L"fps_config.ini");
+    SetFileAttributesW(cfg.c_str(), FILE_ATTRIBUTE_NORMAL);   // the tool writes it hidden; hidden files refuse CREATE_ALWAYS with NORMAL attrs
+    if (!WriteFileBytes(cfg, ini)) { err = L"Cannot write " + cfg; LOGE(L"%ls", err.c_str()); return false; }
+    unlockerExe = dst;
+    LOGI(L"FPS Unlocker (native, xiaonian233) configured: target %d FPS, game %ls", fps, st.exePath.c_str());
+    return true;
+}
+
+static CRITICAL_SECTION* FpsWarnCs() { static CRITICAL_SECTION cs; static bool init = (InitializeCriticalSection(&cs), true); (void)init; return &cs; }
+static std::wstring g_fpsWarn;
+void SetLastFpsWarning(const std::wstring& w) { EnterCriticalSection(FpsWarnCs()); g_fpsWarn = w; LeaveCriticalSection(FpsWarnCs()); }
+std::wstring TakeLastFpsWarning() { EnterCriticalSection(FpsWarnCs()); std::wstring w; w.swap(g_fpsWarn); LeaveCriticalSection(FpsWarnCs()); return w; }
+
+bool IsNativeFpsExe(const std::wstring& exe) { return IEquals(FileNameOf(exe).c_str(), L"unlockfps.exe"); }
+
 bool PrepareFpsUnlocker(const GameDef& g, std::wstring& unlockerExe, std::wstring& err) {
     if (!g.fpsUnlock) { err = L"FPS Unlocker is not available for this game"; return false; }
+    {
+        GameState& st0 = StateOf(g);
+        if (st0.exePath.empty() || !PathExists(st0.exePath)) { err = L"Game exe not set"; LOGE(L"FPS Unlocker: %ls", err.c_str()); return false; }
+        if (st0.fpsNative && NativeFpsUnlockerAvailable()) return PrepareNativeFps(g, unlockerExe, err);
+        if (st0.fpsNative) LOGW(L"FPS Unlocker: bundled tools\\FpsUnlock\\unlockfps.exe missing -> SpectrumQT package");
+        // ROADMAP #28: the SpectrumQT package (unlockfps_nc.exe) needs the .NET Desktop Runtime. Missing -> caller starts the game normally.
+        if (PathExists(FpsExe()) && !NetDesktopRuntimeInstalled()) {
+            err = TT("fps.no_dotnet", L"Gói FPS Unlocker SpectrumQT cần .NET Desktop Runtime nhưng máy chưa cài. Game sẽ chạy bình thường (không mở khoá FPS). Chọn \"Bản native\" trong Cài đặt → FPS Unlocker để không cần .NET.",
+                     L"The SpectrumQT FPS Unlocker package needs the .NET Desktop Runtime, which is not installed. The game starts normally (FPS not unlocked). Choose \"Native\" in Settings > FPS Unlocker to avoid .NET.");
+            LOGW(L"%ls", err.c_str());
+            return false;
+        }
+    }
     if (!PathExists(FpsExe())) {
         err = TT("fps.not_installed", L"Chưa cài FPS Unlocker. Bấm \"Cài FPS Unlocker\" trên trang game trước.",
                  L"FPS Unlocker is not installed. Click \"Install FPS Unlocker\" on the game page first.");

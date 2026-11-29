@@ -172,6 +172,8 @@ void LoadConfig() {
         else if (k == L"remotePort") { int pt = _wtoi(v.c_str()); g_cfg.remotePort = (pt >= 1024 && pt <= 65535) ? pt : 8642; }
         else if (k == L"remoteToken") g_cfg.remoteToken = UnprotectSecret(v);       // 0.0.6 (DPAPI like the API keys)
         else if (k == L"warnGameRunning") g_cfg.warnGameRunning = v == L"1";         // 0.0.6
+        else if (k == L"giServer") { int t = _wtoi(v.c_str()); g_cfg.giServer = (t >= 0 && t <= 2) ? t : 0; }   // 0.0.7
+        else if (k == L"suggestedMods") g_cfg.suggestedMods = v == L"1";            // 0.0.7
         else if (k.compare(0, 5, L"game.") == 0) {
             // game.<id>.<field>
             size_t d = k.find(L'.', 5);
@@ -197,6 +199,8 @@ void LoadConfig() {
             }
             else if (f == L"closeCompanions") st.closeCompanions = v == L"1";
             else if (f == L"elevated") st.elevatedShortcut = v == L"1";
+            else if (f == L"fpsNative") st.fpsNative = v != L"0";                     // 0.0.7
+            else if (f == L"charFilter") st.charFilter = v;                           // 0.0.7
         }
     }
     // 0.0.5: the official catalog website is always the first extension index (it cannot be removed)
@@ -294,6 +298,8 @@ void SaveConfig() {
     o += L"remotePort=" + std::to_wstring(g_cfg.remotePort) + L"\n";
     o += L"remoteToken=" + ProtectSecret(g_cfg.remoteToken) + L"\n";
     o += L"warnGameRunning=" + std::wstring(g_cfg.warnGameRunning ? L"1" : L"0") + L"\n";
+    o += L"giServer=" + std::to_wstring(g_cfg.giServer) + L"\n";
+    o += L"suggestedMods=" + std::wstring(g_cfg.suggestedMods ? L"1" : L"0") + L"\n";
     for (const auto& kv : g_cfg.games) {
         o += L"game." + kv.first + L".exe=" + Escape(kv.second.exePath) + L"\n";
         o += L"game." + kv.first + L".args=" + Escape(kv.second.launchArgs) + L"\n";
@@ -309,6 +315,8 @@ void SaveConfig() {
         }
         o += L"game." + kv.first + L".closeCompanions=" + std::wstring(kv.second.closeCompanions ? L"1" : L"0") + L"\n";
         if (kv.second.elevatedShortcut) o += L"game." + kv.first + L".elevated=1\n";
+        if (!kv.second.fpsNative) o += L"game." + kv.first + L".fpsNative=0\n";
+        if (!kv.second.charFilter.empty()) o += L"game." + kv.first + L".charFilter=" + Escape(kv.second.charFilter) + L"\n";
     }
     std::wstring tmp = ConfigPath() + L".tmp";
     if (WriteFileBytes(tmp, WToUtf8(o))) {

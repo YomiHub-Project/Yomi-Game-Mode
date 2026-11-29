@@ -45,6 +45,7 @@ constexpr wchar_t kCommunityToolsClass[] = L"YomiCommunityToolsDialog";
 constexpr wchar_t kPickMigotoClass[]     = L"YomiPickMigotoGameDialog";
 
 enum SettingsControlId {
+    ID_V7_FPS = 6100, ID_V7_GI_HEADER, ID_V7_GI_SERVER, ID_V7_GI_OPEN, ID_V7_SUGGESTIONS,
     ID_HDR_GENERAL = 1001,
     ID_SET_LANG,
     ID_SET_THEME,
@@ -353,6 +354,7 @@ struct SettingsState {
     HWND rStorageChange = nullptr;
     HWND rStorageReset  = nullptr;
 
+    HWND giHeader = nullptr, giServer = nullptr, giOpen = nullptr, fpsBackend = nullptr, suggestions = nullptr;
     HWND hdrSearch      = nullptr;
     HWND rNexusKey      = nullptr;
     HWND rCfKey         = nullptr;
@@ -465,7 +467,11 @@ static void RefreshFpsCardData(HWND card, FpsCardState* cs) {
     if (cs->isGiPackage) {
         if (!cs->installing) {
             FpsUnlockerStatus st = GetFpsUnlockerStatus();
-            std::wstring pkgStatus = st.installed
+            // 0.0.7 QA fix (Claude): the native unlocker ships with the app, so it is never "missing".
+            const bool nativeFps = StateOf(*g).fpsNative && NativeFpsUnlockerAvailable();
+            std::wstring pkgStatus = nativeFps
+                ? std::wstring(TT("fps.native_ready", L"Có sẵn (bản native)", L"Built in (native)"))
+                : st.installed
                 ? (std::wstring(T("fps.installed")) + (st.version.empty() ? L"" : L" " + st.version))
                 : std::wstring(T("fps.missing"));
             cs->statusText = pkgStatus + L" · " + T("fps.target_short");
@@ -1313,6 +1319,20 @@ static void RefreshSettingsRows(SettingsState* st) {
     SetRowTitle(st->rStorageReset, T("storage.reset"));
     SetRowSubtitle(st->rStorageReset, T("storage.reset_sub"));
 
+    SetRowTitle(st->giHeader, TT("gi.tools", L"Công cụ Genshin", L"Genshin tools"));
+    SetRowTitle(st->giOpen, TT("gi.open", L"Mở công cụ", L"Open tools"));
+    SetRowTitle(st->giServer, TT("gi.server", L"Máy chủ", L"Server"));
+    const wchar_t* servers[] = {L"Asia", L"America", L"Europe"};
+    SetRowValue(st->giServer, servers[std::max(0, std::min(2, Cfg().giServer))]);
+    SetRowTitle(st->suggestions, TT("search.suggested", L"Hiện mod gợi ý", L"Show suggested mods"));
+    SetRowToggle(st->suggestions, Cfg().suggestedMods);
+    if (const auto* gi = FindGame(L"gi")) {
+        bool native = StateOf(*gi).fpsNative;
+        SetRowTitle(st->fpsBackend, TT("fps.backend", L"Loại FPS Unlocker Genshin", L"Genshin FPS Unlocker backend"));
+        SetRowSubtitle(st->fpsBackend, native ?
+            TT("fps.native", L"Bản native (khuyến nghị, không cần .NET)", L"Native (recommended, no .NET)") :
+            TT("fps.spectrum", L"Gói SpectrumQT (.NET)", L"SpectrumQT package (.NET)"));
+    }
     SetRowTitle(st->hdrSearch, T("search.settings_header"));
 
     SetRowTitle(st->rNexusKey, T("search.nexus_key"));
@@ -1337,7 +1357,12 @@ static void RefreshSettingsRows(SettingsState* st) {
     SetRowTitle(st->hdrFps, T("fps.section_header"));
     if (st->lblFpsSource) {
         SetFont(st->lblFpsSource, Th().fontSmall);
-        SetWindowTextW(st->lblFpsSource, T("fps.section_source"));
+        const GameDef* giSrc = FindGame(L"gi");
+        const bool nativeSrc = giSrc && StateOf(*giSrc).fpsNative;
+        SetWindowTextW(st->lblFpsSource, nativeSrc
+            ? TT("fps.section_source_native", L"GI: xiaonian233/genshin-fps-unlock (native, kèm sẵn) · HSR/HI3: TwintailTeam/KeqingUnlock",
+                 L"GI: xiaonian233/genshin-fps-unlock (native, bundled) · HSR/HI3: TwintailTeam/KeqingUnlock")
+            : T("fps.section_source"));
     }
     for (auto& r : st->fpsRows) {
         if (r.card) SendMessageW(r.card, WM_YOMI_THEME, 0, 0);
@@ -1346,7 +1371,10 @@ static void RefreshSettingsRows(SettingsState* st) {
             std::wstring gName = g ? ((Cfg().lang == 0 && g->nameVi && *g->nameVi) ? g->nameVi : g->nameEn) : r.gameId;
             if (g && g->fpsUnlock) {
                 SetRowTitle(r.rToggle, std::wstring(T("fps.toggle_launch")) + L" (" + gName + L")");
-                SetRowSubtitle(r.rToggle, T("fps.note"));
+                SetRowSubtitle(r.rToggle, StateOf(*g).fpsNative
+                    ? TT("fps.note_native", L"Dùng bản native xiaonian233/genshin-fps-unlock (kèm sẵn, không cần .NET), chỉ mở khoá FPS.",
+                         L"Uses the bundled native xiaonian233/genshin-fps-unlock (no .NET); FPS unlock only.")
+                    : T("fps.note"));
             } else {
                 SetRowTitle(r.rToggle, std::wstring(T("fpsreg.auto_apply")) + L" (" + gName + L")");
                 SetRowSubtitle(r.rToggle, T("fpsreg.auto_apply_sub"));
@@ -1476,6 +1504,7 @@ static void LayoutSettingsPage(HWND hwnd, SettingsState* st) {
     G(st->hdrStorage);
     A(st->rStorageDir, hAction, gap); A(st->rStorageChange, hAction, gap); A(st->rStorageReset, hAction, gap);
     G(st->hdrSearch);
+    A(st->suggestions, hToggle, gap);
     A(st->rNexusKey, hValue, gap); A(st->rCfKey, hValue, gap); A(st->rKeyGuide, hAction, gap);
     G(st->hdrModMenu);
     A(st->rModAutoReload, hToggle, gap); A(st->rPresetHotkeys, hToggle, gap);
@@ -1484,9 +1513,13 @@ static void LayoutSettingsPage(HWND hwnd, SettingsState* st) {
     A(st->rRemotePort, hValue, gap); A(st->rRemoteQr, hAction, gap); A(st->rRemoteToken, hAction, gap);
     if (!st->fpsRows.empty()) {
         G(st->hdrFps);
+        if (FindGame(L"gi")) A(st->fpsBackend, hAction, gap);
+        else ShowWindow(st->fpsBackend, SW_HIDE);
         A(st->lblFpsSource, S(20), S(6));
         for (size_t i = 0; i < st->fpsRows.size(); ++i) { A(st->fpsRows[i].card, hValue, gap); A(st->fpsRows[i].rToggle, hToggle, S(8)); }
     } else if (st->hdrFps) { ShowWindow(st->hdrFps, SW_HIDE); if (st->lblFpsSource) ShowWindow(st->lblFpsSource, SW_HIDE); }
+    G(st->giHeader);
+    A(st->giServer, hValue, gap); A(st->giOpen, hAction, gap);
     G(st->hdrCommunity);
     A(st->rCommunityTools, hAction, gap);
     G(st->hdrAbout);
@@ -1727,6 +1760,11 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             st->rStorageChange = CreateRow(hwnd, ID_STORAGE_CHANGE,     RowKind::Action, L"");
             st->rStorageReset  = CreateRow(hwnd, ID_STORAGE_RESET,      RowKind::Action, L"");
 
+            st->giHeader = CreateRow(hwnd, ID_V7_GI_HEADER, RowKind::Header, L"");
+            st->giServer = CreateRow(hwnd, ID_V7_GI_SERVER, RowKind::Value, L"");
+            st->giOpen = CreateRow(hwnd, ID_V7_GI_OPEN, RowKind::Action, L"");
+            st->fpsBackend = CreateRow(hwnd, ID_V7_FPS, RowKind::Action, L"");
+            st->suggestions = CreateRow(hwnd, ID_V7_SUGGESTIONS, RowKind::Toggle, L"");
             st->hdrSearch      = CreateRow(hwnd, ID_HDR_SEARCH,         RowKind::Header, L"");
             st->rNexusKey      = CreateRow(hwnd, ID_SEARCH_NEXUS_KEY,   RowKind::Value,  L"");
             st->rCfKey         = CreateRow(hwnd, ID_SEARCH_CF_KEY,      RowKind::Value,  L"");
@@ -1975,7 +2013,45 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
                 InvalidateRect(hwnd, nullptr, TRUE);
                 return 0;
             }
+            auto choose = [hwnd](HWND anchor, std::initializer_list<const wchar_t*> labels) {
+                HMENU menu = CreatePopupMenu();
+                if (!menu) return UINT{0};
+                UINT i = 1;
+                for (const auto* label : labels) AppendMenuW(menu, MF_STRING, i++, label);
+                RECT r{}; GetWindowRect(anchor, &r);
+                UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, r.left, r.bottom, 0, hwnd, nullptr);
+                DestroyMenu(menu);
+                return selected;
+            };
             switch (id) {
+                case ID_V7_GI_OPEN:
+                    ShowGenshinTools(MainWindow());
+                    return 0;
+                case ID_V7_GI_SERVER: {
+                    const UINT i = choose(st->giServer, {L"Asia", L"America", L"Europe"});
+                    if (i) { Cfg().giServer = static_cast<int>(i - 1); SaveConfig(); RefreshSettingsRows(st); }
+                    return 0;
+                }
+                case ID_V7_SUGGESTIONS:
+                    Cfg().suggestedMods = GetRowToggle(st->suggestions);
+                    SaveConfig();
+                    return 0;
+                case ID_V7_FPS: {
+                    const auto* gi = FindGame(L"gi");
+                    if (!gi) return 0;
+                    const UINT i = choose(st->fpsBackend, {
+                        TT("fps.native", L"Bản native (khuyến nghị, không cần .NET)", L"Native (recommended, no .NET)"),
+                        TT("fps.spectrum", L"Gói SpectrumQT (.NET)", L"SpectrumQT package (.NET)")});
+                    if (!i) return 0;
+                    StateOf(*gi).fpsNative = i == 1;
+                    SaveConfig();
+                    RefreshSettingsRows(st);
+                    if (i == 2 && !NetDesktopRuntimeInstalled()) {
+                        Msg(hwnd, TT("fps.no_dotnet", L"Thiếu .NET Desktop Runtime. Game sẽ chạy bình thường.", 
+                            L".NET Desktop Runtime is missing. The game will launch normally."), MB_OK | MB_ICONWARNING);
+                    }
+                    return 0;
+                }
                 case ID_HMM_SPACESAVER:
                     Cfg().spaceSaver = GetRowToggle(st->rSpaceSaver);
                     SaveConfig();
@@ -4031,6 +4107,7 @@ static void LaunchToolOrFolder(const std::wstring& dir, const std::wstring& tool
 static bool FetchGameBananaToolFile(int gbId, std::wstring& outUrl, std::wstring& outFileName, std::wstring& err) {
     outUrl.clear();
     outFileName.clear();
+    if (gbId <= 0) return false;
     std::wstring apiUrl = L"https://gamebanana.com/apiv11/Tool/" + std::to_wstring(gbId) + L"/ProfilePage";
     std::string body;
     if (!HttpGetString(apiUrl, body, err)) {
@@ -4262,7 +4339,8 @@ static void UpdateCommunityDetail(CommunityToolsState* st) {
 
     std::wstring text = name + L" — " + author + L" (" + lic + L")";
     text += L"\r\n";
-    text += T("community.permission_banner");
+    text += t.gbId ? T("community.permission_banner")
+                   : TT("community.oss_note", L"Mã nguồn mở — dùng theo giấy phép của dự án", L"Open source — used under the project's licence");
     text += L" · ";
     if (t.builtIn && *t.builtIn) {
         text += FormatWithOneStr(T("community.builtin_fmt"), t.builtIn);
@@ -4289,10 +4367,12 @@ static void UpdateCommunityButtons(CommunityToolsState* st) {
     if (hasSel) {
         const auto& t = tools[idx];
         hasHome = (t.homepage && *t.homepage);
-        hasSource = (t.source && *t.source);
-        isExternal = !(t.builtIn && *t.builtIn);
+        hasSource = t.gbId > 0 && t.source && *t.source;
+        isExternal = t.gbId > 0 && !(t.builtIn && *t.builtIn);
         isIgmm = (t.gbId == 17415);
     }
+    SetRowTitle(st->btnHome, hasSel && tools[idx].gbId == 0 ?
+        TT("community.open_homepage", L"Mở trang dự án", L"Open project homepage") : T("community.btn_home"));
     SetRowEnabled(st->btnHome, en && hasHome);
     SetRowEnabled(st->btnSource, en && hasSource);
     SetRowEnabled(st->btnDownloadOpen, en && isExternal);
@@ -4353,7 +4433,9 @@ static void PopulateCommunityToolsList(CommunityToolsState* st) {
                 status = T("community.external_not_downloaded");
             }
         }
-        std::wstring note = T("community.permission_banner");
+        // 0.0.7 QA fix (Claude): gbId 0 = open-source GitHub project (not a GameBanana tool whose author gave permission).
+        std::wstring note = t.gbId ? std::wstring(T("community.permission_banner"))
+                                   : std::wstring(TT("community.oss_note", L"Mã nguồn mở — dùng theo giấy phép của dự án", L"Open source — used under the project's licence"));
 
         LVITEMW lvi{};
         lvi.mask = LVIF_TEXT | LVIF_PARAM;
@@ -4476,6 +4558,10 @@ static void LayoutCommunityDialog(HWND hwnd, CommunityToolsState* st) {
 
 static void StartCommunityDownloadOpenWorker(HWND hwnd, CommunityToolsState* st, const CommunityTool& t) {
     if (!st || st->busy) return;
+    if (t.gbId <= 0) {
+        if (t.homepage && *t.homepage) OpenUrl(t.homepage);
+        return;
+    }
     std::wstring toolDir = CommunityToolDir(t);
     std::wstring toolId = (t.id && *t.id) ? std::wstring(t.id) : std::to_wstring(t.gbId);
     std::wstring toolName = (t.name && *t.name) ? std::wstring(t.name) : toolId;
@@ -4745,7 +4831,8 @@ static LRESULT CALLBACK CommunityToolsWndProc(HWND hwnd, UINT msg, WPARAM wParam
                     }
                     return 0;
                 case ID_COMM_BTN_SOURCE:
-                    if (idx >= 0 && idx < static_cast<int>(tools.size()) && tools[idx].source && *tools[idx].source) {
+                    if (idx >= 0 && idx < static_cast<int>(tools.size()) && tools[idx].gbId > 0 &&
+                        tools[idx].source && *tools[idx].source) {
                         OpenUrl(tools[idx].source);
                     }
                     return 0;

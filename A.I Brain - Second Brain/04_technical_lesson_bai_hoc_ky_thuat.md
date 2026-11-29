@@ -84,3 +84,23 @@
 72. **Video ffmpeg có thể dừng sớm không báo** (0.0.6: chỉ ghi 13:47–14:14). Kiểm tra `ls -l` video tăng dần trước mỗi phần kiểm thử quan trọng; ảnh chụp computer-use lưu ở `/tmp/claude-tool-results/<id>/` trong container → chép về `Output/QA/<ver>_screenshots/claude_qa/` làm bằng chứng.
 73. **Proxy container trả 401 khi tải tệp Release** → kiểm tra link tải từ VM thiết bị (`device_bash curl -sIL`), kết quả 200 + SHA-256 khớp.
 74. **Hộp Windows Firewall** khi máy chủ điều khiển từ xa mở cổng: là cài đặt bảo mật → không tự bấm, báo chủ dự án chọn.
+
+## 0.0.7 — Giao diện Codex
+
+- Tránh kết thúc chú thích C++ bằng gạch chéo ngược. MSVC nối dòng trước khi bỏ chú thích, khiến chỉ thị tiền xử lý kế tiếp có thể biến mất. Khi thêm worker Win32, kiểm tra mã WM_APP với hợp đồng hiện tại để tránh trùng thông báo theme.
+- So khớp đường dẫn thư mục đích trước khi ghi ảnh và metadata. So trước/sau chỉ xác định được thư mục mới, còn trường hợp cài đè/PAK cần đường dẫn do API cài đặt trả về.
+
+
+### 0.0.7 — UI đợt 2
+- Tách cảnh báo FPS khỏi lỗi khởi chạy và lấy cảnh báo ngay trong worker đã gọi LaunchGame. Phân biệt nguồn web-only và công cụ chỉ có homepage trước khi gọi API.
+
+
+### 0.0.7 — Claude (lõi, build, QA)
+- **API INI của Windows (`GetPrivateProfileString`/`WritePrivateProfileString`) là ANSI với tệp không có BOM** → tên preset tiếng Việt ("Preset Đẹp.ini") bị hỏng. Tệp cấu hình của bên thứ ba (ReShade.ini…) phải đọc/ghi bằng hàm INI UTF-8 tự viết.
+- **Cột ListView thêm ở cuối có thể nằm ngoài màn hình**. Cột quan trọng (vd. "Nhân vật") phải đưa lên bằng `ListView_SetColumnOrderArray`, và kiểm thử bằng mắt, không chỉ bằng selftest.
+- Khi một hàng điều khiển xuất hiện/biến mất làm bố cục dịch xuống, phần vẽ tay (GDI+) trên cửa sổ cha để lại "bóng ma" → gọi `InvalidateRect(hwnd, nullptr, TRUE)` sau `LayoutPage`.
+- API GameBanana trả `_sLicense` là HTML **đã mã hoá thực thể** (`&lt;a …&gt;`) → giải mã trước rồi mới bỏ thẻ (`StripHtml(StripHtml(x))`).
+- Chương trình C++ bên thứ ba có chuỗi tiếng Trung (genshin-fps-unlock): build MSVC cần `/source-charset:utf-8 /execution-charset:.936`; tool cần `requireAdministrator` → nhúng manifest bằng `/MANIFESTINPUT`.
+- Port công cụ Python sang C++: luôn so kết quả **từng byte** với bản gốc trên cùng mod thử (đã làm với 7.2 Fix), kiểm tra chạy lại không sửa trùng (idempotent) và khôi phục.
+- Văn bản trạng thái phải theo lựa chọn hiện tại (bản native "Có sẵn" chứ không "Chưa cài"; nguồn GitHub mã nguồn mở không ghi "tác giả cho phép").
+- GameBanana chặn tải từ container/VM (403) và bộ phân loại chặn lấy bằng JS → **không lách**; nhờ chủ dự án tải bằng Cốc Cốc (hộp thoại Save As) vào đúng thư mục dự án.

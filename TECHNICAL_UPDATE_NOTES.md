@@ -658,3 +658,82 @@ git (clone/push 3 repo), mingw-w64 GCC (x86/x64 compile + link thử trong conta
 
 ### 6. Ngày thực hiện
 - 29/11/2026 11:34 → 15:00 (UTC+7).
+
+## 0.0.7 — Codex, rà yêu cầu và giao diện
+
+1. **Hạng mục đã sửa** — Rà sheet/SPEC/src; thêm giao diện Công cụ Genshin, bộ lọc nhân vật, ReShade, Gi72, mẫu khởi chạy, chi tiết và gợi ý mod, lưu ảnh, lựa chọn FPS và gọi SelftestV7.
+2. **Lỗi phát hiện** — C4010 ở core.h do chú thích kết thúc bằng gạch chéo ngược che macro URL; ghi cho Claude và thêm URL dự phòng trong UI. Mã thông báo hoàn tất tải dữ liệu ban đầu trùng WM_YOMI_THEME; đổi sang mã riêng. Bỏ fallback suy đoán thư mục mod cài theo thời gian sửa để tránh ghi ảnh nhầm.
+3. **Dòng lệnh/tệp** — `src/ui_gitools.cpp`, `ui.h`, `ui_game.cpp`, `ui_search.cpp`, `ui_settings.cpp`, `main.cpp`; chi tiết và phụ thuộc trong `docs/HANDOFF_CODEX_0.0.7.md`. Chạy `cl /nologo /Zs /std:c++17 /utf-8 /DWINVER=0x0601 /D_WIN32_WINNT=0x0601 /DUNICODE /D_UNICODE /EHsc /Ithird_party /Ithird_party\qrcodegen` cho năm tệp .cpp sửa.
+4. **Công cụ** — PowerShell, Select-String, Visual Studio 2022 Build Tools, vcvarsall amd64_x86 và amd64.
+5. **Kiểm thử** — /Zs PASS x86/x64, exit 0. Còn C4010 trong tệp lõi. Kiểm thử liên kết, runtime và gói thuộc lượt ghép lõi của Claude.
+6. **Ngày thực hiện** — 29/11/2026 (UTC+7).
+
+
+### 0.0.7 — Codex, UI đợt 2
+
+1. **Hạng mục** — Xác nhận ReShade cho mọi game, lưu URL/ảnh từ mọi nguồn cài nội bộ, bổ sung panel web-only, cảnh báo FPS sau khi chạy thành công và mở homepage cho công cụ GitHub.
+2. **Lỗi phát hiện** — Extras trước đây chỉ chạy cho GameBanana; công cụ gbId=0 có thể đi vào luồng tải GameBanana; lỗi ghi source_url.txt ở lõi có thể chưa được báo, đã ghi handoff.
+3. **Tệp/lệnh** — Sửa `src/ui_game.cpp`, `src/ui_search.cpp`, `src/ui_settings.cpp`; chạy `cl /nologo /Zs /std:c++17 /utf-8 /DWINVER=0x0601 /D_WIN32_WINNT=0x0601 /DUNICODE /D_UNICODE /EHsc /Ithird_party /Ithird_party\qrcodegen` cho ba tệp.
+4. **Công cụ** — PowerShell và MSVC 2022 Build Tools qua vcvarsall amd64_x86/amd64.
+5. **Kết quả** — Hai lượt /Zs exit 0; runtime và build chính thức chờ Claude.
+6. **Ngày** — 29/11/2026 (UTC+7).
+
+
+---
+
+## Phiên bản 0.0.7 — 29/11/2026 15:30 → 30/11/2026 ~00:30 (Claude điều phối + ChatGPT Codex + một phần Gemini)
+
+**Nguồn yêu cầu:** sheet "Project - Yomi-Game Mod Launcher" (Feature Check, Update) và "Project GitHub" (mục XXV + phần bổ sung mã nguồn/project). Tóm tắt đầy đủ: `docs/REQUIREMENTS_0.0.7_SHEETS.md`, đặc tả `docs/SPEC_0.0.7.md`.
+**Quyết định của chủ dự án:** Linux giữ Wine/Proton; GI FPS Unlocker đổi sang bản C++ native `xiaonian233/genshin-fps-unlock` (giữ SpectrumQT .NET làm lựa chọn phụ; thiếu .NET thì báo lỗi + chạy game thường); **không tiêm DLL** (bỏ lanylow/genshin-utility, FOV z3lx); làm mục "Công cụ Genshin" native; tác giả GB 16433 + 23016 đã cho phép → viết lại; tải tệp bằng Cốc Cốc vào thư mục dự án.
+
+### 1. Hạng mục đã sửa / thêm
+| # | Hạng mục | Tệp | Người làm |
+|---|---|---|---|
+| A | **FPS Unlocker native**: build `third_party/genshin-fps-unlock` (commit dbdd2a1, MIT) thành `tools\FpsUnlock\unlockfps.exe` (x64, `/MT`, manifest requireAdministrator, ký số); `fps_config.ini` ANSI; lựa chọn native/SpectrumQT; kiểm tra .NET Desktop Runtime; lỗi FPS → cảnh báo + chạy game thường | `src/fps.cpp`, `src/packages.cpp`, `src/config.cpp`, `tools_src/build_win_impl.ps1`, `installer/*.nsi`, `appx/*` | Claude (lõi, build), Codex (UI) |
+| B | **Nhận diện nhân vật** từ bảng hash (`hashdb/<game>.tsv` trên Yomi-Website, 973 mục, cache) → cột *Nhân vật*, bộ lọc, nút cập nhật | `src/hashdb.cpp` (mới), `src/mods.cpp`, Yomi-Website `game-mod/hashdb/` | Claude + Codex (UI) |
+| C | **Công cụ Genshin** 5 thẻ (thành tựu, nguyên liệu, lịch bí cảnh theo máy chủ, xếp hạng, thánh di vật), dữ liệu tokafew420 (MIT) host trên Yomi-Website | `src/gitools.cpp` (mới), `src/ui_gitools.cpp` (mới, Codex), Yomi-Website `genshin-tools/` | Claude (dữ liệu, tính toán) + Codex (UI) |
+| D | **ReShade** cho mọi game: phát hiện, bật/tắt, chọn/nhập preset, INI UTF-8 | `src/reshade.cpp` (mới) | Claude + Codex (UI) |
+| E | **Sửa mod 7.2** (GB 16433): bảng hash sinh từ `GIFixVersion72.py`, VG remap `.buf`, xem trước/sao lưu/khôi phục | `src/gbtools.cpp`, `src/gi72_table.inc` (mới), repo Yomi-Game-Mod-Fix | Claude |
+| F | **Tìm mod**: khung chi tiết GameBanana/Modrinth, mod gợi ý, lưu `source_url.txt` + ảnh (GB 23016), CurseForge qua ForgeCDN, nguồn web-only | `src/search.cpp`, `src/ui_search.cpp` | Claude (lõi) + Codex (UI) |
+| G | Công cụ cộng đồng +7 mục; mẫu khởi chạy; selftest 0.0.7 (`SelftestV7`, 16 mục) | `src/gbtools.cpp`, `src/selftest_v7.cpp` (mới), `src/main.cpp` | Claude + Codex |
+| H | Nâng **0.0.7**: `YOMI_VERSION`, rc/manifest/AppxManifest/NSIS/linux, `BUILD_WIN_0.0.7.bat`, `package_win.ps1` (+FpsUnlock), `build.sh` | build files | Claude |
+| I | Tài liệu: EXTENSION_GUIDE mục 11, SPEC_0.0.7 (trả lời rà soát của Codex), ROADMAP (#28 xong, #31–33), README, RELEASE_NOTES_v0.0.7; website (nội dung Gemini đã soát lại) | `docs/`, `Output/`, Yomi-Website | Claude (+ Gemini nháp) |
+
+### 2. Lỗi phát hiện
+1. (Selftest Windows) ReShade: `WritePrivateProfileString` ghi ANSI làm hỏng tên preset tiếng Việt → hàm INI UTF-8 riêng; bỏ tiền tố `.\` khi so preset đang dùng.
+2. (Selftest) chuỗi kiểm tra `version 0.0.6` còn sót trong `main.cpp` → 0.0.7.
+3. (Codex) chú thích kết thúc bằng `\` trong `core.h` nuốt dòng `#define` kế tiếp (C4010) → sửa chú thích.
+4. Gi72: tính thư mục tương đối sai khi đường dẫn không có dấu phân cách; thiếu `<cstdint>` → `find_last_of` + include.
+5. **QA giao diện (video)** — cột *Nhân vật* là cột thứ 8, nằm ngoài màn hình → `ListView_SetColumnOrderArray` đưa lên ngay sau *Tên mod* (`ui_game.cpp`).
+6. **QA** — sau khi phát hiện ReShade, hàng preset làm bố cục dịch xuống nhưng khung xem trước cũ còn trên màn hình (vẽ GDI+ trên cửa sổ cha) → `InvalidateRect(st->hwnd, nullptr, TRUE)` trong `UpdateReShadeControls`.
+7. **QA** — giấy phép GameBanana hiện HTML thô (`_sLicense` là HTML đã mã hoá thực thể) → `StripHtml(StripHtml(…))` + cắt khoảng trắng (`search.cpp`).
+8. **QA** — *Cài đặt → FPS Unlocker* ghi "Chưa cài" và nguồn SpectrumQT dù đang dùng bản native → "Có sẵn (bản native)", dòng nguồn và mô tả theo lựa chọn (`ui_settings.cpp`).
+9. **QA** — *Công cụ cộng đồng* ghi "Đã được tác giả cho phép" cả cho dự án GitHub mã nguồn mở (gbId 0) → "Mã nguồn mở — dùng theo giấy phép của dự án".
+10. (Khác biệt có chủ đích) công cụ Python 7.2 gốc bỏ qua hash viết HOA; bản C++ không phân biệt hoa/thường.
+11. (Môi trường) GameBanana 403 từ container/VM, tải bằng JS bị chặn → không lách; chủ dự án tải 16433/23016 bằng Cốc Cốc vào `third_party/gb_tools/`.
+
+### 3. Dòng lệnh / tệp đã sửa
+- Mới: `src/hashdb.cpp`, `src/gitools.cpp`, `src/reshade.cpp`, `src/selftest_v7.cpp`, `src/gi72_table.inc`, `src/ui_gitools.cpp` (Codex), `third_party/genshin-fps-unlock/*`, `tools/FpsUnlock/{LICENSE,README.txt}`, `tools_src/BUILD_WIN_0.0.7.bat`.
+- Sửa: `src/core.h` (khối API 0.0.7), `fps.cpp`, `packages.cpp`, `config.cpp`, `mods.cpp`, `search.cpp`, `gbtools.cpp`, `main.cpp`, `ui.h`, `ui_game.cpp`, `ui_search.cpp`, `ui_settings.cpp`; `res/*`, `appx/*`, `installer/YomiGameModLauncher.nsi`, `linux/*`, `build.sh`, `tools_src/{build_win_impl.ps1,package_win.ps1,package_linux.sh}`.
+- Build unlockfps: `cl /O2 /MT /EHsc /source-charset:utf-8 /execution-charset:.936 main.cpp /link /MANIFEST:EMBED /MANIFESTINPUT:unlockfps.manifest`.
+- Build chính thức: nhấp đúp `tools_src\BUILD_WIN_0.0.7.bat` (log `build\BUILD_LOG_0.0.7.txt`); Linux: `APPIMAGETOOL=… bash tools_src/package_linux.sh 0.0.7`.
+
+### 4. Công cụ đã dùng
+MSVC 2022 Build Tools `/MT` + Windows SDK (signtool, makeappx) + NSIS qua `BUILD_WIN_0.0.7.bat`; mingw-w64 (`-fsyntax-only`, link thử); Python (sinh bảng 7.2, so sánh byte với bản gốc); appimagetool; ffmpeg (quay video gdigrab, cắt + làm mờ vùng chat/tài khoản); Claude computer use (Explorer, ứng dụng, hộp thoại UAC do chủ dự án bấm); Cốc Cốc (chủ dự án tải tệp GameBanana); ChatGPT Codex (UI, rà soát); Gemini (nháp nội dung website/hướng dẫn); git/gh.
+
+### 5. Kết quả kiểm thử
+- **Build chính thức lần 2** (23:33–23:39, sau các sửa QA): x86/x64/ARM64 + YomiLoader64 + unlockfps ký `CN=Yomi-Project` **Valid** (7 chữ ký); kiểm tra import Windows 7 đạt; **selftest x64 + x86: exit 0 — ALL PASSED** (gồm 16 mục v7: Gi72 khớp Python, ReShade UTF-8, hashdb, CurseForge URL, Công cụ Genshin Furina Mora 7 050 030 / Wit 419, lịch bí cảnh, tier list, thành tựu, FPS native có sẵn).
+- **Kiểm thử giao diện Portable x64** (video gốc `Output/QA/video/0.0.7_20261129_223030.mkv`, bản đã cắt/làm mờ `0.0.7_QA_giao_dien_da_che.mp4`):
+  - Công cụ Genshin: 5 thẻ — đánh dấu thành tựu (1/531 · 5 Nguyên thạch), tính nguyên liệu Aino 1→90, lịch bí cảnh Chủ nhật (Asia), xếp hạng S, xác suất thánh di vật 6,52 % — đạt.
+  - Sửa mod 7.2 trên mod thử: xem trước 3 thay đổi (FIX-4.4-4.7, FIX-7.2, REMAP-41 → 20 chỉ số), áp dụng (hash `a2ea4b2d`/`6e92bf69` trên đĩa), khôi phục (md5 `.buf` khớp bản gốc) — đạt.
+  - ReShade trên game giả: phát hiện "Đang bật", tắt/bật, nhập *Preset Dep Yomi.ini* → `reshade-presets\`, chọn preset → `ReShade.ini` `PresetPath=.\reshade-presets\Preset Dep Yomi.ini` — đạt.
+  - Bộ lọc nhân vật "Aino" — đạt; cột *Nhân vật* hiện "Aino" (sau sửa #5).
+  - Tìm mod: khung chi tiết + ảnh, *Tải & cài* Lumine Pixel Motion (thanh tải xuống, `source_url.txt` + `preview.jpg`), cài mod gợi ý Hide UI (`source_url.txt` → gamebanana.com/mods/500840) — đạt; giấy phép hiện chữ thường (sau sửa #7).
+  - Cài đặt: đổi sang SpectrumQT → cảnh báo thiếu .NET "Game sẽ chạy bình thường", đổi lại native; Công cụ cộng đồng 7 mục mới — đạt.
+- **Bộ cài** (`QA\52_CAI_DAT_SETUP_APPX_007_ADMIN.bat`, chủ dự án bấm UAC 23:43): Setup im lặng exit 0, `C:\Program Files\Yomi-Game Mod Launcher\YomiGameModLauncher.exe` FileVersion **0.0.7**, chữ ký Valid; `tools\FpsUnlock\unlockfps.exe` có, chữ ký Valid; registry DisplayVersion 0.0.7; MSIX `YomiHub.YomiGameModLauncher` **0.0.7.0 X64 Status Ok** và mở được (trang GTA V) — đạt.
+- **Linux**: AppImage 3 324 408 B + tar.gz 2 569 147 B có `tools/FpsUnlock/unlockfps.exe` (kiểm tra nội dung gói).
+- **Hiệu năng**: khởi động trung bình 0.0.6 306 ms → 0.0.7 336 ms (+30 ms do nạp bảng hash/dữ liệu); RAM ~24 MB; exe x64 2 772 480 B; Portable x64 2 241 772 → 2 491 590 B (+218 744 B là unlockfps.exe).
+- Thiết bị ngoài: không có thiết bị Windows/Android adb; Xiaomi 15T chỉ hiện qua MTP (không chạy được app Windows). Chưa kiểm thử: Windows 7/ARM64/Linux thật, FPS native trên game Genshin thật (cần UAC + game).
+
+### 6. Ngày thực hiện
+- 29/11/2026 15:30 → 30/11/2026 (UTC+7).

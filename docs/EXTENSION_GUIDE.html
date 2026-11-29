@@ -476,5 +476,32 @@ Khi tắt, launcher trả lại tệp gốc và xoá tệp mod đã thêm. Hai m
 <li>Game mà mod là <strong>tệp thay thế</strong> (Unity AssetBundle, RPF/ytd của GTA, v.v.) → <code>modType: "asset"</code>, <code>inject: "none"</code>, <code>assetRoot</code> nếu tệp mod nằm trong thư mục con; thêm <code>fomod: true</code> nếu mod thường phát hành qua Nexus FOMOD.</li>
 <li>Luôn khai báo <code>search.*</code> để mục Tìm mod biết tìm ở đâu, <code>accent</code> để game không lẫn với game khác, và <code>minAppVersion</code> đúng với các trường đã dùng (trường 0.0.5 → <code>"0.0.5"</code>).</li>
 </ol>
+<h2 id="11-tinh-nang-007-cho-tac-gia-extension-007-features-for-extension-authors">11. Tính năng 0.0.7 cho tác giả extension / 0.0.7 features for extension authors</h2>
+<h3 id="111-bang-nhan-vat-theo-hash-character-hash-table">11.1 Bảng nhân vật theo hash / Character hash table</h3>
+<p>Ứng dụng đọc <code>https://yomihub-project.github.io/Yomi-Website/game-mod/hashdb/&lt;id&gt;.tsv</code> (id = <code>id</code> của extension) để hiện cột <strong>Nhân vật</strong> và lọc mod theo nhân vật.
+Không cần sửa <code>extension.json</code>: chỉ cần thêm tệp TSV vào repo Yomi-Website (thư mục <code>game-mod/hashdb/</code>).</p>
+<pre><code># hash&lt;TAB&gt;tên&lt;TAB&gt;loại&lt;TAB&gt;phần          (# = chú thích, UTF-8)
+11bba20d    Aino    char    BangsA
+50020   学校泳衣    skin    布狼牙通用
+</code></pre>
+<ul>
+<li><code>hash</code>: 8 ký tự hex (IB/VB hash 3Dmigoto, chữ thường); với <code>skin</code>/<code>name</code> có thể là ID số.</li>
+<li><code>loại</code>: <code>char</code> (nhân vật chơi được — dùng cho cột Nhân vật), <code>npc</code>, <code>enemy</code>, <code>weapon</code>, <code>bangboo</code>, <code>skin</code>, <code>name</code>.</li>
+<li>Ứng dụng đếm phiếu theo các dòng <code>hash = …</code> trong tối đa 64 tệp <code>.ini</code> của mod; tên nhiều phiếu nhất được chọn. Bộ nhớ đệm 7 ngày (<code>Data\Cache\hashdb_&lt;id&gt;.tsv</code>).</li>
+<li>Nguồn dữ liệu hiện có: GI/HSR/ZZZ/HI3 <code>*-Model-Importer-Assets</code> (tên tệp <code>&lt;Nhân vật&gt;/&lt;Phần&gt;-ib|vb0=&lt;hash&gt;.txt</code>), HI3 skin ID, 7DS tên nhân vật.</li>
+</ul>
+<p>The app reads <code>game-mod/hashdb/&lt;id&gt;.tsv</code> from Yomi-Website for the <strong>Character</strong> column/filter. Add a TSV there — no <code>extension.json</code> change needed.</p>
+<h3 id="112-reshade-moi-game-reshade-every-game">11.2 ReShade (mọi game) / ReShade (every game)</h3>
+<p>Trang game có mục ReShade: phát hiện <code>dxgi.dll</code>/<code>d3d11.dll</code> + <code>ReShade.ini</code> cạnh exe game, bật/tắt (đổi tên <code>.yomi-off</code>), chọn/nhập preset (<code>reshade-presets\</code>).
+Extension không cần khai báo gì thêm; đảm bảo <code>exe</code>/<code>folderHints</code> đúng để app tìm được thư mục game.</p>
+<h3 id="113-tim-mod-chi-tiet-tep-kem-theo-mod-search-details-extras">11.3 Tìm mod — chi tiết &amp; tệp kèm theo / Mod search — details &amp; extras</h3>
+<ul>
+<li>Bấm một mod: GameBanana (<code>apiv11/Mod/&lt;id&gt;/ProfilePage</code>) và Modrinth (<code>/v2/project/&lt;id&gt;</code>) có mô tả đầy đủ, ảnh, giấy phép, ngày; nguồn khác dùng dữ liệu tìm kiếm; nguồn chỉ có web → nút mở trang.</li>
+<li>Sau khi cài mod từ bất kỳ nguồn nào: <code>source_url.txt</code> (+ <code>preview.&lt;đuôi&gt;</code> từ ảnh đầu tiên nếu mod chưa có preview; tuỳ chọn tải cả <code>screenshot N</code>) — cách lưu của GB 23016.</li>
+<li>CurseForge: tệp tác giả không cho tải qua API → link ForgeCDN trực tiếp (gist FaustVX).</li>
+<li>Khai báo <code>search.gamebanana</code> (ID game) để mục <strong>Mod gợi ý</strong> và chi tiết GameBanana hoạt động cho game của bạn.</li>
+</ul>
+<h3 id="114-fps-unlocker-genshin">11.4 FPS Unlocker (Genshin)</h3>
+<p><code>fpsUnlock: true</code> (chỉ <code>gi</code>) dùng <code>tools\FpsUnlock\unlockfps.exe</code> đi kèm (xiaonian233/genshin-fps-unlock, MIT, không cần .NET). Game khác: FPS theo cài đặt của game (HSR/HI3 qua registry, KeqingUnlock).</p>
 <hr><p><small>Bản trực tuyến: <a href="https://github.com/YomiHub-Project/Yomi-Game-Mode/blob/main/docs/EXTENSION_GUIDE.md">GitHub</a> ·
 Kho extension: <a href="https://yomihub-project.github.io/Yomi-Website/game-mod/">Yomi-Website / game-mod</a></small></p></body></html>

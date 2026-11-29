@@ -17,6 +17,7 @@
 #include <cctype>
 #include <cwctype>
 #include <cstring>
+#include <cstdint>
 #include <map>
 #include <set>
 
@@ -389,6 +390,10 @@ bool RollbackModFix(const std::wstring& modDir, std::wstring& err) {
         if (r.empty()) continue;
         std::wstring rel = Utf8ToW(r); if (rel.find(L"..") != std::wstring::npos) continue;
         if (!CopyFileReplace(JoinPath(batch, rel), JoinPath(modDir, rel))) { err = L"Không khôi phục được " + rel; return false; }
+        if (rel.size() > 4 && IEquals(rel.substr(rel.size() - 4), L".buf")) {   // 0.0.7 Gi72: VG remap undone -> allow it again
+            size_t sl = rel.find_last_of(L"\\/");
+            DeleteFileW(JoinPath(sl == std::wstring::npos ? modDir : JoinPath(modDir, rel.substr(0, sl)), L"_yomi_gi72_remap.txt").c_str());
+        }
         ++n;
     }
     MoveFileW(batch.c_str(), (batch + L".restored").c_str());
@@ -396,6 +401,111 @@ bool RollbackModFix(const std::wstring& modDir, std::wstring& err) {
     return true;
 }
 
+// 0.0.7 GB 16433: table generated from the tool's source (gi72_table.inc). Until it is present the kind reports "not available".
+#if __has_include("gi72_table.inc")
+#include "gi72_table.inc"
+static bool Gi72Ready() { return true; }
+// Port of GIFixVersion72.py process_ini_file / update_version / apply_remap (forward direction):
+//  per .ini: 4.1 hash swap -> VG remap of the *blend*.buf files next to the .ini when a remap trigger hash is present -> 4.3 -> 4.4-4.7
+//  -> 5.4 -> 7.2. In each group a row with old == new that is present means "already updated" and ends that group (as the original).
+//  Differences (safer): one Yomi backup batch for every touched .ini AND .buf (RollbackModFix restores all), the remap of a folder is done
+//  once (marker "_yomi_gi72_remap.txt"), hashes are matched case-insensitively, nothing outside modDir is touched.
+static bool RunGi72(const GameDef& g, const std::wstring& modDir, bool preview, ModFixReport& rep, std::wstring& err) {
+    if (!IEquals(g.id ? g.id : L"", L"gi")) { err = TT("gbfix.gi_only", L"Công cụ này chỉ dành cho Genshin Impact.", L"This tool is for Genshin Impact only."); return false; }
+    std::vector<std::pair<std::wstring, std::wstring>> files; CollectInis(modDir, L"", files);
+    struct Out { std::wstring path, rel; std::string before, after; };
+    std::vector<Out> outs;
+    std::map<std::wstring, const Gi72Remap*> remapDirs;   // folder (relative) -> remap to apply
+    for (auto& f : files) {
+        std::string raw;
+        if (!ReadFileBytes(f.first, raw)) { AddNote(rep, f.second, L"không đọc được — bỏ qua"); continue; }
+        if (raw.size() >= 2 && (unsigned char)raw[0] == 0xFF && (unsigned char)raw[1] == 0xFE) { AddNote(rep, f.second, L"UTF-16 — bỏ qua"); continue; }
+        ++rep.filesScanned;
+        std::string data = raw, low = Lower(raw);
+        auto lineOf = [&](size_t pos) { return 1 + (int)std::count(data.begin(), data.begin() + (std::min)(pos, data.size()), '\n'); };
+        auto runGroup = [&](int gi) {
+            const Gi72Group& G = kGi72Groups[gi];
+            for (int r = 0; r < G.count; ++r) {
+                const Gi72Hash& h = G.rows[r];
+                if (!*h.oldH) continue;
+                size_t pos = low.find(h.oldH);
+                if (pos == std::string::npos) continue;
+                if (!strcmp(h.oldH, h.newH)) { AddNote(rep, f.second, W(std::string("đã cập nhật ") + G.version)); return; }
+                int line = lineOf(pos), n = 0;
+                for (size_t q = pos; q != std::string::npos; q = low.find(h.oldH, q + 8)) { memcpy(&data[q], h.newH, 8); memcpy(&low[q], h.newH, 8); ++n; }
+                rep.changes.push_back({ f.second, line, W(std::string("FIX-") + G.version), W(h.oldH),
+                                        W(std::string(h.newH) + (*h.name ? std::string("  (") + h.name + ")" : std::string()) + (n > 1 ? " x" + std::to_string(n) : std::string())) });
+            }
+        };
+        runGroup(0);                                                  // 4.1
+        for (auto& rm : kGi72Remaps) if (low.find(rm.trigger) != std::string::npos) {   // VG remap trigger (checked after 4.1, like the original)
+            size_t sl = f.second.find_last_of(L"\\/");
+            std::wstring relDir = sl == std::wstring::npos ? std::wstring() : f.second.substr(0, sl);
+            if (!remapDirs.count(relDir)) remapDirs[relDir] = &rm;
+        }
+        for (int gi = 1; gi < (int)(sizeof(kGi72Groups) / sizeof(kGi72Groups[0])); ++gi) runGroup(gi);
+        if (data != raw) outs.push_back({ f.first, f.second, raw, data });
+    }
+    // blend buffers to remap
+    struct Buf { std::wstring path, rel; std::string before, after; };
+    std::vector<Buf> bufs;
+    for (auto& rd : remapDirs) {
+        std::wstring dir = rd.first.empty() || rd.first == L"." ? modDir : JoinPath(modDir, rd.first);
+        if (PathExists(JoinPath(dir, L"_yomi_gi72_remap.txt"))) { AddNote(rep, rd.first, W(std::string("đã ánh xạ VG ") + rd.second->name + " trước đó — bỏ qua")); continue; }
+        WIN32_FIND_DATAW fd; HANDLE h = FindFirstFileW(JoinPath(dir, L"*").c_str(), &fd);
+        int found = 0;
+        if (h != INVALID_HANDLE_VALUE) {
+            do {
+                if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+                std::wstring n = fd.cFileName, ln = n; for (auto& c : ln) c = (wchar_t)towlower(c);
+                if (ln.find(L"blend") == std::wstring::npos || ln.find(L".buf") == std::wstring::npos || (ln.size() > 4 && ln.substr(ln.size() - 4) == L".bak")) continue;
+                Buf b; b.path = JoinPath(dir, n); b.rel = rd.first.empty() || rd.first == L"." ? n : JoinPath(rd.first, n);
+                if (!ReadFileBytes(b.path, b.before) || b.before.empty() || b.before.size() % 32) { AddNote(rep, b.rel, L"tệp blend không hợp lệ (không chia hết 32 byte) — bỏ qua"); continue; }
+                b.after = b.before;
+                int changed = 0;
+                const Gi72Remap& rm = *rd.second;
+                for (size_t i = 0; i < b.before.size(); i += 32)
+                    for (int x = 0; x < 4; ++x) {
+                        float w; uint32_t idx; memcpy(&w, &b.before[i + x * 4], 4); memcpy(&idx, &b.before[i + 16 + x * 4], 4);
+                        if (w != 0.0f && idx < (uint32_t)rm.count) { uint32_t ni = (uint32_t)rm.map[idx]; if (ni != idx) ++changed; memcpy(&b.after[i + 16 + x * 4], &ni, 4); }
+                    }
+                ++found;
+                rep.changes.push_back({ b.rel, 0, L"REMAP-41", W(std::string("VG ") + rm.name), std::to_wstring(changed) + L" chỉ số" });
+                bufs.push_back(b);
+            } while (FindNextFileW(h, &fd));
+            FindClose(h);
+        }
+        if (!found) AddNote(rep, rd.first, W(std::string("có hash của ") + rd.second->name + " nhưng không thấy tệp *blend*.buf"));
+    }
+    if (rep.changes.empty() && rep.notes.empty()) rep.notes.push_back(TT("gbfix.nothing", L"Không có gì cần sửa.", L"Nothing to fix."));
+    rep.filesChanged = (int)(outs.size() + bufs.size());
+    if (preview || (outs.empty() && bufs.empty())) return true;
+    // one backup batch for everything, then write
+    std::wstring batch = NewBatchDir(modDir); std::string list;
+    for (auto& o : outs) { std::wstring d = JoinPath(batch, o.rel); if (!EnsureDir(ParentOf(d)) || !WriteFileBytes(d, o.before)) { err = L"Không sao lưu được " + o.rel; return false; } list += WToUtf8(o.rel) + "\n"; }
+    for (auto& b : bufs) { std::wstring d = JoinPath(batch, b.rel); if (!EnsureDir(ParentOf(d)) || !WriteFileBytes(d, b.before)) { err = L"Không sao lưu được " + b.rel; return false; } list += WToUtf8(b.rel) + "\n"; }
+    WriteFileBytes(JoinPath(batch, L"_files.txt"), list);
+    bool ok = true;
+    for (auto& o : outs) ok = WriteFileBytes(o.path, o.after) && ok;
+    for (auto& b : bufs) ok = WriteFileBytes(b.path, b.after) && ok;
+    if (!ok) {
+        for (auto& o : outs) WriteFileBytes(o.path, o.before);
+        for (auto& b : bufs) WriteFileBytes(b.path, b.before);
+        err = L"Không ghi được tệp — đã khôi phục bản gốc"; return false;
+    }
+    for (auto& rd : remapDirs) {
+        std::wstring dir = rd.first.empty() || rd.first == L"." ? modDir : JoinPath(modDir, rd.first);
+        bool any = false; for (auto& b : bufs) if (IStartsWith(b.path, dir + L"\\")) any = true;
+        if (any) WriteFileBytes(JoinPath(dir, L"_yomi_gi72_remap.txt"), std::string("GB 16433 VG remap ") + rd.second->name + " (Yomi)\n");
+    }
+    rep.backupDir = batch;
+    LOGI(L"ModFix Gi72 on %ls: %d change(s), %zu ini + %zu buf, backup %ls", modDir.c_str(), (int)rep.changes.size(), outs.size(), bufs.size(), batch.c_str());
+    return true;
+}
+#else
+static bool Gi72Ready() { return false; }
+static bool RunGi72(const GameDef&, const std::wstring&, bool, ModFixReport&, std::wstring& err) { err = L"Gi72 not built"; return false; }
+#endif
 bool RunModFix(const GameDef& g, const std::wstring& modDir, ModFixKind kind, bool preview, ModFixReport& rep, std::wstring& err,
                const std::vector<FixSection>* onlySections) {
     rep = ModFixReport{};
@@ -404,6 +514,11 @@ bool RunModFix(const GameDef& g, const std::wstring& modDir, ModFixKind kind, bo
         err = TT("gbfix.pick_one", L"Hãy chọn đúng MỘT mod (không chạy trên cả thư mục Mods — có thể làm hỏng mọi mod).",
                  L"Pick exactly ONE mod (running on the whole Mods folder can break every mod)."); return false;
     }
+    if (kind == ModFixKind::Gi72 && !Gi72Ready()) {
+        err = TT("gbfix.gi72_pending", L"Sửa mod 7.2 (GB 16433) chưa có bảng hash trong bản này.", L"The 7.2 fix (GB 16433) has no hash table in this build yet.");
+        return false;
+    }
+    if (kind == ModFixKind::Gi72) return RunGi72(g, modDir, preview, rep, err);
     std::vector<std::pair<std::wstring, std::wstring>> files; CollectInis(modDir, L"", files);
     std::vector<Ini> docs(files.size()); std::vector<std::pair<Ini*, std::vector<std::string>>> changed;
     for (size_t fi = 0; fi < files.size(); ++fi) {
@@ -469,6 +584,8 @@ bool RunModFix(const GameDef& g, const std::wstring& modDir, ModFixKind kind, bo
             if (rep.changes.size() > before) { if (kind == ModFixKind::Slot57) e.prepend.push_back(kMark57); else e.remove.insert(0); }
             break;
         }
+        case ModFixKind::Gi72:
+            break;   // handled by Gi72Ready() above until gi72_table.inc exists
         case ModFixKind::Gi41: {
             // GB 14912: if the .ini mentions a pre-4.1 draw VB hash (or, failing that, a position hash) of a known character and the
             // 4.1 hash is not there yet, append "[TextureOverride41FixVertexLimitRaise<n>] hash = <new>". Already fixed = skipped.
@@ -994,6 +1111,21 @@ const std::vector<CommunityTool>& CommunityTools() {
           L"Khởi chạy + Mod, Ứng dụng chạy kèm (bỏ qua app đang chạy)", L"https://gamebanana.com/tools/16627", L"" },
         { L"one-click-launch", 19615, L"Run 3dmigoto and Genshin in one click", L"usio0", L"GPL v3",
           L"Trang game → Lối tắt không UAC (Task Scheduler)", L"https://gamebanana.com/tools/19615", L"" },
+        // 0.0.7 (sheet "Project GitHub" XXV; GameBanana authors' permission confirmed by the project owner 29/11/2026)
+        { L"gi72-fix", 16433, L"7.2 Fix All Character Mods!", L"SilentNightSound, Gustav0_", L"CC BY-NC-ND 4.0",
+          L"Công cụ sửa mod → Sửa mod 7.2", L"https://gamebanana.com/tools/16433", L"" },
+        { L"ak-download-tool", 23016, L"Arknights download tool", L"zzninj4", L"CC BY-NC-ND 4.0",
+          L"Tìm mod → lưu preview + source_url.txt (+ ảnh chụp)", L"https://gamebanana.com/tools/23016", L"" },
+        { L"genshin-mod-manager", 0, L"Genshin Impact Mod Manager (nhận diện nhân vật theo hash)", L"CODER-T101", L"MIT",
+          L"Trang game → cột Nhân vật", L"https://github.com/CODER-T101/genshin-mod-manager", L"https://github.com/CODER-T101/genshin-mod-manager" },
+        { L"genshin-fps-unlock", 0, L"genshin-fps-unlock (C++)", L"xiaonian233 (RiceCake)", L"MIT",
+          L"Cài đặt → FPS Unlocker (bản native, đi kèm)", L"https://github.com/xiaonian233/genshin-fps-unlock", L"https://github.com/xiaonian233/genshin-fps-unlock" },
+        { L"genshin-impact-tools", 0, L"Genshin Impact Tools", L"tokafew420", L"MIT",
+          L"Công cụ Genshin (thành tựu, nguyên liệu, lịch, tier list)", L"https://tokafew420.github.io/genshin-impact-tools/", L"https://github.com/tokafew420/genshin-impact-tools" },
+        { L"blender-genshinpbr", 0, L"Blender-GenshinPBR (shader môi trường PBR cho Blender)", L"festivities", L"xem repo",
+          L"", L"https://github.com/festivities/Blender-GenshinPBR", L"https://github.com/festivities/Blender-GenshinPBR" },
+        { L"face-normal-mask", 0, L"mihoyo-face-normal-mask (shader mặt cho modder)", L"ACIIL", L"xem repo",
+          L"", L"https://github.com/ACIIL/mihoyo-face-normal-mask", L"https://github.com/ACIIL/mihoyo-face-normal-mask" },
     };
     return k;
 }

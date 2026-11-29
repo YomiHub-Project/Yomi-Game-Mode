@@ -204,3 +204,34 @@ Thư mục dữ liệu của mỗi game tách riêng theo `id`, nên hai extensi
 2. Game **Unreal** có thư mục `~mods` → thêm `pakSubdir` (có thể dùng cùng 3Dmigoto, như WuWa/ToF).
 3. Game mà mod là **tệp thay thế** (Unity AssetBundle, RPF/ytd của GTA, v.v.) → `modType: "asset"`, `inject: "none"`, `assetRoot` nếu tệp mod nằm trong thư mục con; thêm `fomod: true` nếu mod thường phát hành qua Nexus FOMOD.
 4. Luôn khai báo `search.*` để mục Tìm mod biết tìm ở đâu, `accent` để game không lẫn với game khác, và `minAppVersion` đúng với các trường đã dùng (trường 0.0.5 → `"0.0.5"`).
+
+## 11. Tính năng 0.0.7 cho tác giả extension / 0.0.7 features for extension authors
+
+### 11.1 Bảng nhân vật theo hash / Character hash table
+Ứng dụng đọc `https://yomihub-project.github.io/Yomi-Website/game-mod/hashdb/<id>.tsv` (id = `id` của extension) để hiện cột **Nhân vật** và lọc mod theo nhân vật.
+Không cần sửa `extension.json`: chỉ cần thêm tệp TSV vào repo Yomi-Website (thư mục `game-mod/hashdb/`).
+
+```
+# hash<TAB>tên<TAB>loại<TAB>phần          (# = chú thích, UTF-8)
+11bba20d	Aino	char	BangsA
+50020	学校泳衣	skin	布狼牙通用
+```
+- `hash`: 8 ký tự hex (IB/VB hash 3Dmigoto, chữ thường); với `skin`/`name` có thể là ID số.
+- `loại`: `char` (nhân vật chơi được — dùng cho cột Nhân vật), `npc`, `enemy`, `weapon`, `bangboo`, `skin`, `name`.
+- Ứng dụng đếm phiếu theo các dòng `hash = …` trong tối đa 64 tệp `.ini` của mod; tên nhiều phiếu nhất được chọn. Bộ nhớ đệm 7 ngày (`Data\Cache\hashdb_<id>.tsv`).
+- Nguồn dữ liệu hiện có: GI/HSR/ZZZ/HI3 `*-Model-Importer-Assets` (tên tệp `<Nhân vật>/<Phần>-ib|vb0=<hash>.txt`), HI3 skin ID, 7DS tên nhân vật.
+
+The app reads `game-mod/hashdb/<id>.tsv` from Yomi-Website for the **Character** column/filter. Add a TSV there — no `extension.json` change needed.
+
+### 11.2 ReShade (mọi game) / ReShade (every game)
+Trang game có mục ReShade: phát hiện `dxgi.dll`/`d3d11.dll` + `ReShade.ini` cạnh exe game, bật/tắt (đổi tên `.yomi-off`), chọn/nhập preset (`reshade-presets\`).
+Extension không cần khai báo gì thêm; đảm bảo `exe`/`folderHints` đúng để app tìm được thư mục game.
+
+### 11.3 Tìm mod — chi tiết & tệp kèm theo / Mod search — details & extras
+- Bấm một mod: GameBanana (`apiv11/Mod/<id>/ProfilePage`) và Modrinth (`/v2/project/<id>`) có mô tả đầy đủ, ảnh, giấy phép, ngày; nguồn khác dùng dữ liệu tìm kiếm; nguồn chỉ có web → nút mở trang.
+- Sau khi cài mod từ bất kỳ nguồn nào: `source_url.txt` (+ `preview.<đuôi>` từ ảnh đầu tiên nếu mod chưa có preview; tuỳ chọn tải cả `screenshot N`) — cách lưu của GB 23016.
+- CurseForge: tệp tác giả không cho tải qua API → link ForgeCDN trực tiếp (gist FaustVX).
+- Khai báo `search.gamebanana` (ID game) để mục **Mod gợi ý** và chi tiết GameBanana hoạt động cho game của bạn.
+
+### 11.4 FPS Unlocker (Genshin)
+`fpsUnlock: true` (chỉ `gi`) dùng `tools\FpsUnlock\unlockfps.exe` đi kèm (xiaonian233/genshin-fps-unlock, MIT, không cần .NET). Game khác: FPS theo cài đặt của game (HSR/HI3 qua registry, KeqingUnlock).

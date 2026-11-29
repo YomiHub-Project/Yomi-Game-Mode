@@ -23,7 +23,8 @@
 #include <map>
 #include <functional>
 
-#define YOMI_VERSION      L"0.0.6"     // 0.0.6 (29/11/2026): HoyoModManagerGo parity (space saver, exclusions, playlists, alt textures, remote
+#define YOMI_VERSION      L"0.0.7"     // 0.0.7 (29/11/2026): native GI FPS unlocker, character hash db, Genshin tools, ReShade, GB 16433/23016, mod
+                                       // detail from web, suggested mods, CurseForge direct download. 0.0.6: 0.0.6 (29/11/2026): HoyoModManagerGo parity (space saver, exclusions, playlists, alt textures, remote
                                        // control server), 6 more GameBanana tools, companion apps, game-running guard. 0.0.5.1: gbtools.cpp
 #define YOMI_APP_NAME     L"Yomi-Game Mod Launcher"
 #define YOMI_REPO_OWNER   L"YomiHub-Project"
@@ -129,6 +130,9 @@ struct GameState {
     std::vector<CompanionApp> companions; // apps started with the game (GB 15208 / 16627)
     bool closeCompanions = true;            // close them again when the game exits
     bool elevatedShortcut = false;          // Task Scheduler shortcut created (GB 19615)
+    // ---- 0.0.7
+    bool fpsNative = true;                  // GI: use bundled tools\FpsUnlock\unlockfps.exe (xiaonian233, no .NET); false = SpectrumQT package
+    std::wstring charFilter;                // game page: show only mods of this character ("" = all)
 };
 struct AppConfig {
     int  lang = 0;                  // 0 = Tieng Viet, 1 = English
@@ -160,6 +164,9 @@ struct AppConfig {
     int  remotePort = 8642;
     std::wstring remoteToken;         // generated on first enable
     bool warnGameRunning = true;      // ROADMAP #24
+    // ---- 0.0.7
+    int  giServer = 0;                // Genshin tools: 0 = Asia (UTC+8), 1 = America (UTC-5), 2 = Europe (UTC+1) — domain schedule reset 04:00
+    bool suggestedMods = true;        // show "Mod gợi ý" block in Tìm mod
 };
 AppConfig& Cfg();
 void LoadConfig();
@@ -365,6 +372,8 @@ struct ModInfo {
     bool packed = false;       // stored as zip in ModArchiveDir(g) (space saver); path = zip path
     bool excluded = false;     // IsModExcluded()
     bool noIni = false;        // ROADMAP #26: image/texture-only mod without .ini -> UI shows "Không có INI" (not an error)
+    // ---- 0.0.7
+    std::wstring character;    // DetectModCharacter() result ("" = unknown). Filled by ScanMods when the game's hashdb is cached
 };
 std::vector<ModInfo> ScanMods(const GameDef& g);   // never throws; logs problems with LOGW/LOGE
 bool SetModEnabled(const GameDef& g, ModInfo& m, bool enable, std::wstring& err); // rename with/without "DISABLED " prefix
@@ -550,6 +559,7 @@ enum class ModFixKind {
     FaceFix,        // GB 21052 Face Fix (Sanddino) + ORFix Repair FACE-*: face Diffuse via "this =", stop makeup vanishing/rings
     Slot57,         // GB 20070 GI 5.7 fix (ZaRe4p3r): ps-t0/t1/t2 -> ps-t6/t0/t1 in texture sections; marker line keeps it idempotent
     Slot57Undo,     //   undo of Slot57 (only files carrying the Yomi/57fix marker)
+    Gi72,           // 0.0.7: GB 16433 "7.2 Fix All Character Mods" (SilentNightSound/Gustav0_) - GI mods 3.0..5.5 (Genshin only)
     Gi41            // 0.0.6: GB 14912 "4.1 Fix All Character Mods" (SilentNightSound v2.6) - old -> 4.1 hashes (Genshin only)
 };
 struct ModFixChange { std::wstring file /* relative to modDir */; int line = 0; std::wstring ruleId, before, after; };
@@ -565,7 +575,7 @@ bool RunModFix(const GameDef& g, const std::wstring& modDir, ModFixKind kind, bo
                const std::vector<FixSection>* onlySections = nullptr /* ORFixComplex: chosen sections; others: all */);
 bool RollbackModFix(const std::wstring& modDir, std::wstring& err);               // newest _yomi_fix_backup batch
 bool HasModFixBackup(const std::wstring& modDir);
-// ORFix.ini runtime library (LeoTools, MPL-2.0, bundled as ExeDir()\tools\ORFix\ORFix.ini): copies into ImporterDir(g)\Mods\
+// ORFix.ini runtime library (LeoTools, MPL-2.0, bundled as ExeDir()\tools\ORFix\ORFix.ini): copies into ImporterDir(g)\Mods\ (folder)
 // ORFix\ (or updates when older). GI/HI3/HSR/ZZZ importers only. Required by ORFix/NNFix runs added above.
 bool EnsureORFixLibrary(const GameDef& g, std::wstring& version, std::wstring& err);
 // GB 18776 Add_Skin (beast_w11 / CODER-T101): merge skin variant .ini files into one master .ini with namespaces + a $swapvar
@@ -683,5 +693,78 @@ int  SelftestHmm(std::vector<std::wstring>& lines);   // 0.0.6 selftest of hmm.c
 // newer than the bundled 7zz.exe.
 bool CheckSevenZipUpdate(std::wstring& bundled, std::wstring& installed, std::wstring& latest, std::wstring& err);
 bool InstallSevenZipLatest(std::function<void(int, const std::wstring&)> progress, std::wstring& err);
+
+
+// ================================================================ 0.0.7 (SPEC docs/SPEC_0.0.7.md) =================================
+// ---------------------------------------------------------------- native GI FPS unlocker (fps.cpp, owner: Claude)
+// xiaonian233/genshin-fps-unlock (MIT, C++) built by us and shipped as ExeDir()\tools\FpsUnlock\unlockfps.exe (+ LICENSE). Copied to
+// PackagesDir()\GI-FPS-Native\ with fps_config.ini ([Setting] Path=<game exe> FPS=<target> hide=1); the exe starts the game itself.
+bool NativeFpsUnlockerAvailable();                          // bundled exe exists
+bool NetDesktopRuntimeInstalled();
+bool IsNativeFpsExe(const std::wstring& exe);
+// LaunchGame starts the game normally when the FPS Unlocker cannot be used; the reason is kept here. UI (after a successful launch):
+// std::wstring w = TakeLastFpsWarning(); if (!w.empty()) show it as a warning (not an error).
+void SetLastFpsWarning(const std::wstring& w);
+std::wstring TakeLastFpsWarning();               // launch path is the native unlocker (it forwards its own command line to the game)                          // HKLM\SOFTWARE\dotnet\Setup\InstalledVersions\<arch>\sharedfx\Microsoft.WindowsDesktop.App
+// ---------------------------------------------------------------- character hash database (hashdb.cpp, owner: Claude)
+#define YOMI_HASHDB_BASE  L"https://yomihub-project.github.io/Yomi-Website/game-mod/hashdb/"   // + <game id>.tsv
+struct HashDbEntry { std::wstring hash /* 8 lowercase hex */, name, kind /* char|skin|name */, part; };
+bool RefreshHashDb(const GameDef& g, bool force, std::wstring& err);   // worker thread: download -> Data\Cache\hashdb_<id>.tsv (7 days)
+bool HashDbAvailable(const GameDef& g);                                // cache exists
+std::wstring DetectModCharacter(const GameDef& g, const ModInfo& m);    // "" when unknown; cached by (path, mtime)
+std::vector<std::wstring> HashDbNames(const GameDef& g, const wchar_t* kind /* L"char" */);
+std::wstring HashDbLookup(const GameDef& g, const std::wstring& hash, const wchar_t* kind /* nullptr = any */);
+// ---------------------------------------------------------------- Genshin tools (gitools.cpp core: Claude; ui_gitools.cpp: Codex)
+// Data: tokafew420/genshin-impact-tools (MIT) JSON mirrored on Yomi-Website genshin-tools/*.json, cached in Data\GenshinTools\data\.
+#define YOMI_GITOOLS_BASE L"https://yomihub-project.github.io/Yomi-Website/genshin-tools/"
+struct GiAchievement { std::wstring id, name, desc, category; int primos = 0; };
+struct GiItemCount   { std::wstring item; long long count = 0; };            // item = resource display name ("Mora", "Hero's Wit"...)
+struct GiCharacter   { std::wstring id, name, element, weapon; int rarity = 0; std::wstring talentBook, weeklyBoss, localSpecialty, ascensionGem, ascensionBoss, common; };
+struct GiWeapon      { std::wstring id, name, type; int rarity = 0; std::wstring domainMaterial, eliteMaterial, common; };
+struct GiDomainDay   { std::wstring domain, material, kind /* talent|weapon */; std::vector<std::wstring> users; };
+bool GiToolsRefresh(bool force, std::wstring& err);          // worker thread; true when cache usable afterwards
+bool GiToolsLoaded();
+// The vectors below stay valid until the next GiToolsRefresh() that downloads new data: UI re-reads them after a refresh.
+const std::vector<GiAchievement>& GiAchievements();
+const std::vector<GiCharacter>& GiCharacters();
+const std::vector<GiWeapon>& GiWeapons();
+bool GiAchievementDone(const std::wstring& id);
+void GiSetAchievementDone(const std::wstring& id, bool done);   // saves Data\GenshinTools\achievements.txt
+// Materials needed to go from (level, ascended) to target, talents a/b/c from..to (1..10). Results merged by item.
+std::vector<GiItemCount> GiCharacterCost(const std::wstring& charId, int fromLv, bool fromAsc, int toLv, bool toAsc,
+                                         const int talentFrom[3], const int talentTo[3]);
+std::vector<GiItemCount> GiWeaponCost(const std::wstring& weaponId, int fromLv, bool fromAsc, int toLv, bool toAsc);
+// Domains open on the server day of `when` (local time; server = Cfg().giServer, reset 04:00 server time). Sunday = all.
+std::vector<GiDomainDay> GiDomainsToday(SYSTEMTIME when);
+// Tier list: tiers "S","A","B","C","D" -> character ids. Data\GenshinTools\tierlist.json
+std::map<std::wstring, std::vector<std::wstring>> GiLoadTierList();
+bool GiSaveTierList(const std::map<std::wstring, std::vector<std::wstring>>& t, std::wstring& err);
+// Artifact upgrade probability (own math). subs: current substat keys ("CR","CD","ATK_P",...), count 3 or 4; level 0..20 (5-star);
+// target keys counted toward a score in roll units (CR=1, CD=1 ... each roll tier 0.7/0.8/0.9/1.0). Returns P(score >= threshold).
+double GiArtifactChance(const std::vector<std::wstring>& subs, int level, const std::wstring& mainStat,
+                        const std::vector<std::wstring>& targets, double currentScore, double threshold);
+// ---------------------------------------------------------------- ReShade (reshade.cpp, owner: Claude)
+struct ReShadeInfo { bool installed = false, enabled = false; std::wstring dir, dll /* dxgi.dll|d3d11.dll */, ini, activePreset; std::vector<std::wstring> presets; };
+ReShadeInfo DetectReShade(const GameDef& g);                 // looks next to StateOf(g).exePath
+bool SetReShadeEnabled(const GameDef& g, bool enable, std::wstring& err);   // rename dll <-> dll.yomi-off
+bool SetReShadePreset(const GameDef& g, const std::wstring& presetPath, std::wstring& err);
+bool ImportReShadePreset(const GameDef& g, const std::wstring& srcIni, std::wstring& err);  // copies into <dir>\reshade-presets (folder)
+#define YOMI_RESHADE_URL L"https://reshade.me/"
+// ---------------------------------------------------------------- GameBanana 16433 / 23016, detail, suggestions (gbtools.cpp/search.cpp, Claude)
+// ModFixKind::Gi72 added to the enum above: GB 16433 "7.2 Fix All Character Mods" (SilentNightSound, Gustav0_) — GI mods 3.0..5.5.
+struct ModDetail {
+    std::wstring title, author, description /* plain text */, license, updated /* yyyy-mm-dd */, category, url;
+    std::vector<std::wstring> images;      // full-size screenshot URLs
+    std::vector<ModFileItem> files;
+    ULONGLONG likes = 0, downloads = 0, views = 0; bool nsfw = false;
+};
+bool GetModDetail(const ModSearchItem& item, ModDetail& out, std::wstring& err);   // worker thread
+// GB 23016: after a GameBanana install: first screenshot -> <modDir>\preview.<ext> (if no preview), source_url.txt; allShots = also
+// "screenshot 2..N". UI (ui_search.cpp, next to WriteGameBananaSourceMetadata) calls it on a worker thread for each installed mod folder.
+bool SaveModPageExtras(const std::wstring& modDir, const ModDetail& d, bool allShots, std::wstring& err);
+std::wstring CurseForgeDirectUrl(ULONGLONG fileId, const std::wstring& fileName);  // gist FaustVX (ForgeCDN)
+struct SuggestedMod { const wchar_t* gameId; int gbModId; const wchar_t* name; const wchar_t* author; const wchar_t* license; bool nsfw; };
+const std::vector<SuggestedMod>& SuggestedMods();   // UI hides nsfw ones unless Cfg().showNsfw
+int SelftestV7(std::vector<std::wstring>& lines);    // main.cpp --selftest calls it
 
 } // namespace yomi

@@ -83,6 +83,7 @@ struct VStack {
 HWND CreateGamePage(HWND parent);                // ui_game.cpp
 void GamePage_SetGame(HWND page, int gameIndex); // index into Games()
 HWND CreateSettingsPage(HWND parent);            // ui_settings.cpp (General + About sections)
+void ShowGenshinTools(HWND owner);
 void ShowLogViewer(HWND owner);                  // ui_settings.cpp (modeless window: refresh/copy/clear/export/open folder)
 void ShowProjectsDialog(HWND owner);             // ui_settings.cpp (list of GitHub projects used, double-click opens URL)
 void RegisterPageClasses(HINSTANCE hi);          // ui_game.cpp + ui_settings.cpp register their window classes here

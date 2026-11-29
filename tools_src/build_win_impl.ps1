@@ -6,7 +6,7 @@
 )
 $ErrorActionPreference = 'Stop'
 
-Write-Output '==== Yomi-Game Mod Launcher 0.0.6 Windows Build ===='
+Write-Output '==== Yomi-Game Mod Launcher 0.0.7 Windows Build ===='
 Write-Output ("Date: " + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
 Write-Output ("Mode: " + $Mode)
 Write-Output ("Toolchain: MSVC Build Tools ($VsBuild) with static CRT (/MT)")
@@ -22,7 +22,7 @@ function Invoke-BuildTarget([string]$arch, [string]$vcvarsName, [string]$subVer)
     Write-Output "== [$arch] Initializing $vcvars =="
 
     $lzmaList = @('7zAlloc','7zArcIn','7zBuf','7zCrc','7zCrcOpt','7zDec','7zStream','Bcj2','Bra','Bra86','BraIA64','CpuArch','Delta','Lzma2Dec','LzmaDec','Ppmd7','Ppmd7Dec')
-    $cppList = @('main','ui','games','config','util','log','net','i18n','mods','packages','ui_game','ui_settings','extensions','archive','platforms','fps','search','ui_search','pakmods','modmenu','assetmods','fomod','gbtools','hmm','dlbar')
+    $cppList = @('main','ui','games','config','util','log','net','i18n','mods','packages','ui_game','ui_settings','extensions','archive','platforms','fps','search','ui_search','pakmods','modmenu','assetmods','fomod','gbtools','hmm','dlbar','hashdb','gitools','reshade','selftest_v7','ui_gitools')
     $lzmaCmds = ($lzmaList | ForEach-Object { "cl %CFLAGS_LZMA% /Fo`"$obj\lz_$_.obj`" `"$Root\third_party\lzma\$_.c`" || exit /b 1" }) -join "`r`n"
     $cppFiles = ($cppList | ForEach-Object { "`"$Root\src\$_.cpp`"" }) -join ' '
 
@@ -80,23 +80,54 @@ link /nologo /LTCG /OPT:REF /OPT:ICF /MANIFEST:NO /SUBSYSTEM:WINDOWS,6.01 /OUT:"
     Write-Output "[loader] Built $($exe.Name) ($($exe.Length) bytes)"
 }
 
+function Invoke-BuildFpsUnlock() {
+    # 0.0.7: xiaonian233/genshin-fps-unlock (MIT) -> build\tools\FpsUnlock\unlockfps.exe (x64 only: Genshin Impact is x64)
+    $obj = Join-Path $Root 'build\obj-fpsunlock'
+    New-Item -ItemType Directory -Force -Path $obj | Out-Null
+    Get-ChildItem $obj -Include *.obj -ErrorAction SilentlyContinue | Remove-Item -Force
+    $out = Join-Path $Root 'build\tools\FpsUnlock'
+    New-Item -ItemType Directory -Force -Path $out | Out-Null
+    $vcvars = Join-Path $VsBuild 'vcvars64.bat'
+    Write-Output "== [unlockfps x64] Initializing $vcvars =="
+    $src = Join-Path $Root 'third_party\genshin-fps-unlock'
+    $tmpBat = Join-Path $env:TEMP 'yomi_build_unlockfps.bat'
+    $script = @"
+@echo off
+call "$vcvars" || exit /b 1
+cl /nologo /c /std:c++17 /source-charset:utf-8 /execution-charset:.936 /W3 /O1 /Os /Gy /GF /GL /MT /EHsc /DNDEBUG /D_CRT_SECURE_NO_WARNINGS /Fo"$obj\main.obj" "$src\main.cpp" || exit /b 1
+link /nologo /LTCG /OPT:REF /OPT:ICF /SUBSYSTEM:CONSOLE,6.01 /MANIFEST:EMBED /MANIFESTINPUT:"$src\unlockfps.manifest" /MANIFESTUAC:NO /OUT:"$out\unlockfps.exe" "$obj\main.obj" psapi.lib user32.lib advapi32.lib kernel32.lib || exit /b 1
+"@ -replace "`r?`n", "`r`n"
+    [System.IO.File]::WriteAllText($tmpBat, $script, [System.Text.Encoding]::ASCII)
+    try {
+        & cmd.exe /c "`"$tmpBat`"" 2>&1 | ForEach-Object { "$_" }
+        if ($LASTEXITCODE -ne 0) { throw "unlockfps build failed (exit $LASTEXITCODE)" }
+    } finally {
+        Remove-Item $tmpBat -Force -ErrorAction SilentlyContinue
+    }
+    Copy-Item -Force (Join-Path $Root 'tools\FpsUnlock\LICENSE') (Join-Path $out 'LICENSE')
+    Copy-Item -Force (Join-Path $Root 'tools\FpsUnlock\README.txt') (Join-Path $out 'README.txt')
+    $exe = Get-Item (Join-Path $out 'unlockfps.exe')
+    Write-Output "[unlockfps] Built $($exe.FullName) ($($exe.Length) bytes)"
+}
+
 if ($Mode -ne 'package') {
     Invoke-BuildTarget 'x86' 'vcvarsamd64_x86.bat' ',6.01'
     Invoke-BuildTarget 'x64' 'vcvars64.bat' ',6.01'
     Invoke-BuildTarget 'arm64' 'vcvarsamd64_arm64.bat' ''
     Invoke-BuildLoader
+    Invoke-BuildFpsUnlock
 
     Write-Output ''
     Write-Output '== Authenticode Signing (Executables) =='
     $signScript = Join-Path $Root 'tools_src\sign_file.ps1'
-    foreach ($b in @('YomiGameModLauncher-x86.exe','YomiGameModLauncher-x64.exe','YomiGameModLauncher-arm64.exe','YomiLoader64.exe')) {
+    foreach ($b in @('YomiGameModLauncher-x86.exe','YomiGameModLauncher-x64.exe','YomiGameModLauncher-arm64.exe','YomiLoader64.exe','tools\FpsUnlock\unlockfps.exe')) {
         & $signScript -File (Join-Path $Root "build\$b") -Root $Root
     }
 
     Write-Output ''
     Write-Output '== DLL Import Audit =='
     $bad = $false
-    foreach ($b in @('YomiGameModLauncher-x86.exe','YomiGameModLauncher-x64.exe','YomiLoader64.exe')) {
+    foreach ($b in @('YomiGameModLauncher-x86.exe','YomiGameModLauncher-x64.exe','YomiLoader64.exe','tools\FpsUnlock\unlockfps.exe')) {
         Write-Output "--- $b ---"
         $lines = & $Objdump -p (Join-Path $Root "build\$b") | Select-String 'DLL Name:' | ForEach-Object { $_.Line.Trim() }
         $lines | ForEach-Object { Write-Output $_ }
@@ -129,19 +160,21 @@ if ($Mode -ne 'package') {
     Write-Output "[selftest-x86] exit=$($p86.ExitCode)"
     $logFile = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'YomiGameModLauncher\Logs\yomi-*.log') | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($logFile) {
+        Get-Content $logFile.FullName -Encoding UTF8 | Select-String 'SELFTEST FAIL' | ForEach-Object { '[FAIL] ' + $_.Line }
         Get-Content $logFile.FullName -Encoding UTF8 | Select-String 'SELFTEST|Extensions:' | Select-Object -Last 100 | ForEach-Object { $_.Line }
+        Copy-Item -Force $logFile.FullName (Join-Path $Root 'build\selftest_full.log')
     }
     if ($p64.ExitCode -ne 0 -or $p86.ExitCode -ne 0) { throw "Selftest failed (x64=$($p64.ExitCode), x86=$($p86.ExitCode))" }
 }
 
 if ($Mode -ne 'build') {
     Write-Output ''
-    Write-Output '== Packaging 0.0.6 =='
-    foreach ($oldV in @('0.0.1','0.0.2','0.0.3','0.0.4','0.0.5')) {
+    Write-Output '== Packaging 0.0.7 =='
+    foreach ($oldV in @('0.0.1','0.0.2','0.0.3','0.0.4','0.0.5','0.0.5.1','0.0.6')) {
         $oldDir = Join-Path $Root "Output\old_$oldV"
         New-Item -ItemType Directory -Force -Path $oldDir | Out-Null
         Get-ChildItem (Join-Path $Root 'Output') -File | Where-Object {
-            ($_.Name -like "*-$oldV-*" -or $_.Name -like "*-$oldV.*" -or $_.Name -like "*_v$oldV.*") -and $_.Name -notlike '*0.0.5.1*'
+            ($_.Name -like "*-$oldV-*" -or $_.Name -like "*-$oldV.*" -or $_.Name -like "*_v$oldV.*") -and ($oldV -eq '0.0.5.1' -or $_.Name -notlike '*0.0.5.1*')
         } | ForEach-Object {
             Move-Item -Force $_.FullName $oldDir
             Write-Output "[archive-old] Moved $($_.Name) -> Output\old_$oldV\"
@@ -168,7 +201,7 @@ if ($Mode -ne 'build') {
     $nsisRc = $LASTEXITCODE
     Pop-Location
     if ($nsisRc -ne 0) { throw "NSIS failed ($nsisRc)" }
-    $setupInfo = Get-Item (Join-Path $Root 'Output\YomiGameModLauncher-0.0.6-Setup.exe')
+    $setupInfo = Get-Item (Join-Path $Root 'Output\YomiGameModLauncher-0.0.7-Setup.exe')
     Write-Output "[nsis] Built $($setupInfo.Name) ($($setupInfo.Length) bytes)"
 
     & (Join-Path $Root 'tools_src\package_win.ps1') -Root $Root
@@ -188,14 +221,17 @@ if ($Mode -ne 'build') {
         Copy-Item -Force (Join-Path $Root 'tools\ORFix\ORFix.ini') (Join-Path $stageOrfix 'ORFix.ini')
         Copy-Item -Force (Join-Path $Root 'tools\ORFix\LICENSE') (Join-Path $stageOrfix 'LICENSE')
         Copy-Item -Force (Join-Path $Root 'tools\ORFix\README.txt') (Join-Path $stageOrfix 'README.txt')
+        $stageFps = Join-Path $Root "appx\stage\$a\tools\FpsUnlock"
+        New-Item -ItemType Directory -Force -Path $stageFps | Out-Null
+        Copy-Item -Force (Join-Path $Root 'build\tools\FpsUnlock\*') $stageFps
     }
     & cmd.exe /c "`"$Root\appx\BUILD_APPXBUNDLE.bat`"" 2>&1 | ForEach-Object { "$_" }
     Get-Content (Join-Path $Root 'appx\build_appx_log.txt') | ForEach-Object { $_ }
-    $bundlePath = Join-Path $Root 'Output\YomiGameModLauncher-0.0.6.appxbundle'
+    $bundlePath = Join-Path $Root 'Output\YomiGameModLauncher-0.0.7.appxbundle'
     if (-not (Test-Path $bundlePath)) { throw 'Missing .appxbundle' }
 
     Write-Output ''
-    Write-Output '== Output 0.0.6 Checksums =='
+    Write-Output '== Output 0.0.7 Checksums =='
     Get-ChildItem (Join-Path $Root 'Output') -File | Sort-Object Name | ForEach-Object {
         $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
         Write-Output ("{0} | {1} bytes | {2}" -f $_.Name, $_.Length, $h)
@@ -203,4 +239,4 @@ if ($Mode -ne 'build') {
 }
 
 Write-Output ''
-Write-Output '==== BUILD_WIN_0.0.6 COMPLETED SUCCESSFULLY ===='
+Write-Output '==== BUILD_WIN_0.0.7 COMPLETED SUCCESSFULLY ===='

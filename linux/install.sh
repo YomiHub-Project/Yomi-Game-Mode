@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Yomi-Game Mod Launcher 0.0.6 — per-user install on Linux (no root needed).
+# Yomi-Game Mod Launcher 0.0.7 — per-user install on Linux (no root needed).
 #   ./install.sh            install into ~/.local/share/yomi-game-mod-launcher, add menu entry + ~/.local/bin command
 #   ./install.sh --uninstall  remove program files and menu entry (keeps your mods/data in .../app/Data and the Wine prefix)
 set -euo pipefail
@@ -27,6 +27,6 @@ cp -f "$HERE/yomi-game-mod-launcher.png" "$ICON"
 sed "s|@EXEC@|$DEST/yomi-game-mod-launcher.sh|" "$HERE/yomi-game-mod-launcher.desktop" > "$DESKTOP"
 chmod +x "$DESKTOP"
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$(dirname "$DESKTOP")" >/dev/null 2>&1 || true
-echo "Installed Yomi-Game Mod Launcher 0.0.6 to $DEST"
+echo "Installed Yomi-Game Mod Launcher 0.0.7 to $DEST"
 echo "Start it from the application menu or run: yomi-game-mod-launcher   (needs Wine >= 8, Proton or umu-launcher)"
 echo "To mod a Steam/Proton game run: yomi-game-mod-launcher --steam-appid <AppID>"

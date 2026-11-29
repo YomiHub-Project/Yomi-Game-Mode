@@ -68,3 +68,20 @@
 - Kiểm tra bằng log portable `Output\QA\portable-006-x64\Data\Logs\yomi-<ngày>.log` (Companion started / WatchCompanions / CloseGame / Remote: …).
 - Thanh tiến trình: *Kiểm tra toàn vẹn* trên portable chưa đủ importer → hỏi sửa → tải thật `xxmi_libs.zip` + `importer_gi.zip` → thấy thanh Tải xuống.
 - Cài đặt bản cài: `QA\32_CAI_DAT_SETUP_APPX_006_ADMIN.bat` (chủ dự án bấm UAC), log `QA\install_log_006.txt`; chạy `6_CHAY_BAN_CAI_DAT.bat` / `7_CHAY_BAN_APPX.bat` (cần cấp quyền 2 mục "Yomi-Game Mod Launcher": MSIX + Program Files).
+
+## 0.0.7 — Kiểm tra phần giao diện
+
+- MSVC 2022: thiết lập `vcvarsall.bat amd64_x86` và `vcvarsall.bat amd64` trong hai phiên riêng; chạy `cl /Zs /std:c++17 /utf-8 /DWINVER=0x0601 /D_WIN32_WINNT=0x0601 /DUNICODE /D_UNICODE /EHsc /Ithird_party /Ithird_party\qrcodegen` cho `src/ui_gitools.cpp src/ui_game.cpp src/ui_search.cpp src/ui_settings.cpp src/main.cpp`. Cả hai exit 0 ngày 29/11/2026; warning C4010 chuyển Claude.
+- Sau khi ghép lõi, chạy selftest hai kiến trúc và thực hiện kịch bản UI ở cuối `docs/HANDOFF_CODEX_0.0.7.md`. Lượt /Zs kiểm tra cú pháp/kiểu, chưa xác minh hành vi khi chạy.
+
+
+### 0.0.7 — QA UI đợt 2
+- /Zs x86/x64 đạt cho ui_game.cpp, ui_search.cpp, ui_settings.cpp. Khi chạy thật, kiểm tra source_url.txt với nguồn ngoài GameBanana, log bỏ qua PAK/cài đè, thông báo của tám nguồn web-only, cảnh báo FPS ở hai chế độ chạy và thao tác nhấp đúp công cụ GitHub.
+
+
+### 0.0.7 — QA giao diện (Claude, computer use, có quay video)
+- Chuẩn bị: `QA\10_GIA_LAP_GAME_GI.bat` hoặc tạo `Output\QA\fakegame\GI\GenshinImpact.exe` giả + `QA\55_GIA_LAP_RESHADE.bat` (dxgi.dll chứa chữ "ReShade"); mod thử trong `Output\QA\testmods_007\` (skin Aino để thử bảng hash, mod cũ cần sửa 7.2 có `AmberBlend.buf`).
+- Mở thẳng mod vào `portable-007-x64\Data\Importers\GIMI\Mods\` bằng device_bash rồi bấm *Làm mới* nhanh hơn dùng hộp thoại.
+- Explorer chỉ được cấp tier "click": điều hướng bằng nhấp đúp; hộp thoại Open của app thì gõ đường dẫn đầy đủ được.
+- Kiểm tra kết quả trên đĩa sau mỗi thao tác (md5 `.buf` trước/sau khôi phục, nội dung `ReShade.ini`, `source_url.txt`) chứ không chỉ nhìn thông báo "thành công".
+- Khi quay video: hộp thoại Open hiện OneDrive cá nhân ở thanh trái → cần che/cắt trước khi tải lên GitHub.

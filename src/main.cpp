@@ -813,7 +813,7 @@ static int RunSelfTest() {
         DeleteFileW(a.c_str()); DeleteDirRecursive(d);
     }
     check(!StorageDir().empty() && IsDir(StorageDir()), L"StorageDir available");
-    check(std::wstring(YOMI_VERSION) == L"0.0.6", L"version 0.0.6");
+    check(std::wstring(YOMI_VERSION) == L"0.0.7", L"version 0.0.7");
     // ---- 0.0.3 selftests (SPEC §4.3)
     {
         std::wstring modDir = JoinPath(TempDir(), L"selftest_modmenu");
@@ -1389,6 +1389,11 @@ static int RunSelfTest() {
             LOGI(L"SELFTEST %ls", ln.c_str());
         }
         fails += hmmFails;
+    }
+    {
+        std::vector<std::wstring> lines;
+        fails += SelftestV7(lines);
+        for (const auto& line : lines) LOGI(L"SELFTEST %ls", line.c_str());
     }
     LOGI(L"SELFTEST RESULT: %ls (%d failures)", fails ? L"FAILED" : L"ALL PASSED", fails);
     return fails;

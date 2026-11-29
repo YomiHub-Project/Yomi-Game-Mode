@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Root = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -7,7 +7,7 @@ if ([string]::IsNullOrEmpty($Root)) {
 }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
-$V = '0.0.6'
+$V = '0.0.7'
 $readme = @"
 Yomi-Game Mod Launcher $V - Ban portable / Portable edition (Publisher: Yomi-Project)
 - Giai nen ra mot thu muc bat ky roi chay YomiGameModLauncher.exe (khong can cai dat).
@@ -32,6 +32,9 @@ foreach ($arch in @('x86', 'x64', 'arm64')) {
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, (Join-Path $Root 'tools\ORFix\ORFix.ini'), $dir + 'tools/ORFix/ORFix.ini', [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, (Join-Path $Root 'tools\ORFix\LICENSE'), $dir + 'tools/ORFix/LICENSE', [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, (Join-Path $Root 'tools\ORFix\README.txt'), $dir + 'tools/ORFix/README.txt', [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        foreach ($ff in @('unlockfps.exe','LICENSE','README.txt')) {   # 0.0.7 native GI FPS unlocker (x64 tool; also used by x86/ARM64 launcher builds on x64-capable Windows)
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, (Join-Path $Root "build\tools\FpsUnlock\$ff"), $dir + "tools/FpsUnlock/$ff", [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        }
         $e1 = $z.CreateEntry($dir + 'portable.txt', [System.IO.Compression.CompressionLevel]::Optimal)
         $sw1 = New-Object System.IO.StreamWriter($e1.Open(), [System.Text.Encoding]::ASCII)
         $sw1.Write("portable`r`n")

@@ -115,3 +115,12 @@ Ghi sau mỗi bước (nhịp ≤ 5 phút). Giờ Việt Nam (UTC+7).
 | 2026-11-29 13:41 | Codex | Chạy lại build all sau khi Claude sửa xử lý lỗi timestamp. | đang build |
 | 2026-11-29 13:45 | Codex | Build lại: x86 ký Valid không timestamp; Windows PowerShell không nạp được Microsoft.PowerShell.Security ở sign_file.ps1:56. Đã ghi bàn giao. | bị chặn |
 | 2026-11-29 14:55 | Claude | QA giao diện 0.0.6 + sửa 4 lỗi (playlist loại trừ, quét lại sau giải nén, thanh tiến trình bo tròn RoundProgressClass, ứng dụng chạy kèm) → build lại 14:25 ALL PASSED; cài Setup + MSIX 0.0.6 đạt; gói Linux; README chỉ giữ 0.0.6; FPS Unlocker .NET để sau (ROADMAP #28) | xong |
+- 2026-11-29 21:33 (Claude): BẮT ĐẦU 0.0.7 — chủ dự án xác nhận: Linux Wine/Proton; FPS GI đổi sang xiaonian233 C++ native; không tiêm DLL; thêm mục Công cụ Genshin native; viết lại GB 16433 + 23016 (tác giả đã đồng ý); chia việc Claude + ChatGPT Codex + 1 phần Gemini; video/ảnh QA che vùng chat.
+- 2026-11-29 21:39 (Claude): SPEC_0.0.7 + core.h 0.0.7 + HANDOFF_CODEX_0.0.7 + REQUIREMENTS_0.0.7_SHEETS xong; giao Codex (rà soát + UI), Gemini (rà soát).
+- 29/11/2026 (UTC+7) Codex — Bước 1 hoàn tất: ghi CODEX REVIEW 0.0.7, đối chiếu sheet/SPEC/src.
+- 2026-11-29 21:53 (Claude): CLAUDE CORE 0.0.7 READY — fps native, hashdb, gitools, reshade, search (chi tiết mod/23016/CurseForge/gợi ý), selftest_v7, build scripts 0.0.7; SPEC mục 5 trả lời rà soát Codex.
+- 29/11/2026 (UTC+7) Codex — Bước 2 hoàn tất phần giao diện, MSVC /Zs PASS x86/x64, ghi CODEX 0.0.7 UI DONE và chuyển các điểm ghép lõi cho Claude.
+- 29/11/2026 (UTC+7) Codex — UI đợt 2 hoàn tất năm mục, MSVC /Zs x86/x64 PASS, ghi CODEX 0.0.7 UI DONE 2.
+- 2026-11-29 21:59 (Claude): ghép lõi + UI Codex đợt 2; mingw x64 link thử đạt (0 lỗi); QA\ 0.0.7 (14 script); bắt đầu build chính thức BUILD_WIN_0.0.7.bat.
+- 2026-11-29 22:26 (Claude): BUILD_WIN_0.0.7 COMPLETED — selftest x64+x86 ALL PASSED (Gi72 GB16433 C++ khớp Python byte-to-byte, ReShade UTF-8 sửa); Setup 4 864 440 B, appxbundle 7 550 566 B, Portable x64 2 489 400 B. Bắt đầu QA giao diện + video.
+- 2026-11-29 23:55 (Claude): QA giao diện 0.0.7 có video — sửa 5 lỗi UI, build lại (ALL PASSED), cài Setup+MSIX 0.0.7 OK, gói Linux; viết TECHNICAL_UPDATE_NOTES/README/RELEASE_NOTES.

@@ -1,0 +1,15 @@
+Portable x64 0.0.6: 358 / 277 / 283 ms (trung binh 306 ms), RAM sau 1.5 s ~ 23.8 MB, exe 2489976 bytes
+Portable x64 0.0.7: 399 / 296 / 313 ms (trung binh 336 ms), RAM sau 1.5 s ~ 24.2 MB, exe 2780280 bytes
+--- Dung luong goi ---
+YomiGameModLauncher-0.0.6.appxbundle | 6807162 bytes
+YomiGameModLauncher-0.0.6-Linux-x86_64.tar.gz | 2316176 bytes
+YomiGameModLauncher-0.0.6-Portable-arm64.zip | 2155328 bytes
+YomiGameModLauncher-0.0.6-Portable-x64.zip | 2241772 bytes
+YomiGameModLauncher-0.0.6-Portable-x86.zip | 1957552 bytes
+YomiGameModLauncher-0.0.6-Setup.exe | 4573592 bytes
+YomiGameModLauncher-0.0.6-x86_64.AppImage | 3090936 bytes
+YomiGameModLauncher-0.0.7.appxbundle | 7550566 bytes
+YomiGameModLauncher-0.0.7-Portable-arm64.zip | 2403284 bytes
+YomiGameModLauncher-0.0.7-Portable-x64.zip | 2489400 bytes
+YomiGameModLauncher-0.0.7-Portable-x86.zip | 2189770 bytes
+YomiGameModLauncher-0.0.7-Setup.exe | 4864440 bytes

@@ -54,6 +54,8 @@ void NotifyGamePageRefresh();
 
 namespace {
 
+enum { ID_V7_GI_TOOLS = 6100, ID_V7_CHARACTER, ID_V7_HASH, ID_V7_RESHADE, ID_V7_ARGS, ID_V7_PRESET };
+
 constexpr wchar_t kGamePageClass[]        = L"YomiGamePage";
 constexpr wchar_t kSkinMenuPanelClass[]   = L"YomiSkinMenuPanel";
 constexpr wchar_t kModMenuDialogClass[]   = L"YomiModMenuDialog";
@@ -213,6 +215,7 @@ struct ModGbMeta {
 };
 
 struct ScanResult {
+    std::vector<std::wstring> characters;
     bool localOnly = false;
     int gameIndex = -1;
     uint64_t gen = 0;
@@ -256,6 +259,10 @@ struct DetectResult {
 };
 
 struct OpResult {
+    std::unique_ptr<ReShadeInfo> reshade;
+    bool openReShadeMenu = false;
+    std::wstring fpsWarning;
+    bool refreshReShade = false;
     OpKind kind = OpKind::Import;
     int gameIndex = -1;
     bool ok = false;
@@ -344,6 +351,10 @@ struct GamePageState {
     HWND lblSpWarn = nullptr;
     HWND lblScriptHook = nullptr;
     HWND btnScriptHookUrl = nullptr;
+    HWND giTools = nullptr, charFilter = nullptr, hashRefresh = nullptr, reshade = nullptr, giArgs = nullptr;
+    HWND reshadePreset = nullptr;
+    ReShadeInfo reshadeInfo;
+    std::vector<std::wstring> characterNames;
     HWND lblLaunchArgs = nullptr;
     HWND editLaunchArgs = nullptr;
 
@@ -1242,7 +1253,7 @@ bool HasScriptHookRow(const GameDef* gp) {
 }
 
 bool HasLaunchArgsRow(const GameDef* gp) {
-    return gp && (gp->singlePlayerOnly || (gp->defaultLaunchArgs && gp->defaultLaunchArgs[0]) || IEquals(gp->id, L"gta5"));
+    return gp && (IEquals(gp->id, L"gi") || gp->singlePlayerOnly || (gp->defaultLaunchArgs && gp->defaultLaunchArgs[0]) || IEquals(gp->id, L"gta5"));
 }
 
 void ShowConflictsDialog(HWND owner, const std::vector<ModConflict>& conflicts, bool isAsset = false);
@@ -1868,9 +1879,21 @@ std::wstring ModUpdateText(const GamePageState* st, int allIdx) {
 }
 
 void PopulateModsListView(GamePageState* st) {
+    const auto* current = CurrentGamePtr(st);
+    const auto stored = current ? StateOf(*current).charFilter : L"";
+    int selected = 0;
+    SendMessageW(st->charFilter, CB_RESETCONTENT, 0, 0);
+    SendMessageW(st->charFilter, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(
+        TT("gi.all_chars", L"Mọi nhân vật", L"All characters")));
+    for (size_t i = 0; i < st->characterNames.size(); ++i) {
+        SendMessageW(st->charFilter, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(st->characterNames[i].c_str()));
+        if (IEquals(st->characterNames[i], stored)) selected = static_cast<int>(i + 1);
+    }
+    SendMessageW(st->charFilter, CB_SETCURSEL, selected, 0);
     st->filteredIdx.clear();
     for (int i = 0; i < (int)st->allMods.size(); ++i) {
         const ModInfo& m = st->allMods[i];
+        if (selected && !IEquals(m.character, stored)) continue;
         if (!st->searchQuery.empty()) {
             std::wstring keys = JoinKeys(m.keys);
             if (!ContainsCaseInsensitive(m.displayName, st->searchQuery) &&
@@ -1916,6 +1939,7 @@ void PopulateModsListView(GamePageState* st) {
             ListView_SetItemText(st->lvMods, inserted, 4, const_cast<wchar_t*>(sizeCol.c_str()));
             ListView_SetItemText(st->lvMods, inserted, 5, const_cast<wchar_t*>(statusCol.c_str()));
             ListView_SetItemText(st->lvMods, inserted, 6, const_cast<wchar_t*>(updateCol.c_str()));
+            ListView_SetItemText(st->lvMods, inserted, 7, const_cast<wchar_t*>(m.character.c_str()));
             ListView_SetCheckState(st->lvMods, inserted, m.enabled ? TRUE : FALSE);
             if (allIdx == prevSelected) {
                 newSelRow = inserted;
@@ -2062,6 +2086,7 @@ void StartScanMods(GamePageState* st, bool localOnly = false) {
         if (!localOnly) conflicts = FindModConflicts(g);
         if (!*alive) return;
         auto* res = new ScanResult();
+        res->characters = HashDbNames(g, L"char");
         res->localOnly = localOnly;
         res->gameIndex = idx;
         res->gen = gen;
@@ -2172,21 +2197,22 @@ void StartScanAssetMods(GamePageState* st) {
 }
 
 void SetupListViewColumns(HWND lv) {
-    const std::wstring titles[7] = {
+    const std::wstring titles[8] = {
         T("game.col_name"),
         T("game.col_category"),
         T("game.col_keys"),
         T("game.col_ini"),
         T("game.col_size"),
         T("game.col_status"),
-        TT("game.col_update", L"Cập nhật", L"Update")
+        TT("game.col_update", L"Cập nhật", L"Update"),
+        TT("gi.character", L"Nhân vật", L"Character")
     };
-    int widths[7] = { S(170), S(100), S(105), S(46), S(74), S(176), S(96) };
+    int widths[8] = { S(170), S(100), S(105), S(46), S(74), S(176), S(96), S(128) };
 
     HWND hdr = ListView_GetHeader(lv);
     int existing = hdr ? Header_GetItemCount(hdr) : 0;
 
-    for (int i = 0; i < 7; ++i) {
+    for (int i = 0; i < 8; ++i) {
         LVCOLUMNW col{};
         col.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
         col.cx = widths[i];
@@ -2199,6 +2225,10 @@ void SetupListViewColumns(HWND lv) {
             ListView_InsertColumn(lv, i, &col);
         }
     }
+    // 0.0.7 QA fix (Claude): show "Nhân vật" right after the mod name (it was the 8th column, hidden off-screen).
+    // Display order only; sub-item indexes stay 0..7 everywhere else.
+    int order[8] = { 0, 7, 1, 2, 3, 4, 5, 6 };
+    ListView_SetColumnOrderArray(lv, 8, order);
 }
 
 void SetupPakListViewColumns(HWND lv) {
@@ -2369,6 +2399,33 @@ void LayoutPage(GamePageState* st) {
         MoveWindow(st->lblScriptHook, pad, y + (btnH - S(18)) / 2, shLblW, S(18), TRUE);
         MoveWindow(st->btnScriptHookUrl, w - pad - shBtnW, y, shBtnW, btnH, TRUE);
         y += btnH + S(6);
+    }
+
+    const bool gi = gp && IEquals(gp->id, L"gi");
+    const bool character = gp && !isAsset && st->activeTab == 0;
+    ShowWindow(st->reshadePreset, gp && st->reshadeInfo.installed ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->giTools, gi ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->giArgs, gi ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->charFilter, character ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->hashRefresh, character ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->reshade, gp ? SW_SHOW : SW_HIDE);
+    if (gp) {
+        const int cell = std::max(S(75), (w - 2 * pad - S(16)) / 3);
+        MoveWindow(st->reshade, pad, y, cell, btnH, TRUE);
+        if (gi) {
+            MoveWindow(st->giTools, pad + cell + S(8), y, cell, btnH, TRUE);
+            MoveWindow(st->giArgs, pad + 2 * (cell + S(8)), y, cell, btnH, TRUE);
+        }
+        if (st->reshadeInfo.installed) {
+            y += btnH + S(6);
+            MoveWindow(st->reshadePreset, pad, y, std::max(S(130), w - 2 * pad), S(230), TRUE);
+        }
+        y += btnH + S(6);
+        if (character) {
+            MoveWindow(st->charFilter, pad, y, cell, S(230), TRUE);
+            MoveWindow(st->hashRefresh, pad + cell + S(8), y, cell * 2 + S(8), btnH, TRUE);
+            y += btnH + S(6);
+        }
     }
 
     if (HasLaunchArgsRow(gp)) {
@@ -2703,19 +2760,20 @@ void OnReloadMods(GamePageState* st);
 
 using GameAction = std::function<bool(const GameDef&, std::wstring&)>;
 
-void RunGameAction(GamePageState* st, GameAction action, bool rescan = true) {
+void RunGameAction(GamePageState* st, GameAction action, bool rescan = true, bool refreshReShade = false) {
     if (st->busy || st->gameIndex < 0 || st->gameIndex >= (int)Games().size()) return;
     const auto game = Games()[st->gameIndex];
     const auto alive = st->alive;
     const HWND hwnd = st->hwnd;
     const int idx = st->gameIndex;
     SetBusy(st, true, T("app.working"));
-    std::thread([game, alive, hwnd, idx, action = std::move(action), rescan]() {
+    std::thread([game, alive, hwnd, idx, action = std::move(action), rescan, refreshReShade]() {
         auto result = std::make_unique<OpResult>();
         result->kind = OpKind::GameAction;
         result->gameIndex = idx;
         result->ok = action(game, result->message);
         result->rescan = rescan;
+        result->refreshReShade = refreshReShade;
         if (result->message.empty()) result->message = result->ok ? T("app.ready") :
             TT("game.action_failed", L"Thao tác thất bại.", L"Operation failed.");
         if (*alive && PostMessageW(hwnd, WM_GAME_OP_DONE, result->ok, reinterpret_cast<LPARAM>(result.get()))) {
@@ -2741,6 +2799,84 @@ UINT PickGameAction(HWND owner, HWND anchor, const std::vector<std::wstring>& ch
                                  pt.x, pt.y, 0, owner, nullptr);
     DestroyMenu(menu);
     return choice;
+}
+
+void InspectReShade(GamePageState* st, bool openMenu);
+
+void UpdateReShadeControls(GamePageState* st, bool openMenu) {
+    const auto& info = st->reshadeInfo;
+    const auto state = !info.installed ? TT("reshade.missing", L"Chưa cài", L"Not installed") :
+        (info.enabled ? TT("reshade.on", L"Đang bật", L"Enabled") : TT("reshade.off", L"Đang tắt", L"Disabled"));
+    SetRowTitle(st->reshade, std::wstring(L"ReShade · ") + state);
+    SendMessageW(st->reshadePreset, CB_RESETCONTENT, 0, 0);
+    SendMessageW(st->reshadePreset, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(TT("reshade.select", L"Chọn preset…", L"Choose preset…")));
+    size_t selected = 0;
+    for (size_t i = 0; i < info.presets.size(); ++i) {
+        SendMessageW(st->reshadePreset, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(info.presets[i].c_str()));
+        if (IEquals(info.presets[i], info.activePreset)) selected = i + 1;
+    }
+    SendMessageW(st->reshadePreset, CB_SETCURSEL, selected, 0);
+    LayoutPage(st);
+    // 0.0.7 QA fix (Claude): the preset row shifts the list/preview panel down;
+    // repaint the whole page so no stale preview box is left behind.
+    InvalidateRect(st->hwnd, nullptr, TRUE);
+    if (!openMenu) return;
+
+    std::vector<std::wstring> actions = {TT("reshade.download", L"Tải ReShade", L"Download ReShade")};
+    if (info.installed) {
+        actions.push_back(info.enabled ? TT("reshade.disable", L"Tắt ReShade", L"Disable ReShade") :
+            TT("reshade.enable", L"Bật ReShade", L"Enable ReShade"));
+        actions.push_back(TT("reshade.import", L"Nhập preset…", L"Import preset…"));
+    }
+    switch (PickGameAction(st->hwnd, st->reshade, actions)) {
+    case 1:
+        OpenUrl(YOMI_RESHADE_URL);
+        break;
+    case 2:
+        RunGameAction(st, [enable = !info.enabled](const GameDef& g, std::wstring& err) {
+            return SetReShadeEnabled(g, enable, err);
+        }, false, true);
+        break;
+    case 3: {
+        std::wstring path;
+        if (PickFile(st->hwnd, L"INI (*.ini)\0*.ini\0", path)) {
+            RunGameAction(st, [path](const GameDef& g, std::wstring& err) { return ImportReShadePreset(g, path, err); }, false, true);
+        }
+        break;
+    }
+    }
+}
+
+void InspectReShade(GamePageState* st, bool openMenu) {
+    const auto* current = CurrentGamePtr(st);
+    if (st->busy || !current) return;
+    SetBusy(st, true, T("app.working"));
+    std::thread([game = *current, alive = st->alive, hwnd = st->hwnd, idx = st->gameIndex, openMenu] {
+        auto result = std::make_unique<OpResult>();
+        result->gameIndex = idx;
+        result->ok = true;
+        result->reshade = std::make_unique<ReShadeInfo>(DetectReShade(game));
+        result->openReShadeMenu = openMenu;
+        if (*alive && PostMessageW(hwnd, WM_GAME_OP_DONE, TRUE, reinterpret_cast<LPARAM>(result.get()))) result.release();
+    }).detach();
+}
+
+void ChooseGiArgs(GamePageState* st) {
+    const auto* game = CurrentGamePtr(st);
+    if (!game || !IEquals(game->id, L"gi")) return;
+    const auto option = PickGameAction(st->hwnd, st->giArgs, {
+        TT("gi.borderless", L"Cửa sổ không viền", L"Borderless window"),
+        TT("gi.resolution", L"Độ phân giải", L"Resolution"),
+        TT("gi.monitor", L"Màn hình", L"Monitor")});
+    if (!option || option > 3) return;
+    const wchar_t* presets[] = {L"-window-mode borderless", L"-screen-width 1920 -screen-height 1080", L"-monitor 1"};
+    auto args = EffectiveLaunchArgs(*game);
+    if (!args.empty()) args += L" ";
+    args += presets[option - 1];
+    if (InputBox(st->hwnd, TT("gi.args", L"Mẫu khởi chạy", L"Launch presets"),
+        TT("gi.review_args", L"Kiểm tra tham số trước khi lưu", L"Review launch arguments before saving"), args)) {
+        SetWindowTextW(st->editLaunchArgs, args.c_str());
+    }
 }
 
 void OnLegacySource(GamePageState* st, const GameDef& game, const ModInfo& mod) {
@@ -2976,10 +3112,12 @@ void OnLaunch(GamePageState* st, bool withMods) {
         std::wstring err;
         bool closed = !restart || CloseGame(g, false, err);
         bool ok = closed && LaunchGame(g, withMods, err);
+        auto fpsWarning = TakeLastFpsWarning();
         if (!*alive) return;
 
         auto* res = new OpResult();
         res->kind = OpKind::Launch;
+        if (ok) res->fpsWarning = std::move(fpsWarning);
         res->gameIndex = idx;
         res->ok = ok;
         if (closed && !ok && withMods) {
@@ -4081,6 +4219,11 @@ void ApplyThemeAndTexts(GamePageState* st) {
     SetFont(st->lblSubtitle, Th().fontSmall);
     SetFont(st->lblSpWarn, Th().fontBold ? Th().fontBold : Th().font);
     SetFont(st->lblScriptHook, Th().fontSmall);
+    SetFont(st->charFilter, Th().font);
+    SetFont(st->reshadePreset, Th().font);
+    SetRowTitle(st->giTools, TT("gi.tools", L"Công cụ Genshin", L"Genshin tools"));
+    SetRowTitle(st->giArgs, TT("gi.args", L"Mẫu khởi chạy", L"Launch presets"));
+    SetRowTitle(st->hashRefresh, TT("gi.refresh_chars", L"Cập nhật bảng nhân vật", L"Update character database"));
     SetFont(st->lblLaunchArgs, Th().fontSmall);
     SetFont(st->editLaunchArgs, Th().font);
     SetFont(st->lblMimiHeader, Th().fontBold ? Th().fontBold : Th().font);
@@ -4445,6 +4588,19 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             GetModuleHandleW(nullptr), nullptr);
         st->lblScriptHook      = CreateLabel(hwnd, ID_LBL_SCRIPTHOOK, L"", Th().fontSmall);
         st->btnScriptHookUrl   = CreateRow(hwnd, ID_BTN_SCRIPTHOOK_URL, RowKind::Button, TT("gta.scripthook_btn", L"Trang tải chính thức", L"Official Download Page"));
+        st->giTools = CreateRow(hwnd, ID_V7_GI_TOOLS, RowKind::Button, TT("gi.tools", L"Công cụ Genshin", L"Genshin tools"));
+        st->giArgs = CreateRow(hwnd, ID_V7_ARGS, RowKind::Button, TT("gi.args", L"Mẫu khởi chạy", L"Launch presets"));
+        st->hashRefresh = CreateRow(hwnd, ID_V7_HASH, RowKind::Button,
+            TT("gi.refresh_chars", L"Cập nhật bảng nhân vật", L"Update character database"));
+        st->reshade = CreateRow(hwnd, ID_V7_RESHADE, RowKind::Button, L"ReShade");
+        st->charFilter = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST,
+            0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(ID_V7_CHARACTER), GetModuleHandleW(nullptr), nullptr);
+        st->reshadePreset = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST,
+            0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(ID_V7_PRESET), GetModuleHandleW(nullptr), nullptr);
+        for (HWND combo : {st->charFilter, st->reshadePreset}) {
+            SetFont(combo, Th().font);
+            MakeRoundedInput(combo);
+        }
         st->lblLaunchArgs      = CreateLabel(hwnd, ID_LBL_LAUNCH_ARGS, std::wstring(T("game.launch_args")) + L":", Th().fontSmall);
         st->editLaunchArgs     = CreateEdit(hwnd, ID_EDIT_LAUNCH_ARGS, L"");
         MakeRoundedInput(st->editLaunchArgs);
@@ -4692,7 +4848,7 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             if (games.empty()) {
                 st->gameIndex = -1;
                 st->gameId.clear();
-                st->allMods.clear();
+                st->allMods.clear(); st->characterNames.clear();
                 st->filteredIdx.clear();
                 st->conflicts.clear();
                 st->pakMods.clear();
@@ -4767,6 +4923,7 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         if (st && res && res->gameIndex == st->gameIndex && res->gen == st->scanGen) {
             bool prevConfEmpty = st->conflicts.empty();
             st->allMods = std::move(res->mods);
+            st->characterNames = std::move(res->characters);
             st->modMetas = std::move(res->metas);
             if (st->modMetas.size() != st->allMods.size()) {
                 st->modMetas.resize(st->allMods.size());
@@ -5072,6 +5229,13 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         std::unique_ptr<OpResult> res(reinterpret_cast<OpResult*>(lParam));
         if (st && res) {
             SetBusy(st, false, res->message);
+            if (res->reshade) {
+                if (st->gameIndex == res->gameIndex) {
+                    st->reshadeInfo = std::move(*res->reshade);
+                    UpdateReShadeControls(st, res->openReShadeMenu);
+                }
+                return 0;
+            }
             if (res->textureMod) {
                 if (res->gameIndex != st->gameIndex) return 0;
                 if (res->textureChoices.empty()) {
@@ -5114,11 +5278,14 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             if (res->gameIndex == st->gameIndex) {
                 if (res->refreshHeader) UpdateHeaderAndButtons(st);
                 if (res->rescan) StartScanMods(st);
+                if (res->refreshReShade) InspectReShade(st, false);
                 if (res->rescanPak) StartScanPakMods(st);
                 if (res->rescanAsset) StartScanAssetMods(st);
             }
             if (res->ok) {
-                if (res->kind == OpKind::InstallImporter && res->isRepair) {
+                if (res->kind == OpKind::Launch && !res->fpsWarning.empty()) {
+                    Msg(hwnd, res->fpsWarning, MB_OK | MB_ICONWARNING);
+                } else if (res->kind == OpKind::InstallImporter && res->isRepair) {
                     SetStatus(st, T("game.integrity_ok"));
                     Msg(hwnd, T("game.integrity_ok"), MB_OK | MB_ICONINFORMATION);
                 } else if ((res->kind == OpKind::UpdateAllMods ||
@@ -5184,6 +5351,25 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         int id = LOWORD(wParam);
         int code = HIWORD(wParam);
 
+        if (id == ID_V7_PRESET && code == CBN_SELCHANGE) {
+            const auto row = SendMessageW(st->reshadePreset, CB_GETCURSEL, 0, 0);
+            if (row > 0 && static_cast<size_t>(row) <= st->reshadeInfo.presets.size()) {
+                RunGameAction(st, [path = st->reshadeInfo.presets[row - 1]](const GameDef& g, std::wstring& err) {
+                    return SetReShadePreset(g, path, err);
+                }, false, true);
+            }
+            return 0;
+        }
+        if (id == ID_V7_CHARACTER && code == CBN_SELCHANGE) {
+            if (const auto* game = CurrentGamePtr(st)) {
+                const auto row = SendMessageW(st->charFilter, CB_GETCURSEL, 0, 0);
+                StateOf(*game).charFilter = row > 0 && static_cast<size_t>(row) <= st->characterNames.size()
+                    ? st->characterNames[row - 1] : L"";
+                SaveConfig();
+                PopulateModsListView(st);
+            }
+            return 0;
+        }
         if (id == ID_EDIT_SEARCH && code == EN_CHANGE) {
             int len = GetWindowTextLengthW(st->editSearch);
             std::wstring q(len > 0 ? (size_t)len + 1 : 0, L'\0');
@@ -5418,6 +5604,18 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             }
             return 0;
         }
+        case ID_V7_GI_TOOLS:
+            if (const auto* game = CurrentGamePtr(st); game && IEquals(game->id, L"gi")) ShowGenshinTools(MainWindow());
+            return 0;
+        case ID_V7_HASH:
+            RunGameAction(st, [](const GameDef& game, std::wstring& err) { return RefreshHashDb(game, true, err); });
+            return 0;
+        case ID_V7_RESHADE:
+            InspectReShade(st, true);
+            return 0;
+        case ID_V7_ARGS:
+            if (!st->busy) ChooseGiArgs(st);
+            return 0;
         case ID_BTN_LOCAL:
             if (!st->busy) StartScanMods(st, true);
             return 0;
@@ -7852,6 +8050,7 @@ enum class ModFixMode : int {
     MergeSkins = 5,
     KeepTransparency,
     Gi41,
+    Gi72,
     NsfwToggle
 };
 
@@ -8064,6 +8263,8 @@ std::wstring FormatModFixNotesText(const ModFixReport& rep) {
 
 const wchar_t* ModFixModeDescText(int mode) {
     switch ((ModFixMode)mode) {
+    case ModFixMode::Gi72:
+        return TT("modfix.desc_gi72", L"Cập nhật hash Genshin 7.2 (GB 16433).", L"Update Genshin hashes for 7.2 (GB 16433).");
     case ModFixMode::Gi41:
         return TT("modfix.desc_gi41", L"Cập nhật hash cho mod Genshin 4.1 (GameBanana 14912).",
                   L"Updates hashes for Genshin 4.1 mods (GameBanana 14912).");
@@ -8525,6 +8726,8 @@ void RefreshModFixTheme(HWND hwnd, ModFixState* st) {
         SendMessageW(st->cmbMode, CB_SETITEMDATA, row, row);
     if (IEquals(st->game.id, L"gi"))
         addMode(ModFixMode::Gi41, TT("modfix.gi41", L"Sửa mod 4.1 (GB 14912)", L"Fix 4.1 mods (GB 14912)"));
+    if (IEquals(st->game.id, L"gi"))
+        addMode(ModFixMode::Gi72, TT("modfix.gi72", L"Sửa mod 7.2 (GB 16433)", L"Fix 7.2 mods (GB 16433)"));
     if (Cfg().showNsfw)
         addMode(ModFixMode::NsfwToggle, TT("modfix.nsfw_toggle", L"NSFW ON/OFF cho skin gộp (GB 16145)", L"NSFW ON/OFF for merged skins (GB 16145)"));
     LRESULT rows = SendMessageW(st->cmbMode, CB_GETCOUNT, 0, 0);
@@ -8782,6 +8985,7 @@ void StartRunModFixAsync(HWND hwnd, ModFixState* st, bool preview) {
             case ModFixMode::Slot57:       kind = ModFixKind::Slot57; break;
             case ModFixMode::Slot57Undo:   kind = ModFixKind::Slot57Undo; break;
             case ModFixMode::Gi41:         kind = ModFixKind::Gi41; break;
+            case ModFixMode::Gi72:         kind = ModFixKind::Gi72; break;
             default: break;
             }
             const std::vector<FixSection>* pSecs = (mode == ModFixMode::ORFixComplex) ? &chosenSections : nullptr;
@@ -9840,6 +10044,9 @@ void GamePage_SetGame(HWND page, int gameIndex) {
 
     const GameDef& g = games[gameIndex];
     st->gameIndex = gameIndex;
+    st->characterNames.clear();
+    st->reshadeInfo = {};
+    SetRowTitle(st->reshade, L"ReShade");
     st->gameId = g.id ? g.id : L"";
     Cfg().lastGame = gameIndex;
     SaveConfig();

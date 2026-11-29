@@ -30,6 +30,8 @@ extern std::wstring LookupThumbFallbackUrl(const std::wstring& url);
 
 namespace {
 
+enum { ID_V7_SUGGEST = 6100, ID_V7_INSTALL_SUGGEST, ID_V7_SHOTS, ID_V7_IMAGE_PREV, ID_V7_IMAGE_NEXT, ID_V7_DETAIL };
+
 HWND g_searchPageHwnd = nullptr;
 
 // Local GUIDs so ui_search.cpp never requires linking windowscodecs.lib or uuid.lib.
@@ -69,7 +71,8 @@ enum ControlId {
 enum PrivateMsg : UINT {
     WM_SEARCH_FILES_DONE   = WM_APP + 20,
     WM_SEARCH_INSTALL_DONE = WM_APP + 21,
-    WM_SEARCH_THUMB_DONE   = WM_APP + 22
+    WM_SEARCH_THUMB_DONE   = WM_APP + 22,
+    WM_SEARCH_DETAIL_DONE = WM_APP + 23
 };
 
 struct SearchWorkerResult {
@@ -104,7 +107,23 @@ struct ThumbWorkerResult {
     bool ok = false;
 };
 
+struct DetailResult {
+    uint64_t generation = 0;
+    bool ok = false;
+    ModDetail detail;
+    std::wstring error;
+};
+
 struct SearchPageState {
+    HWND suggestionLabel = nullptr, suggestionCombo = nullptr, suggestionInstall = nullptr;
+    bool rebuildingResults = false;
+    HWND fullDetail = nullptr, allShots = nullptr, previousImage = nullptr, nextImage = nullptr;
+    std::vector<const SuggestedMod*> suggestions;
+    ModDetail detail;
+    bool detailReady = false;
+    size_t image = 0;
+    uint64_t detailGeneration = 0;
+    std::wstring detailKey;
     HWND hwnd = nullptr;
     int gameIndex = -1;
     std::wstring gameId;
@@ -291,12 +310,12 @@ void SnapshotModInstallTargets(const GameDef& g,
                                std::set<std::wstring>& outTopDirs) {
     outScanPaths.clear();
     outTopDirs.clear();
-    for (const auto& m : ScanMods(g)) {
+    if (g.modType == ModType::Migoto) for (const auto& m : ScanMods(g)) {
         if (!m.path.empty()) {
             outScanPaths.insert(ToLowerStr(m.path));
         }
     }
-    for (const auto& entry : CollectModTopDirs(ModsDir(g))) {
+    for (const auto& entry : CollectModTopDirs(g.modType == ModType::Asset ? AssetModsDir(g) : ModsDir(g))) {
         outTopDirs.insert(ToLowerStr(entry.first));
     }
 }
@@ -305,28 +324,17 @@ std::vector<std::wstring> FindNewModInstallDirs(const GameDef& g,
                                                 const std::set<std::wstring>& beforeScanPaths,
                                                 const std::set<std::wstring>& beforeTopDirs) {
     std::vector<std::wstring> out;
-    for (const auto& m : ScanMods(g)) {
+    if (g.modType == ModType::Migoto) for (const auto& m : ScanMods(g)) {
         if (!m.path.empty() && beforeScanPaths.find(ToLowerStr(m.path)) == beforeScanPaths.end()) {
             out.push_back(m.path);
         }
     }
     if (!out.empty()) return out;
 
-    auto topDirs = CollectModTopDirs(ModsDir(g));
+    auto topDirs = CollectModTopDirs(g.modType == ModType::Asset ? AssetModsDir(g) : ModsDir(g));
     for (const auto& entry : topDirs) {
         if (beforeTopDirs.find(ToLowerStr(entry.first)) == beforeTopDirs.end()) {
             out.push_back(entry.first);
-        }
-    }
-    if (!out.empty()) return out;
-
-    if (!topDirs.empty()) {
-        auto newest = std::max_element(topDirs.begin(), topDirs.end(),
-            [](const std::pair<std::wstring, ULONGLONG>& a, const std::pair<std::wstring, ULONGLONG>& b) {
-                return a.second < b.second;
-            });
-        if (newest != topDirs.end()) {
-            out.push_back(newest->first);
         }
     }
     return out;
@@ -522,7 +530,7 @@ ModSource GetSelectedSource(const SearchPageState* st) {
 
 void PopulateResultsListView(SearchPageState* st);
 
-bool IsWebOnlyForGame(ModSource src, const GameDef& g) {
+bool IsWebOnlySource(ModSource src) {
     switch (src) {
     case ModSource::ModDB:
     case ModSource::AyakaMods:
@@ -533,6 +541,14 @@ bool IsWebOnlyForGame(ModSource src, const GameDef& g) {
     case ModSource::FlightsimTo:
     case ModSource::RuneForge:
         return true;
+    default:
+        return false;
+    }
+}
+
+bool IsWebOnlyForGame(ModSource src, const GameDef& g) {
+    if (IsWebOnlySource(src)) return true;
+    switch (src) {
     case ModSource::Nexus:
         return !(g.nexusDomain && g.nexusDomain[0]);
     case ModSource::CurseForge:
@@ -654,7 +670,17 @@ void UpdateControlsState(SearchPageState* st) {
     }
 
     SetRowEnabled(st->btnInstall, !st->busy && hasSel);
-    SetRowEnabled(st->btnOpenPage, hasSel && !st->items[st->selectedIdx].url.empty());
+    SetRowEnabled(st->suggestionInstall, !st->busy && !st->suggestions.empty());
+    const bool webOnly = hasSrc && IsWebOnlySource(st->currentSrc);
+    SetRowEnabled(st->btnOpenPage, webOnly || (hasSel && !st->items[st->selectedIdx].url.empty()));
+    if (webOnly) {
+        SetWindowTextW(st->fullDetail, TT("search.no_detail_api",
+            L"Nguồn này không có API — mở trang web để xem chi tiết",
+            L"This source has no API — open its website for details"));
+        ShowWindow(st->fullDetail, SW_SHOW);
+    } else if (!hasSel) {
+        ShowWindow(st->fullDetail, SW_HIDE);
+    }
 
     SetRowEnabled(st->btnPrev, !st->busy && hasSrc && st->page > 1);
     SetRowEnabled(st->btnNext, !st->busy && hasSrc && !st->items.empty());
@@ -679,12 +705,16 @@ void SetBusy(SearchPageState* st, bool busy, const std::wstring& status = L"") {
     UpdateControlsState(st);
 }
 
+void FetchSelectedDetail(SearchPageState* st);
+void LayoutPage(SearchPageState* st);
+
 void UpdateThumbnailForSelection(SearchPageState* st) {
     std::wstring desiredUrl;
     if (st->selectedIdx >= 0 && st->selectedIdx < (int)st->items.size()) {
         desiredUrl = st->items[st->selectedIdx].thumbUrl;
     }
 
+    if (st->image < st->detail.images.size()) desiredUrl = st->detail.images[st->image];
     if (desiredUrl.empty()) {
         FreeThumbImage(st);
         InvalidateRect(st->hwnd, &st->detailRect, FALSE);
@@ -813,6 +843,7 @@ void SetupColumns(HWND lv) {
 }
 
 void PopulateResultsListView(SearchPageState* st) {
+    st->rebuildingResults = true;
     SendMessageW(st->lvResults, WM_SETREDRAW, FALSE, 0);
     ListView_DeleteAllItems(st->lvResults);
 
@@ -846,8 +877,54 @@ void PopulateResultsListView(SearchPageState* st) {
     SendMessageW(st->lvResults, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(st->lvResults, nullptr, TRUE);
 
-    UpdateThumbnailForSelection(st);
+    st->rebuildingResults = false;
+    FetchSelectedDetail(st);
     UpdateControlsState(st);
+}
+
+void FetchSelectedDetail(SearchPageState* st) {
+    const bool selected = st->selectedIdx >= 0 && st->selectedIdx < static_cast<int>(st->items.size());
+    const auto item = selected ? st->items[st->selectedIdx] : ModSearchItem{};
+    auto key = selected ? std::to_wstring(st->searchGen) + L":" + std::to_wstring(st->selectedIdx) + L":" + item.url : L"";
+    if (key == st->detailKey) return;
+    st->detailKey = std::move(key);
+    const uint64_t generation = ++st->detailGeneration;
+    st->detail = {};
+    st->detailReady = false;
+    st->image = 0;
+    ShowWindow(st->previousImage, SW_HIDE);
+    ShowWindow(st->nextImage, SW_HIDE);
+    ShowWindow(st->fullDetail, selected ? SW_SHOW : SW_HIDE);
+    ShowWindow(st->allShots, selected ? SW_SHOW : SW_HIDE);
+    LayoutPage(st);
+    UpdateThumbnailForSelection(st);
+    if (!selected) return;
+    auto loading = item.name + L"\r\n" + TT("search.loading_detail", L"Đang tải chi tiết…", L"Loading details…");
+    SetWindowTextW(st->fullDetail, loading.c_str());
+    std::thread([alive = st->alive, hwnd = st->hwnd, generation, item] {
+        auto res = std::make_unique<DetailResult>();
+        res->generation = generation;
+        res->ok = GetModDetail(item, res->detail, res->error);
+        if (*alive && PostMessageW(hwnd, WM_SEARCH_DETAIL_DONE, 0, reinterpret_cast<LPARAM>(res.get()))) res.release();
+    }).detach();
+}
+
+void RefreshSuggestions(SearchPageState* st) {
+    auto& rows = st->suggestions;
+    rows.clear();
+    SendMessageW(st->suggestionCombo, CB_RESETCONTENT, 0, 0);
+    if (Cfg().suggestedMods) {
+        for (const auto& item : SuggestedMods()) {
+            if (!IEquals(st->gameId, item.gameId) || (item.nsfw && !Cfg().showNsfw)) continue;
+            rows.push_back(&item);
+            auto title = std::wstring(item.name) + L" · " + item.author;
+            SendMessageW(st->suggestionCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(title.c_str()));
+        }
+    }
+    SendMessageW(st->suggestionCombo, CB_SETCURSEL, 0, 0);
+    SetRowEnabled(st->suggestionInstall, !st->busy && !rows.empty());
+    for (HWND h : {st->suggestionLabel, st->suggestionCombo, st->suggestionInstall})
+        ShowWindow(h, rows.empty() ? SW_HIDE : SW_SHOW);
 }
 
 int MeasureWidth(HDC hdc, HFONT font, const std::wstring& text, int minW, int padX) {
@@ -924,6 +1001,14 @@ void LayoutPage(SearchPageState* st) {
     MoveWindow(st->btnOpenWeb, rx, y, wOpenWeb, btnH, TRUE);
     y += btnH + S(10);
 
+    RefreshSuggestions(st);
+    if (!st->suggestions.empty()) {
+        MoveWindow(st->suggestionLabel, pad, y + S(4), S(110), S(22), TRUE);
+        MoveWindow(st->suggestionCombo, pad + S(115), y, std::max(S(100), availW - S(215)), S(200), TRUE);
+        MoveWindow(st->suggestionInstall, w - pad - S(90), y, S(90), btnH, TRUE);
+        y += btnH + S(8);
+    }
+
     // 3. Bottom bar: Prev | Page | Next | Status | Progress
     int botH = std::max(btnH, S(30));
     int botY = std::max(y + S(120), h - pad - botH);
@@ -961,13 +1046,20 @@ void LayoutPage(SearchPageState* st) {
     MoveWindow(st->btnInstall, st->detailRect.left + inPad, btnAreaTop, detailInnerW, btnH, TRUE);
     MoveWindow(st->btnOpenPage, st->detailRect.left + inPad, btnAreaTop + btnH + btnGap, detailInnerW, btnH, TRUE);
 
-    if (st->btnOpenSettings) {
+    {
         int ph = st->detailRect.bottom - st->detailRect.top;
         int btnsAreaH = 2 * btnH + btnGap + inPad;
         int availH = std::max(S(60), ph - inPad - btnsAreaH);
         int imgBoxH = std::max(S(80), std::min(S(155), (availH * 42) / 100));
         int settingsBtnY = std::min<int>(btnAreaTop - btnH - btnGap, (int)st->detailRect.top + inPad + imgBoxH + S(12));
-        MoveWindow(st->btnOpenSettings, st->detailRect.left + inPad, settingsBtnY, detailInnerW, btnH, TRUE);
+        const auto panelX = st->detailRect.left + inPad;
+        MoveWindow(st->btnOpenSettings, panelX, settingsBtnY, detailInnerW, btnH, TRUE);
+        MoveWindow(st->previousImage, panelX, st->detailRect.top + inPad, S(30), S(24), TRUE);
+        MoveWindow(st->nextImage, panelX + detailInnerW - S(30), st->detailRect.top + inPad, S(30), S(24), TRUE);
+        const int textTop = st->detailRect.top + inPad + imgBoxH + S(4);
+        MoveWindow(st->allShots, panelX, btnAreaTop - S(33), detailInnerW, S(32), TRUE);
+        const int detailBottom = btnAreaTop - (IsWindowVisible(st->allShots) ? S(37) : S(4));
+        MoveWindow(st->fullDetail, panelX, textTop, detailInnerW, std::max(0, detailBottom - textTop), TRUE);
     }
 
     // Adjust col 0 width gently to fill available ListView space
@@ -1256,21 +1348,27 @@ void StartDownloadAndInstall(SearchPageState* st, const ModSearchItem& item, con
     int idx = st->gameIndex;
     GameDef g = games[idx];
 
+    const bool allShots = SendMessageW(st->allShots, BM_GETCHECK, 0, 0) == BST_CHECKED;
+    const bool cachedDetail = st->detailReady && st->selectedIdx >= 0 &&
+        st->selectedIdx < static_cast<int>(st->items.size()) &&
+        st->items[st->selectedIdx].src == item.src && st->items[st->selectedIdx].id == item.id &&
+        st->items[st->selectedIdx].url == item.url;
+    ModDetail detail = cachedDetail ? st->detail : ModDetail{};
     SetBusy(st, true, T("search.downloading"));
     auto alive = st->alive;
     HWND hwnd = st->hwnd;
 
-    std::thread([alive, hwnd, idx, g, item, file]() {
-        const bool trackGb = (item.src == ModSource::GameBanana && !item.id.empty() &&
-                              g.modType == ModType::Migoto && !EndsWithStrI(file.name, L".pak"));
+    std::thread([alive, hwnd, idx, g, item, file, allShots, cachedDetail, detail = std::move(detail)]() mutable {
+        const bool standalonePak = EndsWithStrI(file.name, L".pak");
+        const bool trackGb = item.src == ModSource::GameBanana && !item.id.empty() && !standalonePak;
         std::set<std::wstring> beforeScanPaths;
         std::set<std::wstring> beforeTopDirs;
         ULONGLONG modId = 0;
         ULONGLONG fileId = 0;
         ULONGLONG updatedTs = 0;
 
+        if (!standalonePak) SnapshotModInstallTargets(g, beforeScanPaths, beforeTopDirs);
         if (trackGb) {
-            SnapshotModInstallTargets(g, beforeScanPaths, beforeTopDirs);
             modId = ParseStrictU64(item.id);
             fileId = ExtractGbFileIdFromUrl(file.url);
             if (modId > 0) {
@@ -1299,9 +1397,23 @@ void StartDownloadAndInstall(SearchPageState* st, const ModSearchItem& item, con
             std::wstring label = msg.empty() ? (pct < 85 ? T("search.downloading") : T("search.installing")) : msg;
             PostProgressMsg(alive, hwnd, pct, label);
         }, err);
-        if (ok && trackGb && modId > 0) {
-            std::vector<std::wstring> newDirs = FindNewModInstallDirs(g, beforeScanPaths, beforeTopDirs);
-            WriteGameBananaSourceMetadata(newDirs, modId, fileId, updatedTs);
+        if (ok) {
+            const auto newDirs = standalonePak ? std::vector<std::wstring>{} :
+                FindNewModInstallDirs(g, beforeScanPaths, beforeTopDirs);
+            if (newDirs.empty()) {
+                LOGI(L"Skipping mod page extras for %ls: %ls", item.name.c_str(),
+                    standalonePak ? L"standalone PAK" : L"no new directory detected (possible overwrite)");
+            } else {
+                if (trackGb) WriteGameBananaSourceMetadata(newDirs, modId, fileId, updatedTs);
+                std::wstring extraError;
+                if (!cachedDetail && !GetModDetail(item, detail, extraError))
+                    LOGW(L"Could not fetch mod details: %ls", extraError.c_str());
+                if (detail.url.empty()) detail.url = item.url.empty() ? file.url : item.url;
+                for (const auto& dir : newDirs) {
+                    if (!SaveModPageExtras(dir, detail, allShots, extraError))
+                        LOGW(L"Could not save mod page extras for %ls: %ls", dir.c_str(), extraError.c_str());
+                }
+            }
         }
         if (!*alive) return;
 
@@ -1315,18 +1427,15 @@ void StartDownloadAndInstall(SearchPageState* st, const ModSearchItem& item, con
     }).detach();
 }
 
-void OnInstallSelected(SearchPageState* st) {
+void InstallSearchItem(SearchPageState* st, const ModSearchItem& item) {
     if (st->busy) {
         SetStatus(st, T("err.busy"));
         return;
     }
     const auto& games = Games();
     if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
-    if (st->selectedIdx < 0 || st->selectedIdx >= (int)st->items.size()) return;
-
     int idx = st->gameIndex;
     uint64_t gen = st->searchGen;
-    ModSearchItem item = st->items[st->selectedIdx];
     SetBusy(st, true, T("search.loading_files"));
 
     auto alive = st->alive;
@@ -1351,7 +1460,13 @@ void OnInstallSelected(SearchPageState* st) {
     }).detach();
 }
 
+void OnOpenSearchWeb(SearchPageState* st);
+
 void OnOpenSelectedPage(SearchPageState* st) {
+    if (IsWebOnlySource(st->currentSrc)) {
+        OnOpenSearchWeb(st);
+        return;
+    }
     if (st->selectedIdx < 0 || st->selectedIdx >= (int)st->items.size()) return;
     const std::wstring& url = st->items[st->selectedIdx].url;
     if (!url.empty()) {
@@ -1393,6 +1508,13 @@ void ApplyThemeAndTexts(SearchPageState* st) {
     SetFont(st->lblSource, Th().fontSmall);
     SetFont(st->cmbSource, Th().font);
     if (st->lblSourceHome) SetFont(st->lblSourceHome, Th().fontSmall);
+    SetFont(st->suggestionLabel, Th().font);
+    SetFont(st->suggestionCombo, Th().font);
+    SetFont(st->fullDetail, Th().font);
+    SetWindowTextW(st->suggestionLabel, TT("search.suggestion_title", L"Mod gợi ý", L"Suggested mods"));
+    SetRowTitle(st->suggestionInstall, TT("search.install_suggestion", L"Cài", L"Install"));
+    SetFont(st->allShots, Th().font);
+    SetWindowTextW(st->allShots, TT("search.all_shots", L"Tải cả ảnh chụp", L"Download all screenshots"));
     SetFont(st->editQuery, Th().font);
     SetFont(st->lblPage, Th().fontSmall);
     SetFont(st->lblStatus, Th().fontSmall);
@@ -1472,6 +1594,24 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         st->lvResults = CreateListView(hwnd, ID_LV_RESULTS, false);
         SetupColumns(st->lvResults);
 
+        st->suggestionLabel = CreateLabel(hwnd, 0, TT("search.suggestion_title", L"Mod gợi ý", L"Suggested mods"));
+        st->suggestionCombo = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST,
+            0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(ID_V7_SUGGEST), GetModuleHandleW(nullptr), nullptr);
+        SetFont(st->suggestionCombo, Th().font);
+        MakeRoundedInput(st->suggestionCombo);
+        st->suggestionInstall = CreateRow(hwnd, ID_V7_INSTALL_SUGGEST, RowKind::Button, TT("search.install_suggestion", L"Cài", L"Install"));
+        st->fullDetail = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_TABSTOP | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY,
+            0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(ID_V7_DETAIL), GetModuleHandleW(nullptr), nullptr);
+        SendMessageW(st->fullDetail, EM_SETLIMITTEXT, 0, 0);
+        SetFont(st->fullDetail, Th().font);
+        MakeRoundedInput(st->fullDetail);
+        st->allShots = CreateWindowExW(0, L"BUTTON", TT("search.all_shots", L"Tải cả ảnh chụp", L"Download all screenshots"),
+            WS_CHILD | WS_TABSTOP | BS_AUTOCHECKBOX, 0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(ID_V7_SHOTS),
+            GetModuleHandleW(nullptr), nullptr);
+        SetFont(st->allShots, Th().font);
+        st->previousImage = CreateRow(hwnd, ID_V7_IMAGE_PREV, RowKind::Button, TT("search.image_previous", L"‹", L"‹"));
+        st->nextImage = CreateRow(hwnd, ID_V7_IMAGE_NEXT, RowKind::Button, TT("search.image_next", L"›", L"›"));
+        for (HWND h : {st->fullDetail, st->allShots, st->previousImage, st->nextImage}) ShowWindow(h, SW_HIDE);
         st->btnInstall = CreateRow(hwnd, ID_BTN_INSTALL, RowKind::Button, T("search.btn_install"), L"", true);
         st->btnOpenPage = CreateRow(hwnd, ID_BTN_OPEN_PAGE, RowKind::Button, T("search.btn_open_page"));
         st->btnOpenSettings = CreateRow(hwnd, ID_BTN_OPEN_SETTINGS, RowKind::Button, T("nav.settings"), L"", true);
@@ -1706,6 +1846,42 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         return 0;
     }
 
+    case WM_SHOWWINDOW:
+        if (st && wParam) LayoutPage(st);
+        break;
+    case WM_SEARCH_DETAIL_DONE: {
+        std::unique_ptr<DetailResult> res(reinterpret_cast<DetailResult*>(lParam));
+        if (!st || !res || res->generation != st->detailGeneration ||
+            st->selectedIdx < 0 || st->selectedIdx >= static_cast<int>(st->items.size())) return 0;
+        const auto& item = st->items[st->selectedIdx];
+        if (res->ok && res->detail.nsfw && !Cfg().showNsfw) {
+            SetWindowTextW(st->fullDetail, TT("search.hidden_detail", L"Chi tiết bị ẩn theo cài đặt NSFW.", L"Details hidden by NSFW settings."));
+            return 0;
+        }
+        st->detail = std::move(res->detail);
+        st->detailReady = res->ok;
+        const auto& d = st->detail;
+        std::wstring body = d.title.empty() ? item.name : d.title;
+        body += L"\r\n" + (d.author.empty() ? item.author : d.author);
+        if (!d.license.empty()) body += L"\r\n" + std::wstring(TT("search.license", L"Giấy phép: ", L"License: ")) + d.license;
+        if (!d.updated.empty()) body += L"\r\n" + std::wstring(TT("search.updated", L"Cập nhật: ", L"Updated: ")) + d.updated;
+        body += L"\r\n\r\n" + (d.description.empty() ? item.summary : d.description);
+        if (!res->ok) body += L"\r\n\r\n" + std::wstring(TT("search.detail_failed", L"Không tải được chi tiết đầy đủ.", L"Full details unavailable."));
+        if (!d.files.empty()) {
+            body += L"\r\n\r\n" + std::wstring(TT("search.files", L"Tệp", L"Files"));
+            for (const auto& file : d.files) body += L"\r\n" + file.name;
+        }
+        std::wstring editText;
+        for (size_t i = 0; i < body.size(); ++i) {
+            if (body[i] == L'\n' && (i == 0 || body[i - 1] != L'\r')) editText += L'\r';
+            editText += body[i];
+        }
+        SetWindowTextW(st->fullDetail, editText.c_str());
+        ShowWindow(st->previousImage, d.images.size() > 1 ? SW_SHOW : SW_HIDE);
+        ShowWindow(st->nextImage, d.images.size() > 1 ? SW_SHOW : SW_HIDE);
+        UpdateThumbnailForSelection(st);
+        return 0;
+    }
     case WM_SEARCH_INSTALL_DONE: {
         std::unique_ptr<InstallWorkerResult> res(reinterpret_cast<InstallWorkerResult*>(lParam));
         if (!st || !res) return 0;
@@ -1777,7 +1953,14 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         if (id == ID_CMB_SOURCE && code == CBN_SELCHANGE) {
             st->currentSrc = GetSelectedSource(st);
             st->page = 1;
-            UpdateControlsState(st);
+            if (IsWebOnlySource(st->currentSrc)) {
+                ++st->searchGen;
+                st->items.clear();
+                PopulateResultsListView(st);
+            } else {
+                UpdateControlsState(st);
+            }
+            LayoutPage(st);
             return 0;
         }
         if (id == ID_LBL_SOURCE_HOME && code == STN_CLICKED) {
@@ -1797,8 +1980,30 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         case ID_BTN_BACK:
             Navigate(NavTarget::Game, st->gameIndex);
             return 0;
+        case ID_V7_IMAGE_PREV: case ID_V7_IMAGE_NEXT:
+            if (!st->detail.images.empty()) {
+                const auto count = st->detail.images.size();
+                st->image = (st->image + (id == ID_V7_IMAGE_NEXT ? 1 : count - 1)) % count;
+                UpdateThumbnailForSelection(st);
+            }
+            return 0;
+        case ID_V7_INSTALL_SUGGEST: {
+            const auto row = SendMessageW(st->suggestionCombo, CB_GETCURSEL, 0, 0);
+            if (row < 0 || static_cast<size_t>(row) >= st->suggestions.size()) return 0;
+            const auto& suggestion = *st->suggestions[row];
+            if (!Cfg().suggestedMods || (suggestion.nsfw && !Cfg().showNsfw)) return 0;
+            ModSearchItem item;
+            item.id = std::to_wstring(suggestion.gbModId);
+            item.name = suggestion.name;
+            item.author = suggestion.author;
+            item.url = L"https://gamebanana.com/mods/" + item.id;
+            item.nsfw = suggestion.nsfw;
+            InstallSearchItem(st, item);
+            return 0;
+        }
         case ID_BTN_INSTALL:
-            OnInstallSelected(st);
+            if (st->selectedIdx >= 0 && st->selectedIdx < static_cast<int>(st->items.size()))
+                InstallSearchItem(st, st->items[st->selectedIdx]);
             return 0;
         case ID_BTN_OPEN_PAGE:
             OnOpenSelectedPage(st);
@@ -1837,6 +2042,7 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             return CDRF_DODEFAULT;
         }
         if (hdr->code == LVN_ITEMCHANGED) {
+            if (st->rebuildingResults) return 0;
             NMLISTVIEW* nm = reinterpret_cast<NMLISTVIEW*>(lParam);
             if (!(nm->uChanged & LVIF_STATE)) return 0;
             UINT diff = nm->uNewState ^ nm->uOldState;
@@ -1846,7 +2052,7 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 } else if (ListView_GetNextItem(st->lvResults, -1, LVNI_SELECTED) == -1) {
                     st->selectedIdx = -1;
                 }
-                UpdateThumbnailForSelection(st);
+                FetchSelectedDetail(st);
                 UpdateControlsState(st);
             }
             return 0;

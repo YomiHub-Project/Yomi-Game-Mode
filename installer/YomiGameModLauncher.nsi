@@ -1,4 +1,4 @@
-; Yomi-Game Mod Launcher 0.0.6 - NSIS installer (owner: Claude)
+; Yomi-Game Mod Launcher 0.0.7 - NSIS installer (owner: Claude)
 ; One setup.exe for x86 / x64 / ARM64: picks the native build at install time. Works on Windows 7 SP1+.
 Unicode true
 SetCompressor /SOLID lzma
@@ -7,7 +7,7 @@ ManifestSupportedOS all
 
 !define APPNAME   "Yomi-Game Mod Launcher"
 !define APPEXE    "YomiGameModLauncher.exe"
-!define VERSION   "0.0.6"
+!define VERSION   "0.0.7"
 !define PUBLISHER "Yomi-Project"
 !define URL       "https://github.com/YomiHub-Project/Yomi-Game-Mode"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\YomiGameModLauncher"
@@ -28,7 +28,7 @@ InstallDir "$PROGRAMFILES\${APPNAME}"
 InstallDirRegKey HKLM "${UNINSTKEY}" "InstallLocation"
 RequestExecutionLevel admin
 BrandingText "${APPNAME} ${VERSION} - ${PUBLISHER}"
-VIProductVersion "0.0.6.0"
+VIProductVersion "0.0.7.0"
 VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "FileDescription" "${APPNAME} Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
@@ -114,6 +114,11 @@ Section "!$(SecApp)" SEC_APP
   File "..\tools\ORFix\ORFix.ini"
   File "..\tools\ORFix\LICENSE"
   File "..\tools\ORFix\README.txt"
+  ; 0.0.7: native GI FPS unlocker (xiaonian233, MIT) - built + signed by BUILD_WIN_0.0.7
+  SetOutPath "$INSTDIR\tools\FpsUnlock"
+  File "${BUILD}\tools\FpsUnlock\unlockfps.exe"
+  File "..\tools\FpsUnlock\LICENSE"
+  File "..\tools\FpsUnlock\README.txt"
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   ; 0.0.3: per-machine install -> shortcuts for all users. Remove per-user shortcuts left by 0.0.1/0.0.2.
@@ -160,6 +165,10 @@ Section "un.!$(SecApp)" UNSEC_APP
   Delete "$INSTDIR\tools\ORFix\LICENSE"
   Delete "$INSTDIR\tools\ORFix\README.txt"
   RMDir "$INSTDIR\tools\ORFix"
+  Delete "$INSTDIR\tools\FpsUnlock\unlockfps.exe"
+  Delete "$INSTDIR\tools\FpsUnlock\LICENSE"
+  Delete "$INSTDIR\tools\FpsUnlock\README.txt"
+  RMDir "$INSTDIR\tools\FpsUnlock"
   RMDir "$INSTDIR\tools"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
