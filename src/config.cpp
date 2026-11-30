@@ -174,6 +174,9 @@ void LoadConfig() {
         else if (k == L"warnGameRunning") g_cfg.warnGameRunning = v == L"1";         // 0.0.6
         else if (k == L"giServer") { int t = _wtoi(v.c_str()); g_cfg.giServer = (t >= 0 && t <= 2) ? t : 0; }   // 0.0.7
         else if (k == L"suggestedMods") g_cfg.suggestedMods = v == L"1";            // 0.0.7
+        else if (k == L"impSource") g_cfg.impSource = (v == L"1") ? 1 : 0;           // 0.0.8
+        else if (k == L"impCheckOnStart") g_cfg.impCheckOnStart = v == L"1";        // 0.0.8
+        else if (k == L"impAutoUpdate") g_cfg.impAutoUpdate = v == L"1";            // 0.0.8
         else if (k.compare(0, 5, L"game.") == 0) {
             // game.<id>.<field>
             size_t d = k.find(L'.', 5);
@@ -300,6 +303,9 @@ void SaveConfig() {
     o += L"warnGameRunning=" + std::wstring(g_cfg.warnGameRunning ? L"1" : L"0") + L"\n";
     o += L"giServer=" + std::to_wstring(g_cfg.giServer) + L"\n";
     o += L"suggestedMods=" + std::wstring(g_cfg.suggestedMods ? L"1" : L"0") + L"\n";
+    o += L"impSource=" + std::to_wstring(g_cfg.impSource) + L"\n";                                       // 0.0.8
+    o += L"impCheckOnStart=" + std::wstring(g_cfg.impCheckOnStart ? L"1" : L"0") + L"\n";
+    o += L"impAutoUpdate=" + std::wstring(g_cfg.impAutoUpdate ? L"1" : L"0") + L"\n";
     for (const auto& kv : g_cfg.games) {
         o += L"game." + kv.first + L".exe=" + Escape(kv.second.exePath) + L"\n";
         o += L"game." + kv.first + L".args=" + Escape(kv.second.launchArgs) + L"\n";
