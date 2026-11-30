@@ -6,7 +6,7 @@
 )
 $ErrorActionPreference = 'Stop'
 
-Write-Output '==== Yomi-Game Mod Launcher 0.0.7 Windows Build ===='
+Write-Output '==== Yomi-Game Mod Launcher 0.0.8 Windows Build ===='
 Write-Output ("Date: " + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
 Write-Output ("Mode: " + $Mode)
 Write-Output ("Toolchain: MSVC Build Tools ($VsBuild) with static CRT (/MT)")
@@ -22,7 +22,7 @@ function Invoke-BuildTarget([string]$arch, [string]$vcvarsName, [string]$subVer)
     Write-Output "== [$arch] Initializing $vcvars =="
 
     $lzmaList = @('7zAlloc','7zArcIn','7zBuf','7zCrc','7zCrcOpt','7zDec','7zStream','Bcj2','Bra','Bra86','BraIA64','CpuArch','Delta','Lzma2Dec','LzmaDec','Ppmd7','Ppmd7Dec')
-    $cppList = @('main','ui','games','config','util','log','net','i18n','mods','packages','ui_game','ui_settings','extensions','archive','platforms','fps','search','ui_search','pakmods','modmenu','assetmods','fomod','gbtools','hmm','dlbar','hashdb','gitools','reshade','selftest_v7','ui_gitools')
+    $cppList = @('main','ui','games','config','util','log','net','i18n','mods','packages','ui_game','ui_settings','extensions','archive','platforms','fps','search','ui_search','pakmods','modmenu','assetmods','fomod','gbtools','hmm','dlbar','hashdb','gitools','reshade','selftest_v7','ui_gitools','importers','credits')
     $lzmaCmds = ($lzmaList | ForEach-Object { "cl %CFLAGS_LZMA% /Fo`"$obj\lz_$_.obj`" `"$Root\third_party\lzma\$_.c`" || exit /b 1" }) -join "`r`n"
     $cppFiles = ($cppList | ForEach-Object { "`"$Root\src\$_.cpp`"" }) -join ' '
 
@@ -169,7 +169,7 @@ if ($Mode -ne 'package') {
 
 if ($Mode -ne 'build') {
     Write-Output ''
-    Write-Output '== Packaging 0.0.7 =='
+    Write-Output '== Packaging 0.0.8 =='
     foreach ($oldV in @('0.0.1','0.0.2','0.0.3','0.0.4','0.0.5','0.0.5.1','0.0.6')) {
         $oldDir = Join-Path $Root "Output\old_$oldV"
         New-Item -ItemType Directory -Force -Path $oldDir | Out-Null
@@ -201,7 +201,7 @@ if ($Mode -ne 'build') {
     $nsisRc = $LASTEXITCODE
     Pop-Location
     if ($nsisRc -ne 0) { throw "NSIS failed ($nsisRc)" }
-    $setupInfo = Get-Item (Join-Path $Root 'Output\YomiGameModLauncher-0.0.7-Setup.exe')
+    $setupInfo = Get-Item (Join-Path $Root 'Output\YomiGameModLauncher-0.0.8-Setup.exe')
     Write-Output "[nsis] Built $($setupInfo.Name) ($($setupInfo.Length) bytes)"
 
     & (Join-Path $Root 'tools_src\package_win.ps1') -Root $Root
@@ -227,11 +227,11 @@ if ($Mode -ne 'build') {
     }
     & cmd.exe /c "`"$Root\appx\BUILD_APPXBUNDLE.bat`"" 2>&1 | ForEach-Object { "$_" }
     Get-Content (Join-Path $Root 'appx\build_appx_log.txt') | ForEach-Object { $_ }
-    $bundlePath = Join-Path $Root 'Output\YomiGameModLauncher-0.0.7.appxbundle'
+    $bundlePath = Join-Path $Root 'Output\YomiGameModLauncher-0.0.8.appxbundle'
     if (-not (Test-Path $bundlePath)) { throw 'Missing .appxbundle' }
 
     Write-Output ''
-    Write-Output '== Output 0.0.7 Checksums =='
+    Write-Output '== Output 0.0.8 Checksums =='
     Get-ChildItem (Join-Path $Root 'Output') -File | Sort-Object Name | ForEach-Object {
         $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
         Write-Output ("{0} | {1} bytes | {2}" -f $_.Name, $_.Length, $h)
@@ -239,4 +239,4 @@ if ($Mode -ne 'build') {
 }
 
 Write-Output ''
-Write-Output '==== BUILD_WIN_0.0.7 COMPLETED SUCCESSFULLY ===='
+Write-Output '==== BUILD_WIN_0.0.8 COMPLETED SUCCESSFULLY ===='
