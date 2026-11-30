@@ -737,3 +737,83 @@ MSVC 2022 Build Tools `/MT` + Windows SDK (signtool, makeappx) + NSIS qua `BUILD
 
 ### 6. Ngày thực hiện
 - 29/11/2026 15:30 → 30/11/2026 (UTC+7).
+
+## 0.0.8 — Codex, giao diện
+
+1. **Hạng mục** — Menu Mods 51 vị trí theo bảy nhóm; mục không áp dụng có nhãn và bị vô hiệu hóa. Hợp nhất thao tác hàng loạt; thêm nhóm Model Importer, bảng ghi công và điểm gọi SelftestV8/kiểm tra importer.
+2. **Lỗi phát hiện** — Bố cục cũ ẩn mục theo loại game, bảng dự án thiếu tác giả/giấy phép, phép kiểm tra phiên bản trong selftest vẫn dùng 0.0.7. StartupCatalogAndIcons là hàm static trong extensions.cpp và được gọi khi tải danh sách extension.
+3. **Tệp/lệnh** — src/ui_game.cpp, src/ui_settings.cpp, src/main.cpp. Lệnh kiểm cú pháp: cl /nologo /Zs /std:c++17 /utf-8 /DWINVER=0x0601 /D_WIN32_WINNT=0x0601 /DUNICODE /D_UNICODE /EHsc /Ithird_party /Ithird_party\qrcodegen src\ui_game.cpp src\ui_settings.cpp src\main.cpp.
+4. **Công cụ** — PowerShell, Node.js, Visual Studio 2022 Build Tools (vcvarsall amd64_x86 và amd64).
+5. **Kiểm thử** — Đếm mã bố cục: 7 + 7 + 8 + 5 + 11 + 9 + 4 = 51. MSVC /Zs x86/x64 đều exit 0. Kiểm thử trực tiếp giao diện và mạng thuộc lượt tích hợp.
+6. **Ngày** — 30/11/2026 (UTC+7).
+
+## 0.0.8 — Codex, tiếp quản tài liệu phát hành
+
+1. **Hạng mục** — Cập nhật README 0.0.8 theo mẫu hiện có và viết ghi chú phát hành từ build 5 và nhật ký QA.
+2. **Vấn đề phát hiện** — README trên nhánh mặc định còn 0.0.7; GitHub trả 404 cho trang Release 0.0.8 trong phiên trình duyệt chưa đăng nhập. Git CLI không phân giải github.com và thư mục mã trên máy không có metadata Git.
+3. **Tệp** — README.md, Output/RELEASE_NOTES_v0.0.8.md và nhật ký tiến độ.
+4. **Công cụ** — PowerShell, Get-FileHash, Git, GitHub và Edge.
+5. **Kiểm thử** — 8/8 tên tệp, số byte và SHA-256 khớp Output. Video QA gốc quay toàn màn hình, còn chờ rà và che thông tin trước khi đăng.
+6. **Ngày** — 30/11/2026 (UTC+7).
+- 30/11/2026 — Codex: commit mã 0.0.8, tài liệu, manifest và các gói Output qua GitHub. Khắc phục lỗi upload bằng các nhóm tệp nhỏ. PR #1 đã hợp nhất, xác minh danh sách tệp Release và SHA-256 8/8; chưa tải video QA gốc.
+
+## Phiên bản 0.0.8 — 30/11/2026 08:30 → ~10:30 (Claude điều phối + ChatGPT Codex)
+
+**Nguồn yêu cầu:** sheet "Project - Yomi-Game Mod Launcher" (Feature Check → Update 38 dòng, Menu Mods 51 mục, Website Update, Website Game Mod) và "Project GitHub" (mục XXV + Rar/Zip Unpack + Aniyomi/Mangayomi/Nekoyomi); tin nhắn chủ dự án 30/11/2026: chuyển đổi/tối ưu cho Windows 7+ x86/x64/ARM64 và Linux; **mọi repo GitHub phải ghi tác giả các project GitHub và phần mềm liên quan**; lưu tiến độ ≤ 5 phút/lần.
+**Quyết định của chủ dự án:** Linux tiếp tục chạy bản Windows qua Wine/Proton (1a); giao giao diện cho ChatGPT Codex (2b). Đặc tả: `docs/SPEC_0.0.8.md`, giao việc: `docs/HANDOFF_CODEX_0.0.8.md`.
+
+### 1. Hạng mục đã sửa / thêm
+- **Model Importer (sheet dòng 32):** repo `YomiHub-Project/Yomi-Game-Mod-Model-Importer` (trước chỉ có LICENSE + README 2 dòng) nay chứa `importers.json` (schema 1, 7 importer: GIMI, HIMI, SRMI, WWMI, ZZMI, EFMI, 3DMIGOTO — repo phát hành, tên gói, XXMI Libs, cách nạp hook/direct/cbt, tệp phiên bản, tệp bắt buộc, tác giả, giấy phép), `d3dx/<ID>.ini`, README chuẩn Standard, `CREDITS.md`. App: `src/importers.cpp` (danh mục: cache `Data\Extensions\importers.cache` → bản tích hợp `importers_fallback.inc`; `RefreshImporterCatalog`, `ResolveImporterSource`, `ApplyImporterD3dxDefaults`, `CheckImporterLatest`, `ImporterUpdateAvailable`, `StartupImporterCheck`). Gói nhị phân vẫn tải từ Releases của tác giả gốc.
+- **Cài đặt → Model Importer** (Codex): nguồn *Danh mục Yomi* / *Repo gốc của tác giả*, *Kiểm tra cập nhật importer khi khởi động*, *Tự cài cập nhật importer*, *Cập nhật danh mục importer*, *Kiểm tra bản mới*, bảng 7 importer (bản đã cài / mới nhất / tác giả / giấy phép). Trang game: *Cài/Cập nhật Model Importer* hiện "Đã cài x · có bản y".
+- **Menu Mods thống nhất 51 mục** (Codex, sheet "Menu Mods" + Update dòng 36): 7 nhóm thu gọn (Khởi chạy 7 · Thư mục & tiện ích 7 · Công cụ 8 · Loại mod 5 · Danh sách mod 11 · Sửa & bảo trì 9 · Preset 4), cùng vị trí cho mọi extension; mục không áp dụng được làm mờ + ghi "Không áp dụng cho game này" (trước: bị ẩn → mỗi game một bố cục).
+- **Bật/Tắt tất cả = nút gạt** (Codex) thay 2 nút.
+- **Ghi công tác giả** (yêu cầu 08:41): `docs/credits.json` (141 mục: 126 repo của sheet + phần mềm đi kèm + công cụ build; tác giả = chủ repo; giấy phép đọc từ tệp LICENSE thật của từng repo; trạng thái Đã tích hợp / Tham khảo / Không tích hợp (kèm lý do) / Không còn tồn tại / Đi kèm) → `tools_src/gen_credits.py` sinh `src/credits_data.inc` (app), `docs/CREDITS.md`, `CREDITS.md` + mục Tác giả trong README của 12 repo extension, Yomi-Game-Mod-Fix, Yomi-Game-Mod-Model-Importer, trang `game-mod/credits.html` trên Yomi-Website (liên kết từ 4 trang). *Dự án GitHub đã sử dụng* trong app (Codex): cột Tác giả, Giấy phép, Trạng thái + lọc trạng thái (thêm 36 repo trước đó còn thiếu).
+- **Yomi-Game-Mod-Fix:** README viết lại theo mẫu Standard.
+- **Tương thích:** `tools_src/check_imports.py` (đọc PE thuần Python: subsystem ≤ 6.1, không DLL `api-ms-win-*`/ucrtbase/vcruntime/shcore, không API Win8+ nhập tĩnh). Linux: sửa lỗi AppImage (xem mục 2).
+- **Nhập mod chọn nhiều tệp** (`PickFiles`, OFN_ALLOWMULTISELECT).
+- **Không tích hợp (ghi lý do trong credits):** Glacier (chỉ exe + dữ liệu mã hoá + `anti-ban.json`), EightySixK/Arknights-Endfield-FPS-Unlocker (`ace_inject.dll` can thiệp anti-cheat ACE), lanylow/genshin-utility và Nevvy/genshin-unlock (tiêm DLL/ghi bộ nhớ), DynamiByte/Endfield-Uncensored, mod menu/bot/AHK/Il2CppDumper, winrar-keygen.
+
+### 2. Lỗi phát hiện
+| # | Lỗi | Nơi phát hiện | Sửa |
+|---|---|---|---|
+| L1 | AppImage chỉ chép tệp cấp 1 của ứng dụng (`find -maxdepth 1 -type f`) → từ 0.0.5 bản AppImage thiếu `7z\7zz.exe`, `tools\FpsUnlock`, `tools\ORFix`, `docs\` | rà script Linux + thử AppRun với wine giả | `linux/yomi-game-mod-launcher.sh`: chép mọi tệp và thư mục trừ `Data/` |
+| L2 | `hmm.cpp` dùng `std::make_shared` không `#include <memory>` (MSVC tự kéo vào, MinGW lỗi) | build thử MinGW x64 | thêm `#include <memory>` |
+| L3 | Selftest v7 so chuỗi phiên bản cứng "0.0.7" → hỏng ở mọi bản mới | build 1 | `CompareVersions(YOMI_VERSION, "0.0.7") >= 0` |
+| #1 | So phiên bản importer: `main.ini` ghi "8.94", Release là "v8.9.4" → v8.9.5 sẽ không bao giờ được báo | QA bảng Model Importer | so tag với tag (`yomi_version.txt` ghi lúc cài) |
+| #2 | Bảng importer: cột "Bản đã cài" trống tới khi bấm *Kiểm tra bản mới* | QA | làm mới bảng khi mở nhóm cài đặt |
+| #3 | libarchive ghi giấy phép "CC0-1.0" (bộ phân loại bắt nhầm chữ CC0) | QA bảng ghi công | sửa thành BSD-2-Clause, sinh lại mọi CREDITS |
+| #4 | Hộp *Nhập mod* chỉ nhận 1 tệp (chọn 5 tệp → nhập 1) | QA | `PickFiles` đa chọn |
+| #5 | Bật/Tắt tất cả / đã chọn gửi F10 một lần cho MỖI mod (5 mod → 5 lần nạp lại) | QA + Nhật ký | `ModBatchScope`: chỉ 1 lần F10 sau cả lô |
+| #6 | Đổi nhóm menu: dải cảnh báo xung đột để lại vệt vàng đè danh sách mod | QA | `RedrawWindow(... RDW_ALLCHILDREN)` |
+| #7 | "Xoá mod" ở game 3Dmigoto ghi "Không áp dụng" (gây hiểu lầm) | QA | chú thích "dùng «Xoá đã chọn» trong Danh sách mod" |
+| #8 | Mục Script Hook V chỉ ghi "Trang tải chính thức" | QA bản MSIX (GTA V) | "Script Hook V — trang tải chính thức" |
+| #9 | Ô thay thế (MIMITools, Tham số, Tìm, Preset) khi không áp dụng chỉ là chữ, không có khung | QA bản MSIX | tạo bằng `RowKind::Action` (khung + làm mờ) |
+| — | Build 3/selftest bản cài: mục ReShade lỗi khi game giả `GenshinImpact.exe` đang chạy | QA | không phải lỗi mã (ReShade từ chối bật/tắt khi game chạy) — đóng game giả rồi chạy lại: ALL PASSED |
+
+### 3. Dòng lệnh / tệp đã sửa
+- Mới: `src/importers.cpp`, `src/importers_fallback.inc`, `src/credits.cpp`, `src/credits_data.inc`, `docs/credits.json`, `docs/importers.json`, `docs/CREDITS.md`, `docs/SPEC_0.0.8.md`, `docs/HANDOFF_CODEX_0.0.8.md`, `tools_src/gen_credits.py`, `tools_src/check_imports.py`, `tools_src/BUILD_WIN_0.0.8.bat`, `QA/*008*` (lưu trong `tests/test app/QA_scripts/`).
+- `src/core.h` (khối 0.0.8: ImporterDef, CreditEntry, AppConfig impSource/impCheckOnStart/impAutoUpdate, PickFiles, ModBatchScope; YOMI_VERSION 0.0.8), `src/config.cpp` (3 khoá mới), `src/packages.cpp` (`InstallOrUpdateImporter` dùng `ResolveImporterSource` + `ApplyImporterD3dxDefaults`), `src/modmenu.cpp` (integrity dùng `requiredFiles`), `src/mods.cpp` (`ModBatchScope`), `src/util.cpp` (`PickFiles`), `src/hmm.cpp` (`<memory>`), `src/selftest_v7.cpp` (so phiên bản).
+- Codex: `src/ui_game.cpp` (C1 51 mục/7 nhóm, C2 nút gạt, phiên bản importer), `src/ui_settings.cpp` (C3 nhóm Model Importer, C4 GetCredits), `src/main.cpp` (SelftestV8, StartupImporterCheck). Claude QA fix trong 2 tệp UI có chú thích `// 0.0.8 QA fix (Claude)`.
+- `linux/yomi-game-mod-launcher.sh`, `linux/install.sh`, `build.sh`, `tools_src/build_win_impl.ps1`, `package_win.ps1`, `package_linux.sh`, `installer/YomiGameModLauncher.nsi`, `appx/BUILD_APPXBUNDLE.bat`, `appx/stage/*/AppxManifest.xml`, `res/app.rc`, `res/loader.rc` → 0.0.8.
+
+### 4. Công cụ đã dùng
+Claude (container: MinGW-w64 GCC 13.2 build thử + kiểm tra cú pháp, ShellCheck, appimagetool, git; device_bash trên máy chủ dự án; computer use: File Explorer, app ChatGPT), **ChatGPT Codex** (app ChatGPT Desktop: UI + MSVC `/Zs` x86/x64), **Visual Studio 2022 Build Tools (MSVC v143 /MT)** + Windows SDK 10.0.26100 (makeappx, signtool) + NSIS qua `tools_src\BUILD_WIN_0.0.8.bat`, **Visual Studio Code** (xem mã), Git/GitHub (push 16 repo), ffmpeg gdigrab (quay video QA), PowerShell (cài Setup/MSIX, kiểm tra chữ ký).
+
+### 5. Kết quả kiểm thử
+- Selftest `--selftest --exit`: x64 + x86 **ALL PASSED** (thêm 11 mục v8: danh mục importer 7 mục, gói + tác giả + giấy phép, từ chối schema lạ / id sai / `..`, d3dx chỉ thêm khoá thiếu, nguồn theo cài đặt, ghi công ≥ 120 mục đủ tác giả/giấy phép, mọi extension 3Dmigoto có importer trong danh mục, phiên bản 0.0.8). Bản cài Setup: 118 mục ALL PASSED.
+- Quét import Win7 (`check_imports.py`): launcher x86/x64, YomiLoader64, unlockfps, 7zz — subsystem 6.1, chỉ DLL hệ thống có từ Win7, không API Win8+; ARM64 subsystem 6.2 (Win10+).
+- QA giao diện có video (Portable x64 mới, rồi Setup + MSIX — chủ dự án bấm UAC): 12 extension cài từ website; GIMI v8.9.4 + XXMI Libs 1.3.3 cài qua danh mục Yomi; danh mục tự tải lúc khởi động; Cài đặt → Model Importer; Dự án GitHub (141 mục, lọc); chọn game, F10 tới game giả; nhập 1 + nhiều mod; Làm mới; xung đột; nút gạt (DISABLED trên đĩa, 1 F10); nhận diện nhân vật (Aino); 7 nhóm đủ 51 mục ở GI/BA/GTA V; preset tên tiếng Việt lưu/áp dụng; Tìm mod GameBanana (chi tiết, ảnh, giấy phép); Giới thiệu đủ 8 chức năng; Nhật ký sao chép. Setup 0.0.8: chữ ký Valid, `unlockfps.exe` Valid. MSIX 0.0.8 x64: Status Ok, chạy được.
+- Linux: AppImage + tar.gz đóng gói từ Portable x64 cuối, AppRun + wine giả chép đủ `7z/ docs/ tools/`, exe trong AppImage trùng byte với exe đã ký.
+- Thiết bị ngoài: `adb devices` trống, không có ổ/thiết bị USB di động → không có thiết bị ngoài chạy được ứng dụng Windows (Xiaomi 15T chỉ hiện qua Phone Link). Chưa có máy Win7/ARM64/Linux thật (ROADMAP #17).
+- Khởi động Portable x64 (3 lần, `QA\54_DO_TOC_DO_KHOI_DONG.bat`): 0.0.7 trung bình 318 ms → 0.0.8 312 ms; RAM sau 1,5 s 23,9 → 24,5 MB. Dung lượng: exe x64 2 782 328 → 2 863 736 B; Setup 4 867 840 → 4 914 448 B; Portable x64 2 491 590 → 2 520 476 B; appxbundle 7 556 619 → 7 636 277 B; AppImage 3 324 408 → 3 348 984 B (thêm bảng ghi công 141 mục + danh mục importer tích hợp).
+
+### 6. Ngày thực hiện
+30/11/2026 (08:30 → ~10:30, giờ Việt Nam).
+
+### 0.0.8 — Phát hành và hoàn tất (30/11/2026 ~10:30 → 14:10)
+- **Phát hành:** Release `v0.0.8` (Latest, 8 tệp; Codex công bố qua GitHub Desktop) — SHA-256 cả 8 tệp khớp build 5; mã nguồn trên `main` (PR #1) khớp mã cuối của Claude. README có bảng tải trỏ Releases.
+- **Website** (Yomi-Website `28b2034`): trang Tải về trỏ v0.0.8, mục "★ Mới trong 0.0.8" trong Hướng dẫn, trang Tác Giả sinh lại.
+- **Lỗi phát hiện sau phát hành:** libarchive bị phân loại CC0 → sửa `docs/credits.json` thành BSD-2-Clause và sinh lại `credits_data.inc`, `docs/CREDITS.md`, CREDITS.md của Yomi-Game-Mod-Fix, Model-Importer, 12 repo extension và trang website (bản 0.0.8 đã phát hành vẫn ghi CC0 trong bảng ghi công — sửa ở bản sau).
+- **Dữ liệu kiểm thử** lên `tests/test app/`: 2 video (đã làm mờ khung chat, tên tài khoản OneDrive, trang Home của Explorer và đường dẫn người dùng trong nhật ký; video 2 chỉ giữ 7 phút đầu vì phần sau ghi nhầm cửa sổ khác), 52 ảnh, script QA 0.0.8, log build/cài đặt/khởi động/thiết bị (đổi đường dẫn người dùng thành `%USERPROFILE%`). Sau đó xoá trên máy: `Output\QA`, script `QA\`, `_sync\c008_*`, gói 0.0.7 trong `Output\` (đã có ở Releases).
+- **A.I Brain** (cả hai bản trên máy): bài học 75–88 trong `04`, cập nhật `00/01/03/05/09/10/11/12`.
+- Công cụ: git, ffmpeg (libx264 CRF 30, boxblur), Pillow, device_bash, computer use. Ngày: 30/11/2026.

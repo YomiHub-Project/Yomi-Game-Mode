@@ -124,3 +124,39 @@ Ghi sau mỗi bước (nhịp ≤ 5 phút). Giờ Việt Nam (UTC+7).
 - 2026-11-29 21:59 (Claude): ghép lõi + UI Codex đợt 2; mingw x64 link thử đạt (0 lỗi); QA\ 0.0.7 (14 script); bắt đầu build chính thức BUILD_WIN_0.0.7.bat.
 - 2026-11-29 22:26 (Claude): BUILD_WIN_0.0.7 COMPLETED — selftest x64+x86 ALL PASSED (Gi72 GB16433 C++ khớp Python byte-to-byte, ReShade UTF-8 sửa); Setup 4 864 440 B, appxbundle 7 550 566 B, Portable x64 2 489 400 B. Bắt đầu QA giao diện + video.
 - 2026-11-29 23:55 (Claude): QA giao diện 0.0.7 có video — sửa 5 lỗi UI, build lại (ALL PASSED), cài Setup+MSIX 0.0.7 OK, gói Linux; viết TECHNICAL_UPDATE_NOTES/README/RELEASE_NOTES.
+- 30/11/2026 08:44 — [Claude] 0.0.8 bắt đầu: đã đọc sheet + A.I Brain; quyền: 16 repo push, 7 app, xoá tệp; Linux = Wine/Proton (1a), UI giao Codex.
+- 30/11/2026 08:48 — [Claude] SPEC_0.0.8 + core.h 0.0.8 + HANDOFF_CODEX_0.0.8 sẵn sàng; giao Codex C1–C5.
+| 30/11/2026 | Codex | Đã ghi CODEX REVIEW 0.0.8 vào bàn giao. |
+- 30/11/2026 08:58 — [Claude] Lõi 0.0.8 vào D: importers.cpp, credits.cpp(+credits_data.inc 141 mục), config/packages/modmenu; repo Model-Importer đã đẩy importers.json.
+- 30/11/2026 08:59 — [Claude] Chủ dự án yêu cầu lưu tiến độ ≤ 5 phút/lần. Đang: build thử MinGW x64 (phát hiện hmm.cpp thiếu <memory> → sửa), 12 repo extension + Mod-Fix có CREDITS.md/Tác giả. Codex: đã ghi CODEX REVIEW 0.0.8, đang làm C1–C5.
+- 30/11/2026 09:02 — [Claude] Build thử MinGW x64 lõi 0.0.8 link OK (import Win7 OK); tools_src/check_imports.py (quét Win7) chạy đúng với exe 0.0.7; script build/NSIS/MSIX/rc nâng 0.0.8; trang credits.html cho Yomi-Website; chuẩn bị đẩy 12 repo extension + Mod-Fix.
+- 30/11/2026 09:03 — [Claude] Đã đẩy 12 repo extension + Mod-Fix (CREDITS.md + README Tác giả) + Yomi-Website (credits.html, 90a4a89). Script build/NSIS/MSIX/rc 0.0.8 vào D:. Chủ dự án dừng computer use → chờ Codex qua tệp.
+- 30/11/2026 - [Codex] C1–C2: menu dùng chung bảy nhóm và nút gạt hàng loạt; đối chiếu lại các vị trí.
+- 30/11/2026 - [Codex] C3–C5: đã nối Cài đặt importer, bảng ghi công và điểm gọi khi khởi động/tự kiểm thử.
+- 30/11/2026 09:06 — [Claude] Lỗi Linux: AppImage chỉ chép tệp cấp 1 → thiếu 7z/docs/tools (từ 0.0.5). Đã sửa + thử bằng wine giả (đủ thư mục con, không chép Data/). Codex đang /Zs C1–C5.
+- 30/11/2026 09:07 — [Claude] Chép 21 script QA 0.0.8 vào QA\ (quay video, portable mới, selftest, đo khởi động, cài Setup/MSIX, thiết bị ngoài, release). Chờ Codex xong UI để build.
+- 30/11/2026 - [Codex] Xác minh đủ 51 vị trí; MSVC /Zs x86 và x64 đạt trên cả ba tệp. Đã cập nhật ghi chú kỹ thuật và A.I Brain.
+- 30/11/2026 - [Codex] CODEX 0.0.8 UI DONE đã ghi cuối HANDOFF.
+- 30/11/2026 09:08 — [Claude] Codex báo CODEX 0.0.8 UI DONE (/Zs x86+x64 đạt). Claude ghép + build thử.
+- 30/11/2026 09:11 — [Claude] Ghép UI Codex: build thử MinGW x64 đầy đủ link OK, import Win7 OK. Bắt đầu build chính thức MSVC (BUILD_WIN_0.0.8.bat).
+- 30/11/2026 09:13 — [Claude] Đã chạy tools_src\BUILD_WIN_0.0.8.bat (MSVC /MT x86/x64/ARM64 + ký số + selftest + đóng gói).
+- 30/11/2026 09:17 — [Claude] Build 1: 3 kiến trúc OK, selftest lỗi 1 mục (v7 so chuỗi '0.0.7' cứng) → sửa thành >= 0.0.7; 11/11 mục v8 PASS. Build lại.
+- 30/11/2026 09:20 — [Claude] Build 2 đang chạy (đã qua biên dịch, tới quét import).
+- 30/11/2026 09:23 — [Claude] Build 2 BUILD_WIN_0.0.8 COMPLETED SUCCESSFULLY, selftest x64/x86 exit=0.
+- 30/11/2026 09:24 — [Claude] Gói Linux 0.0.8 (AppImage 3 348 984 B, tar.gz 2 597 618 B) — thử AppRun + wine giả: chép đủ 7z/docs/tools, exe trùng bản ký. Quét import Win7: 6 exe OK. Bắt đầu QA giao diện + video.
+- 30/11/2026 09:29 — [Claude] QA đợt 1 (video đang quay): 12 extension cài từ web OK, GIMI v8.9.4 + XXMI 1.3.3 cài qua danh mục Yomi OK, Cài đặt Model Importer + Dự án GitHub (tác giả/giấy phép) OK. Lỗi #1 so phiên bản importer (8.94 vs v8.9.4) → sửa; #2 bảng 'Bản đã cài' trống → sửa; #3 libarchive ghi CC0 → BSD-2-Clause. Chờ build lại.
+- 30/11/2026 09:32 — [Claude] QA: F10 gửi tới game giả OK; Nhập mod OK; lỗi #4 chọn nhiều tệp chỉ nhập 1 → thêm PickFiles (đa chọn). Đang thử danh sách mod/nút gạt/preset.
+- 30/11/2026 09:34 — [Claude] QA: nút gạt Bật/Tắt tất cả OK (DISABLED trên đĩa), cảnh báo xung đột OK. Lỗi #5: bật/tắt hàng loạt gửi F10 mỗi mod một lần (5 lần) → ModBatchScope, chỉ 1 lần. Đang thử nhóm Thư mục/Công cụ/Loại mod/Sửa & bảo trì/Preset.
+- 30/11/2026 09:36 — [Claude] QA: 51 mục/7 nhóm giống nhau ở GI và BA OK; bảng nhân vật (Aino) OK; preset tiếng Việt OK; Tìm mod GameBanana BA OK. Lỗi #6 vệt dải xung đột đè danh sách → RedrawWindow; #7 'Xoá mod' ghi 'không áp dụng' ở game 3Dmigoto → gợi ý dùng 'Xoá đã chọn'. Build lần 3.
+- 30/11/2026 09:42 — [Claude] Build 3: selftest ReShade lỗi do game giả GenshinImpact.exe đang chạy (ReShade từ chối khi game chạy — đúng thiết kế, không phải lỗi mã). Đóng game giả → build 4.
+- 30/11/2026 09:48 — [Claude] Build 4 COMPLETED, selftest x64/x86 ALL PASSED, import Win7 6 exe OK. Gói Linux làm lại từ Portable x64 cuối (exe trùng). Tiếp: QA lại các lỗi đã sửa trên Portable mới + cài Setup/MSIX.
+- 30/11/2026 09:50 — [Claude] QA lại trên build 4: #1 #2 #4 #5 #6 #7 đều đã sửa (đa chọn nhập 2 mod, 1 lần F10/5 mod, không còn vệt, bảng importer hiện 8.94/v8.9.4). Chờ chủ dự án bấm UAC để cài Setup/MSIX.
+- 30/11/2026 10:04 — [Claude] Bản cài Setup 0.0.8: selftest ALL PASSED (118), chữ ký Valid; MSIX 0.0.8 x64 cài + chạy OK (trang GTA V 7 nhóm). Lỗi #8 nhãn Script Hook V chung chung, #9 ô MIMITools N/A không có khung → sửa, build 5.
+- 30/11/2026 10:05 — [Claude] Build 5 đang chạy; soạn TECHNICAL_UPDATE_NOTES 0.0.8 (6 mục, 13 lỗi).
+- 30/11/2026 10:10 — [Claude] Build 5 COMPLETED (selftest x64/x86 exit=0). Gói Linux cuối từ build 5 (exe trùng). Kiểm lại #8/#9 trên Portable + đo khởi động.
+- 30/11/2026 10:12 — [Claude] #8/#9 xác nhận đã sửa (GTA V). Đo khởi động: 0.0.7 318 ms → 0.0.8 312 ms; RAM ~24 MB. Dừng quay video. Tiếp: xử lý video/ảnh (che thông tin cá nhân), README, notes, đẩy GitHub + Release.
+- 30/11/2026 - [Codex] Đối chiếu sau bàn giao: build 5 hoàn tất, selftest x64/x86 exit 0; Output có 7 gói 0.0.8 và chứng chỉ, đã tính SHA-256 đủ 8 tệp. README tại thời điểm rà chưa có 0.0.8; GitHub API không truy cập được từ phiên này. Phần phát hành giữ theo phân công Claude.
+- 30/11/2026 - [Codex] Cập nhật README và ghi chú phát hành 0.0.8, kiểm chứng 8/8 tệp. GitHub còn README 0.0.7, Release 0.0.8 trả 404 khi xem công khai. Cần phiên GitHub đăng nhập có quyền phát hành; giữ video QA và gói cũ trên máy.
+- 30/11/2026 - [Codex] Lưu bản nháp GitHub Release 0.0.8 và xác nhận đủ 8 tệp sau tải lại. Chờ commit nguồn 0.0.8 trước khi công bố tag.
+- 30/11/2026 - [Codex] Tạo nhánh release-prep/v0.0.8 và commit README.md, build.sh, package.sh. GitHub báo lỗi khi tải/commit nhóm src; xác minh core.h trên nhánh vẫn là 0.0.7. Release tiếp tục ở dạng nháp với 8 tệp.
+- 30/11/2026 - [Codex] Hợp nhất PR #1 lên main: mã 0.0.8, tài liệu, công cụ build và Output. Công bố v0.0.8 (Latest), SHA-256 8/8 khớp. Video QA nguyên bản còn chờ rà thông tin cá nhân; chưa dọn tệp trên máy.

@@ -1,0 +1,110 @@
+=== 30/11/2026  9:59:12,35 
+SUCCESS: The process "YomiGameModLauncher.exe" with PID 19680 has been terminated.
+setup_exit=0 
+Root "Trusted Root Certification Authorities"
+Signature matches Public Key
+Related Certificates:
+
+Exact match:
+Element 0:
+Serial Number: 4b0bcfeed6cac19147dd669319dd7f1c
+Issuer: CN=Yomi-Project
+ NotBefore: 28/11/2026 12:52 CH
+ NotAfter: 28/11/2036 1:02 CH
+Subject: CN=Yomi-Project
+Signature matches Public Key
+Root Certificate: Subject matches Issuer
+Cert Hash(sha1): e330883b1ec6ceb57078ec2ac444e044d2e3081e
+
+Certificate "Yomi-Project" already in store.
+CertUtil: -addstore command completed successfully.
+TrustedPeople "Trusted People"
+Signature matches Public Key
+Related Certificates:
+
+Exact match:
+Element 0:
+Serial Number: 4b0bcfeed6cac19147dd669319dd7f1c
+Issuer: CN=Yomi-Project
+ NotBefore: 28/11/2026 12:52 CH
+ NotAfter: 28/11/2036 1:02 CH
+Subject: CN=Yomi-Project
+Signature matches Public Key
+Root Certificate: Subject matches Issuer
+Cert Hash(sha1): e330883b1ec6ceb57078ec2ac444e044d2e3081e
+
+Certificate "Yomi-Project" already in store.
+CertUtil: -addstore command completed successfully.
+
+
+Name            : YomiHub.YomiGameModLauncher
+Publisher       : CN=Yomi-Project
+Version         : 0.0.8.0
+Architecture    : X64
+Status          : Ok
+InstallLocation : C:\Program Files\WindowsApps\YomiHub.YomiGameModLauncher_0.0.8.0_x64__wga08xepayj4j
+
+
+
+
+
+FileVersion    : 0.0.8
+ProductVersion : 0.0.8
+CompanyName    : Yomi-Project
+
+
+
+
+
+Status            : Valid
+SignerCertificate : [Subject]
+                      CN=Yomi-Project
+                    
+                    [Issuer]
+                      CN=Yomi-Project
+                    
+                    [Serial Number]
+                      4B0BCFEED6CAC19147DD669319DD7F1C
+                    
+                    [Not Before]
+                      11/28/2026 12:52:24 PM
+                    
+                    [Not After]
+                      11/28/2036 1:02:23 PM
+                    
+                    [Thumbprint]
+                      E330883B1EC6CEB57078EC2AC444E044D2E3081E
+                    
+
+
+
+
+
+FullName : C:\Program Files\Yomi-Game Mod Launcher\tools\FpsUnlock\unlockfps.exe
+Length   : 218744
+
+
+
+
+
+Status : Valid
+
+
+
+ERROR: The system was unable to find the specified registry key or value.
+
+HKEY_LOCAL_MACHINE\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\YomiGameModLauncher
+    DisplayName    REG_SZ    Yomi-Game Mod Launcher
+    DisplayVersion    REG_SZ    0.0.8
+    Publisher    REG_SZ    Yomi-Project
+    URLInfoAbout    REG_SZ    https://github.com/YomiHub-Project/Yomi-Game-Mode
+    HelpLink    REG_SZ    https://github.com/YomiHub-Project/Yomi-Game-Mode/issues
+    DisplayIcon    REG_SZ    C:\Program Files\Yomi-Game Mod Launcher\YomiGameModLauncher.exe
+    InstallLocation    REG_SZ    C:\Program Files\Yomi-Game Mod Launcher
+    UninstallString    REG_SZ    "C:\Program Files\Yomi-Game Mod Launcher\Uninstall.exe"
+    Architecture    REG_SZ    x64
+    NoModify    REG_DWORD    0x1
+    NoRepair    REG_DWORD    0x1
+    EstimatedSize    REG_DWORD    0xdac
+
+=== DONE 

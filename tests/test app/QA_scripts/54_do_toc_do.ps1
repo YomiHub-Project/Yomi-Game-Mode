@@ -16,7 +16,7 @@ function Measure-App($exe, $label) {
   $avg = [math]::Round(($times | Measure-Object -Average).Average)
   "{0}: {1} ms (trung binh {2} ms), RAM sau 1.5 s ~ {3} MB, exe {4} bytes" -f $label, ($times -join ' / '), $avg, $ws, (Get-Item $exe).Length
 }
-foreach ($v in @('0.0.6','0.0.7')) {
+foreach ($v in @('0.0.7','0.0.8')) {
   $dir = Join-Path $O "QA\speed-$v"
   if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
   $zip = Get-ChildItem -Path $O -Recurse -Filter "YomiGameModLauncher-$v-Portable-x64.zip" | Select-Object -First 1
@@ -26,4 +26,4 @@ foreach ($v in @('0.0.6','0.0.7')) {
   Measure-App $exe.FullName "Portable x64 $v"
 }
 "--- Dung luong goi ---"
-Get-ChildItem -Path $O -Recurse -File | Where-Object { $_.Name -match '^YomiGameModLauncher-0\.0\.[67]' } | Sort-Object Name | ForEach-Object { "{0} | {1} bytes" -f $_.Name, $_.Length }
+Get-ChildItem -Path $O -Recurse -File | Where-Object { $_.Name -match '^YomiGameModLauncher-0\.0\.[78]' } | Sort-Object Name | ForEach-Object { "{0} | {1} bytes" -f $_.Name, $_.Length }

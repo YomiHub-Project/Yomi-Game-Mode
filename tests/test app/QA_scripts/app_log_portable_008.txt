@@ -1,0 +1,159 @@
+[2026-11-30 09:25:45] [INFO ] [T15340] Config: no config.ini yet, using defaults
+[2026-11-30 09:25:45] [INFO ] [T15340] ===== Yomi-Game Mod Launcher 0.0.8 starting | Windows 10.0.26300 x64 (app x64) | portable=1 | data=D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data
+[2026-11-30 09:25:45] [INFO ] [T15340] Extensions: 0 installed, 0 games active
+[2026-11-30 09:25:46] [INFO ] [T25520] Update check started (https://github.com/YomiHub-Project/Yomi-Game-Mode/releases)
+[2026-11-30 09:25:46] [INFO ] [T25520] Release YomiHub-Project/Yomi-Game-Mode latest = v0.0.7 (8 assets)
+[2026-11-30 09:25:46] [INFO ] [T25520] Update check finished: ok=1 newer=0 tag=v0.0.7 err=
+[2026-11-30 09:25:50] [INFO ] [T19812] Importer catalog updated: 7 importers (2026-11-30)
+[2026-11-30 09:27:15] [INFO ] [T25428] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/gi.png -> D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\gi.png.part
+[2026-11-30 09:27:15] [INFO ] [T25428] Extension gi 1.0.2 installed from YomiHub-Project/Genshin-Impact-Mod-Tool-Yomi
+[2026-11-30 09:27:16] [INFO ] [T25428] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/hi3.png -> D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\hi3.png.part
+[2026-11-30 09:27:16] [INFO ] [T25428] Extension hi3 1.0.2 installed from YomiHub-Project/Honkai-Impact-Mod-Tool-Yomi
+[2026-11-30 09:27:17] [INFO ] [T25428] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/hsr.png -> D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\hsr.png.part
+[2026-11-30 09:27:17] [INFO ] [T25428] Extension hsr 1.0.2 installed from YomiHub-Project/Honkai-Star-Rail-Mod-Tool-Yomi
+[2026-11-30 09:27:17] [INFO ] [T25428] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/wuwa.png -> D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\wuwa.png.part
+[2026-11-30 09:27:17] [INFO ] [T25428] Extension wuwa 1.0.3 installed from YomiHub-Project/Wuthering-Waves-Mod-Tool-Yomi
+[2026-11-30 09:27:18] [INFO ] [T25428] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/zzz.png -> D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\zzz.png.part
+[2026-11-30 09:27:18] [INFO ] [T25428] Extension zzz 1.0.3 installed from YomiHub-Project/Zenless-Zone-Zero-Mod-Tool-Yomi
+[2026-11-30 09:27:19] [INFO ] [T25428] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/ef.png -> D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\ef.png.part
+[2026-11-30 09:27:19] [INFO ] [T25428] Extension ef 1.0.2 installed from YomiHub-Project/Arknight-Endfield-Mod-Tool-Yomi
+[2026-11-30 09:27:20] [INFO ] [T25428] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/tof.png -> D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\tof.png.part
+[2026-11-30 09:27:20] [INFO ] [T25428] Extension tof 1.0.2 installed from YomiHub-Project/Tower-Of-Fantasy-Mod-Tool-Yomi
+[2026-11-30 09:27:21] [INFO ] [T25428] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/ba.png -> D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\ba.png.part
+[2026-11-30 09:27:21] [INFO ] [T25428] Extension ba 1.0.2 installed from YomiHub-Project/Blue-Archive-Mod-Tool-Yomi
+[2026-11-30 09:27:22] [INFO ] [T25428] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/pgr.png -> D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\pgr.png.part
+[2026-11-30 09:27:22] [INFO ] [T25428] Extension pgr 1.0.2 installed from YomiHub-Project/Punishing-Gray-Raven-Mod-Tool-Yomi
+[2026-11-30 09:27:23] [INFO ] [T25428] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/ag.png -> D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\ag.png.part
+[2026-11-30 09:27:23] [INFO ] [T25428] Extension ag 1.0.2 installed from YomiHub-Project/Aether-Gazer-Mod-Tool-Yomi
+[2026-11-30 09:27:24] [INFO ] [T25428] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/sds.png -> D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\sds.png.part
+[2026-11-30 09:27:24] [INFO ] [T25428] Extension sds 1.0.2 installed from YomiHub-Project/The-Seven-Deadly-Sins-Mod-Tool-Yomi
+[2026-11-30 09:27:25] [INFO ] [T25428] Downloaded https://yomihub-project.github.io/Yomi-Website/game-mod/icons/gta5.png -> D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\gta5.png.part
+[2026-11-30 09:27:25] [INFO ] [T25428] Extension gta5 1.0.0 installed from YomiHub-Project/Grand-Theft-Auto-V-Mod-Tool-Yomi
+[2026-11-30 09:27:25] [INFO ] [T25428] Install all from catalog: 12 installed, 0 failed
+[2026-11-30 09:27:25] [INFO ] [T15340] Extensions: 12 installed, 12 games active
+[2026-11-30 09:27:25] [INFO ] [T15340] Switched to game Genshin Impact
+[2026-11-30 09:27:25] [INFO ] [T15340] Sidebar rebuilt: 12 games
+[2026-11-30 09:27:25] [INFO ] [T15340] Game icon for gi loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\gi.png
+[2026-11-30 09:27:25] [INFO ] [T15340] Game icon for hi3 loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\hi3.png
+[2026-11-30 09:27:25] [INFO ] [T15340] Game icon for hsr loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\hsr.png
+[2026-11-30 09:27:25] [INFO ] [T15340] Game icon for wuwa loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\wuwa.png
+[2026-11-30 09:27:25] [INFO ] [T15340] Game icon for zzz loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\zzz.png
+[2026-11-30 09:27:25] [INFO ] [T15340] Game icon for ef loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\ef.png
+[2026-11-30 09:27:25] [INFO ] [T15340] Game icon for tof loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\tof.png
+[2026-11-30 09:27:25] [INFO ] [T15340] Game icon for ba loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\ba.png
+[2026-11-30 09:27:25] [INFO ] [T15340] Game icon for pgr loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\pgr.png
+[2026-11-30 09:27:25] [INFO ] [T15340] Game icon for ag loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\ag.png
+[2026-11-30 09:27:25] [INFO ] [T15340] Game icon for sds loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\sds.png
+[2026-11-30 09:27:25] [INFO ] [T15340] Game icon for gta5 loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\gta5.png
+[2026-11-30 09:27:25] [INFO ] [T15340] Game icon for gi loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\gi.png
+[2026-11-30 09:27:47] [INFO ] [T25232] Fetching latest XXMI-Libs-Package release...
+[2026-11-30 09:27:48] [INFO ] [T25232] Release SpectrumQT/XXMI-Libs-Package latest = v1.3.3 (2 assets)
+[2026-11-30 09:27:48] [INFO ] [T25232] Downloading XXMI libs: https://github.com/SpectrumQT/XXMI-Libs-Package/releases/download/v1.3.3/XXMI-PACKAGE-v1.3.3.zip
+[2026-11-30 09:27:49] [INFO ] [T25232] Downloaded https://github.com/SpectrumQT/XXMI-Libs-Package/releases/download/v1.3.3/XXMI-PACKAGE-v1.3.3.zip -> D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Temp\xxmi_libs.zip
+[2026-11-30 09:27:49] [INFO ] [T25232] Zip: extracted 3 entries from xxmi_libs.zip
+[2026-11-30 09:27:49] [INFO ] [T25232] Installed XXMI libs version v1.3.3
+[2026-11-30 09:27:49] [INFO ] [T25232] Fetching latest importer release from SilentNightSound/GIMI-Package...
+[2026-11-30 09:27:49] [INFO ] [T25232] Release SilentNightSound/GIMI-Package latest = v8.9.4 (1 assets)
+[2026-11-30 09:27:49] [INFO ] [T25232] Downloading importer GIMI-PACKAGE-v8.9.4.zip (v8.9.4): https://github.com/SilentNightSound/GIMI-Package/releases/download/v8.9.4/GIMI-PACKAGE-v8.9.4.zip
+[2026-11-30 09:27:50] [INFO ] [T25232] Downloaded https://github.com/SilentNightSound/GIMI-Package/releases/download/v8.9.4/GIMI-PACKAGE-v8.9.4.zip -> D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Temp\importer_gi.zip
+[2026-11-30 09:27:50] [INFO ] [T25232] Zip: extracted 67 entries from importer_gi.zip
+[2026-11-30 09:27:50] [INFO ] [T25232] Importer payload root resolved to: D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Temp\pkg_gi_3594296
+[2026-11-30 09:27:50] [INFO ] [T25232] Preserving existing user directory: D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Importers\GIMI\Mods
+[2026-11-30 09:27:50] [INFO ] [T25232] Updated [Loader] section in D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Importers\GIMI\d3dx.ini (target=GenshinImpact.exe, loader=YomiLoader64.exe)
+[2026-11-30 09:27:50] [INFO ] [T25232] Importer GIMI (v8.9.4) installation completed.
+[2026-11-30 09:28:01] [INFO ] [T15340] Opened settings
+[2026-11-30 09:28:13] [INFO ] [T17508] Release SilentNightSound/GIMI-Package latest = v8.9.4 (1 assets)
+[2026-11-30 09:30:32] [INFO ] [T15340] Switched to game Genshin Impact
+[2026-11-30 09:30:57] [INFO ] [T29764] SendReloadKey(gi): sent F10 to hwnd=0x0000000000050D56 (pid=27396, sent=2)
+[2026-11-30 09:31:49] [INFO ] [T23936] Zip: extracted 1 entries from Skin Nhân vật thử - GI.zip
+[2026-11-30 09:31:49] [INFO ] [T23936] Extracted Skin Nhân vật thử - GI.zip in 0 ms
+[2026-11-30 09:32:48] [INFO ] [T15340] Game icon for gi loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\gi.png
+[2026-11-30 09:32:48] [INFO ] [T15340] Game icon for hi3 loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\hi3.png
+[2026-11-30 09:32:48] [INFO ] [T15340] Game icon for hsr loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\hsr.png
+[2026-11-30 09:32:48] [INFO ] [T15340] Game icon for wuwa loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\wuwa.png
+[2026-11-30 09:32:48] [INFO ] [T15340] Game icon for zzz loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\zzz.png
+[2026-11-30 09:32:48] [INFO ] [T15340] Game icon for ef loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\ef.png
+[2026-11-30 09:32:48] [INFO ] [T15340] Game icon for tof loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\tof.png
+[2026-11-30 09:32:48] [INFO ] [T15340] Game icon for ba loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\ba.png
+[2026-11-30 09:32:48] [INFO ] [T15340] Game icon for pgr loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\pgr.png
+[2026-11-30 09:32:48] [INFO ] [T15340] Game icon for ag loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\ag.png
+[2026-11-30 09:32:48] [INFO ] [T15340] Game icon for sds loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\sds.png
+[2026-11-30 09:32:48] [INFO ] [T15340] Game icon for gta5 loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\gta5.png
+[2026-11-30 09:32:48] [INFO ] [T15340] Game icon for gi loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\gi.png
+[2026-11-30 09:32:58] [INFO ] [T27044] SendReloadKey(gi): sent F10 to hwnd=0x0000000000050D56 (pid=27396, sent=2)
+[2026-11-30 09:32:58] [INFO ] [T20848] SendReloadKey(gi): sent F10 to hwnd=0x0000000000050D56 (pid=27396, sent=2)
+[2026-11-30 09:32:58] [INFO ] [T25484] SendReloadKey(gi): sent F10 to hwnd=0x0000000000050D56 (pid=27396, sent=2)
+[2026-11-30 09:32:58] [INFO ] [T20852] SendReloadKey(gi): sent F10 to hwnd=0x0000000000050D56 (pid=27396, sent=2)
+[2026-11-30 09:32:58] [INFO ] [T10440] SendReloadKey(gi): sent F10 to hwnd=0x0000000000050D56 (pid=27396, sent=2)
+[2026-11-30 09:33:11] [INFO ] [T23704] SendReloadKey(gi): sent F10 to hwnd=0x0000000000050D56 (pid=27396, sent=2)
+[2026-11-30 09:33:11] [INFO ] [T25552] SendReloadKey(gi): sent F10 to hwnd=0x0000000000050D56 (pid=27396, sent=2)
+[2026-11-30 09:33:11] [INFO ] [T9224] SendReloadKey(gi): sent F10 to hwnd=0x0000000000050D56 (pid=27396, sent=2)
+[2026-11-30 09:33:11] [INFO ] [T5896] SendReloadKey(gi): sent F10 to hwnd=0x0000000000050D56 (pid=27396, sent=2)
+[2026-11-30 09:33:11] [INFO ] [T26152] SendReloadKey(gi): sent F10 to hwnd=0x0000000000050D56 (pid=27396, sent=2)
+[2026-11-30 09:34:42] [INFO ] [T25092] Hash db gi downloaded: 973 entries
+[2026-11-30 09:34:42] [INFO ] [T22308] Hash db gi: 973 entries
+[2026-11-30 09:36:13] [INFO ] [T15340] Switched to game Blue Archive
+[2026-11-30 09:36:13] [INFO ] [T15340] Game icon for ba loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\ba.png
+[2026-11-30 09:36:21] [INFO ] [T15340] Opened mod search
+[2026-11-30 09:36:50] [INFO ] [T15340] Main window closed
+[2026-11-30 09:36:50] [INFO ] [T15340] ===== exit
+[2026-11-30 09:49:23] [INFO ] [T21892] Extensions: 12 installed, 12 games active
+[2026-11-30 09:49:23] [INFO ] [T21892] ===== Yomi-Game Mod Launcher 0.0.8 starting | Windows 10.0.26300 x64 (app x64) | portable=1 | data=D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data
+[2026-11-30 09:49:23] [INFO ] [T21892] Switched to game Blue Archive
+[2026-11-30 09:49:23] [INFO ] [T21892] Game icon for gi loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\gi.png
+[2026-11-30 09:49:23] [INFO ] [T21892] Game icon for hi3 loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\hi3.png
+[2026-11-30 09:49:23] [INFO ] [T21892] Game icon for hsr loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\hsr.png
+[2026-11-30 09:49:23] [INFO ] [T21892] Game icon for wuwa loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\wuwa.png
+[2026-11-30 09:49:23] [INFO ] [T21892] Game icon for zzz loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\zzz.png
+[2026-11-30 09:49:23] [INFO ] [T21892] Game icon for ef loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\ef.png
+[2026-11-30 09:49:23] [INFO ] [T21892] Game icon for tof loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\tof.png
+[2026-11-30 09:49:23] [INFO ] [T21892] Game icon for ba loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\ba.png
+[2026-11-30 09:49:23] [INFO ] [T21892] Game icon for pgr loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\pgr.png
+[2026-11-30 09:49:23] [INFO ] [T21892] Game icon for ag loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\ag.png
+[2026-11-30 09:49:23] [INFO ] [T21892] Game icon for sds loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\sds.png
+[2026-11-30 09:49:23] [INFO ] [T21892] Game icon for gta5 loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\gta5.png
+[2026-11-30 09:49:23] [INFO ] [T21892] Game icon for ba loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\ba.png
+[2026-11-30 09:49:23] [INFO ] [T30012] Update check started (https://github.com/YomiHub-Project/Yomi-Game-Mode/releases)
+[2026-11-30 09:49:24] [INFO ] [T30012] Release YomiHub-Project/Yomi-Game-Mode latest = v0.0.7 (8 assets)
+[2026-11-30 09:49:24] [INFO ] [T30012] Update check finished: ok=1 newer=0 tag=v0.0.7 err=
+[2026-11-30 09:49:28] [INFO ] [T29864] Importer catalog updated: 7 importers (2026-11-30)
+[2026-11-30 09:49:28] [INFO ] [T29864] Release SilentNightSound/GIMI-Package latest = v8.9.4 (1 assets)
+[2026-11-30 09:49:28] [INFO ] [T29864] Importer gi up to date (v8.9.4)
+[2026-11-30 09:49:35] [INFO ] [T21892] Switched to game Genshin Impact
+[2026-11-30 09:49:35] [INFO ] [T11204] Hash db gi: 973 entries
+[2026-11-30 09:49:35] [INFO ] [T21892] Game icon for gi loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\gi.png
+[2026-11-30 09:49:48] [INFO ] [T26680] Zip: extracted 1 entries from Xung đột A.zip
+[2026-11-30 09:49:48] [INFO ] [T26680] Extracted Xung đột A.zip in 0 ms
+[2026-11-30 09:49:49] [INFO ] [T26680] Zip: extracted 1 entries from Xung đột B.zip
+[2026-11-30 09:49:49] [INFO ] [T26680] Extracted Xung đột B.zip in 0 ms
+[2026-11-30 09:49:58] [INFO ] [T3476] SendReloadKey(gi): sent F10 to hwnd=0x0000000000100AE8 (pid=30192, sent=2)
+[2026-11-30 09:50:12] [INFO ] [T4632] SendReloadKey(gi): sent F10 to hwnd=0x0000000000100AE8 (pid=30192, sent=2)
+[2026-11-30 09:50:26] [INFO ] [T14428] SendReloadKey(gi): sent F10 to hwnd=0x0000000000100AE8 (pid=30192, sent=2)
+[2026-11-30 09:50:38] [INFO ] [T21892] Opened settings
+[2026-11-30 10:10:51] [INFO ] [T23108] Extensions: 12 installed, 12 games active
+[2026-11-30 10:10:51] [INFO ] [T23108] ===== Yomi-Game Mod Launcher 0.0.8 starting | Windows 10.0.26300 x64 (app x64) | portable=1 | data=D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data
+[2026-11-30 10:10:51] [INFO ] [T23108] Switched to game Genshin Impact
+[2026-11-30 10:10:51] [INFO ] [T29420] Hash db gi: 973 entries
+[2026-11-30 10:10:51] [INFO ] [T23108] Game icon for gi loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\gi.png
+[2026-11-30 10:10:51] [INFO ] [T23108] Game icon for hi3 loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\hi3.png
+[2026-11-30 10:10:51] [INFO ] [T23108] Game icon for hsr loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\hsr.png
+[2026-11-30 10:10:51] [INFO ] [T23108] Game icon for wuwa loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\wuwa.png
+[2026-11-30 10:10:51] [INFO ] [T23108] Game icon for zzz loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\zzz.png
+[2026-11-30 10:10:51] [INFO ] [T23108] Game icon for ef loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\ef.png
+[2026-11-30 10:10:51] [INFO ] [T23108] Game icon for tof loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\tof.png
+[2026-11-30 10:10:51] [INFO ] [T23108] Game icon for ba loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\ba.png
+[2026-11-30 10:10:51] [INFO ] [T23108] Game icon for pgr loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\pgr.png
+[2026-11-30 10:10:51] [INFO ] [T23108] Game icon for ag loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\ag.png
+[2026-11-30 10:10:51] [INFO ] [T23108] Game icon for sds loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\sds.png
+[2026-11-30 10:10:51] [INFO ] [T23108] Game icon for gta5 loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\gta5.png
+[2026-11-30 10:10:51] [INFO ] [T23108] Game icon for gi loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\gi.png
+[2026-11-30 10:10:51] [INFO ] [T24900] Update check started (https://github.com/YomiHub-Project/Yomi-Game-Mode/releases)
+[2026-11-30 10:10:52] [INFO ] [T24900] Release YomiHub-Project/Yomi-Game-Mode latest = v0.0.7 (8 assets)
+[2026-11-30 10:10:52] [INFO ] [T24900] Update check finished: ok=1 newer=0 tag=v0.0.7 err=
+[2026-11-30 10:10:56] [INFO ] [T22268] Importer catalog updated: 7 importers (2026-11-30)
+[2026-11-30 10:10:56] [INFO ] [T22268] Release SilentNightSound/GIMI-Package latest = v8.9.4 (1 assets)
+[2026-11-30 10:10:56] [INFO ] [T22268] Importer gi up to date (v8.9.4)
+[2026-11-30 10:11:01] [INFO ] [T23108] Switched to game Grand Theft Auto V
+[2026-11-30 10:11:01] [INFO ] [T23108] Game icon for gta5 loaded from D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\portable-008-x64\Data\Icons\ext\gta5.png
+[2026-11-30 10:11:16] [INFO ] [T23108] Main window closed
+[2026-11-30 10:11:16] [INFO ] [T23108] ===== exit

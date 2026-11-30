@@ -1,0 +1,676 @@
+==== Yomi-Game Mod Launcher 0.0.8 Windows Build ====
+Date: 2026-11-30 10:04:23
+Mode: all
+Toolchain: MSVC Build Tools (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build) with static CRT (/MT)
+Note: Machine has D:\yhmingw64 (UCRT x64-only, no x86/ARM64); MSVC /MT produces x86/x64 without ucrtbase/api-ms-win DLL imports plus native ARM64.
+
+== [x86] Initializing C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsamd64_x86.bat ==
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.14.41
+** Copyright (c) 2025 Microsoft Corporation
+**********************************************************************
+[vcvarsall.bat] Environment initialized for: 'x64_x86'
+miniz_all.c
+7zAlloc.c
+7zArcIn.c
+7zBuf.c
+7zCrc.c
+7zCrcOpt.c
+7zDec.c
+7zStream.c
+Bcj2.c
+Bra.c
+Bra86.c
+BraIA64.c
+CpuArch.c
+Delta.c
+Lzma2Dec.c
+LzmaDec.c
+Ppmd7.c
+Ppmd7Dec.c
+main.cpp
+ui.cpp
+D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\src\ui.cpp(34): warning C4996: 'wcsncpy': This function or variable may be unsafe. Consider using wcsncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+games.cpp
+config.cpp
+util.cpp
+D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\src\util.cpp(257): warning C4996: 'wcsncpy': This function or variable may be unsafe. Consider using wcsncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+log.cpp
+D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\src\log.cpp(34): warning C4996: '_vsnwprintf': This function or variable may be unsafe. Consider using _vsnwprintf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+net.cpp
+i18n.cpp
+mods.cpp
+packages.cpp
+ui_game.cpp
+ui_settings.cpp
+extensions.cpp
+archive.cpp
+platforms.cpp
+fps.cpp
+search.cpp
+ui_search.cpp
+pakmods.cpp
+modmenu.cpp
+Compiling...
+assetmods.cpp
+fomod.cpp
+gbtools.cpp
+hmm.cpp
+dlbar.cpp
+hashdb.cpp
+gitools.cpp
+reshade.cpp
+selftest_v7.cpp
+ui_gitools.cpp
+importers.cpp
+credits.cpp
+qrcodegen.cpp
+Generating code
+Finished generating code
+[x86] Built YomiGameModLauncher-x86.exe (2178048 bytes)
+== [x64] Initializing C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat ==
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.14.41
+** Copyright (c) 2025 Microsoft Corporation
+**********************************************************************
+[vcvarsall.bat] Environment initialized for: 'x64'
+miniz_all.c
+7zAlloc.c
+7zArcIn.c
+7zBuf.c
+7zCrc.c
+7zCrcOpt.c
+7zDec.c
+7zStream.c
+Bcj2.c
+Bra.c
+Bra86.c
+BraIA64.c
+CpuArch.c
+Delta.c
+Lzma2Dec.c
+LzmaDec.c
+Ppmd7.c
+Ppmd7Dec.c
+main.cpp
+ui.cpp
+D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\src\ui.cpp(34): warning C4996: 'wcsncpy': This function or variable may be unsafe. Consider using wcsncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+games.cpp
+config.cpp
+util.cpp
+D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\src\util.cpp(257): warning C4996: 'wcsncpy': This function or variable may be unsafe. Consider using wcsncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+log.cpp
+D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\src\log.cpp(34): warning C4996: '_vsnwprintf': This function or variable may be unsafe. Consider using _vsnwprintf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+net.cpp
+i18n.cpp
+mods.cpp
+packages.cpp
+ui_game.cpp
+ui_settings.cpp
+extensions.cpp
+archive.cpp
+platforms.cpp
+fps.cpp
+search.cpp
+ui_search.cpp
+pakmods.cpp
+modmenu.cpp
+Compiling...
+assetmods.cpp
+fomod.cpp
+gbtools.cpp
+hmm.cpp
+dlbar.cpp
+hashdb.cpp
+gitools.cpp
+reshade.cpp
+selftest_v7.cpp
+ui_gitools.cpp
+importers.cpp
+credits.cpp
+qrcodegen.cpp
+Generating code
+Finished generating code
+[x64] Built YomiGameModLauncher-x64.exe (2855936 bytes)
+== [arm64] Initializing C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsamd64_arm64.bat ==
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.14.41
+** Copyright (c) 2025 Microsoft Corporation
+**********************************************************************
+[vcvarsall.bat] Environment initialized for: 'x64_arm64'
+miniz_all.c
+7zAlloc.c
+7zArcIn.c
+7zBuf.c
+7zCrc.c
+7zCrcOpt.c
+7zDec.c
+7zStream.c
+Bcj2.c
+Bra.c
+Bra86.c
+BraIA64.c
+CpuArch.c
+Delta.c
+Lzma2Dec.c
+LzmaDec.c
+Ppmd7.c
+Ppmd7Dec.c
+main.cpp
+ui.cpp
+D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\src\ui.cpp(34): warning C4996: 'wcsncpy': This function or variable may be unsafe. Consider using wcsncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+games.cpp
+config.cpp
+util.cpp
+D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\src\util.cpp(257): warning C4996: 'wcsncpy': This function or variable may be unsafe. Consider using wcsncpy_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+log.cpp
+D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\src\log.cpp(34): warning C4996: '_vsnwprintf': This function or variable may be unsafe. Consider using _vsnwprintf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+net.cpp
+i18n.cpp
+mods.cpp
+packages.cpp
+ui_game.cpp
+ui_settings.cpp
+extensions.cpp
+archive.cpp
+platforms.cpp
+fps.cpp
+search.cpp
+ui_search.cpp
+pakmods.cpp
+modmenu.cpp
+Compiling...
+assetmods.cpp
+fomod.cpp
+gbtools.cpp
+hmm.cpp
+dlbar.cpp
+hashdb.cpp
+gitools.cpp
+reshade.cpp
+selftest_v7.cpp
+ui_gitools.cpp
+importers.cpp
+credits.cpp
+qrcodegen.cpp
+Generating code
+Finished generating code
+[arm64] Built YomiGameModLauncher-arm64.exe (2876416 bytes)
+== [loader x64] Initializing C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat ==
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.14.41
+** Copyright (c) 2025 Microsoft Corporation
+**********************************************************************
+[vcvarsall.bat] Environment initialized for: 'x64'
+yomiloader.cpp
+Generating code
+Finished generating code
+[loader] Built YomiLoader64.exe (121856 bytes)
+== [unlockfps x64] Initializing C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat ==
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.14.41
+** Copyright (c) 2025 Microsoft Corporation
+**********************************************************************
+[vcvarsall.bat] Environment initialized for: 'x64'
+main.cpp
+D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\third_party\genshin-fps-unlock\main.cpp(253): warning C4267: 'argument': conversion from 'size_t' to 'DWORD', possible loss of data
+Generating code
+Finished generating code
+[unlockfps] Built D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\build\tools\FpsUnlock\unlockfps.exe (210944 bytes)
+
+== Authenticode Signing (Executables) ==
+[sign] Signed YomiGameModLauncher-x86.exe | Subject=CN=Yomi-Project | Thumbprint=E330883B1EC6CEB57078EC2AC444E044D2E3081E | Status=Valid
+[sign] Signed YomiGameModLauncher-x64.exe | Subject=CN=Yomi-Project | Thumbprint=E330883B1EC6CEB57078EC2AC444E044D2E3081E | Status=Valid
+[sign] Signed YomiGameModLauncher-arm64.exe | Subject=CN=Yomi-Project | Thumbprint=E330883B1EC6CEB57078EC2AC444E044D2E3081E | Status=Valid
+[sign] Signed YomiLoader64.exe | Subject=CN=Yomi-Project | Thumbprint=E330883B1EC6CEB57078EC2AC444E044D2E3081E | Status=Valid
+[sign] Signed unlockfps.exe | Subject=CN=Yomi-Project | Thumbprint=E330883B1EC6CEB57078EC2AC444E044D2E3081E | Status=Valid
+
+== DLL Import Audit ==
+--- YomiGameModLauncher-x86.exe ---
+DLL Name: CRYPT32.dll
+DLL Name: COMCTL32.dll
+DLL Name: gdiplus.dll
+DLL Name: WINHTTP.dll
+DLL Name: UxTheme.dll
+DLL Name: dwmapi.dll
+DLL Name: ole32.dll
+DLL Name: COMDLG32.dll
+DLL Name: SHELL32.dll
+DLL Name: GDI32.dll
+DLL Name: USER32.dll
+DLL Name: ADVAPI32.dll
+DLL Name: KERNEL32.dll
+DLL Name: WS2_32.dll
+--- YomiGameModLauncher-x64.exe ---
+DLL Name: CRYPT32.dll
+DLL Name: COMCTL32.dll
+DLL Name: gdiplus.dll
+DLL Name: WINHTTP.dll
+DLL Name: UxTheme.dll
+DLL Name: dwmapi.dll
+DLL Name: ole32.dll
+DLL Name: COMDLG32.dll
+DLL Name: SHELL32.dll
+DLL Name: GDI32.dll
+DLL Name: USER32.dll
+DLL Name: ADVAPI32.dll
+DLL Name: KERNEL32.dll
+DLL Name: WS2_32.dll
+--- YomiLoader64.exe ---
+DLL Name: SHELL32.dll
+DLL Name: USER32.dll
+DLL Name: KERNEL32.dll
+--- tools\FpsUnlock\unlockfps.exe ---
+DLL Name: USER32.dll
+DLL Name: KERNEL32.dll
+--- YomiGameModLauncher-arm64.exe (via dumpbin /imports) ---
+CRYPT32.dll
+COMCTL32.dll
+gdiplus.dll
+WINHTTP.dll
+UxTheme.dll
+dwmapi.dll
+ole32.dll
+COMDLG32.dll
+SHELL32.dll
+GDI32.dll
+USER32.dll
+ADVAPI32.dll
+KERNEL32.dll
+WS2_32.dll
+[OK] Zero api-ms-win-* or ucrtbase.dll imports in x86/x64/loader.
+
+== Selftest ==
+[selftest-x64] exit=0
+[selftest-x86] exit=0
+[FAIL] [2026-11-30 09:16:07] [INFO ] [T21548] SELFTEST FAIL v7 version string 0.0.7
+[FAIL] [2026-11-30 09:16:15] [INFO ] [T20696] SELFTEST FAIL v7 version string 0.0.7
+[FAIL] [2026-11-30 09:40:31] [INFO ] [T25056] SELFTEST FAIL v7 ReShade detect / disable / enable / import / select preset (backup once) [d-nisv]
+[FAIL] [2026-11-30 09:40:41] [INFO ] [T26156] SELFTEST FAIL v7 ReShade detect / disable / enable / import / select preset (backup once) [d-nisv]
+[FAIL] [2026-11-30 10:00:29] [INFO ] [T6360] SELFTEST FAIL v7 ReShade detect / disable / enable / import / select preset (backup once) [d-nisv]
+[2026-11-30 10:08:10] [INFO ] [T22400] Enabled asset mod '__selftest_skin_a' (1 file(s))
+[2026-11-30 10:08:10] [INFO ] [T22400] SelectAssetSkin(ba): slot 'Data\char.bundle' -> __selftest_skin_a
+[2026-11-30 10:08:10] [INFO ] [T22400] Disabled asset mod '__selftest_skin_a' (1 entry/entries)
+[2026-11-30 10:08:10] [INFO ] [T22400] Enabled asset mod '__selftest_skin_b' (1 file(s))
+[2026-11-30 10:08:10] [INFO ] [T22400] SelectAssetSkin(ba): slot 'Data\char.bundle' -> __selftest_skin_b
+[2026-11-30 10:08:10] [INFO ] [T22400] Disabled asset mod '__selftest_skin_b' (1 entry/entries)
+[2026-11-30 10:08:10] [INFO ] [T22400] SELFTEST PASS: AssetSkinSlots + SelectAssetSkin switches variants & restores original
+[2026-11-30 10:08:11] [INFO ] [T22400] ApplyHashFixes: updated 1 hash line(s) in %USERPROFILE%\AppData\Local\YomiGameModLauncher\Temp\selftest_hmm_?\storage\Importers\GIMI\Mods\__selftest_hashfix\skin.ini
+[2026-11-30 10:08:11] [INFO ] [T22400] SELFTEST PASS: ApplyHashFixes remaps hash & keeps .yomi.bak
+[2026-11-30 10:08:11] [INFO ] [T22400] SELFTEST PASS: CleanupMods reports and removes junk/empty folders
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS: pages + log viewer + projects + extensions dialogs created
+[2026-11-30 10:08:13] [INFO ] [T22400] ModFix kind=0 on %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\LaylaMod: 2 change(s) in 1 file(s), backup %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\LaylaMod\_yomi_fix_backup\20261130-100813-324-0001
+[2026-11-30 10:08:13] [INFO ] [T22400] ModFix kind=2 on %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\LaylaMod: 1 change(s) in 1 file(s), backup %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\LaylaMod\_yomi_fix_backup\20261130-100813-330-0002
+[2026-11-30 10:08:13] [INFO ] [T22400] ModFix kind=3 on %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\LaylaMod: 5 change(s) in 1 file(s), backup %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\LaylaMod\_yomi_fix_backup\20261130-100813-335-0003
+[2026-11-30 10:08:13] [INFO ] [T22400] ModFix kind=4 on %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\LaylaMod: 5 change(s) in 1 file(s), backup %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\LaylaMod\_yomi_fix_backup\20261130-100813-339-0004
+[2026-11-30 10:08:13] [INFO ] [T22400] ModFix kind=4 on %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\Legacy57: 3 change(s) in 1 file(s), backup %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\Legacy57\_yomi_fix_backup\20261130-100813-346-0005
+[2026-11-30 10:08:13] [INFO ] [T22400] ModFix rollback: 1 file(s) restored from %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\LaylaMod\_yomi_fix_backup\20261130-100813-339-0004
+[2026-11-30 10:08:13] [INFO ] [T22400] ModFix rollback: 1 file(s) restored from %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\LaylaMod\_yomi_fix_backup\20261130-100813-335-0003
+[2026-11-30 10:08:13] [INFO ] [T22400] ModFix rollback: 1 file(s) restored from %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\LaylaMod\_yomi_fix_backup\20261130-100813-330-0002
+[2026-11-30 10:08:13] [INFO ] [T22400] ModFix rollback: 1 file(s) restored from %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\LaylaMod\_yomi_fix_backup\20261130-100813-324-0001
+[2026-11-30 10:08:13] [INFO ] [T22400] Merged 2 skin(s) into %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\Merged\merged.ini (total 2, key VK_ADD)
+[2026-11-30 10:08:13] [INFO ] [T22400] AddedPeds imported into %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\trainerv.ini (6 line(s))
+[2026-11-30 10:08:13] [INFO ] [T22400] ModFix kind=6 on %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\Mod41: 1 change(s) in 1 file(s), backup %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\Mod41\_yomi_fix_backup\20261130-100813-402-0007
+[2026-11-30 10:08:13] [INFO ] [T22400] ModFix kind=6 on %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\Mod41: 0 change(s) in 0 file(s), backup 
+[2026-11-30 10:08:13] [INFO ] [T22400] Merged 2 skin(s) into %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\NsfwMerged\merged.ini (total 2, key VK_ADD)
+[2026-11-30 10:08:13] [INFO ] [T22400] NSFW toggle added to %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\NsfwMerged\merged.ini (sfw 1, nsfw 1)
+[2026-11-30 10:08:13] [INFO ] [T22400] ModFix rollback: 1 file(s) restored from %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\NsfwMerged\_yomi_fix_backup\20261130-100813-421-0009
+[2026-11-30 10:08:13] [INFO ] [T22400] Merged 2 skin(s) into %USERPROFILE%\AppData\Local\Temp\yomi_gbtools_selftest_19424\TransMerged\merged.ini (total 2, key VK_ADD)
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS gbtools ORFix preview (2 changes, file untouched) - 2
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS gbtools ORFix/NNFix applied (3-slot + 2-slot in branch) + backup
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS gbtools ORFix idempotent
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS gbtools Face Fix ps-t0 -> this
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS gbtools 5.7 remap + marker
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS gbtools 5.7 undo
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS gbtools undo of original 57fix (;5.7modified), ps-t10 untouched
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS gbtools rollback chain restores the original bytes
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS gbtools ListFixSections - 3
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS gbtools ORFix complex (selected section only)
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS gbtools refuses the whole Mods folder
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS gbtools merge skins (namespaced sections, vars, paths, cycle key)
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS gta5 AddedPeds generator (.bat parity)
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS gta5 AddedPeds import into trainerv.ini (+backup)
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS gbtools 4.1 fix (GB 14912) appends the 4.1 hash once (idempotent)
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS gbtools NSFW ON/OFF toggle (GB 16145): preview, apply, refuse twice, rollback - T?p n…y da c¢ NSFW ON/OFF - d—ng Ho…n t c tru?c n?u mu?n l…m l?i.
+[2026-11-30 10:08:13] [INFO ] [T22400] SELFTEST PASS gbtools merge keeps per-skin transparency (GB 15928)
+[2026-11-30 10:08:14] [INFO ] [T22400] ZipFolder: %USERPROFILE%\AppData\Local\YomiGameModLauncher\Temp\selftest_hmm_?\src -> %USERPROFILE%\AppData\Local\YomiGameModLauncher\Temp\selftest_hmm_?\a.zip (2 files)
+[2026-11-30 10:08:14] [INFO ] [T22400] ZipFolder: %USERPROFILE%\AppData\Local\YomiGameModLauncher\Temp\selftest_hmm_?\storage\Importers\GIMI\Mods\DISABLED __selftest_hmm_pack -> %USERPROFILE%\AppData\Local\YomiGameModLauncher\Temp\selftest_hmm_?\storage\ModArchive\gi\DISABLED __selftest_hmm_pack.zip (2 files)
+[2026-11-30 10:08:14] [INFO ] [T22400] Zip: extracted 4 entries from DISABLED __selftest_hmm_pack.zip
+[2026-11-30 10:08:14] [INFO ] [T22400] PackMod gi: DISABLED __selftest_hmm_pack
+[2026-11-30 10:08:14] [INFO ] [T22400] Zip: extracted 4 entries from DISABLED __selftest_hmm_pack.zip
+[2026-11-30 10:08:14] [INFO ] [T22400] UnpackMod gi: DISABLED __selftest_hmm_pack
+[2026-11-30 10:08:14] [INFO ] [T22400] SavePlaylist gi/__selftest playlist ?: 1 mods
+[2026-11-30 10:08:14] [INFO ] [T22400] LoadPlaylist gi/__selftest playlist ? (2): 2 wanted, 1 missing, 0 failed
+[2026-11-30 10:08:15] [INFO ] [T22400] SELFTEST PASS hmm ZipFolder round trip (unicode, empty dir, 300 KB)
+[2026-11-30 10:08:15] [INFO ] [T22400] SELFTEST PASS hmm PackMod (disabled mod -> ModArchive zip)
+[2026-11-30 10:08:15] [INFO ] [T22400] SELFTEST PASS hmm UnpackMod restores files
+[2026-11-30 10:08:15] [INFO ] [T22400] SELFTEST PASS hmm PackMod refuses an enabled mod
+[2026-11-30 10:08:15] [INFO ] [T22400] SELFTEST PASS hmm exclusion matches with/without DISABLED prefix
+[2026-11-30 10:08:15] [INFO ] [T22400] SELFTEST PASS hmm PackMod refuses an excluded mod
+[2026-11-30 10:08:15] [INFO ] [T22400] SELFTEST PASS hmm exclusion removed
+[2026-11-30 10:08:15] [INFO ] [T22400] SELFTEST PASS hmm SavePlaylist stores enabled mods only
+[2026-11-30 10:08:15] [INFO ] [T22400] SELFTEST PASS hmm Export/ImportPlaylist (name de-duplicated)
+[2026-11-30 10:08:15] [INFO ] [T22400] SELFTEST PASS hmm LoadPlaylist enables exactly its mods + reports missing with link
+[2026-11-30 10:08:15] [INFO ] [T22400] SELFTEST PASS hmm alternative texture apply + restore
+[2026-11-30 10:08:15] [INFO ] [T22400] SELFTEST PASS hmm remote server token check + /api/games
+[2026-11-30 10:08:15] [INFO ] [T22400] SELFTEST PASS hmm remote server serves the phone web app
+[2026-11-30 10:08:15] [INFO ] [T22400] SELFTEST PASS hmm remote server stops
+[2026-11-30 10:08:15] [INFO ] [T22400] SaveModPageExtras: %USERPROFILE%\AppData\Local\YomiGameModLauncher\Temp\selftest_v7_?\mod ? (images 0, all=1)
+[2026-11-30 10:08:15] [INFO ] [T22400] ModFix Gi72 on %USERPROFILE%\AppData\Local\YomiGameModLauncher\Temp\selftest_v7_?\Gi72 mod ?: 3 change(s), 1 ini + 1 buf, backup %USERPROFILE%\AppData\Local\YomiGameModLauncher\Temp\selftest_v7_?\Gi72 mod ?\_yomi_fix_backup\20261130-100815-752-0011
+[2026-11-30 10:08:15] [INFO ] [T22400] ModFix rollback: 2 file(s) restored from %USERPROFILE%\AppData\Local\YomiGameModLauncher\Temp\selftest_v7_?\Gi72 mod ?\_yomi_fix_backup\20261130-100815-752-0011
+[2026-11-30 10:08:15] [INFO ] [T22400] ReShade gi: imported preset %USERPROFILE%\AppData\Local\YomiGameModLauncher\Temp\selftest_v7_?\Genshin Impact Game\reshade-presets\Preset D?p.ini
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST PASS v7 version >= 0.0.7
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST PASS v7 CurseForgeDirectUrl (ForgeCDN /files/<id/1000>/<id%1000>/<name>)
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST PASS v7 CurseForgeDirectUrl refuses id 0
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST PASS v7 SuggestedMods: 3 GameBanana mods, 1 NSFW-only
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST PASS v7 GiArtifactChance (bounds, 1-(1/2)^5, monotonic, 3-substat branch)
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST PASS v7 SaveModPageExtras writes source_url.txt
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST PASS v7 hashdb DetectModCharacter (votes, case, recursion) + names + lookup
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST PASS v7 Gi72 (GB 16433): preview 3, hashes 4.4/7.2 (case-insensitive, CRLF kept), Amber VG remap 0->7, idempotent, rollback
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST PASS v7 ReShade detect / disable / enable / import / select preset (backup once) [donisv]
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST INFO v7 NativeFpsUnlockerAvailable=1 NetDesktopRuntimeInstalled=0
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST PASS v7 IsNativeFpsExe
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST PASS v7 Genshin tools: data + character cost 1->90, talents 10/10/10 (Mora 7050030, Wit 419)
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST PASS v7 GiDomainsToday (Monday has Freedom books, Sunday has every domain)
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST PASS v7 GiWeaponCost 5-star 1->90
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST PASS v7 tier list save/load (JSON escaping)
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST PASS v7 achievement done flag save/clear
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST SELFTEST PASS v8 importer fallback catalog: 7 entries
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST SELFTEST PASS v8 importer entries: package + author + licence
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST SELFTEST PASS v8 importer catalog rejects schema 2
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST SELFTEST PASS v8 importer catalog rejects bad id
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST SELFTEST PASS v8 importer catalog rejects path traversal
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST SELFTEST PASS v8 d3dx defaults only add missing keys
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST SELFTEST PASS v8 ResolveImporterSource follows impSource
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST SELFTEST PASS v8 credits: >= 120 entries
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST SELFTEST PASS v8 credits: every entry has project, author, licence
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST SELFTEST PASS v8 credits: bundled software + excluded projects listed
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST SELFTEST PASS v8 every 3Dmigoto extension has a catalog importer
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST SELFTEST PASS v8 version string 0.0.8
+[2026-11-30 10:08:16] [INFO ] [T22400] SELFTEST RESULT: ALL PASSED (0 failures)
+
+== Packaging 0.0.8 ==
+[nsis] Using D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\tools\nsis\makensis.exe
+[sign] Signed nstEBBD.tmp | Subject=CN=Yomi-Project | Thumbprint=E330883B1EC6CEB57078EC2AC444E044D2E3081E | Status=Valid
+[sign] Signed YomiGameModLauncher-0.0.8-Setup.exe | Subject=CN=Yomi-Project | Thumbprint=E330883B1EC6CEB57078EC2AC444E044D2E3081E | Status=Valid
+[nsis] Built YomiGameModLauncher-0.0.8-Setup.exe (4914448 bytes)
+[portable] D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\YomiGameModLauncher-0.0.8-Portable-x86.zip (2214160 bytes)
+[portable] D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\YomiGameModLauncher-0.0.8-Portable-x64.zip (2520476 bytes)
+[portable] D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\YomiGameModLauncher-0.0.8-Portable-arm64.zip (2433745 bytes)
+==== 30/11/2026 10:08:36,00 SDK=C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64 
+[pack x86] 
+Microsoft (R) MakeAppx Tool
+
+Copyright (C) 2013 Microsoft.  All rights reserved.
+
+
+
+The path (/p) parameter is: "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.8_x86.appx"
+
+The content directory (/d) parameter is: "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86"
+
+Enumerating files from directory "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86"
+
+Packing 17 file(s) in "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86" (content directory) to "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.8_x86.appx" (output file name).
+
+Memory limit defaulting to 8482615296 bytes.
+
+Using "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\AppxManifest.xml" as the manifest for the package.
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\LICENSE" as a payload file.  Its path in the package will be "LICENSE".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\Assets\Wide310x150Logo.png" as a payload file.  Its path in the package will be "Assets\Wide310x150Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\Assets\Square44x44Logo.png" as a payload file.  Its path in the package will be "Assets\Square44x44Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\Assets\StoreLogo.png" as a payload file.  Its path in the package will be "Assets\StoreLogo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\Assets\Square150x150Logo.png" as a payload file.  Its path in the package will be "Assets\Square150x150Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\7z\License.txt" as a payload file.  Its path in the package will be "7z\License.txt".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\7z\7zz.exe" as a payload file.  Its path in the package will be "7z\7zz.exe".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\tools\ORFix\ORFix.ini" as a payload file.  Its path in the package will be "tools\ORFix\ORFix.ini".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\tools\ORFix\LICENSE" as a payload file.  Its path in the package will be "tools\ORFix\LICENSE".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\tools\ORFix\README.txt" as a payload file.  Its path in the package will be "tools\ORFix\README.txt".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\tools\FpsUnlock\LICENSE" as a payload file.  Its path in the package will be "tools\FpsUnlock\LICENSE".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\tools\FpsUnlock\README.txt" as a payload file.  Its path in the package will be "tools\FpsUnlock\README.txt".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\docs\EXTENSION_GUIDE.html" as a payload file.  Its path in the package will be "docs\EXTENSION_GUIDE.html".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\YomiGameModLauncher.exe" as a payload file.  Its path in the package will be "YomiGameModLauncher.exe".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\YomiLoader64.exe" as a payload file.  Its path in the package will be "YomiLoader64.exe".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x86\tools\FpsUnlock\unlockfps.exe" as a payload file.  Its path in the package will be "tools\FpsUnlock\unlockfps.exe".
+
+Package creation succeeded.
+
+[pack x64] 
+Microsoft (R) MakeAppx Tool
+
+Copyright (C) 2013 Microsoft.  All rights reserved.
+
+
+
+The path (/p) parameter is: "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.8_x64.appx"
+
+The content directory (/d) parameter is: "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64"
+
+Enumerating files from directory "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64"
+
+Packing 17 file(s) in "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64" (content directory) to "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.8_x64.appx" (output file name).
+
+Memory limit defaulting to 8482615296 bytes.
+
+Using "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\AppxManifest.xml" as the manifest for the package.
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\LICENSE" as a payload file.  Its path in the package will be "LICENSE".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\Assets\Wide310x150Logo.png" as a payload file.  Its path in the package will be "Assets\Wide310x150Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\Assets\Square44x44Logo.png" as a payload file.  Its path in the package will be "Assets\Square44x44Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\Assets\StoreLogo.png" as a payload file.  Its path in the package will be "Assets\StoreLogo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\Assets\Square150x150Logo.png" as a payload file.  Its path in the package will be "Assets\Square150x150Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\7z\License.txt" as a payload file.  Its path in the package will be "7z\License.txt".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\7z\7zz.exe" as a payload file.  Its path in the package will be "7z\7zz.exe".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\tools\ORFix\ORFix.ini" as a payload file.  Its path in the package will be "tools\ORFix\ORFix.ini".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\tools\ORFix\LICENSE" as a payload file.  Its path in the package will be "tools\ORFix\LICENSE".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\tools\ORFix\README.txt" as a payload file.  Its path in the package will be "tools\ORFix\README.txt".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\tools\FpsUnlock\LICENSE" as a payload file.  Its path in the package will be "tools\FpsUnlock\LICENSE".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\tools\FpsUnlock\README.txt" as a payload file.  Its path in the package will be "tools\FpsUnlock\README.txt".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\docs\EXTENSION_GUIDE.html" as a payload file.  Its path in the package will be "docs\EXTENSION_GUIDE.html".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\YomiGameModLauncher.exe" as a payload file.  Its path in the package will be "YomiGameModLauncher.exe".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\YomiLoader64.exe" as a payload file.  Its path in the package will be "YomiLoader64.exe".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\x64\tools\FpsUnlock\unlockfps.exe" as a payload file.  Its path in the package will be "tools\FpsUnlock\unlockfps.exe".
+
+Package creation succeeded.
+
+[pack arm64] 
+Microsoft (R) MakeAppx Tool
+
+Copyright (C) 2013 Microsoft.  All rights reserved.
+
+
+
+The path (/p) parameter is: "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.8_arm64.appx"
+
+The content directory (/d) parameter is: "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64"
+
+Enumerating files from directory "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64"
+
+Packing 17 file(s) in "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64" (content directory) to "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.8_arm64.appx" (output file name).
+
+Memory limit defaulting to 8482615296 bytes.
+
+Using "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\AppxManifest.xml" as the manifest for the package.
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\LICENSE" as a payload file.  Its path in the package will be "LICENSE".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\Assets\Wide310x150Logo.png" as a payload file.  Its path in the package will be "Assets\Wide310x150Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\Assets\Square44x44Logo.png" as a payload file.  Its path in the package will be "Assets\Square44x44Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\Assets\StoreLogo.png" as a payload file.  Its path in the package will be "Assets\StoreLogo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\Assets\Square150x150Logo.png" as a payload file.  Its path in the package will be "Assets\Square150x150Logo.png".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\7z\License.txt" as a payload file.  Its path in the package will be "7z\License.txt".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\7z\7zz.exe" as a payload file.  Its path in the package will be "7z\7zz.exe".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\tools\ORFix\ORFix.ini" as a payload file.  Its path in the package will be "tools\ORFix\ORFix.ini".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\tools\ORFix\LICENSE" as a payload file.  Its path in the package will be "tools\ORFix\LICENSE".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\tools\ORFix\README.txt" as a payload file.  Its path in the package will be "tools\ORFix\README.txt".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\tools\FpsUnlock\LICENSE" as a payload file.  Its path in the package will be "tools\FpsUnlock\LICENSE".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\tools\FpsUnlock\README.txt" as a payload file.  Its path in the package will be "tools\FpsUnlock\README.txt".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\docs\EXTENSION_GUIDE.html" as a payload file.  Its path in the package will be "docs\EXTENSION_GUIDE.html".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\YomiGameModLauncher.exe" as a payload file.  Its path in the package will be "YomiGameModLauncher.exe".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\YomiLoader64.exe" as a payload file.  Its path in the package will be "YomiLoader64.exe".
+
+Processing "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\stage\arm64\tools\FpsUnlock\unlockfps.exe" as a payload file.  Its path in the package will be "tools\FpsUnlock\unlockfps.exe".
+
+Package creation succeeded.
+
+[bundle] 
+Microsoft (R) MakeAppx Tool
+
+Copyright (C) 2013 Microsoft.  All rights reserved.
+
+
+
+The path (/p) parameter is: "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\YomiGameModLauncher-0.0.8.appxbundle"
+
+The content directory (/d) parameter is: "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out"
+
+Enumerating files from directory "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out"
+
+Packing 3 file(s) in "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out" (content directory) to "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\YomiGameModLauncher-0.0.8.appxbundle" (output file name).
+
+Adding "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.8_x86.appx" to the bundle as a payload package.  Its path in the bundle is "YomiGameModLauncher_0.0.8_x86.appx".
+
+Adding "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.8_x64.appx" to the bundle as a payload package.  Its path in the bundle is "YomiGameModLauncher_0.0.8_x64.appx".
+
+Adding "\\?\D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\appx\out\YomiGameModLauncher_0.0.8_arm64.appx" to the bundle as a payload package.  Its path in the bundle is "YomiGameModLauncher_0.0.8_arm64.appx".
+
+Bundle creation succeeded.
+
+[sign] 
+Done Adding Additional Store
+Successfully signed: ..\Output\YomiGameModLauncher-0.0.8.appxbundle
+
+[verify] 
+
+
+Verifying: ..\Output\YomiGameModLauncher-0.0.8.appxbundle
+
+
+Signature Index: 0 (Primary Signature)
+Hash of file (sha256): 4150505841585043449115334D557B45AC95C26FCBDEFB603EB6C177B75043AD40CA160989BDA335415843443EDC112C5BB12D60F6034B314415B2240B3F5C724F227AD23AC92A7D803D4190415843548AE94B77A2A3A7C0123A95DA7311FFF3C947B0DF40E003FF5EA69492E7B8EEAA4158424DC8658EBABB50631631E5422558A79EE8AD3A35366F8721FA2EBB3B325DA8C09C
+
+Signing Certificate Chain:
+    Issued to: Yomi-Project
+
+    Issued by: Yomi-Project
+
+    Expires:   Fri Nov 28 13:02:23 2036
+
+    SHA1 hash: E330883B1EC6CEB57078EC2AC444E044D2E3081E
+
+
+The signature is timestamped: Mon Nov 30 10:08:40 2026
+
+Timestamp Verified by:
+    Issued to: DigiCert Assured ID Root CA
+
+    Issued by: DigiCert Assured ID Root CA
+
+    Expires:   Mon Nov 10 07:00:00 2031
+
+    SHA1 hash: 0563B8630D62D75ABBC8AB1E4BDFB5A899B24D43
+
+
+        Issued to: DigiCert Trusted Root G4
+
+        Issued by: DigiCert Assured ID Root CA
+
+        Expires:   Mon Nov 10 06:59:59 2031
+
+        SHA1 hash: A99D5B79E9F1CDA59CDAB6373169D5353F5874C6
+
+
+            Issued to: DigiCert Trusted G4 TimeStamping RSA4096 SHA256 2025 CA1
+
+            Issued by: DigiCert Trusted Root G4
+
+            Expires:   Fri Jan 15 06:59:59 2038
+
+            SHA1 hash: 07894D00FC194A17DB273AEB5CF8FACEF14423A4
+
+
+                Issued to: DigiCert SHA256 RSA4096 Timestamp Responder 2026 1
+
+                Issued by: DigiCert Trusted G4 TimeStamping RSA4096 SHA256 2025 CA1
+
+                Expires:   Thu Nov 05 06:59:59 2037
+
+                SHA1 hash: 51D9ABDA034973D84F4266ACA48248E6B369C439
+
+
+
+Successfully verified: ..\Output\YomiGameModLauncher-0.0.8.appxbundle
+
+
+Number of files successfully Verified: 1
+
+Number of warnings: 0
+
+Number of errors: 0
+
+        1 file(s) copied.
+==== DONE 
+
+== Output 0.0.8 Checksums ==
+RELEASE_NOTES_v0.0.7.md | 5102 bytes | a433653c55cc58d23a1629339674524c041e94929193c61d1cc9449ce6d4cfaf
+YomiGameModLauncher-0.0.7.appxbundle | 7556619 bytes | bb8969c06d1551942115234c6a2bc400b8ff223fb88eb930a9067d33e392e63e
+YomiGameModLauncher-0.0.7-Linux-x86_64.tar.gz | 2569147 bytes | c916ddf76eb4c3e307a7d50f0074e90f61ee8b7ca4370aaea391ca30e5fa1511
+YomiGameModLauncher-0.0.7-Portable-arm64.zip | 2405267 bytes | d77195f0fb656f47995f4a1bd61940489d22135c1670fbd61254b9fc10bf3f4a
+YomiGameModLauncher-0.0.7-Portable-x64.zip | 2491590 bytes | e1c1ef24629b400250825d5f35174d5d7f4543fdcb56e9fd692ac2e0910f7265
+YomiGameModLauncher-0.0.7-Portable-x86.zip | 2192094 bytes | 18de83eb578f061480f8094804cdca35d6893b38481652d6c4edfb53ee4b6593
+YomiGameModLauncher-0.0.7-Setup.exe | 4867840 bytes | 0944a07d107ef09ec4c62ba61adad666c51d33daa067f930c74eea86b7ac81a1
+YomiGameModLauncher-0.0.7-x86_64.AppImage | 3324408 bytes | e6e49681e98dfe7a99624d2f27ea291497ed08726dde9dcb9166898074aca08d
+YomiGameModLauncher-0.0.8.appxbundle | 7636277 bytes | 4e864c4883bf4d96a639821b79b42241d7997fad823700be7b5cbab00232cd97
+YomiGameModLauncher-0.0.8-Linux-x86_64.tar.gz | 2598690 bytes | 871953ec41b3217bf421098dbbff4d2209d06dd58700af8dd4cf7a906fe59f3c
+YomiGameModLauncher-0.0.8-Portable-arm64.zip | 2433745 bytes | 0a20f03710b0e0ac0715a971ab0deb7084d0ee853a060dadfd25545f41b26d7a
+YomiGameModLauncher-0.0.8-Portable-x64.zip | 2520476 bytes | 65d7f79048303b10713e795ead39f2a8795af8fa16bacdd0ce68ac6e87696003
+YomiGameModLauncher-0.0.8-Portable-x86.zip | 2214160 bytes | bcbeb1c44b2d5c1a74b4d617520a9e96c8be9f6cdec6846be3328be78d3aacaf
+YomiGameModLauncher-0.0.8-Setup.exe | 4914448 bytes | bf0405a4b7aebe82641988097e26dc8fb80e6ae6d6e447317329c331446b1561
+YomiGameModLauncher-0.0.8-x86_64.AppImage | 3348984 bytes | c7ef9033033e4d4b89beca7fdeaaf806b5079c9a0dfabba174606cbb47eb433b
+Yomi-Project.cer | 1040 bytes | ad44f201f8b81b3cb970aa4a638858d6967d32749e035c0b60ba73ec0c1a5132
+
+==== BUILD_WIN_0.0.8 COMPLETED SUCCESSFULLY ====
