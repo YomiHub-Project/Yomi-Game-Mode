@@ -6,6 +6,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include "core.h"
+#include <memory>   // 0.0.8 (Claude): std::make_shared — MSVC pulled it in transitively, MinGW does not
 #include "ui.h"
 #include "json.h"
 #include <shlobj.h>

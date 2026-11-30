@@ -233,6 +233,25 @@ bool PickFile(HWND owner, const wchar_t* filter, std::wstring& out) {
     out = buf;
     return true;
 }
+// 0.0.8 QA fix (Claude): multi-select for "Nhập mod" (before: only the first of several selected archives was imported).
+bool PickFiles(HWND owner, const wchar_t* filter, std::vector<std::wstring>& out) {
+    out.clear();
+    std::vector<wchar_t> buf(32768, L'\0');
+    OPENFILENAMEW ofn = {};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = owner;
+    ofn.lpstrFilter = filter;
+    ofn.lpstrFile = buf.data();
+    ofn.nMaxFile = (DWORD)buf.size();
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_EXPLORER | OFN_NOCHANGEDIR | OFN_ALLOWMULTISELECT;
+    if (!GetOpenFileNameW(&ofn)) return false;
+    // Explorer style: "dir\0name1\0name2\0\0", or a single full path followed by "\0\0".
+    std::wstring first = buf.data();
+    const wchar_t* p = buf.data() + first.size() + 1;
+    if (!*p) { out.push_back(first); return true; }
+    while (*p) { std::wstring name = p; out.push_back(JoinPath(first, name)); p += name.size() + 1; }
+    return !out.empty();
+}
 bool PickSaveFile(HWND owner, const wchar_t* filter, const wchar_t* defName, std::wstring& out) {
     wchar_t buf[MAX_PATH * 4] = L"";
     if (defName) wcsncpy(buf, defName, MAX_PATH);
