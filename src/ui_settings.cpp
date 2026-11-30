@@ -122,6 +122,8 @@ enum SettingsControlId {
     ID_HMM_REMOTE_QR,
     ID_HMM_REMOTE_TOKEN,
     ID_ABOUT_7Z_UPDATE,
+    ID_IMP_CATALOG = 1730, ID_IMP_UPSTREAM, ID_IMP_START, ID_IMP_AUTO,
+    ID_IMP_REFRESH, ID_IMP_CHECK, ID_IMP_LIST,
     ID_GRP_BASE = 1750          // .. 1769: accordion headers
 };
 
@@ -336,6 +338,10 @@ struct SettingsState {
     HWND rDataDir       = nullptr;
     HWND rMode          = nullptr;
 
+    HWND hdrImporter = nullptr;
+    HWND impCatalog = nullptr, impUpstream = nullptr, impStart = nullptr, impAuto = nullptr;
+    HWND impRefresh = nullptr, impCheck = nullptr, impList = nullptr;
+    std::vector<std::wstring> impHomepages;
     HWND hdrExt         = nullptr;
     HWND rExtManage     = nullptr;
     HWND cExtAdd        = nullptr;
@@ -1244,6 +1250,8 @@ static void SetSettingsBusy(SettingsState* st, bool busy) {
         auto* cs = reinterpret_cast<ExtIndexCardState*>(GetWindowLongPtrW(card, GWLP_USERDATA));
         if (cs && cs->btnDel) SetRowEnabled(cs->btnDel, en && !cs->isDefault);
     }
+    for (HWND row : {st->impCatalog, st->impUpstream, st->impStart, st->impAuto,
+                     st->impRefresh, st->impCheck}) SetRowEnabled(row, en);
     SetRowEnabled(st->rExtInstallAll, en);
     SetRowEnabled(st->rExtCheck, en);
     SetRowEnabled(st->rStorageChange, en);
@@ -1251,6 +1259,51 @@ static void SetSettingsBusy(SettingsState* st, bool busy) {
 }
 
 static void ShowCommunityToolsDialog(HWND owner);
+
+static void SetReportColumns(HWND list, const wchar_t* const* names, const int* widths, int count);
+static void AppendReportRow(HWND list, const wchar_t* const* cells, int count, LPARAM data);
+static constexpr UINT WM_IMPORTER_SETTINGS_DONE = WM_APP + 120;
+
+static void RefreshImporterRows(SettingsState* st) {
+    SetRowToggle(st->impStart, Cfg().impCheckOnStart);
+    SetRowToggle(st->impAuto, Cfg().impAutoUpdate);
+    const bool useCatalog = Cfg().impSource == 0;
+    SetRowTitle(st->impCatalog, std::wstring(useCatalog ? L"◉  " : L"○  ") +
+        TT("imp.catalog", L"Danh mục Yomi (Yomi-Game-Mod-Model-Importer) — khuyến nghị", L"Yomi catalog (Yomi-Game-Mod-Model-Importer) — recommended"));
+    SetRowTitle(st->impUpstream, std::wstring(useCatalog ? L"○  " : L"◉  ") +
+        TT("imp.upstream", L"Repo gốc của tác giả", L"Original author repositories"));
+    SetRowTitle(st->impStart, TT("imp.start", L"Kiểm tra cập nhật importer khi khởi động", L"Check importer updates at startup"));
+    SetRowTitle(st->impAuto, TT("imp.auto", L"Tự cài cập nhật importer", L"Automatically install importer updates"));
+    SetRowTitle(st->impRefresh, TT("imp.refresh", L"Cập nhật danh mục importer", L"Refresh importer catalog"));
+    SetRowTitle(st->impCheck, TT("imp.check", L"Kiểm tra bản mới", L"Check for updates"));
+    ThemeListView(st->impList);
+    const wchar_t* columns[] = { L"ID", TT("imp.name", L"Tên", L"Name"), L"Game",
+        TT("imp.installed", L"Bản đã cài", L"Installed"), TT("imp.latest", L"Bản mới nhất", L"Latest"),
+        TT("credits.author", L"Tác giả", L"Author"), TT("credits.license", L"Giấy phép", L"License") };
+    const int widths[] = { 85, 215, 160, 100, 100, 140, 110 };
+    SetReportColumns(st->impList, columns, widths, 7);
+    ListView_DeleteAllItems(st->impList);
+    st->impHomepages.clear();
+    for (const auto& importer : ImporterCatalog()) {
+        std::wstring games, installed, latest;
+        bool foundInstalled = false;
+        for (const auto& id : importer.games) {
+            if (!games.empty()) games += L", ";
+            const auto* game = FindGame(id);
+            games += game ? (Cfg().lang == 0 ? game->nameVi : game->nameEn) : id.c_str();
+            if (!game || foundInstalled) continue;
+            const auto status = GetImporterStatus(*game);
+            if (!status.installed) continue;
+            foundInstalled = true;
+            installed = status.version;
+            ImporterUpdateAvailable(*game, &latest);
+        }
+        const wchar_t* cells[] = { importer.id.c_str(), importer.name.c_str(), games.c_str(),
+            installed.c_str(), latest.c_str(), importer.author.c_str(), importer.license.c_str() };
+        AppendReportRow(st->impList, cells, 7, static_cast<LPARAM>(st->impHomepages.size()));
+        st->impHomepages.push_back(importer.homepage);
+    }
+}
 
 static void RefreshSettingsRows(SettingsState* st) {
     if (!st) return;
@@ -1277,6 +1330,7 @@ static void RefreshSettingsRows(SettingsState* st) {
     SetRowValue(st->rMode, IsPortable() ? T("app.portable") : T("app.installed"));
 
     SetRowTitle(st->hdrExt, T("ext.header"));
+    RefreshImporterRows(st);
 
     SetRowTitle(st->rExtManage, T("ext.manage"));
     SetRowSubtitle(st->rExtManage, T("ext.manage_sub"));
@@ -1498,6 +1552,10 @@ static void LayoutSettingsPage(HWND hwnd, SettingsState* st) {
     A(st->rExtManage, hAction, gap); A(st->cExtAdd, S(86), gap);
     for (HWND card : st->extIndexCards) A(card, hValue, gap);
     A(st->rExtAutoUpdate, hToggle, gap); A(st->rExtInstallAll, hAction, gap); A(st->rExtCheck, hAction, gap); A(st->rExtGuide, hAction, gap);
+    G(st->hdrImporter);
+    A(st->impCatalog, hToggle, gap); A(st->impUpstream, hToggle, gap);
+    A(st->impStart, hToggle, gap); A(st->impAuto, hToggle, gap);
+    A(st->impRefresh, hAction, gap); A(st->impCheck, hAction, gap); A(st->impList, S(210), gap);
     G(st->hdrSources);
     for (HWND card : st->srcCards) A(card, hToggle, gap);
     A(st->rShowNsfw, hToggle, gap);
@@ -1540,6 +1598,7 @@ static void LayoutSettingsPage(HWND hwnd, SettingsState* st) {
         SetRowTitle(gr, std::wstring(open ? L"\u25BE  " : L"\u25B8  ") + cap);
         SetRowSubtitle(gr, open ? TT("settings.collapse", L"Bấm để thu gọn", L"Click to collapse")
                                 : std::to_wstring(g.items.size()) + L" " + TT("settings.items", L"mục — bấm để mở", L"items — click to expand"));
+        if (g.hdr == st->hdrImporter) SetRowSubtitle(gr, ImporterCatalogInfo());
         ShowWindow(gr, SW_SHOW);
         st->stack.Add(gr, hAction, open ? S(6) : gap);
         for (size_t k = 0; k < g.items.size(); ++k) {
@@ -1740,6 +1799,14 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             st->rDataDir       = CreateRow(hwnd, ID_SET_DATA_DIR,       RowKind::Action, L"");
             st->rMode          = CreateRow(hwnd, ID_SET_MODE,           RowKind::Value,  L"");
 
+            st->hdrImporter = CreateRow(hwnd, 0, RowKind::Header, L"Model Importer");
+            st->impCatalog = CreateRow(hwnd, ID_IMP_CATALOG, RowKind::Action, L"");
+            st->impUpstream = CreateRow(hwnd, ID_IMP_UPSTREAM, RowKind::Action, L"");
+            st->impStart = CreateRow(hwnd, ID_IMP_START, RowKind::Toggle, L"");
+            st->impAuto = CreateRow(hwnd, ID_IMP_AUTO, RowKind::Toggle, L"");
+            st->impRefresh = CreateRow(hwnd, ID_IMP_REFRESH, RowKind::Action, L"");
+            st->impCheck = CreateRow(hwnd, ID_IMP_CHECK, RowKind::Action, L"");
+            st->impList = CreateListView(hwnd, ID_IMP_LIST, false);
             st->hdrExt         = CreateRow(hwnd, ID_HDR_EXT,            RowKind::Header, L"");
             st->rExtManage     = CreateRow(hwnd, ID_EXT_MANAGE,         RowKind::Action, L"");
             st->cExtAdd        = CreateWindowExW(
@@ -1824,6 +1891,33 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             LayoutSettingsPage(hwnd, st);
             InvalidateRect(hwnd, nullptr, TRUE);
             return 0;
+        case WM_IMPORTER_SETTINGS_DONE: {
+            std::unique_ptr<std::wstring> error(reinterpret_cast<std::wstring*>(lParam));
+            if (!st) return 0;
+            SetSettingsBusy(st, false);
+            RefreshImporterRows(st);
+            LayoutSettingsPage(hwnd, st);
+            if (error && !error->empty()) {
+                MessageBoxW(hwnd, error->c_str(), L"Model Importer", MB_OK | MB_ICONWARNING);
+            }
+            return 0;
+        }
+        case WM_NOTIFY: {
+            auto* note = reinterpret_cast<NMHDR*>(lParam);
+            if (!st || note->hwndFrom != st->impList) break;
+            if (note->code == NM_DBLCLK || note->code == NM_RETURN) {
+                LVITEMW selected{};
+                selected.mask = LVIF_PARAM;
+                selected.iItem = ListView_GetNextItem(st->impList, -1, LVNI_SELECTED);
+                if (selected.iItem >= 0 && ListView_GetItem(st->impList, &selected)) {
+                    const auto index = static_cast<size_t>(selected.lParam);
+                    if (index < st->impHomepages.size() && !st->impHomepages[index].empty()) {
+                        OpenUrl(st->impHomepages[index]);
+                    }
+                }
+            }
+            break;
+        }
         case WM_SETTINGS_7Z_CHECK_DONE: {   // 0.0.6
             auto* p = reinterpret_cast<std::wstring*>(lParam);
             if (st) { st->sevenZipInfo = p ? *p : L""; st->sevenZipHasUpdate = wParam != 0; SetSettingsBusy(st, false); RefreshSettingsRows(st); }
@@ -2004,6 +2098,7 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             if (id >= ID_GRP_BASE && id < ID_GRP_BASE + 20) {          // 0.0.6 accordion
                 int gi = id - ID_GRP_BASE;
                 st->openGroup = (st->openGroup == gi) ? -1 : gi;
+                if (st->openGroup >= 0) RefreshImporterRows(st);   // 0.0.8 QA fix (Claude): "Bản đã cài" was empty until "Kiểm tra bản mới"
                 st->stack.scroll = 0;
                 LayoutSettingsPage(hwnd, st);
                 if (st->openGroup >= 0) {                              // bring the opened section to the top
@@ -2024,6 +2119,49 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
                 return selected;
             };
             switch (id) {
+                case ID_IMP_CATALOG:
+                case ID_IMP_UPSTREAM:
+                    Cfg().impSource = id == ID_IMP_UPSTREAM ? 1 : 0;
+                    SaveConfig();
+                    RefreshImporterRows(st);
+                    return 0;
+                case ID_IMP_START:
+                case ID_IMP_AUTO:
+                    Cfg().impCheckOnStart = GetRowToggle(st->impStart);
+                    Cfg().impAutoUpdate = GetRowToggle(st->impAuto);
+                    SaveConfig();
+                    return 0;
+                case ID_IMP_REFRESH:
+                case ID_IMP_CHECK: {
+                    if (st->busy) return 0;
+                    SetSettingsBusy(st, true);
+                    auto alive = st->alive;
+                    std::vector<GameDef> games;
+                    if (id == ID_IMP_CHECK) {
+                        for (const auto& game : Games()) {
+                            if (!game.importer || !*game.importer) continue;
+                            games.push_back(game);
+                        }
+                    }
+                    std::thread([hwnd, alive, id, games = std::move(games)]() {
+                        auto error = std::make_unique<std::wstring>();
+                        if (id == ID_IMP_REFRESH) {
+                            if (!RefreshImporterCatalog(*error) && error->empty()) *error = T("err.unknown");
+                        } else {
+                            for (const auto& game : games) {
+                                if (!*alive) return;
+                                if (!GetImporterStatus(game).installed) continue;
+                                const auto checked = CheckImporterLatest(game);
+                                if (!checked.ok && error->empty()) {
+                                    *error = checked.err.empty() ? T("err.unknown") : checked.err;
+                                }
+                            }
+                        }
+                        if (*alive && PostMessageW(hwnd, WM_IMPORTER_SETTINGS_DONE, 0,
+                                                   reinterpret_cast<LPARAM>(error.get()))) error.release();
+                    }).detach();
+                    return 0;
+                }
                 case ID_V7_GI_OPEN:
                     ShowGenshinTools(MainWindow());
                     return 0;
@@ -2651,168 +2789,15 @@ static LRESULT CALLBACK LogViewerWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPA
 // Projects Dialog (YomiProjectsDialog)
 // ============================================================================
 
-enum class ProjStatus { Integrated, Reference, NotIntegrated };
-
-struct ProjectEntry {
-    const wchar_t* groupVi;
-    const wchar_t* groupEn;
-    const wchar_t* slug;
-    const wchar_t* url;
-    ProjStatus status;
-    const wchar_t* noteVi;
-    const wchar_t* noteEn;
-    bool nsfwOnly;
-};
-
-static const ProjectEntry kProjects[] = {
-    // Genshin Impact (7)
-    { L"Genshin Impact", L"Genshin Impact", L"SilentNightSound/GI-Model-Importer", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Genshin Impact", L"Genshin Impact", L"SpectrumQT/GIMI-TEST", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Genshin Impact", L"Genshin Impact", L"SpectrumQT/GI-FPS-Unlocker-Package", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Genshin Impact", L"Genshin Impact", L"traveling-lumine/genshin_mod_manager", nullptr, ProjStatus::Integrated, L"bật/tắt, preview", L"toggle, preview", false },
-    { L"Genshin Impact", L"Genshin Impact", L"leotorrez/GI-Model-Importer-Assets", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Genshin Impact", L"Genshin Impact", L"leotorrez/GI-Model-Importer", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Genshin Impact", L"Genshin Impact", L"SilentNightSound/GIMI-Package", nullptr, ProjStatus::Integrated, L"", L"", false },
-    // Honkai Impact 3rd (3)
-    { L"Honkai Impact 3rd", L"Honkai Impact 3rd", L"SilentNightSound/HI-Model-Importer", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Honkai Impact 3rd", L"Honkai Impact 3rd", L"BuIlDaLiBlE/BetterHI3Launcher", nullptr, ProjStatus::Reference, L"dò cài đặt", L"install detection", false },
-    { L"Honkai Impact 3rd", L"Honkai Impact 3rd", L"leotorrez/HIMI-Package", nullptr, ProjStatus::Integrated, L"", L"", false },
-    // Honkai: Star Rail (4)
-    { L"Honkai: Star Rail", L"Honkai: Star Rail", L"SilentNightSound/SR-Model-Importer", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Honkai: Star Rail", L"Honkai: Star Rail", L"ReZeroE/StarRail", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Honkai: Star Rail", L"Honkai: Star Rail", L"Sycamore0/SRStudio", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Honkai: Star Rail", L"Honkai: Star Rail", L"SpectrumQT/SRMI-Package", nullptr, ProjStatus::Integrated, L"", L"", false },
-    // Wuthering Waves (3)
-    { L"Wuthering Waves", L"Wuthering Waves", L"SpectrumQT/WWMI-Package", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Wuthering Waves", L"Wuthering Waves", L"JiuYue-sky/dsh-ww-auto-model-extractor", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Wuthering Waves", L"Wuthering Waves", L"FateRiddle/wuwa-mod", nullptr, ProjStatus::Integrated, L".pak", L".pak", false },
-    // Zenless Zone Zero (4)
-    { L"Zenless Zone Zero", L"Zenless Zone Zero", L"leotorrez/ZZ-Model-Importer", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Zenless Zone Zero", L"Zenless Zone Zero", L"htoopuae-blip/zenless-zone-zero-mod-menu", nullptr, ProjStatus::NotIntegrated, L"repo đã bị xoá, 404", L"repo deleted, 404", false },
-    { L"Zenless Zone Zero", L"Zenless Zone Zero", L"Tian-W001/PeakyModManager_v3", nullptr, ProjStatus::Integrated, L"preset", L"preset", false },
-    { L"Zenless Zone Zero", L"Zenless Zone Zero", L"leotorrez/ZZ-Model-Importer-Assets", nullptr, ProjStatus::Reference, L"", L"", false },
-    // Arknights: Endfield (5)
-    { L"Arknights: Endfield", L"Arknights: Endfield", L"uyujkk/EndfieldBridge", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Arknights: Endfield", L"Arknights: Endfield", L"SpectrumQT/EFMI-Tools", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Arknights: Endfield", L"Arknights: Endfield", L"wakka810/3dmigoto-arknights-endfield", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Arknights: Endfield", L"Arknights: Endfield", L"jing-hy/EndfieldModController", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Arknights: Endfield", L"Arknights: Endfield", L"SpectrumQT/EFMI-Package", nullptr, ProjStatus::Integrated, L"", L"", false },
-    // Tower of Fantasy (3)
-    { L"Tower of Fantasy", L"Tower of Fantasy", L"tadeoabbruzzese/TowerOfFantasy-Project", nullptr, ProjStatus::Integrated, L".pak", L".pak", false },
-    { L"Tower of Fantasy", L"Tower of Fantasy", L"Julienraptor01/OLD-ToF-Input-Patcher", nullptr, ProjStatus::NotIntegrated, L"sửa input/gameplay", L"modifies input/gameplay", false },
-    { L"Tower of Fantasy", L"Tower of Fantasy", L"smmeneze/tower-of-fantasy-adult-enhancements", nullptr, ProjStatus::Reference, L"chỉ hiện khi NSFW", L"shown only when NSFW", true },
-    // Quản lý mod (13)
-    { L"Quản lý mod", L"Mod Managers", L"uyujkk/Integrated_Mod_Manager", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Quản lý mod", L"Mod Managers", L"SpectrumQT/XXMI-Launcher", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Quản lý mod", L"Mod Managers", L"Nexus-Mods/NexusMods.App", nullptr, ProjStatus::Integrated, L"nguồn Nexus, profile/preset", L"Nexus source, profile/preset", false },
-    { L"Quản lý mod", L"Mod Managers", L"Nexus-Mods/fomod-installer", nullptr, ProjStatus::Integrated, L"0.0.5", L"0.0.5", false },
-    { L"Quản lý mod", L"Mod Managers", L"Nexus-Mods/nexus-build-image", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Quản lý mod", L"Mod Managers", L"Nexus-Mods/nexus-release-image", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Quản lý mod", L"Mod Managers", L"Nexus-Mods/node-7z", nullptr, ProjStatus::Reference, L"gọi 7z.exe", L"calls 7z.exe", false },
-    { L"Quản lý mod", L"Mod Managers", L"Nexus-Mods/node-nexus-api", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Quản lý mod", L"Mod Managers", L"Nexus-Mods/Nexus-Mod-Manager", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Quản lý mod", L"Mod Managers", L"SpectrumQT/XXMI-Installer", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Quản lý mod", L"Mod Managers", L"SilvVF/HoyoModManagerGo", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Quản lý mod", L"Mod Managers", L"jpbhatt21/integrated-mod-manager", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Quản lý mod", L"Mod Managers", L"bo3b/3Dmigoto", nullptr, ProjStatus::Integrated, L"", L"", false },
-    // Nguồn mod (14)
-    { L"Nguồn mod", L"Mod Sources", L"curseforge", L"https://www.curseforge.com/", ProjStatus::Integrated, L"", L"", false },
-    { L"Nguồn mod", L"Mod Sources", L"superstormer/cf-search", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Nguồn mod", L"Mod Sources", L"FaustVX gist", L"https://gist.github.com/FaustVX", ProjStatus::Reference, L"", L"", false },
-    { L"Nguồn mod", L"Mod Sources", L"dartraiden/curseforge-launcher", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Nguồn mod", L"Mod Sources", L"banana-org/Modboy", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Nguồn mod", L"Mod Sources", L"banana-org/testapp", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Nguồn mod", L"Mod Sources", L"banana-org/GB.Net", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Nguồn mod", L"Mod Sources", L"banana-org/gbapi_basic_wrapper", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Nguồn mod", L"Mod Sources", L"banana-org/phaser_tanks", nullptr, ProjStatus::NotIntegrated, L"game demo", L"demo game", false },
-    { L"Nguồn mod", L"Mod Sources", L"lutris discussion 3872", L"https://github.com/lutris/lutris/discussions/3872", ProjStatus::Reference, L"", L"", false },
-    { L"Nguồn mod", L"Mod Sources", L"ClementJ18/moddb", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Nguồn mod", L"Mod Sources", L"moddbms/specification", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Nguồn mod", L"Mod Sources", L"moddbms/ModDBMS.Server", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Nguồn mod", L"Mod Sources", L"EpicMorg/modDB_downloader", nullptr, ProjStatus::Integrated, L"", L"", false },
-    // Blue Archive (6)
-    { L"Blue Archive", L"Blue Archive", L"dungdinhmanh/Blue-Archive-Linux", nullptr, ProjStatus::Integrated, L"Linux/Wine", L"Linux/Wine", false },
-    { L"Blue Archive", L"Blue Archive", L"SchaleDB/SchaleDB", nullptr, ProjStatus::Reference, L"tên nhân vật cho Skin Menu", L"character names for Skin Menu", false },
-    { L"Blue Archive", L"Blue Archive", L"dungdinhmanh/BlueArchiveAPI", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Blue Archive", L"Blue Archive", L"lihaohong6/BlueArchiveModels", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Blue Archive", L"Blue Archive", L"Agent-0808/BA-Modding-Toolkit", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Blue Archive", L"Blue Archive", L"dungdinhmanh/blue-archive-data", nullptr, ProjStatus::Reference, L"", L"", false },
-    // Twintail (2)
-    { L"Twintail", L"Twintail", L"TwintailTeam/TwintailLauncher", nullptr, ProjStatus::Integrated, L"game-manifests, Linux", L"game-manifests, Linux", false },
-    { L"Twintail", L"Twintail", L"TwintailTeam/KeqingUnlock", nullptr, ProjStatus::Integrated, L"FPS HSR/HI3", L"FPS HSR/HI3", false },
-    // MIMITools (2)
-    { L"MIMITools", L"MIMITools", L"StarBobis/MIMITools", nullptr, ProjStatus::Integrated, L"Hunting/FrameAnalysis", L"Hunting/FrameAnalysis", false },
-    { L"MIMITools", L"MIMITools", L"StarBobis/MIMIBlender", nullptr, ProjStatus::Reference, L"", L"", false },
-    // Punishing: Gray Raven (4)
-    { L"Punishing: Gray Raven", L"Punishing: Gray Raven", L"Kengxxiao/Punishing_GrayRaven_Tab", nullptr, ProjStatus::NotIntegrated, L"công cụ bảng dữ liệu/datamine", L"data table/datamine tool", false },
-    { L"Punishing: Gray Raven", L"Punishing: Gray Raven", L"Roflane/PGRTool", nullptr, ProjStatus::NotIntegrated, L"can thiệp tiến trình", L"process manipulation", false },
-    { L"Punishing: Gray Raven", L"Punishing: Gray Raven", L"UserIsntAvailable/PgrTools", nullptr, ProjStatus::Reference, L"định dạng tệp", L"file format", false },
-    { L"Punishing: Gray Raven", L"Punishing: Gray Raven", L"CrackerCat/Riru-…-Il2CppDumper", L"https://github.com/CrackerCat/Riru-Il2CppDumper", ProjStatus::NotIntegrated, L"dump bộ nhớ Android", L"Android memory dumper", false },
-    // Aether Gazer (3)
-    { L"Aether Gazer", L"Aether Gazer", L"qstdnx/AetherGazer-ahk", nullptr, ProjStatus::NotIntegrated, L"macro tự động", L"automation macro", false },
-    { L"Aether Gazer", L"Aether Gazer", L"alt3ri/AetherGazer_Data", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Aether Gazer", L"Aether Gazer", L"Sid-1996/AetherGazer-SemiAuto-AHK", nullptr, ProjStatus::NotIntegrated, L"macro tự động", L"automation macro", false },
-    // The Seven Deadly Sins (4)
-    { L"The Seven Deadly Sins", L"The Seven Deadly Sins", L"freevps2021/…-Datamining", L"https://github.com/freevps2021/7DSGC-Datamining", ProjStatus::Reference, L"", L"", false },
-    { L"The Seven Deadly Sins", L"The Seven Deadly Sins", L"JeSuisJo/7DSGC_Semi-LegitBot", nullptr, ProjStatus::NotIntegrated, L"bot", L"bot", false },
-    { L"The Seven Deadly Sins", L"The Seven Deadly Sins", L"teslabyte/GrandCrossTranslationApp", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"The Seven Deadly Sins", L"The Seven Deadly Sins", L"drianopinheiro/The-Seven-Deadly-Sins", nullptr, ProjStatus::Reference, L"", L"", false },
-    // Grand Theft Auto V (7)
-    { L"Grand Theft Auto V", L"Grand Theft Auto V", L"LukeRoss00/gta5-real-mod", nullptr, ProjStatus::Reference, L"mod hình ảnh, người dùng nhập", L"visual mod, user-imported", false },
-    { L"Grand Theft Auto V", L"Grand Theft Auto V", L"Fontaine512/…-legacy-pc-mod-menu", L"https://github.com/Fontaine512/gta-v-legacy-pc-mod-menu", ProjStatus::NotIntegrated, L"mod menu gian lận; chỉ giữ ý tưởng đổi skin → Skin Menu", L"cheat mod menu; kept skin-switch idea only -> Skin Menu", false },
-    { L"Grand Theft Auto V", L"Grand Theft Auto V", L"NarutoUA/gta5_fsr", nullptr, ProjStatus::Reference, L"ASI hình ảnh", L"visual ASI", false },
-    { L"Grand Theft Auto V", L"Grand Theft Auto V", L"Pocakking/BigBaseV2", nullptr, ProjStatus::NotIntegrated, L"base menu online", L"online menu base", false },
-    { L"Grand Theft Auto V", L"Grand Theft Auto V", L"FranklinClintonDev/gta-v-source-code-guide", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Grand Theft Auto V", L"Grand Theft Auto V", L"Simon4188/…-patcher-installe", L"https://github.com/Simon4188/gta-vice-city-patcher-installer", ProjStatus::Reference, L"", L"", false },
-    { L"Grand Theft Auto V", L"Grand Theft Auto V", L"Guad/NativeUI", nullptr, ProjStatus::Reference, L"", L"", false },
-    // Rar/Zip Unpack (9)
-    { L"Rar/Zip Unpack", L"Rar/Zip Unpack", L"peazip/PeaZip", nullptr, ProjStatus::Integrated, L"dò 7z.exe của PeaZip", L"detects PeaZip 7z.exe", false },
-    { L"Rar/Zip Unpack", L"Rar/Zip Unpack", L"mholt/archiver", nullptr, ProjStatus::Reference, L"nhận dạng định dạng", L"format detection", false },
-    { L"Rar/Zip Unpack", L"Rar/Zip Unpack", L"libarchive/libarchive", nullptr, ProjStatus::Integrated, L"tar.exe", L"tar.exe", false },
-    { L"Rar/Zip Unpack", L"Rar/Zip Unpack", L"xevrion/hatchzip", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Rar/Zip Unpack", L"Rar/Zip Unpack", L"bitcookies/winrar-keygen", nullptr, ProjStatus::NotIntegrated, L"bẻ khoá bản quyền", L"license keygen", false },
-    { L"Rar/Zip Unpack", L"Rar/Zip Unpack", L"sarensw/MacPacker", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Rar/Zip Unpack", L"Rar/Zip Unpack", L"mxmlnkn/ratarmount", nullptr, ProjStatus::Reference, L"", L"", false },
-    { L"Rar/Zip Unpack", L"Rar/Zip Unpack", L"WirelessAlien/ZipXtract", nullptr, ProjStatus::Reference, L"giải nén lồng/chia phần", L"nested/split extraction", false },
-    { L"Rar/Zip Unpack", L"Rar/Zip Unpack", L"aonez/Keka", nullptr, ProjStatus::Reference, L"", L"", false },
-    // Ứng dụng nền (5)
-    { L"Ứng dụng nền", L"Base Apps & Libraries", L"aniyomiorg/aniyomi", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Ứng dụng nền", L"Base Apps & Libraries", L"kodjodevf/mangayomi", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Ứng dụng nền", L"Base Apps & Libraries", L"Seguaz/Nekoyomi", nullptr, ProjStatus::Integrated, L"mô hình extension/repo/cài đặt", L"extension/repo/settings model", false },
-    { L"Ứng dụng nền", L"Base Apps & Libraries", L"richgel999/miniz", nullptr, ProjStatus::Integrated, L"", L"", false },
-    { L"Ứng dụng nền", L"Base Apps & Libraries", L"ip7z/7zip", nullptr, ProjStatus::Integrated, L"7zz.exe đi kèm (giải nén mọi định dạng) + LZMA SDK", L"Bundled 7zz.exe (all archive formats) + LZMA SDK", false }
-};
-
 struct ProjectsState {
-    HWND lv       = nullptr;
-    HWND btnOpen  = nullptr;
-    HWND btnClose = nullptr;
+    HWND lv = nullptr, filter = nullptr, btnOpen = nullptr, btnClose = nullptr;
     std::vector<std::wstring> urls;
 };
 
-static std::wstring ProjectUrl(size_t index) {
-    if (kProjects[index].url && *kProjects[index].url) {
-        return kProjects[index].url;
-    }
-    if (wcsncmp(kProjects[index].slug, L"https://", 8) == 0) {
-        return kProjects[index].slug;
-    }
-    return std::wstring(L"https://github.com/") + kProjects[index].slug;
-}
-
-static std::wstring ProjectStatusText(const ProjectEntry& e) {
-    const wchar_t* note = (Cfg().lang == 0) ? e.noteVi : e.noteEn;
-    std::wstring base;
-    switch (e.status) {
-        case ProjStatus::Integrated:    base = T("projects.status_integrated"); break;
-        case ProjStatus::Reference:     base = T("projects.status_reference"); break;
-        case ProjStatus::NotIntegrated: base = T("projects.status_not_integrated"); break;
-    }
-    if (note && *note) {
-        base += std::wstring(L" — ") + note;
-    }
-    return base;
-}
+static constexpr CreditStatus kCreditFilters[] = {
+    CreditStatus::Integrated, CreditStatus::Reference, CreditStatus::NotIntegrated,
+    CreditStatus::Bundled
+};
 
 static void OpenSelectedProject(ProjectsState* st) {
     if (!st || !st->lv) return;
@@ -2829,129 +2814,73 @@ static void OpenSelectedProject(ProjectsState* st) {
     }
 }
 
-static void InitProjectsColumns(ProjectsState* st) {
-    if (!st || !st->lv) return;
-    LVCOLUMNW col{};
-    col.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+static void SetReportColumns(HWND list, const wchar_t* const* names, const int* widths, int count) {
+    for (int i = 0; i < count; ++i) {
+        LVCOLUMNW col{};
+        col.pszText = const_cast<wchar_t*>(names[i]);
+        col.cx = S(widths[i]);
+        const bool exists = i < Header_GetItemCount(ListView_GetHeader(list));
+        col.mask = exists ? LVCF_TEXT : LVCF_TEXT | LVCF_WIDTH;
+        if (exists) ListView_SetColumn(list, i, &col);
+        else ListView_InsertColumn(list, i, &col);
+    }
+}
 
-    col.cx = S(160);
-    col.pszText = const_cast<LPWSTR>(T("projects.col_group"));
-    col.iSubItem = 0;
-    ListView_InsertColumn(st->lv, 0, &col);
-
-    col.cx = S(240);
-    col.pszText = const_cast<LPWSTR>(T("projects.col_name"));
-    col.iSubItem = 1;
-    ListView_InsertColumn(st->lv, 1, &col);
-
-    col.cx = S(260);
-    col.pszText = const_cast<LPWSTR>(T("projects.col_url"));
-    col.iSubItem = 2;
-    ListView_InsertColumn(st->lv, 2, &col);
-
-    col.cx = S(240);
-    col.pszText = const_cast<LPWSTR>(T("projects.col_status"));
-    col.iSubItem = 3;
-    ListView_InsertColumn(st->lv, 3, &col);
+static void AppendReportRow(HWND list, const wchar_t* const* cells, int count, LPARAM data) {
+    LVITEMW item{};
+    item.mask = LVIF_TEXT | LVIF_PARAM;
+    item.iItem = ListView_GetItemCount(list);
+    item.pszText = const_cast<wchar_t*>(cells[0] ? cells[0] : L"");
+    item.lParam = data;
+    const int row = ListView_InsertItem(list, &item);
+    if (row < 0) return;
+    for (int i = 1; i < count; ++i) {
+        ListView_SetItemText(list, row, i, const_cast<wchar_t*>(cells[i] ? cells[i] : L""));
+    }
 }
 
 static void PopulateProjectsList(ProjectsState* st) {
-    if (!st || !st->lv) return;
+    const int selected = static_cast<int>(SendMessageW(st->filter, CB_GETCURSEL, 0, 0));
     ListView_DeleteAllItems(st->lv);
     st->urls.clear();
-
-    const size_t count = sizeof(kProjects) / sizeof(kProjects[0]);
-    int rowIdx = 0;
+    size_t count = 0;
+    const auto* credits = GetCredits(&count);
     for (size_t i = 0; i < count; ++i) {
-        if (kProjects[i].nsfwOnly && !Cfg().showNsfw) continue;
-        const wchar_t* grp = (Cfg().lang == 0) ? kProjects[i].groupVi : kProjects[i].groupEn;
-        std::wstring url = ProjectUrl(i);
-        std::wstring status = ProjectStatusText(kProjects[i]);
-
-        size_t urlIdx = st->urls.size();
-        st->urls.push_back(url);
-
-        LVITEMW lvi{};
-        lvi.mask = LVIF_TEXT | LVIF_PARAM;
-        lvi.iItem = rowIdx;
-        lvi.pszText = const_cast<LPWSTR>(grp);
-        lvi.lParam = static_cast<LPARAM>(urlIdx);
-        int row = ListView_InsertItem(st->lv, &lvi);
-        if (row >= 0) {
-            ListView_SetItemText(st->lv, row, 1, const_cast<LPWSTR>(kProjects[i].slug));
-            ListView_SetItemText(st->lv, row, 2, const_cast<LPWSTR>(url.c_str()));
-            ListView_SetItemText(st->lv, row, 3, const_cast<LPWSTR>(status.c_str()));
-            ++rowIdx;
+        const auto& entry = credits[i];
+        if (entry.nsfw && !Cfg().showNsfw) continue;
+        if (selected > 0) {
+            const auto filter = kCreditFilters[selected - 1];
+            const bool unavailable = entry.status == CreditStatus::Unavailable;
+            if (entry.status != filter && !(unavailable && filter == CreditStatus::NotIntegrated)) continue;
         }
-    }
-
-    for (const auto& ct : CommunityTools()) {
-        std::wstring name = (ct.name && *ct.name) ? ct.name : (ct.id ? ct.id : L"");
-        if (ct.author && *ct.author) {
-            name += std::wstring(L" (") + ct.author + L")";
-        }
-        std::wstring url = (ct.homepage && *ct.homepage) ? ct.homepage
-                         : ((ct.source && *ct.source) ? ct.source : L"");
-        std::wstring status = T("projects.status_integrated");
-        status += L" — ";
-        status += (ct.license && *ct.license) ? ct.license : L"-";
-        status += L"; ";
-        if (ct.builtIn && *ct.builtIn) {
-            std::wstring tmpl = T("projects.gb_builtin_fmt");
-            size_t pos = tmpl.find(L"%s");
-            if (pos != std::wstring::npos) {
-                tmpl.replace(pos, 2, ct.builtIn);
-            } else {
-                tmpl += std::wstring(L" ") + ct.builtIn;
-            }
-            status += tmpl;
-        } else {
-            status += T("projects.gb_external");
-        }
-        status += L"; ";
-        status += T("community.permission_banner");
-        if (ct.source && *ct.source) {
-            status += std::wstring(L" (") + ct.source + L")";
-        }
-
-        size_t urlIdx = st->urls.size();
-        st->urls.push_back(url);
-
-        LVITEMW lvi{};
-        lvi.mask = LVIF_TEXT | LVIF_PARAM;
-        lvi.iItem = rowIdx;
-        lvi.pszText = const_cast<LPWSTR>(L"GameBanana tools");
-        lvi.lParam = static_cast<LPARAM>(urlIdx);
-        int row = ListView_InsertItem(st->lv, &lvi);
-        if (row >= 0) {
-            ListView_SetItemText(st->lv, row, 1, const_cast<LPWSTR>(name.c_str()));
-            ListView_SetItemText(st->lv, row, 2, const_cast<LPWSTR>(url.c_str()));
-            ListView_SetItemText(st->lv, row, 3, const_cast<LPWSTR>(status.c_str()));
-            ++rowIdx;
-        }
+        const wchar_t* cells[] = { entry.group, entry.project, entry.author, entry.license,
+            CreditStatusText(entry.status), Cfg().lang == 0 ? entry.noteVi : entry.noteEn };
+        AppendReportRow(st->lv, cells, 6, static_cast<LPARAM>(st->urls.size()));
+        st->urls.emplace_back(entry.url ? entry.url : L"");
     }
 }
 
 static void RefreshProjectsTheme(HWND hwnd, ProjectsState* st) {
     if (!st) return;
     SetWindowTextW(hwnd, T("projects.title"));
-    SetRowTitle(st->btnOpen,  T("projects.open_btn"));
+    SetRowTitle(st->btnOpen, T("projects.open_btn"));
     SetRowTitle(st->btnClose, T("app.close"));
+    ThemeListView(st->lv);
+    const wchar_t* columns[] = { T("projects.col_group"), T("projects.col_name"),
+        TT("credits.author", L"Tác giả", L"Author"), TT("credits.license", L"Giấy phép", L"License"),
+        T("projects.col_status"), TT("credits.note", L"Ghi chú", L"Note") };
+    const int widths[] = { 140, 235, 130, 115, 130, 380 };
+    SetReportColumns(st->lv, columns, widths, 6);
 
-    if (st->lv) {
-        ThemeListView(st->lv);
-        LVCOLUMNW col{};
-        col.mask = LVCF_TEXT;
-        col.pszText = const_cast<LPWSTR>(T("projects.col_group"));
-        ListView_SetColumn(st->lv, 0, &col);
-        col.pszText = const_cast<LPWSTR>(T("projects.col_name"));
-        ListView_SetColumn(st->lv, 1, &col);
-        col.pszText = const_cast<LPWSTR>(T("projects.col_url"));
-        ListView_SetColumn(st->lv, 2, &col);
-        col.pszText = const_cast<LPWSTR>(T("projects.col_status"));
-        ListView_SetColumn(st->lv, 3, &col);
-        PopulateProjectsList(st);
+    int selected = static_cast<int>(SendMessageW(st->filter, CB_GETCURSEL, 0, 0));
+    SendMessageW(st->filter, CB_RESETCONTENT, 0, 0);
+    SendMessageW(st->filter, CB_ADDSTRING, 0,
+        reinterpret_cast<LPARAM>(TT("credits.all", L"Tất cả trạng thái", L"All statuses")));
+    for (auto status : kCreditFilters) {
+        SendMessageW(st->filter, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(CreditStatusText(status)));
     }
+    SendMessageW(st->filter, CB_SETCURSEL, selected < 0 ? 0 : selected, 0);
+    PopulateProjectsList(st);
 }
 
 static void LayoutProjectsDialog(HWND hwnd, ProjectsState* st) {
@@ -2966,21 +2895,14 @@ static void LayoutProjectsDialog(HWND hwnd, ProjectsState* st) {
     int gap = S(8);
 
     int lvW = (std::max)(S(200), cw - pad * 2);
-    int lvH = (std::max)(S(120), ch - pad * 3 - btnH);
-    MoveWindow(st->lv, pad, pad, lvW, lvH, TRUE);
-
-    int col0 = S(155);
-    int col1 = S(235);
-    int col2 = S(260);
-    int col3 = (std::max)(S(210), lvW - col0 - col1 - col2 - S(24));
-    ListView_SetColumnWidth(st->lv, 0, col0);
-    ListView_SetColumnWidth(st->lv, 1, col1);
-    ListView_SetColumnWidth(st->lv, 2, col2);
-    ListView_SetColumnWidth(st->lv, 3, col3);
+    int listY = pad + S(36);
+    int lvH = (std::max)(S(120), ch - listY - pad * 2 - btnH);
+    MoveWindow(st->filter, pad, pad, S(240), S(235), TRUE);
+    MoveWindow(st->lv, pad, listY, lvW, lvH, TRUE);
 
     int wOpen  = MeasureButtonWidth(hwnd, T("projects.open_btn"), S(110));
     int wClose = MeasureButtonWidth(hwnd, T("app.close"), S(88));
-    int by = pad * 2 + lvH;
+    int by = listY + pad + lvH;
 
     int closeX = cw - pad - wClose;
     int openX  = closeX - gap - wOpen;
@@ -3001,7 +2923,11 @@ static LRESULT CALLBACK ProjectsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             st->btnOpen  = CreateRow(hwnd, ID_PROJ_OPEN,  RowKind::Button, L"", L"", true);
             st->btnClose = CreateRow(hwnd, ID_PROJ_CLOSE, RowKind::Button, L"");
 
-            InitProjectsColumns(st);
+            st->filter = CreateWindowExW(0, L"COMBOBOX", L"",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
+                0, 0, 0, 0, hwnd, nullptr, GetModuleHandleW(nullptr), nullptr);
+            SendMessageW(st->filter, WM_SETFONT, reinterpret_cast<WPARAM>(Th().font), TRUE);
+            MakeRoundedInput(st->filter);
             RefreshProjectsTheme(hwnd, st);
             LayoutProjectsDialog(hwnd, st);
             return 0;
@@ -3060,6 +2986,10 @@ static LRESULT CALLBACK ProjectsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             break;
         case WM_COMMAND: {
             if (!st) break;
+            if (reinterpret_cast<HWND>(lParam) == st->filter && HIWORD(wParam) == CBN_SELCHANGE) {
+                PopulateProjectsList(st);
+                return 0;
+            }
             int id = LOWORD(wParam);
             if (id != IDCANCEL && HIWORD(wParam) != BN_CLICKED && HIWORD(wParam) != 0) break;
             switch (id) {

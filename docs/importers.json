@@ -1,0 +1,227 @@
+{
+ "schema": 1,
+ "updated": "2026-11-30",
+ "repo": "YomiHub-Project/Yomi-Game-Mod-Model-Importer",
+ "note": "Danh mục Model Importer của Yomi-Game Mod Launcher. Gói nhị phân tải từ Releases của tác giả gốc; d3dxDefaults chỉ ghi khi khoá chưa có.",
+ "xxmiLibs": {
+  "owner": "SpectrumQT",
+  "repo": "XXMI-Libs-Package",
+  "asset": "XXMI-PACKAGE",
+  "author": "SpectrumQT (dựa trên 3Dmigoto của bo3b)",
+  "license": "GPL-3.0",
+  "homepage": "https://github.com/SpectrumQT/XXMI-Libs-Package"
+ },
+ "importers": [
+  {
+   "id": "GIMI",
+   "name": "Genshin Impact Model Importer",
+   "games": [
+    "gi"
+   ],
+   "package": {
+    "owner": "SilentNightSound",
+    "repo": "GIMI-Package",
+    "asset": "GIMI-PACKAGE"
+   },
+   "xxmiLibs": true,
+   "inject": "hook",
+   "version": {
+    "file": "Core/GIMI/main.ini",
+    "key": "$version"
+   },
+   "requiredFiles": [
+    "d3dx.ini",
+    "Core/GIMI/main.ini"
+   ],
+   "author": "SilentNightSound, leotorrez, SpectrumQT",
+   "license": "GPL-3.0",
+   "homepage": "https://github.com/SilentNightSound/GI-Model-Importer",
+   "sources": [
+    "SilentNightSound/GI-Model-Importer",
+    "SilentNightSound/GIMI-Package",
+    "leotorrez/GI-Model-Importer",
+    "SpectrumQT/GIMI-TEST"
+   ],
+   "d3dxDefaults": {}
+  },
+  {
+   "id": "HIMI",
+   "name": "Honkai Impact 3rd Model Importer",
+   "games": [
+    "hi3"
+   ],
+   "package": {
+    "owner": "leotorrez",
+    "repo": "HIMI-Package",
+    "asset": "HIMI-PACKAGE"
+   },
+   "xxmiLibs": true,
+   "inject": "hook",
+   "version": {
+    "file": "Core/HIMI/main.ini",
+    "key": "$version"
+   },
+   "requiredFiles": [
+    "d3dx.ini",
+    "Core/HIMI/main.ini"
+   ],
+   "author": "SilentNightSound, leotorrez",
+   "license": "GPL-3.0 (HI-Model-Importer); HIMI-Package: không có LICENSE",
+   "homepage": "https://github.com/SilentNightSound/HI-Model-Importer",
+   "sources": [
+    "SilentNightSound/HI-Model-Importer",
+    "leotorrez/HIMI-Package"
+   ],
+   "d3dxDefaults": {}
+  },
+  {
+   "id": "SRMI",
+   "name": "Honkai: Star Rail Model Importer",
+   "games": [
+    "hsr"
+   ],
+   "package": {
+    "owner": "SpectrumQT",
+    "repo": "SRMI-Package",
+    "asset": "SRMI"
+   },
+   "xxmiLibs": true,
+   "inject": "hook",
+   "version": {
+    "file": "Core/SRMI/main.ini",
+    "key": "$version"
+   },
+   "requiredFiles": [
+    "d3dx.ini",
+    "Core/SRMI/main.ini"
+   ],
+   "author": "SilentNightSound, SpectrumQT",
+   "license": "GPL-3.0 (SRMI-Package); SR-Model-Importer: không có LICENSE",
+   "homepage": "https://github.com/SilentNightSound/SR-Model-Importer",
+   "sources": [
+    "SilentNightSound/SR-Model-Importer",
+    "SpectrumQT/SRMI-Package"
+   ],
+   "d3dxDefaults": {}
+  },
+  {
+   "id": "WWMI",
+   "name": "Wuthering Waves Model Importer",
+   "games": [
+    "wuwa"
+   ],
+   "package": {
+    "owner": "SpectrumQT",
+    "repo": "WWMI-Package",
+    "asset": "WWMI-PACKAGE"
+   },
+   "xxmiLibs": true,
+   "inject": "direct",
+   "version": {
+    "file": "Core/WWMI/WuWa-Model-Importer.ini",
+    "key": "$wwmi_version"
+   },
+   "requiredFiles": [
+    "d3dx.ini",
+    "Core/WWMI/WuWa-Model-Importer.ini"
+   ],
+   "author": "SpectrumQT",
+   "license": "GPL-3.0",
+   "homepage": "https://github.com/SpectrumQT/WWMI-Package",
+   "sources": [
+    "SpectrumQT/WWMI-Package"
+   ],
+   "d3dxDefaults": {}
+  },
+  {
+   "id": "ZZMI",
+   "name": "Zenless Zone Zero Model Importer",
+   "games": [
+    "zzz"
+   ],
+   "package": {
+    "owner": "leotorrez",
+    "repo": "ZZMI-Package",
+    "asset": "ZZMI-PACKAGE"
+   },
+   "xxmiLibs": true,
+   "inject": "hook",
+   "version": {
+    "file": "Core/ZZMI/main.ini",
+    "key": "$version"
+   },
+   "requiredFiles": [
+    "d3dx.ini",
+    "Core/ZZMI/main.ini"
+   ],
+   "author": "leotorrez",
+   "license": "GPL-3.0",
+   "homepage": "https://github.com/leotorrez/ZZ-Model-Importer",
+   "sources": [
+    "leotorrez/ZZ-Model-Importer",
+    "leotorrez/ZZMI-Package"
+   ],
+   "d3dxDefaults": {}
+  },
+  {
+   "id": "EFMI",
+   "name": "Arknights: Endfield Model Importer",
+   "games": [
+    "ef"
+   ],
+   "package": {
+    "owner": "SpectrumQT",
+    "repo": "EFMI-Package",
+    "asset": "EFMI-PACKAGE"
+   },
+   "xxmiLibs": true,
+   "inject": "direct",
+   "version": {
+    "file": "Core/EFMI/main.ini",
+    "key": "$version"
+   },
+   "requiredFiles": [
+    "d3dx.ini",
+    "Core/EFMI/main.ini"
+   ],
+   "author": "SpectrumQT",
+   "license": "GPL-3.0",
+   "homepage": "https://github.com/SpectrumQT/EFMI-Package",
+   "sources": [
+    "SpectrumQT/EFMI-Package",
+    "SpectrumQT/EFMI-Tools",
+    "wakka810/3dmigoto-arknights-endfield"
+   ],
+   "d3dxDefaults": {}
+  },
+  {
+   "id": "3DMIGOTO",
+   "name": "3Dmigoto (bo3b) — Tower of Fantasy",
+   "games": [
+    "tof"
+   ],
+   "package": {
+    "owner": "bo3b",
+    "repo": "3Dmigoto",
+    "asset": "3Dmigoto-"
+   },
+   "xxmiLibs": false,
+   "inject": "cbt",
+   "version": {
+    "file": "",
+    "key": ""
+   },
+   "requiredFiles": [
+    "d3dx.ini",
+    "d3d11.dll"
+   ],
+   "author": "bo3b, DarkStarSword, Chiri",
+   "license": "GPL-3.0",
+   "homepage": "https://github.com/bo3b/3Dmigoto",
+   "sources": [
+    "bo3b/3Dmigoto"
+   ],
+   "d3dxDefaults": {}
+  }
+ ]
+}

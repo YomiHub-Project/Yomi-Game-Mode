@@ -12,6 +12,10 @@ namespace yomi {
 namespace {
 
 thread_local bool t_inBatchPreset = false;
+}  // namespace
+ModBatchScope::ModBatchScope() : prev(t_inBatchPreset) { t_inBatchPreset = true; }   // 0.0.8 QA fix (Claude)
+ModBatchScope::~ModBatchScope() { t_inBatchPreset = prev; }
+namespace {
 
 std::wstring TrimW(const std::wstring& s) {
     size_t start = 0;

@@ -54,6 +54,8 @@ void NotifyGamePageRefresh();
 
 namespace {
 
+constexpr int kModsGroupCount = 7;
+constexpr int kModsGroupFirstId = 6200;
 enum { ID_V7_GI_TOOLS = 6100, ID_V7_CHARACTER, ID_V7_HASH, ID_V7_RESHADE, ID_V7_ARGS, ID_V7_PRESET };
 
 constexpr wchar_t kGamePageClass[]        = L"YomiGamePage";
@@ -116,7 +118,7 @@ enum ControlId {
     ID_BTN_PLAYLIST,
     ID_BTN_REFRESH,
     ID_BTN_ENABLE_ALL,
-    ID_BTN_DISABLE_ALL,
+    ID_BTN_DISABLE_ALL, // reserved; Toggle uses ID_BTN_ENABLE_ALL
     ID_BTN_ENABLE_SEL,
     ID_BTN_DISABLE_SEL,
     ID_BTN_DELETE_SEL,
@@ -380,7 +382,10 @@ struct GamePageState {
     HWND btnPlaylist = nullptr;
     HWND btnRefresh = nullptr;
     HWND btnEnableAll = nullptr;
-    HWND btnDisableAll = nullptr;
+    HWND menuGroups[kModsGroupCount]{};
+    int openMenuGroup = 0;
+    HWND unavailableHunting = nullptr, unavailableArgs = nullptr;
+    HWND unavailableSearch = nullptr, unavailablePreset = nullptr;
     HWND btnEnableSel = nullptr;
     HWND btnDisableSel = nullptr;
     HWND btnDeleteSel = nullptr;
@@ -1421,12 +1426,6 @@ void SetStatus(GamePageState* st, const std::wstring& msg, int pct = -1) {
 
 void UpdateMimiToolsControls(GamePageState* st, const GameDef* gp) {
     bool showMimi = (gp && gp->modType != ModType::Asset);
-    int sw = showMimi ? SW_SHOW : SW_HIDE;
-    ShowWindow(st->lblMimiHeader, sw);
-    ShowWindow(st->cmbHunting, sw);
-    ShowWindow(st->btnOpenFA, sw);
-    ShowWindow(st->btnMimiDocs, sw);
-    ShowWindow(st->lblMimiNote, sw);
     if (!showMimi) return;
 
     int mode = GetHuntingMode(*gp);
@@ -1513,103 +1512,41 @@ void UpdateTabVisibility(GamePageState* st, const GameDef* gp) {
         st->activeTab = 0;
     }
 
-    bool showShortcut = validGame && !IsWine();
-    bool showSpWarn = (validGame && gp->singlePlayerOnly);
-    bool showScriptHook = HasScriptHookRow(gp);
-    bool showLaunchArgs = HasLaunchArgsRow(gp);
-
-    ShowWindow(st->btnLaunchGame,      isAsset ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnLaunchMods,      isMigoto ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnLaunchVanilla,   isMigoto ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnInstallImporter, isMigoto ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnIntegrity,       isMigoto ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnReloadMods,      isMigoto ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnPickExe,         validGame ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnAutoDetect,      validGame ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnOpenMods,        isMigoto ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnOpenImporter,    isMigoto ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnSearchMods,      validGame ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnCompanions, validGame ? SW_SHOW : SW_HIDE);
     SetRowEnabled(st->btnCompanions, validGame && !st->busy);
-    ShowWindow(st->btnShortcut,        showShortcut ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnChangeIcon,      validGame ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnResetIcon,       validGame ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnOpenPak,         hasPak ? SW_SHOW : SW_HIDE);
-
-    ShowWindow(st->lblSpWarn,          showSpWarn ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->lblScriptHook,      showScriptHook ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnScriptHookUrl,   showScriptHook ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->lblLaunchArgs,      showLaunchArgs ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->editLaunchArgs,     showLaunchArgs ? SW_SHOW : SW_HIDE);
-
-    ShowWindow(st->btnTab3dActive,     (hasPak && st->activeTab == 0) ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnTab3dInactive,   (hasPak && st->activeTab != 0) ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnTabPakActive,    (hasPak && st->activeTab == 1) ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnTabPakInactive,  (hasPak && st->activeTab != 1) ? SW_SHOW : SW_HIDE);
-
-    ShowWindow(st->btnTabAssetActive,   (isAsset && st->assetTab == 0) ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnTabAssetInactive, (isAsset && st->assetTab != 0) ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnTabSkinActive,    (isAsset && st->assetTab == 1) ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->btnTabSkinInactive,  (isAsset && st->assetTab != 1) ? SW_SHOW : SW_HIDE);
-
-    if (gp) {
-        SetRowAccent(st->btnTab3dActive, gp->accent);
-        SetRowAccent(st->btnTabPakActive, gp->accent);
-        SetRowAccent(st->btnTabAssetActive, gp->accent);
-        SetRowAccent(st->btnTabSkinActive, gp->accent);
-    }
-
+    SetRowEnabled(st->btnTab3dInactive, isMigoto && !st->busy);
+    SetRowEnabled(st->btnTabPakInactive, hasPak && !st->busy);
+    SetRowEnabled(st->btnTabAssetInactive, isAsset && !st->busy);
+    SetRowEnabled(st->btnTabSkinInactive, isAsset && !st->busy);
+    SetRowEnabled(st->giTools, validGame && IEquals(gp->id, L"gi") && !st->busy);
+    SetRowEnabled(st->giArgs, validGame && IEquals(gp->id, L"gi") && !st->busy);
+    SetRowEnabled(st->hashRefresh, isMigoto && !st->busy);
+    SetRowEnabled(st->reshade, validGame && !st->busy);
     int sw3d = (isMigoto && st->activeTab == 0) ? SW_SHOW : SW_HIDE;
-    ShowWindow(st->editSearch, sw3d);
-    ShowWindow(st->btnImportZip, sw3d);
-    ShowWindow(st->btnImportFolder, sw3d);
-    ShowWindow(st->btnLocal, sw3d);
-    ShowWindow(st->btnPlaylist, sw3d);
-    ShowWindow(st->btnRefresh, sw3d);
-    ShowWindow(st->btnEnableAll, sw3d);
-    ShowWindow(st->btnDisableAll, sw3d);
-    ShowWindow(st->btnEnableSel, sw3d);
-    ShowWindow(st->btnDisableSel, sw3d);
-    ShowWindow(st->btnDeleteSel, sw3d);
-    ShowWindow(st->btnModMenu, sw3d);
-    ShowWindow(st->btnHashFix, sw3d);
-    ShowWindow(st->btnModFixTools, sw3d);
-    ShowWindow(st->btnCleanup, sw3d);
-    ShowWindow(st->btnCheckModUpdates, sw3d);
-    ShowWindow(st->btnUpdateAllMods, sw3d);
-    ShowWindow(st->lblPreset, sw3d);
-    ShowWindow(st->cmbPresets, sw3d);
-    ShowWindow(st->btnPresetSave, sw3d);
-    ShowWindow(st->btnPresetApply, sw3d);
-    ShowWindow(st->btnPresetDelete, sw3d);
     ShowWindow(st->lvMods, sw3d);
 
     int swPak = (hasPak && st->activeTab == 1) ? SW_SHOW : SW_HIDE;
     ShowWindow(st->lblPakWarning, swPak);
-    ShowWindow(st->btnPakImport, swPak);
-    ShowWindow(st->btnPakRefresh, swPak);
-    ShowWindow(st->btnPakDelete, swPak);
-    ShowWindow(st->btnPakOpenDir, swPak);
     ShowWindow(st->lvPakMods, swPak);
 
     int swAssetInfo = isAsset ? SW_SHOW : SW_HIDE;
     int swAssetList = (isAsset && st->assetTab == 0) ? SW_SHOW : SW_HIDE;
     int swAssetSkin = (isAsset && st->assetTab == 1) ? SW_SHOW : SW_HIDE;
     ShowWindow(st->lblAssetInfo, swAssetInfo);
-    ShowWindow(st->btnAssetImport, swAssetInfo);
-    ShowWindow(st->btnAssetReapply, swAssetInfo);
-    ShowWindow(st->btnAssetRestore, swAssetInfo);
-    ShowWindow(st->btnAssetOpenDir, swAssetInfo);
-    ShowWindow(st->btnAssetDelete, swAssetList);
-    ShowWindow(st->btnAssetRefresh, swAssetInfo);
-    bool showGtaAddedPeds = (isAsset && gp->id && IEquals(gp->id, L"gta5"));
-    ShowWindow(st->btnGtaAddedPeds, showGtaAddedPeds ? SW_SHOW : SW_HIDE);
     ShowWindow(st->lvAssetMods, swAssetList);
     ShowWindow(st->skinPanel, swAssetSkin);
 
     bool showConf = isAsset ? !st->assetConflicts.empty()
                             : (isMigoto && st->activeTab == 0 && !st->conflicts.empty());
     ShowWindow(st->btnConflicts, showConf ? SW_SHOW : SW_HIDE);
+}
+
+void UpdateBulkToggle(GamePageState* st) {
+    const bool hasEligibleMods = std::any_of(st->allMods.begin(), st->allMods.end(),
+        [](const ModInfo& mod) { return !mod.excluded; });
+    SetRowToggle(st->btnEnableAll, hasEligibleMods &&
+        std::all_of(st->allMods.begin(), st->allMods.end(),
+            [](const ModInfo& mod) { return mod.excluded || mod.enabled; }));
+    SetRowEnabled(st->btnEnableAll, !st->busy && st->activeTab == 0 && hasEligibleMods);
 }
 
 void UpdateHeaderAndButtons(GamePageState* st) {
@@ -1775,8 +1712,7 @@ void UpdateHeaderAndButtons(GamePageState* st) {
     SetRowEnabled(st->btnRefresh, !st->busy);
     SetRowEnabled(st->btnLocal, !st->busy);
     SetRowEnabled(st->btnPlaylist, !st->busy);
-    SetRowEnabled(st->btnEnableAll, !st->busy && !st->allMods.empty());
-    SetRowEnabled(st->btnDisableAll, !st->busy && !st->allMods.empty());
+    UpdateBulkToggle(st);
     SetRowEnabled(st->btnCleanup, !st->busy);
     int updatableCount = 0;
     for (const auto& meta : st->modMetas) {
@@ -2322,183 +2258,182 @@ void LayoutPage(GamePageState* st) {
     HFONT btnFont = Th().fontBold ? Th().fontBold : Th().font;
     HFONT uiFont = Th().font;
 
-    auto layoutButtonRow = [&](const std::vector<std::pair<HWND, std::wstring>>& btns, int startX, int maxRight) {
-        int btnH = RowPreferredHeight(RowKind::Button);
-        int x = startX;
-        int rowBottom = y + btnH;
-        for (size_t i = 0; i < btns.size(); ++i) {
-            int bw = MeasureButtonWidth(hdc, btnFont, btns[i].second, S(78), S(24));
-            if (x > startX && x + bw > maxRight) {
-                x = startX;
-                y += btnH + S(6);
-                rowBottom = y + btnH;
-            }
-            MoveWindow(btns[i].first, x, y, bw, btnH, TRUE);
-            x += bw + S(6);
-        }
-        y = rowBottom;
+    const int btnH = RowPreferredHeight(RowKind::Button);
+    const bool migoto = gp && !isAsset;
+    const bool view3d = migoto && st->activeTab == 0;
+    const bool viewPak = hasPak && st->activeTab == 1;
+    const bool viewAsset = isAsset && st->assetTab == 0;
+    const bool gi = gp && IEquals(gp->id, L"gi");
+    const bool gta = gp && IEquals(gp->id, L"gta5");
+    const bool args = HasLaunchArgsRow(gp);
+    const auto na = TT("menu.na", L"Không áp dụng cho game này", L"Not available for this game");
+    const auto selected = TT("menu.selected", L"Đang chọn", L"Selected");
+    const int width = std::max(1, w - 2 * pad);
+
+    const wchar_t* groupNames[] = {
+        TT("menu.launch", L"Khởi chạy", L"Launch"),
+        TT("menu.folders", L"Thư mục & tiện ích", L"Folders & utilities"),
+        TT("menu.tools", L"Công cụ", L"Tools"),
+        TT("menu.types", L"Loại mod", L"Mod types"),
+        TT("menu.list", L"Danh sách mod", L"Mod list"),
+        TT("menu.maintenance", L"Sửa & bảo trì", L"Repair & maintenance"),
+        TT("menu.presets", L"Preset", L"Presets")
     };
 
-    // 2. Action button row
-    std::vector<std::pair<HWND, std::wstring>> actionBtns;
-    if (isAsset) {
-        actionBtns = {
-            { st->btnLaunchGame, TT("game.btn_launch_game", L"Chạy game", L"Launch game") },
-            { st->btnPickExe,    T("game.btn_pick_exe") },
-            { st->btnAutoDetect, T("game.btn_autodetect") },
-            { st->btnSearchMods, T("game.btn_search_mods") }
-        };
-    } else {
-        actionBtns = {
-            { st->btnLaunchMods,      T("game.btn_launch_mods") },
-            { st->btnLaunchVanilla,   T("game.btn_launch_vanilla") },
-            { st->btnInstallImporter, T("game.btn_install_importer") },
-            { st->btnIntegrity,       T("game.integrity") },
-            { st->btnReloadMods,      T("game.reload_mods") },
-            { st->btnPickExe,         T("game.btn_pick_exe") },
-            { st->btnAutoDetect,      T("game.btn_autodetect") },
-            { st->btnOpenMods,        T("game.btn_open_mods") },
-            { st->btnOpenImporter,    T("game.btn_open_importer") },
-            { st->btnSearchMods,      T("game.btn_search_mods") }
-        };
+    struct MenuItem {
+        HWND control;
+        bool applies;
+        HWND alternate = nullptr;
+        bool input = false;
+        const wchar_t* subtitle = L"";
+        HWND third = nullptr;
+    };
+    std::wstring latest, importerSubtitle;
+    if (migoto && st->impStatus.installed && ImporterUpdateAvailable(*gp, &latest)) {
+        importerSubtitle = std::wstring(TT("menu.installed", L"Đã cài ", L"Installed ")) +
+            st->impStatus.version + TT("menu.latest", L" · có bản ", L" · update ") + latest;
     }
-    if (gp) actionBtns.push_back({ st->btnCompanions, TT("game.companions", L"Ứng dụng chạy kèm", L"Companion apps") });
-    if (!IsWine()) {
-        actionBtns.push_back({ st->btnShortcut, T("game.btn_shortcut") });
-    }
-    if (gp) {
-        actionBtns.push_back({ st->btnChangeIcon, TT("game.btn_change_icon", L"Đổi icon…", L"Change Icon…") });
-        actionBtns.push_back({ st->btnResetIcon,  TT("game.btn_reset_icon",  L"Icon mặc định", L"Default Icon") });
-    }
-    if (hasPak) {
-        actionBtns.push_back({ st->btnOpenPak, T("game.btn_open_pak") });
-    }
-    layoutButtonRow(actionBtns, pad, w - pad);
-    y += S(10);
+    const auto hookStatus = st->scriptHookInstalled
+        ? TT("menu.hook_ready", L"Đã cài", L"Installed")
+        : TT("menu.hook_missing", L"Chưa cài", L"Not installed");
 
-    int btnH = RowPreferredHeight(RowKind::Button);
+    SetRowTitle(st->unavailableHunting, TT("mimitools.header", L"Công cụ tạo mod (MIMITools)", L"Mod creator tools (MIMITools)"));
+    SetRowTitle(st->unavailableArgs, T("game.launch_args"));
+    SetRowTitle(st->unavailableSearch, T("game.search_placeholder"));
+    SetRowTitle(st->unavailablePreset, T("game.preset_label"));
 
-    // 2a. Single-player warning banner + Script Hook V + Launch Args (GTA V)
-    if (gp && gp->singlePlayerOnly) {
-        const wchar_t* spTxt = TT(
-            "game.singleplayer_warn",
-            L"⚠ Chỉ dùng mod ở chế độ chơi đơn (Story Mode). Không vào GTA Online khi đang cài mod để tránh bị khoá tài khoản.",
-            L"⚠ Use mods in Single Player (Story Mode) only. Do not enter GTA Online while mods are installed to avoid an account ban.");
-        RECT spRc = { pad + S(12), y, w - pad - S(12), y + S(90) };
-        HFONT oldF = (HFONT)SelectObject(hdc, btnFont);
-        int spTextH = DrawTextW(hdc, spTxt, -1, &spRc, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
-        SelectObject(hdc, oldF);
-        int spH = std::max(S(34), spTextH + S(14));
-        MoveWindow(st->lblSpWarn, pad, y, std::max(S(120), w - 2 * pad), spH, TRUE);
-        y += spH + S(8);
-    }
-
-    if (HasScriptHookRow(gp)) {
-        int shBtnW = MeasureButtonWidth(hdc, btnFont, TT("gta.scripthook_btn", L"Trang tải chính thức", L"Official Download Page"), S(140), S(24));
-        int shLblW = std::max(S(120), (w - 2 * pad) - shBtnW - S(10));
-        MoveWindow(st->lblScriptHook, pad, y + (btnH - S(18)) / 2, shLblW, S(18), TRUE);
-        MoveWindow(st->btnScriptHookUrl, w - pad - shBtnW, y, shBtnW, btnH, TRUE);
-        y += btnH + S(6);
-    }
-
-    const bool gi = gp && IEquals(gp->id, L"gi");
-    const bool character = gp && !isAsset && st->activeTab == 0;
-    ShowWindow(st->reshadePreset, gp && st->reshadeInfo.installed ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->giTools, gi ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->giArgs, gi ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->charFilter, character ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->hashRefresh, character ? SW_SHOW : SW_HIDE);
-    ShowWindow(st->reshade, gp ? SW_SHOW : SW_HIDE);
-    if (gp) {
-        const int cell = std::max(S(75), (w - 2 * pad - S(16)) / 3);
-        MoveWindow(st->reshade, pad, y, cell, btnH, TRUE);
-        if (gi) {
-            MoveWindow(st->giTools, pad + cell + S(8), y, cell, btnH, TRUE);
-            MoveWindow(st->giArgs, pad + 2 * (cell + S(8)), y, cell, btnH, TRUE);
+    // Alternate controls use the same slot when the game or mod type changes.
+    const std::initializer_list<MenuItem> groups[kModsGroupCount] = {
+        {
+            {st->btnLaunchMods, migoto},
+            {isAsset ? st->btnLaunchGame : st->btnLaunchVanilla, gp != nullptr,
+                isAsset ? st->btnLaunchVanilla : st->btnLaunchGame},
+            {st->btnInstallImporter, migoto, nullptr, false, importerSubtitle.c_str()},
+            {st->btnIntegrity, migoto}, {st->btnReloadMods, migoto},
+            {st->btnPickExe, gp != nullptr}, {st->btnAutoDetect, gp != nullptr}
+        }, {
+            {isAsset ? st->btnAssetOpenDir : viewPak ? st->btnOpenPak : st->btnOpenMods, gp != nullptr,
+                isAsset ? st->btnOpenMods : st->btnAssetOpenDir, false, L"", viewPak ? nullptr : st->btnOpenPak},
+            {st->btnOpenImporter, migoto}, {st->btnSearchMods, gp != nullptr},
+            {st->btnCompanions, gp != nullptr}, {st->btnShortcut, gp && !IsWine()},
+            {st->btnChangeIcon, gp != nullptr}, {st->btnResetIcon, gp != nullptr}
+        }, {
+            {st->btnScriptHookUrl, HasScriptHookRow(gp), nullptr, false, HasScriptHookRow(gp) ? hookStatus : L""},
+            {st->reshade, gp != nullptr}, {st->giTools, gi}, {st->giArgs, gi},
+            {st->hashRefresh, migoto},
+            {migoto ? st->cmbHunting : st->unavailableHunting, migoto,
+                migoto ? st->unavailableHunting : st->cmbHunting, migoto},
+            {st->btnOpenFA, migoto}, {st->btnMimiDocs, migoto}
+        }, {
+            {st->btnTab3dInactive, migoto, nullptr, false, view3d ? selected : L""},
+            {st->btnTabPakInactive, hasPak, nullptr, false, viewPak ? selected : L""},
+            {st->btnTabAssetInactive, isAsset, nullptr, false, viewAsset ? selected : L""},
+            {st->btnTabSkinInactive, isAsset, nullptr, false, isAsset && !viewAsset ? selected : L""},
+            {args ? st->editLaunchArgs : st->unavailableArgs, args,
+                args ? st->unavailableArgs : st->editLaunchArgs, args}
+        }, {
+            {view3d ? st->editSearch : st->unavailableSearch, view3d,
+                view3d ? st->unavailableSearch : st->editSearch, view3d},
+            {isAsset ? st->btnAssetImport : viewPak ? st->btnPakImport : st->btnImportZip, gp != nullptr,
+                isAsset ? st->btnImportZip : st->btnAssetImport, false, L"", viewPak ? nullptr : st->btnPakImport},
+            {st->btnAssetReapply, isAsset}, {st->btnImportFolder, view3d}, {st->btnLocal, view3d},
+            {st->btnPlaylist, view3d},
+            {isAsset ? st->btnAssetRefresh : viewPak ? st->btnPakRefresh : st->btnRefresh, gp != nullptr,
+                isAsset ? st->btnRefresh : st->btnAssetRefresh, false, L"", viewPak ? nullptr : st->btnPakRefresh},
+            {st->btnEnableAll, view3d}, {st->btnEnableSel, view3d}, {st->btnDisableSel, view3d},
+            {st->btnDeleteSel, view3d}
+        }, {
+            {st->btnModMenu, view3d}, {st->btnHashFix, view3d}, {st->btnModFixTools, view3d},
+            {st->btnCleanup, view3d}, {st->btnCheckModUpdates, view3d}, {st->btnUpdateAllMods, view3d},
+            {st->btnAssetRestore, isAsset},
+            {viewPak ? st->btnPakDelete : st->btnAssetDelete, viewPak || viewAsset,
+                viewPak ? st->btnAssetDelete : st->btnPakDelete, false,
+                view3d ? TT("menu.del3d", L"Mod 3Dmigoto: dùng «Xoá đã chọn» trong Danh sách mod", L"3Dmigoto mods: use “Delete selected” in the mod list") : L""},   // 0.0.8 QA fix (Claude)
+            {st->btnGtaAddedPeds, gta}
+        }, {
+            {view3d ? st->cmbPresets : st->unavailablePreset, view3d,
+                view3d ? st->unavailablePreset : st->cmbPresets, view3d},
+            {st->btnPresetSave, view3d}, {st->btnPresetApply, view3d}, {st->btnPresetDelete, view3d}
         }
-        if (st->reshadeInfo.installed) {
-            y += btnH + S(6);
-            MoveWindow(st->reshadePreset, pad, y, std::max(S(130), w - 2 * pad), S(230), TRUE);
-        }
-        y += btnH + S(6);
-        if (character) {
-            MoveWindow(st->charFilter, pad, y, cell, S(230), TRUE);
-            MoveWindow(st->hashRefresh, pad + cell + S(8), y, cell * 2 + S(8), btnH, TRUE);
-            y += btnH + S(6);
-        }
+    };
+    ShowWindow(st->btnPakOpenDir, SW_HIDE);
+    ShowWindow(st->btnTab3dActive, SW_HIDE);
+    ShowWindow(st->btnTabPakActive, SW_HIDE);
+    ShowWindow(st->btnTabAssetActive, SW_HIDE);
+    ShowWindow(st->btnTabSkinActive, SW_HIDE);
+    ShowWindow(st->lblScriptHook, SW_HIDE);
+    ShowWindow(st->lblLaunchArgs, SW_HIDE);
+    ShowWindow(st->lblPreset, SW_HIDE);
+    ShowWindow(st->lblMimiHeader, SW_HIDE);
+    ShowWindow(st->lblMimiNote, SW_HIDE);
+    if (viewPak) {
+        ShowWindow(st->btnOpenMods, SW_HIDE);
+        ShowWindow(st->btnImportZip, SW_HIDE);
+        ShowWindow(st->btnRefresh, SW_HIDE);
     }
 
-    if (HasLaunchArgsRow(gp)) {
-        std::wstring laTxt = std::wstring(T("game.launch_args")) + L":";
-        int laLblW = MeasureButtonWidth(hdc, uiFont, laTxt, S(110), S(10));
-        int editH = S(26);
-        int editX = pad + laLblW + S(8);
-        int editW = std::max(S(120), w - pad - editX);
-        MoveWindow(st->lblLaunchArgs, pad, y + (editH - S(18)) / 2, laLblW, S(18), TRUE);
-        MoveWindow(st->editLaunchArgs, editX, y, editW, editH, TRUE);
-        y += editH + S(8);
+    const int columns = width >= S(820) ? 4 : 3;
+    const int cellW = std::max(1, (width - gap * (columns - 1)) / columns);
+    const int itemH = S(48);
+    for (int i = 0; i < kModsGroupCount; ++i) {
+        auto group = st->menuGroups[i];
+        SetRowTitle(group, std::wstring(i == st->openMenuGroup ? L"▾ " : L"▸ ") + groupNames[i]);
+        ShowWindow(group, gp ? SW_SHOW : SW_HIDE);
+        MoveWindow(group, pad + (i % columns) * (cellW + gap),
+                   y + (i / columns) * (btnH + S(4)), cellW, btnH, TRUE);
+    }
+    if (gp) y += ((kModsGroupCount + columns - 1) / columns) * (btnH + S(4));
+
+    for (int i = 0; i < kModsGroupCount; ++i) {
+        const bool expanded = gp && i == st->openMenuGroup;
+        int slot = 0;
+        for (const auto& item : groups[i]) {
+            if (item.alternate) ShowWindow(item.alternate, SW_HIDE);
+            if (item.third) ShowWindow(item.third, SW_HIDE);
+            ShowWindow(item.control, expanded ? SW_SHOW : SW_HIDE);
+            if (!expanded) continue;
+            if (!item.input) SetRowSubtitle(item.control, item.applies || (item.subtitle && *item.subtitle) ? item.subtitle : na);   // 0.0.8 QA: custom hint for N/A items
+            if (!item.applies) SetRowEnabled(item.control, false);
+            const int x = pad + (slot % columns) * (cellW + gap);
+            const int top = y + (slot / columns) * (itemH + S(4));
+            if (item.input) {
+                const bool combo = item.control == st->cmbHunting || item.control == st->cmbPresets;
+                HWND label = nullptr;
+                if (item.control == st->cmbHunting) label = st->lblMimiHeader;
+                if (item.control == st->editLaunchArgs) label = st->lblLaunchArgs;
+                if (item.control == st->cmbPresets) label = st->lblPreset;
+                if (label) {
+                    ShowWindow(label, SW_SHOW);
+                    MoveWindow(label, x, top, cellW, S(18), TRUE);
+                }
+                MoveWindow(item.control, x, top + (label ? S(18) : S(10)), cellW,
+                           combo ? S(210) : S(28), TRUE);
+            } else {
+                MoveWindow(item.control, x, top, cellW, itemH, TRUE);
+            }
+            ++slot;
+        }
+        if (expanded) y += ((slot + columns - 1) / columns) * (itemH + S(4));
     }
 
-    // 2b2. MIMITools / Hunting strip (Migoto games only)
-    if (gp && !isAsset) {
-        std::wstring mimiHdrTxt = TT("mimitools.header", L"Công cụ tạo mod (MIMITools)", L"Mod Creator Tools (MIMITools)");
-        int mimiHdrW = MeasureButtonWidth(hdc, btnFont, mimiHdrTxt, S(140), S(8));
-        int huntW = S(162);
-        int huntH = S(26);
-        int faW = MeasureButtonWidth(hdc, btnFont, TT("mimitools.open_fa", L"Mở FrameAnalysis", L"Open FrameAnalysis"), S(120), S(24));
-        int docsW = MeasureButtonWidth(hdc, btnFont, TT("mimitools.docs", L"Tài liệu MMT/MIMIBlender", L"MMT/MIMIBlender Docs"), S(140), S(24));
-
-        int mx = pad;
-        int rowBottom = y + btnH;
-        MoveWindow(st->lblMimiHeader, mx, y + (btnH - S(18)) / 2, mimiHdrW, S(18), TRUE);
-        mx += mimiHdrW + S(8);
-
-        if (mx > pad && mx + huntW > w - pad) {
-            mx = pad;
-            y += btnH + S(6);
-            rowBottom = y + btnH;
-        }
-        MoveWindow(st->cmbHunting, mx, y + (btnH - huntH) / 2, huntW, S(180), TRUE);
-        mx += huntW + S(8);
-
-        if (mx > pad && mx + faW > w - pad) {
-            mx = pad;
-            y += btnH + S(6);
-            rowBottom = y + btnH;
-        }
-        MoveWindow(st->btnOpenFA, mx, y, faW, btnH, TRUE);
-        mx += faW + S(6);
-
-        if (mx > pad && mx + docsW > w - pad) {
-            mx = pad;
-            y += btnH + S(6);
-            rowBottom = y + btnH;
-        }
-        MoveWindow(st->btnMimiDocs, mx, y, docsW, btnH, TRUE);
-        y = rowBottom + S(4);
-
-        const wchar_t* mimiNoteTxt = TT(
-            "mimitools.note",
-            L"Dành cho người tạo mod: F8 trích khung hình để MMT/MIMIBlender xuất model. Tắt khi chơi bình thường.",
-            L"For mod creators: F8 dumps frame data for MMT/MIMIBlender model export. Turn off for normal play.");
-        RECT mimiNoteRc = { pad, y, w - pad, y + S(40) };
-        HFONT oldF = (HFONT)SelectObject(hdc, Th().fontSmall);
-        int mimiNoteH = DrawTextW(hdc, mimiNoteTxt, -1, &mimiNoteRc, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
-        SelectObject(hdc, oldF);
-        mimiNoteH = std::max(S(16), mimiNoteH + S(2));
-        MoveWindow(st->lblMimiNote, pad, y, std::max(S(100), w - 2 * pad), mimiNoteH, TRUE);
-        y += mimiNoteH + S(8);
+    const bool showReshadePreset = gp && st->openMenuGroup == 2 && st->reshadeInfo.installed;
+    ShowWindow(st->reshadePreset, showReshadePreset ? SW_SHOW : SW_HIDE);
+    if (showReshadePreset) {
+        MoveWindow(st->reshadePreset, pad, y, width, S(210), TRUE);
+        y += S(32);
+    }
+    const bool showCharacter = view3d && st->openMenuGroup == 4;
+    ShowWindow(st->charFilter, showCharacter ? SW_SHOW : SW_HIDE);
+    if (showCharacter) {
+        MoveWindow(st->charFilter, pad, y, cellW, S(210), TRUE);
+        y += S(32);
     }
 
-    // 2c. Tab bar (only when g.pakSubdir)
-    if (hasPak) {
-        int tab0W = MeasureButtonWidth(hdc, btnFont, T("game.tab_3dmigoto"), S(110), S(28));
-        int tab1W = MeasureButtonWidth(hdc, btnFont, T("game.tab_pak"), S(110), S(28));
-        MoveWindow(st->btnTab3dActive, pad, y, tab0W, btnH, TRUE);
-        MoveWindow(st->btnTab3dInactive, pad, y, tab0W, btnH, TRUE);
-        MoveWindow(st->btnTabPakActive, pad + tab0W + S(6), y, tab1W, btnH, TRUE);
-        MoveWindow(st->btnTabPakInactive, pad + tab0W + S(6), y, tab1W, btnH, TRUE);
-        y += btnH + S(10);
+    const bool showWarning = gp && gp->singlePlayerOnly;
+    ShowWindow(st->lblSpWarn, showWarning ? SW_SHOW : SW_HIDE);
+    if (showWarning) {
+        MoveWindow(st->lblSpWarn, pad, y, width, S(44), TRUE);
+        y += S(50);
     }
 
     // 6. Bottom Status/Progress Bar (compute botY early so ListView uses remaining height)
@@ -2521,30 +2456,6 @@ void LayoutPage(GamePageState* st) {
         infoH = std::max(S(18), infoH + S(4));
         MoveWindow(st->lblAssetInfo, pad, y, std::max(S(100), w - 2 * pad), infoH, TRUE);
         y += infoH + S(8);
-
-        int tab0W = MeasureButtonWidth(hdc, btnFont, TT("asset.tab_mods", L"Mod Asset", L"Asset Mods"), S(110), S(28));
-        int tab1W = MeasureButtonWidth(hdc, btnFont, TT("asset.tab_skin_menu", L"Skin Menu", L"Skin Menu"), S(110), S(28));
-        MoveWindow(st->btnTabAssetActive, pad, y, tab0W, btnH, TRUE);
-        MoveWindow(st->btnTabAssetInactive, pad, y, tab0W, btnH, TRUE);
-        MoveWindow(st->btnTabSkinActive, pad + tab0W + S(6), y, tab1W, btnH, TRUE);
-        MoveWindow(st->btnTabSkinInactive, pad + tab0W + S(6), y, tab1W, btnH, TRUE);
-        y += btnH + S(8);
-
-        std::vector<std::pair<HWND, std::wstring>> assetBtns = {
-            { st->btnAssetImport,  TT("asset.btn_import",   L"Nhập mod",            L"Import Mod") },
-            { st->btnAssetReapply, TT("asset.btn_reapply",  L"Áp dụng lại tất cả",  L"Re-apply All") },
-            { st->btnAssetRestore, TT("asset.btn_restore",  L"Khôi phục game gốc",  L"Restore Original") },
-            { st->btnAssetOpenDir, TT("asset.btn_open_dir", L"Mở thư mục mod",      L"Open Mods Folder") }
-        };
-        if (st->assetTab == 0) {
-            assetBtns.push_back({ st->btnAssetDelete, TT("asset.btn_delete", L"Xoá mod", L"Delete Mod") });
-        }
-        assetBtns.push_back({ st->btnAssetRefresh, T("game.btn_refresh") });
-        if (gp && gp->id && IEquals(gp->id, L"gta5")) {
-            assetBtns.push_back({ st->btnGtaAddedPeds, TT("gta.addedpeds_btn", L"Danh sách skin cho Simple Trainer", L"Simple Trainer Skin List") });
-        }
-        layoutButtonRow(assetBtns, pad, w - pad);
-        y += S(10);
 
         ReleaseDC(st->hwnd, hdc);
 
@@ -2569,60 +2480,6 @@ void LayoutPage(GamePageState* st) {
             MoveWindow(st->skinPanel, pad, y, lvW, midH, TRUE);
         }
     } else if (!hasPak || st->activeTab == 0) {
-        // 3. Mod toolbar: Search + Mod buttons
-        int editH = std::max(S(26), btnH - S(2));
-        int searchW = std::min(S(230), std::max(S(140), (w - 2 * pad) / 4));
-        MoveWindow(st->editSearch, pad, y + (btnH - editH) / 2, searchW, editH, TRUE);
-
-        std::vector<std::pair<HWND, std::wstring>> modBtns = {
-            { st->btnImportZip,       T("game.btn_import_archive") },
-            { st->btnImportFolder,    T("game.btn_import_folder") },
-            { st->btnLocal, TT("game.local_refresh", L"Làm mới cục bộ", L"Refresh locally") },
-            { st->btnPlaylist, TT("game.playlist", L"Playlist", L"Playlist") },
-            { st->btnRefresh,         T("game.btn_refresh") },
-            { st->btnEnableAll,       T("game.btn_enable_all") },
-            { st->btnDisableAll,      T("game.btn_disable_all") },
-            { st->btnEnableSel,       TT("game.btn_enable_selected",  L"Bật đã chọn",            L"Enable Selected") },
-            { st->btnDisableSel,      TT("game.btn_disable_selected", L"Tắt đã chọn",            L"Disable Selected") },
-            { st->btnDeleteSel,       TT("game.btn_delete_selected",  L"Xoá đã chọn",            L"Delete Selected") },
-            { st->btnModMenu,         T("settings.modmenu") },
-            { st->btnHashFix,         TT("hashfix.btn",               L"Sửa skin sau cập nhật game", L"Fix skin after game update") },
-            { st->btnModFixTools,     TT("modfix.btn",                L"Công cụ sửa mod",        L"Mod Repair Tools") },
-            { st->btnCleanup,         TT("cleanup.btn",               L"Dọn & kiểm tra mod",     L"Clean & check mods") },
-            { st->btnCheckModUpdates, TT("game.btn_check_mod_updates",L"Kiểm tra cập nhật mod",  L"Check Mod Updates") },
-            { st->btnUpdateAllMods,   TT("game.btn_update_all_mods",  L"Cập nhật tất cả",        L"Update All") }
-        };
-        int modStartX = pad + searchW + S(8);
-        if (modStartX + S(120) > w - pad) {
-            y += btnH + S(6);
-            modStartX = pad;
-        }
-        layoutButtonRow(modBtns, modStartX, w - pad);
-        y += S(6);
-
-        // Preset row
-        std::wstring presetLbl = T("game.preset_label");
-        int lblW = MeasureButtonWidth(hdc, uiFont, presetLbl, S(48), S(8));
-        int cmbW = S(170);
-        int cmbH = S(26);
-        int x = pad;
-        MoveWindow(st->lblPreset, x, y + (btnH - S(18)) / 2, lblW, S(18), TRUE);
-        x += lblW + S(4);
-        MoveWindow(st->cmbPresets, x, y + (btnH - cmbH) / 2, cmbW, S(220), TRUE);
-        x += cmbW + S(6);
-
-        std::vector<std::pair<HWND, std::wstring>> presetBtns = {
-            { st->btnPresetSave,   T("game.preset_save") },
-            { st->btnPresetApply,  T("game.preset_apply") },
-            { st->btnPresetDelete, T("game.preset_delete") }
-        };
-        if (x + S(100) > w - pad) {
-            y += btnH + S(6);
-            x = pad;
-        }
-        layoutButtonRow(presetBtns, x, w - pad);
-        y += S(10);
-
         ReleaseDC(st->hwnd, hdc);
 
         // 4 & 5. Optional conflicts banner + ListView + Right Preview Panel
@@ -2653,15 +2510,6 @@ void LayoutPage(GamePageState* st) {
         warnH = std::max(S(18), warnH + S(4));
         MoveWindow(st->lblPakWarning, pad, y, std::max(S(100), w - 2 * pad), warnH, TRUE);
         y += warnH + S(8);
-
-        std::vector<std::pair<HWND, std::wstring>> pakBtns = {
-            { st->btnPakImport,  T("pak.btn_import") },
-            { st->btnPakRefresh, T("game.btn_refresh") },
-            { st->btnPakDelete,  T("pak.btn_delete") },
-            { st->btnPakOpenDir, T("pak.btn_open_dir") }
-        };
-        layoutButtonRow(pakBtns, pad, w - pad);
-        y += S(10);
 
         ReleaseDC(st->hwnd, hdc);
 
@@ -3306,8 +3154,10 @@ void OnToggleAll(GamePageState* st, bool enable) {
     HWND hwnd = st->hwnd;
 
     std::thread([alive, hwnd, idx, g, mods = std::move(mods), enable]() mutable {
+        ModBatchScope batch;   // 0.0.8 QA fix (Claude): one F10 for the whole batch
         int total = (int)mods.size();
         int failCount = 0;
+        bool anyChanged = false;
         std::wstring firstErr;
         for (int i = 0; i < total; ++i) {
             if (!*alive) return;
@@ -3316,10 +3166,11 @@ void OnToggleAll(GamePageState* st, bool enable) {
                 if (!SetModEnabled(g, mods[i], enable, err)) {
                     ++failCount;
                     if (firstErr.empty()) firstErr = err;
-                }
+                } else anyChanged = true;
             }
             PostProgressMsg(alive, hwnd, ((i + 1) * 100) / std::max(1, total), T("app.working"));
         }
+        if (anyChanged && Cfg().modAutoReload && IsGameRunning(g)) SendReloadKey(g);
         if (!*alive) return;
 
         auto* res = new OpResult();
@@ -3375,20 +3226,24 @@ void OnToggleSelectedMods(GamePageState* st, bool enable) {
     HWND hwnd = st->hwnd;
 
     std::thread([alive, hwnd, idx, g, targets = std::move(targets), enable]() mutable {
+        ModBatchScope batch;   // 0.0.8 QA fix (Claude): one F10 for the whole batch
+        bool anyChanged = false;
         int total = (int)targets.size();
         int failCount = 0;
         std::wstring firstErr;
         for (int i = 0; i < total; ++i) {
-            if (!*alive) return;
+            if (anyChanged && Cfg().modAutoReload && IsGameRunning(g)) SendReloadKey(g);
+        if (!*alive) return;
             if (!targets[i].excluded && targets[i].enabled != enable) {
                 std::wstring err;
                 if (!SetModEnabled(g, targets[i], enable, err)) {
                     ++failCount;
                     if (firstErr.empty()) firstErr = err;
-                }
+                } else anyChanged = true;
             }
             PostProgressMsg(alive, hwnd, ((i + 1) * 100) / std::max(1, total), T("app.working"));
         }
+        if (anyChanged && Cfg().modAutoReload && IsGameRunning(g)) SendReloadKey(g);
         if (!*alive) return;
 
         auto* res = new OpResult();
@@ -3437,6 +3292,7 @@ void OnEnableOnlyThisMod(GamePageState* st, int targetAllIdx) {
     HWND hwnd = st->hwnd;
 
     std::thread([alive, hwnd, idx, g, target, toDisable = std::move(toDisable)]() mutable {
+        ModBatchScope batch;   // 0.0.8 QA fix (Claude): the single SendReloadKey below is the only F10
         int total = (int)toDisable.size() + 1;
         int done = 0;
         int failCount = 0;
@@ -4240,10 +4096,10 @@ void ApplyThemeAndTexts(GamePageState* st) {
         "game.singleplayer_warn",
         L"⚠ Chỉ dùng mod ở chế độ chơi đơn (Story Mode). Không vào GTA Online khi đang cài mod để tránh bị khoá tài khoản.",
         L"⚠ Use mods in Single Player (Story Mode) only. Do not enter GTA Online while mods are installed to avoid an account ban."));
-    SetRowTitle(st->btnScriptHookUrl, TT("gta.scripthook_btn", L"Trang tải chính thức", L"Official Download Page"));
+    SetRowTitle(st->btnScriptHookUrl, L"Script Hook V");
     SetWindowTextW(st->lblLaunchArgs, (std::wstring(T("game.launch_args")) + L":").c_str());
 
-    SetRowTitle(st->btnLaunchGame,      TT("game.btn_launch_game", L"Chạy game", L"Launch game"));
+    SetRowTitle(st->btnLaunchGame, T("game.btn_launch_vanilla"));
     SetRowTitle(st->btnLaunchMods,      T("game.btn_launch_mods"));
     SetRowTitle(st->btnLaunchVanilla,   T("game.btn_launch_vanilla"));
     SetRowTitle(st->btnInstallImporter, T("game.btn_install_importer"));
@@ -4279,8 +4135,7 @@ void ApplyThemeAndTexts(GamePageState* st) {
     SetRowTitle(st->btnLocal, TT("game.local_refresh", L"Làm mới cục bộ", L"Refresh locally"));
     SetRowTitle(st->btnPlaylist, TT("game.playlist", L"Playlist", L"Playlist"));
     SetRowTitle(st->btnRefresh,         T("game.btn_refresh"));
-    SetRowTitle(st->btnEnableAll,       T("game.btn_enable_all"));
-    SetRowTitle(st->btnDisableAll,      T("game.btn_disable_all"));
+    SetRowTitle(st->btnEnableAll,       TT("menu.toggle_all", L"Bật/Tắt tất cả", L"Enable/disable all"));
     SetRowTitle(st->btnEnableSel,       TT("game.btn_enable_selected",   L"Bật đã chọn",            L"Enable Selected"));
     SetRowTitle(st->btnDisableSel,      TT("game.btn_disable_selected",  L"Tắt đã chọn",            L"Disable Selected"));
     SetRowTitle(st->btnDeleteSel,       TT("game.btn_delete_selected",   L"Xoá đã chọn",            L"Delete Selected"));
@@ -4561,22 +4416,29 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
 
         st->lblSubtitle        = CreateLabel(hwnd, ID_LBL_SUBTITLE, L"", Th().fontSmall);
-        st->btnLaunchMods      = CreateRow(hwnd, ID_BTN_LAUNCH_MODS,      RowKind::Button, T("game.btn_launch_mods"), L"", true);
-        st->btnLaunchVanilla   = CreateRow(hwnd, ID_BTN_LAUNCH_VANILLA,   RowKind::Button, T("game.btn_launch_vanilla"));
-        st->btnLaunchGame      = CreateRow(hwnd, ID_BTN_LAUNCH_GAME,      RowKind::Button, TT("game.btn_launch_game", L"Chạy game", L"Launch game"), L"", true);
-        st->btnInstallImporter = CreateRow(hwnd, ID_BTN_INSTALL_IMPORTER, RowKind::Button, T("game.btn_install_importer"));
-        st->btnIntegrity       = CreateRow(hwnd, ID_BTN_INTEGRITY,        RowKind::Button, T("game.integrity"));
-        st->btnReloadMods      = CreateRow(hwnd, ID_BTN_RELOAD_MODS,      RowKind::Button, T("game.reload_mods"));
-        st->btnPickExe         = CreateRow(hwnd, ID_BTN_PICK_EXE,         RowKind::Button, T("game.btn_pick_exe"));
-        st->btnAutoDetect      = CreateRow(hwnd, ID_BTN_AUTODETECT,       RowKind::Button, T("game.btn_autodetect"));
-        st->btnOpenMods        = CreateRow(hwnd, ID_BTN_OPEN_MODS,        RowKind::Button, T("game.btn_open_mods"));
-        st->btnOpenImporter    = CreateRow(hwnd, ID_BTN_OPEN_IMPORTER,    RowKind::Button, T("game.btn_open_importer"));
-        st->btnSearchMods      = CreateRow(hwnd, ID_BTN_SEARCH_MODS,      RowKind::Button, T("game.btn_search_mods"));
-        st->btnCompanions = CreateRow(hwnd, ID_BTN_COMPANIONS, RowKind::Button, TT("game.companions", L"Ứng dụng chạy kèm", L"Companion apps"));
-        st->btnShortcut        = CreateRow(hwnd, ID_BTN_SHORTCUT,         RowKind::Button, T("game.btn_shortcut"));
-        st->btnChangeIcon      = CreateRow(hwnd, ID_BTN_CHANGE_ICON,      RowKind::Button, TT("game.btn_change_icon", L"Đổi icon…", L"Change Icon…"));
-        st->btnResetIcon       = CreateRow(hwnd, ID_BTN_RESET_ICON,       RowKind::Button, TT("game.btn_reset_icon",  L"Icon mặc định", L"Default Icon"));
-        st->btnOpenPak         = CreateRow(hwnd, ID_BTN_OPEN_PAK,         RowKind::Button, T("game.btn_open_pak"));
+        st->btnLaunchMods      = CreateRow(hwnd, ID_BTN_LAUNCH_MODS,      RowKind::Action, T("game.btn_launch_mods"), L"", true);
+        for (int i = 0; i < kModsGroupCount; ++i) {
+            st->menuGroups[i] = CreateRow(hwnd, kModsGroupFirstId + i, RowKind::Button, L"");
+        }
+        st->unavailableHunting = CreateRow(hwnd, 0, RowKind::Action, L"");   // 0.0.8 QA fix (Claude): framed + disabled like other N/A items (was Header = bare text)
+        st->unavailableArgs = CreateRow(hwnd, 0, RowKind::Action, L"");   // 0.0.8 QA fix (Claude): framed + disabled like other N/A items (was Header = bare text)
+        st->unavailableSearch = CreateRow(hwnd, 0, RowKind::Action, L"");   // 0.0.8 QA fix (Claude): framed + disabled like other N/A items (was Header = bare text)
+        st->unavailablePreset = CreateRow(hwnd, 0, RowKind::Action, L"");   // 0.0.8 QA fix (Claude): framed + disabled like other N/A items (was Header = bare text)
+        st->btnLaunchVanilla   = CreateRow(hwnd, ID_BTN_LAUNCH_VANILLA,   RowKind::Action, T("game.btn_launch_vanilla"));
+        st->btnLaunchGame      = CreateRow(hwnd, ID_BTN_LAUNCH_GAME, RowKind::Action, T("game.btn_launch_vanilla"));
+        st->btnInstallImporter = CreateRow(hwnd, ID_BTN_INSTALL_IMPORTER, RowKind::Action, T("game.btn_install_importer"));
+        st->btnIntegrity       = CreateRow(hwnd, ID_BTN_INTEGRITY,        RowKind::Action, T("game.integrity"));
+        st->btnReloadMods      = CreateRow(hwnd, ID_BTN_RELOAD_MODS,      RowKind::Action, T("game.reload_mods"));
+        st->btnPickExe         = CreateRow(hwnd, ID_BTN_PICK_EXE,         RowKind::Action, T("game.btn_pick_exe"));
+        st->btnAutoDetect      = CreateRow(hwnd, ID_BTN_AUTODETECT,       RowKind::Action, T("game.btn_autodetect"));
+        st->btnOpenMods        = CreateRow(hwnd, ID_BTN_OPEN_MODS,        RowKind::Action, T("game.btn_open_mods"));
+        st->btnOpenImporter    = CreateRow(hwnd, ID_BTN_OPEN_IMPORTER,    RowKind::Action, T("game.btn_open_importer"));
+        st->btnSearchMods      = CreateRow(hwnd, ID_BTN_SEARCH_MODS,      RowKind::Action, T("game.btn_search_mods"));
+        st->btnCompanions = CreateRow(hwnd, ID_BTN_COMPANIONS, RowKind::Action, TT("game.companions", L"Ứng dụng chạy kèm", L"Companion apps"));
+        st->btnShortcut        = CreateRow(hwnd, ID_BTN_SHORTCUT,         RowKind::Action, T("game.btn_shortcut"));
+        st->btnChangeIcon      = CreateRow(hwnd, ID_BTN_CHANGE_ICON,      RowKind::Action, TT("game.btn_change_icon", L"Đổi icon…", L"Change Icon…"));
+        st->btnResetIcon       = CreateRow(hwnd, ID_BTN_RESET_ICON,       RowKind::Action, TT("game.btn_reset_icon",  L"Icon mặc định", L"Default Icon"));
+        st->btnOpenPak         = CreateRow(hwnd, ID_BTN_OPEN_PAK,         RowKind::Action, T("game.btn_open_pak"));
 
         st->lblSpWarn          = CreateWindowExW(
             0, L"STATIC",
@@ -4587,12 +4449,12 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             0, 0, 10, 10, hwnd, (HMENU)(INT_PTR)ID_LBL_SP_WARN,
             GetModuleHandleW(nullptr), nullptr);
         st->lblScriptHook      = CreateLabel(hwnd, ID_LBL_SCRIPTHOOK, L"", Th().fontSmall);
-        st->btnScriptHookUrl   = CreateRow(hwnd, ID_BTN_SCRIPTHOOK_URL, RowKind::Button, TT("gta.scripthook_btn", L"Trang tải chính thức", L"Official Download Page"));
-        st->giTools = CreateRow(hwnd, ID_V7_GI_TOOLS, RowKind::Button, TT("gi.tools", L"Công cụ Genshin", L"Genshin tools"));
-        st->giArgs = CreateRow(hwnd, ID_V7_ARGS, RowKind::Button, TT("gi.args", L"Mẫu khởi chạy", L"Launch presets"));
-        st->hashRefresh = CreateRow(hwnd, ID_V7_HASH, RowKind::Button,
+        st->btnScriptHookUrl   = CreateRow(hwnd, ID_BTN_SCRIPTHOOK_URL, RowKind::Action, TT("gta.scripthook_btn8", L"Script Hook V — trang tải chính thức", L"Script Hook V — official download page"));
+        st->giTools = CreateRow(hwnd, ID_V7_GI_TOOLS, RowKind::Action, TT("gi.tools", L"Công cụ Genshin", L"Genshin tools"));
+        st->giArgs = CreateRow(hwnd, ID_V7_ARGS, RowKind::Action, TT("gi.args", L"Mẫu khởi chạy", L"Launch presets"));
+        st->hashRefresh = CreateRow(hwnd, ID_V7_HASH, RowKind::Action,
             TT("gi.refresh_chars", L"Cập nhật bảng nhân vật", L"Update character database"));
-        st->reshade = CreateRow(hwnd, ID_V7_RESHADE, RowKind::Button, L"ReShade");
+        st->reshade = CreateRow(hwnd, ID_V7_RESHADE, RowKind::Action, L"ReShade");
         st->charFilter = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST,
             0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(ID_V7_CHARACTER), GetModuleHandleW(nullptr), nullptr);
         st->reshadePreset = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST,
@@ -4613,8 +4475,8 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             GetModuleHandleW(nullptr), nullptr);
         SetFont(st->cmbHunting, Th().font);
         MakeRoundedInput(st->cmbHunting);
-        st->btnOpenFA          = CreateRow(hwnd, ID_BTN_OPEN_FA,          RowKind::Button, TT("mimitools.open_fa", L"Mở FrameAnalysis", L"Open FrameAnalysis"));
-        st->btnMimiDocs        = CreateRow(hwnd, ID_BTN_MIMI_DOCS,        RowKind::Button, TT("mimitools.docs", L"Tài liệu MMT/MIMIBlender", L"MMT/MIMIBlender Docs"));
+        st->btnOpenFA          = CreateRow(hwnd, ID_BTN_OPEN_FA,          RowKind::Action, TT("mimitools.open_fa", L"Mở FrameAnalysis", L"Open FrameAnalysis"));
+        st->btnMimiDocs        = CreateRow(hwnd, ID_BTN_MIMI_DOCS,        RowKind::Action, TT("mimitools.docs", L"Tài liệu MMT/MIMIBlender", L"MMT/MIMIBlender Docs"));
         st->lblMimiNote        = CreateWindowExW(
             0, L"STATIC",
             TT("mimitools.note",
@@ -4626,32 +4488,31 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         SetFont(st->lblMimiNote, Th().fontSmall);
 
         st->btnTab3dActive     = CreateRow(hwnd, ID_BTN_TAB_3DMIGOTO_ACTIVE,   RowKind::Button, T("game.tab_3dmigoto"), L"", true);
-        st->btnTab3dInactive   = CreateRow(hwnd, ID_BTN_TAB_3DMIGOTO_INACTIVE, RowKind::Button, T("game.tab_3dmigoto"));
+        st->btnTab3dInactive   = CreateRow(hwnd, ID_BTN_TAB_3DMIGOTO_INACTIVE, RowKind::Action, T("game.tab_3dmigoto"));
         st->btnTabPakActive    = CreateRow(hwnd, ID_BTN_TAB_PAK_ACTIVE,        RowKind::Button, T("game.tab_pak"), L"", true);
-        st->btnTabPakInactive  = CreateRow(hwnd, ID_BTN_TAB_PAK_INACTIVE,      RowKind::Button, T("game.tab_pak"));
+        st->btnTabPakInactive  = CreateRow(hwnd, ID_BTN_TAB_PAK_INACTIVE,      RowKind::Action, T("game.tab_pak"));
         st->btnTabAssetActive  = CreateRow(hwnd, ID_BTN_TAB_ASSET_ACTIVE,      RowKind::Button, TT("asset.tab_mods", L"Mod Asset", L"Asset Mods"), L"", true);
-        st->btnTabAssetInactive= CreateRow(hwnd, ID_BTN_TAB_ASSET_INACTIVE,    RowKind::Button, TT("asset.tab_mods", L"Mod Asset", L"Asset Mods"));
+        st->btnTabAssetInactive= CreateRow(hwnd, ID_BTN_TAB_ASSET_INACTIVE,    RowKind::Action, TT("asset.tab_mods", L"Mod Asset", L"Asset Mods"));
         st->btnTabSkinActive   = CreateRow(hwnd, ID_BTN_TAB_SKIN_ACTIVE,       RowKind::Button, TT("asset.tab_skin_menu", L"Skin Menu", L"Skin Menu"), L"", true);
-        st->btnTabSkinInactive = CreateRow(hwnd, ID_BTN_TAB_SKIN_INACTIVE,     RowKind::Button, TT("asset.tab_skin_menu", L"Skin Menu", L"Skin Menu"));
+        st->btnTabSkinInactive = CreateRow(hwnd, ID_BTN_TAB_SKIN_INACTIVE,     RowKind::Action, TT("asset.tab_skin_menu", L"Skin Menu", L"Skin Menu"));
 
         st->editSearch      = CreateEdit(hwnd, ID_EDIT_SEARCH, L"");
         MakeRoundedInput(st->editSearch);
-        st->btnImportZip    = CreateRow(hwnd, ID_BTN_IMPORT_ZIP,    RowKind::Button, T("game.btn_import_archive"));
-        st->btnImportFolder = CreateRow(hwnd, ID_BTN_IMPORT_FOLDER, RowKind::Button, T("game.btn_import_folder"));
-        st->btnLocal = CreateRow(hwnd, ID_BTN_LOCAL, RowKind::Button, TT("game.local_refresh", L"Làm mới cục bộ", L"Refresh locally"));
-        st->btnPlaylist = CreateRow(hwnd, ID_BTN_PLAYLIST, RowKind::Button, TT("game.playlist", L"Playlist", L"Playlist"));
-        st->btnRefresh      = CreateRow(hwnd, ID_BTN_REFRESH,       RowKind::Button, T("game.btn_refresh"));
-        st->btnEnableAll       = CreateRow(hwnd, ID_BTN_ENABLE_ALL,    RowKind::Button, T("game.btn_enable_all"));
-        st->btnDisableAll      = CreateRow(hwnd, ID_BTN_DISABLE_ALL,   RowKind::Button, T("game.btn_disable_all"));
-        st->btnEnableSel       = CreateRow(hwnd, ID_BTN_ENABLE_SEL,    RowKind::Button, TT("game.btn_enable_selected",   L"Bật đã chọn",            L"Enable Selected"));
-        st->btnDisableSel      = CreateRow(hwnd, ID_BTN_DISABLE_SEL,   RowKind::Button, TT("game.btn_disable_selected",  L"Tắt đã chọn",            L"Disable Selected"));
-        st->btnDeleteSel       = CreateRow(hwnd, ID_BTN_DELETE_SEL,    RowKind::Button, TT("game.btn_delete_selected",   L"Xoá đã chọn",            L"Delete Selected"));
-        st->btnModMenu         = CreateRow(hwnd, ID_BTN_MODMENU,       RowKind::Button, T("settings.modmenu"));
-        st->btnHashFix         = CreateRow(hwnd, ID_BTN_HASHFIX,       RowKind::Button, TT("hashfix.btn",                L"Sửa skin sau cập nhật game", L"Fix skin after game update"));
-        st->btnModFixTools     = CreateRow(hwnd, ID_BTN_MODFIXTOOLS,   RowKind::Button, TT("modfix.btn",                 L"Công cụ sửa mod",        L"Mod Repair Tools"));
-        st->btnCleanup         = CreateRow(hwnd, ID_BTN_CLEANUP,       RowKind::Button, TT("cleanup.btn",                L"Dọn & kiểm tra mod",     L"Clean & check mods"));
-        st->btnCheckModUpdates = CreateRow(hwnd, ID_BTN_CHECK_UPDATES, RowKind::Button, TT("game.btn_check_mod_updates", L"Kiểm tra cập nhật mod",  L"Check Mod Updates"));
-        st->btnUpdateAllMods   = CreateRow(hwnd, ID_BTN_UPDATE_ALL,    RowKind::Button, TT("game.btn_update_all_mods",   L"Cập nhật tất cả",        L"Update All"));
+        st->btnImportZip    = CreateRow(hwnd, ID_BTN_IMPORT_ZIP,    RowKind::Action, T("game.btn_import_archive"));
+        st->btnImportFolder = CreateRow(hwnd, ID_BTN_IMPORT_FOLDER, RowKind::Action, T("game.btn_import_folder"));
+        st->btnLocal = CreateRow(hwnd, ID_BTN_LOCAL, RowKind::Action, TT("game.local_refresh", L"Làm mới cục bộ", L"Refresh locally"));
+        st->btnPlaylist = CreateRow(hwnd, ID_BTN_PLAYLIST, RowKind::Action, TT("game.playlist", L"Playlist", L"Playlist"));
+        st->btnRefresh      = CreateRow(hwnd, ID_BTN_REFRESH,       RowKind::Action, T("game.btn_refresh"));
+        st->btnEnableAll       = CreateRow(hwnd, ID_BTN_ENABLE_ALL,    RowKind::Toggle, TT("menu.toggle_all", L"Bật/Tắt tất cả", L"Enable/disable all"));
+        st->btnEnableSel       = CreateRow(hwnd, ID_BTN_ENABLE_SEL,    RowKind::Action, TT("game.btn_enable_selected",   L"Bật đã chọn",            L"Enable Selected"));
+        st->btnDisableSel      = CreateRow(hwnd, ID_BTN_DISABLE_SEL,   RowKind::Action, TT("game.btn_disable_selected",  L"Tắt đã chọn",            L"Disable Selected"));
+        st->btnDeleteSel       = CreateRow(hwnd, ID_BTN_DELETE_SEL,    RowKind::Action, TT("game.btn_delete_selected",   L"Xoá đã chọn",            L"Delete Selected"));
+        st->btnModMenu         = CreateRow(hwnd, ID_BTN_MODMENU,       RowKind::Action, T("settings.modmenu"));
+        st->btnHashFix         = CreateRow(hwnd, ID_BTN_HASHFIX,       RowKind::Action, TT("hashfix.btn",                L"Sửa skin sau cập nhật game", L"Fix skin after game update"));
+        st->btnModFixTools     = CreateRow(hwnd, ID_BTN_MODFIXTOOLS,   RowKind::Action, TT("modfix.btn",                 L"Công cụ sửa mod",        L"Mod Repair Tools"));
+        st->btnCleanup         = CreateRow(hwnd, ID_BTN_CLEANUP,       RowKind::Action, TT("cleanup.btn",                L"Dọn & kiểm tra mod",     L"Clean & check mods"));
+        st->btnCheckModUpdates = CreateRow(hwnd, ID_BTN_CHECK_UPDATES, RowKind::Action, TT("game.btn_check_mod_updates", L"Kiểm tra cập nhật mod",  L"Check Mod Updates"));
+        st->btnUpdateAllMods   = CreateRow(hwnd, ID_BTN_UPDATE_ALL,    RowKind::Action, TT("game.btn_update_all_mods",   L"Cập nhật tất cả",        L"Update All"));
 
         st->lblPreset       = CreateLabel(hwnd, ID_LBL_PRESET, T("game.preset_label"), Th().fontSmall);
         st->cmbPresets      = CreateWindowExW(
@@ -4662,9 +4523,9 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         SetFont(st->cmbPresets, Th().font);
         MakeRoundedInput(st->cmbPresets);
 
-        st->btnPresetSave   = CreateRow(hwnd, ID_BTN_PRESET_SAVE,   RowKind::Button, T("game.preset_save"));
-        st->btnPresetApply  = CreateRow(hwnd, ID_BTN_PRESET_APPLY,  RowKind::Button, T("game.preset_apply"));
-        st->btnPresetDelete = CreateRow(hwnd, ID_BTN_PRESET_DELETE, RowKind::Button, T("game.preset_delete"));
+        st->btnPresetSave   = CreateRow(hwnd, ID_BTN_PRESET_SAVE,   RowKind::Action, T("game.preset_save"));
+        st->btnPresetApply  = CreateRow(hwnd, ID_BTN_PRESET_APPLY,  RowKind::Action, T("game.preset_apply"));
+        st->btnPresetDelete = CreateRow(hwnd, ID_BTN_PRESET_DELETE, RowKind::Action, T("game.preset_delete"));
 
         st->btnConflicts = CreateWindowExW(
             0, L"BUTTON", L"",
@@ -4686,9 +4547,9 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         SetupListViewColumns(st->lvMods);
 
         st->lblPakWarning   = CreateLabel(hwnd, ID_LBL_PAK_WARNING, T("pak.warning"), Th().fontHeader ? Th().fontHeader : Th().fontBold);
-        st->btnPakImport    = CreateRow(hwnd, ID_BTN_PAK_IMPORT,   RowKind::Button, T("pak.btn_import"));
-        st->btnPakRefresh   = CreateRow(hwnd, ID_BTN_PAK_REFRESH,  RowKind::Button, T("game.btn_refresh"));
-        st->btnPakDelete    = CreateRow(hwnd, ID_BTN_PAK_DELETE,   RowKind::Button, T("pak.btn_delete"));
+        st->btnPakImport    = CreateRow(hwnd, ID_BTN_PAK_IMPORT,   RowKind::Action, T("pak.btn_import"));
+        st->btnPakRefresh   = CreateRow(hwnd, ID_BTN_PAK_REFRESH,  RowKind::Action, T("game.btn_refresh"));
+        st->btnPakDelete    = CreateRow(hwnd, ID_BTN_PAK_DELETE,   RowKind::Action, T("pak.btn_delete"));
         st->btnPakOpenDir   = CreateRow(hwnd, ID_BTN_PAK_OPEN_DIR, RowKind::Button, T("pak.btn_open_dir"));
         st->lvPakMods       = CreateListView(hwnd, ID_LV_PAK_MODS, true);
         enableMultiSelect(st->lvPakMods);
@@ -4703,13 +4564,13 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             0, 0, 10, 10, hwnd, (HMENU)(INT_PTR)ID_LBL_ASSET_INFO,
             GetModuleHandleW(nullptr), nullptr);
         SetFont(st->lblAssetInfo, Th().font);
-        st->btnAssetImport  = CreateRow(hwnd, ID_BTN_ASSET_IMPORT,   RowKind::Button, TT("asset.btn_import",   L"Nhập mod",            L"Import Mod"));
-        st->btnAssetReapply = CreateRow(hwnd, ID_BTN_ASSET_REAPPLY,  RowKind::Button, TT("asset.btn_reapply",  L"Áp dụng lại tất cả",  L"Re-apply All"));
-        st->btnAssetRestore = CreateRow(hwnd, ID_BTN_ASSET_RESTORE,  RowKind::Button, TT("asset.btn_restore",  L"Khôi phục game gốc",  L"Restore Original"));
-        st->btnAssetOpenDir = CreateRow(hwnd, ID_BTN_ASSET_OPEN_DIR, RowKind::Button, TT("asset.btn_open_dir", L"Mở thư mục mod",      L"Open Mods Folder"));
-        st->btnAssetDelete  = CreateRow(hwnd, ID_BTN_ASSET_DELETE,   RowKind::Button, TT("asset.btn_delete",   L"Xoá mod",             L"Delete Mod"));
-        st->btnAssetRefresh = CreateRow(hwnd, ID_BTN_ASSET_REFRESH,  RowKind::Button, T("game.btn_refresh"));
-        st->btnGtaAddedPeds = CreateRow(hwnd, ID_BTN_GTA5_ADDEDPEDS, RowKind::Button, TT("gta.addedpeds_btn",  L"Danh sách skin cho Simple Trainer", L"Simple Trainer Skin List"));
+        st->btnAssetImport  = CreateRow(hwnd, ID_BTN_ASSET_IMPORT,   RowKind::Action, TT("asset.btn_import",   L"Nhập mod",            L"Import Mod"));
+        st->btnAssetReapply = CreateRow(hwnd, ID_BTN_ASSET_REAPPLY,  RowKind::Action, TT("asset.btn_reapply",  L"Áp dụng lại tất cả",  L"Re-apply All"));
+        st->btnAssetRestore = CreateRow(hwnd, ID_BTN_ASSET_RESTORE,  RowKind::Action, TT("asset.btn_restore",  L"Khôi phục game gốc",  L"Restore Original"));
+        st->btnAssetOpenDir = CreateRow(hwnd, ID_BTN_ASSET_OPEN_DIR, RowKind::Action, TT("asset.btn_open_dir", L"Mở thư mục mod",      L"Open Mods Folder"));
+        st->btnAssetDelete  = CreateRow(hwnd, ID_BTN_ASSET_DELETE,   RowKind::Action, TT("asset.btn_delete",   L"Xoá mod",             L"Delete Mod"));
+        st->btnAssetRefresh = CreateRow(hwnd, ID_BTN_ASSET_REFRESH,  RowKind::Action, T("game.btn_refresh"));
+        st->btnGtaAddedPeds = CreateRow(hwnd, ID_BTN_GTA5_ADDEDPEDS, RowKind::Action, TT("gta.addedpeds_btn",  L"Danh sách skin cho Simple Trainer", L"Simple Trainer Skin List"));
         st->lvAssetMods     = CreateListView(hwnd, ID_LV_ASSET_MODS, true);
         enableMultiSelect(st->lvAssetMods);
         SetupAssetListViewColumns(st->lvAssetMods);
@@ -5351,6 +5212,16 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         int id = LOWORD(wParam);
         int code = HIWORD(wParam);
 
+        if (id >= kModsGroupFirstId && id < kModsGroupFirstId + kModsGroupCount && code == BN_CLICKED) {
+            const int group = id - kModsGroupFirstId;
+            st->openMenuGroup = st->openMenuGroup == group ? -1 : group;
+            LayoutPage(st);
+            // 0.0.8 QA fix (Claude): the conflict banner moves up/down with the group height; repaint children too, otherwise the
+            // old banner stays painted over the mod list (ghost, A.I Brain lesson 0.0.7).
+            RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+            return 0;
+        }
+
         if (id == ID_V7_PRESET && code == CBN_SELCHANGE) {
             const auto row = SendMessageW(st->reshadePreset, CB_GETCURSEL, 0, 0);
             if (row > 0 && static_cast<size_t>(row) <= st->reshadeInfo.presets.size()) {
@@ -5591,9 +5462,9 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             return 0;
 
         case ID_BTN_IMPORT_ZIP: {
-            std::wstring zip;
-            if (PickFile(hwnd, ArchivePickFilter(), zip)) {
-                RunImportPathsAsync(st, { zip });
+            std::vector<std::wstring> zips;   // 0.0.8 QA fix (Claude): several archives at once (was single file)
+            if (PickFiles(hwnd, ArchivePickFilter(), zips)) {
+                RunImportPathsAsync(st, zips);
             }
             return 0;
         }
@@ -5635,10 +5506,7 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             }
             return 0;
         case ID_BTN_ENABLE_ALL:
-            OnToggleAll(st, true);
-            return 0;
-        case ID_BTN_DISABLE_ALL:
-            OnToggleAll(st, false);
+            OnToggleAll(st, GetRowToggle(st->btnEnableAll));
             return 0;
         case ID_BTN_ENABLE_SEL:
             OnToggleSelectedMods(st, true);
@@ -5889,6 +5757,7 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                                             if (mod.enabled) ++enabledCount;
                                         }
                                         SetStatus(st, FormatSummary(enabledCount, st->allMods.size()));
+                                        UpdateBulkToggle(st);
                                         StartCheckConflicts(st);
                                     } else {
                                         st->populating = true;

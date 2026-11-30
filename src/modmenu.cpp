@@ -895,6 +895,18 @@ IntegrityReport CheckImporterIntegrity(const GameDef& g) {
         }
     }
 
+    // 0.0.8 (Claude): extra files listed by the Model Importer catalog (Yomi-Game-Mod-Model-Importer requiredFiles)
+    if (const ImporterDef* def = FindImporterDef(impName)) {
+        for (auto& rel : def->requiredFiles) {
+            bool listed = false;
+            for (auto& m : rep.missing) if (IEquals(m, rel)) listed = true;
+            if (listed || IEquals(rel, L"d3d11.dll") || IEquals(rel, L"d3dx.ini")) continue;   // handled above (XXMI libs may live in Packages)
+            if (!PathExists(JoinPath(impDir, rel))) {
+                bool alt = IEquals(impName, L"WWMI") || PathExists(JoinPath(JoinPath(JoinPath(impDir, L"Core"), impName), impName + L".ini"));
+                if (!alt) rep.missing.push_back(rel);
+            }
+        }
+    }
     rep.ok = rep.missing.empty();
     return rep;
 }

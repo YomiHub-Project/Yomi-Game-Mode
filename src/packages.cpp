@@ -667,6 +667,9 @@ bool InstallOrUpdateImporter(const GameDef& g,
 
     std::wstring gid = g.id ? g.id : L"game";
     std::wstring impName = g.importer ? g.importer : L"";
+    // 0.0.8 (Claude): release source from the Model Importer catalog (Yomi-Game-Mod-Model-Importer) or the manifest (Cfg().impSource)
+    std::wstring srcOwner, srcRepo, srcMatch; bool usesLibs = g.usesXxmiLibs;
+    ResolveImporterSource(g, srcOwner, srcRepo, srcMatch, usesLibs);
     std::wstring tempDir = TempDir();
     EnsureDir(tempDir);
 
@@ -677,13 +680,13 @@ bool InstallOrUpdateImporter(const GameDef& g,
     auto cleanup = [&]() {
         DeleteDirRecursive(extractDir);
         DeleteFileW(impZip.c_str());
-        if (g.usesXxmiLibs) {
+        if (usesLibs) {
             DeleteFileW(xxmiZip.c_str());
         }
     };
 
     // Step 1 (0..35%): XXMI libs if required
-    if (g.usesXxmiLibs) {
+    if (usesLibs) {
         report(2, T("pkg.fetch_xxmi"));
         LOGI(L"Fetching latest XXMI-Libs-Package release...");
         ReleaseInfo xxmiRel;
@@ -730,8 +733,8 @@ bool InstallOrUpdateImporter(const GameDef& g,
 
     // Step 2 (35..75%): Fetch, download, extract game importer package
     report(35, T("pkg.fetch_importer"));
-    std::wstring owner = g.pkgOwner ? g.pkgOwner : L"";
-    std::wstring repo = g.pkgRepo ? g.pkgRepo : L"";
+    std::wstring owner = srcOwner;
+    std::wstring repo = srcRepo;
     LOGI(L"Fetching latest importer release from %ls/%ls...", owner.c_str(), repo.c_str());
 
     ReleaseInfo impRel;
@@ -742,7 +745,7 @@ bool InstallOrUpdateImporter(const GameDef& g,
         return false;
     }
 
-    std::wstring matchStr = g.assetMatch ? g.assetMatch : L"";
+    std::wstring matchStr = srcMatch;
     const ReleaseAsset* impAsset = FindMatchingAsset(impRel, matchStr);
     if (!impAsset) {
         err = std::wstring(T("err.not_found")) + L" (" + matchStr + L"*.zip)";
@@ -808,7 +811,7 @@ bool InstallOrUpdateImporter(const GameDef& g,
 
     // Step 4 (90..100%): Deploy XXMI DLLs, update [Loader] in d3dx.ini, ensure Mods dir, cleanup
     report(90, T("pkg.deploy_files"));
-    if (g.usesXxmiLibs) {
+    if (usesLibs) {
         std::wstring xxmiDir = JoinPath(PackagesDir(), L"XXMI");
         const wchar_t* dlls[] = {L"d3d11.dll", L"d3dcompiler_47.dll"};
         for (const wchar_t* dll : dlls) {
@@ -828,6 +831,7 @@ bool InstallOrUpdateImporter(const GameDef& g,
         cleanup();
         return false;
     }
+    ApplyImporterD3dxDefaults(g, d3dxPath);   // 0.0.8: catalog defaults, only for keys the user does not have
 
     EnsureDir(ModsDir(g));
     cleanup();

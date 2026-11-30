@@ -23,7 +23,8 @@
 #include <map>
 #include <functional>
 
-#define YOMI_VERSION      L"0.0.7"     // 0.0.7 (29/11/2026): native GI FPS unlocker, character hash db, Genshin tools, ReShade, GB 16433/23016, mod
+#define YOMI_VERSION      L"0.0.8"     // 0.0.8 (30/11/2026): Model Importer catalog (repo Yomi-Game-Mod-Model-Importer), unified Menu Mods, credits (authors+licenses), Win7..11 x86/x64/ARM64 + Linux audit
+//#define YOMI_VERSION_PREV L"0.0.7"     // 0.0.7 (29/11/2026): native GI FPS unlocker, character hash db, Genshin tools, ReShade, GB 16433/23016, mod
                                        // detail from web, suggested mods, CurseForge direct download. 0.0.6: 0.0.6 (29/11/2026): HoyoModManagerGo parity (space saver, exclusions, playlists, alt textures, remote
                                        // control server), 6 more GameBanana tools, companion apps, game-running guard. 0.0.5.1: gbtools.cpp
 #define YOMI_APP_NAME     L"Yomi-Game Mod Launcher"
@@ -167,6 +168,10 @@ struct AppConfig {
     // ---- 0.0.7
     int  giServer = 0;                // Genshin tools: 0 = Asia (UTC+8), 1 = America (UTC-5), 2 = Europe (UTC+1) — domain schedule reset 04:00
     bool suggestedMods = true;        // show "Mod gợi ý" block in Tìm mod
+    // ---- 0.0.8 (Settings > Model Importer)
+    int  impSource = 0;               // 0 = Yomi catalog (repo Yomi-Game-Mod-Model-Importer, importers.json), 1 = upstream repos only (GameDef pkgOwner/pkgRepo)
+    bool impCheckOnStart = true;      // check installed importers for new releases in the background at startup (no download)
+    bool impAutoUpdate = false;       // also download + install importer updates found at startup (skipped while the game runs)
 };
 AppConfig& Cfg();
 void LoadConfig();
@@ -243,6 +248,10 @@ void OpenInExplorer(const std::wstring& path);   // opens folder, or selects fil
 void OpenUrl(const std::wstring& url);
 bool CopyTextToClipboard(HWND owner, const std::wstring& text);
 bool PickFile(HWND owner, const wchar_t* filter, std::wstring& out); // filter like L"Game (*.exe)\0*.exe\0"
+bool PickFiles(HWND owner, const wchar_t* filter, std::vector<std::wstring>& out);
+// 0.0.8 QA fix (Claude): while a ModBatchScope lives on the current thread, SetModEnabled() does not send F10 itself; the bulk
+// operation (Bật/Tắt tất cả, Bật/Tắt đã chọn, "Chỉ bật mod này") sends ONE reload at the end (was one F10 per mod).
+struct ModBatchScope { ModBatchScope(); ~ModBatchScope(); bool prev; };   // 0.0.8: multi-select (OFN_ALLOWMULTISELECT)
 bool PickSaveFile(HWND owner, const wchar_t* filter, const wchar_t* defName, std::wstring& out);
 bool ExtractZip(const std::wstring& zipPath, const std::wstring& destDir, std::wstring& err, std::function<void(int)> pct = nullptr);
 bool PickFolder(HWND owner, const std::wstring& title, std::wstring& out);              // 0.0.2 (SHBrowseForFolder, Win7-safe)
@@ -766,5 +775,52 @@ std::wstring CurseForgeDirectUrl(ULONGLONG fileId, const std::wstring& fileName)
 struct SuggestedMod { const wchar_t* gameId; int gbModId; const wchar_t* name; const wchar_t* author; const wchar_t* license; bool nsfw; };
 const std::vector<SuggestedMod>& SuggestedMods();   // UI hides nsfw ones unless Cfg().showNsfw
 int SelftestV7(std::vector<std::wstring>& lines);    // main.cpp --selftest calls it
+
+
+// ================================================================ 0.0.8 (SPEC docs/SPEC_0.0.8.md) =================================
+// ---------------------------------------------------------------- Model Importer catalog (importers.cpp, owner: Claude)
+// Source of truth: https://github.com/YomiHub-Project/Yomi-Game-Mod-Model-Importer (importers.json, schema 1). The app keeps a cached
+// copy in DataDir()\Extensions\importers.cache and a compiled-in fallback, so it works offline. Binary packages are still downloaded from
+// the upstream authors' GitHub Releases (licences/credits in the catalog), never re-hosted.
+struct ImporterDef {
+    std::wstring id;                       // "GIMI","HIMI","SRMI","WWMI","ZZMI","EFMI","3DMIGOTO" (== GameDef::importer)
+    std::wstring name;                     // "Genshin Impact Model Importer"
+    std::vector<std::wstring> games;       // extension ids using it, e.g. {"gi"}
+    std::wstring owner, repo, assetMatch;  // upstream release repo + asset name prefix (e.g. "GIMI-PACKAGE")
+    bool         usesXxmiLibs = false;     // also needs SpectrumQT/XXMI-Libs-Package
+    std::wstring inject;                   // "hook" | "direct" | "cbt"
+    std::wstring versionFile, versionKey;  // relative to ImporterDir(g) ("Core\\GIMI\\main.ini", "$version"); empty = yomi_version.txt
+    std::vector<std::wstring> requiredFiles; // relative paths checked by integrity (in addition to the built-in checks)
+    std::wstring author, license, homepage;  // credits shown in Settings > Model Importer
+    std::vector<std::pair<std::wstring, std::wstring>> d3dxDefaults; // {"Section.key", "value"}: written to d3dx.ini only when the key is absent
+};
+const std::vector<ImporterDef>& ImporterCatalog();            // never empty (fallback); call from any thread (returns a stable snapshot)
+const ImporterDef* FindImporterDef(const std::wstring& id);    // case-insensitive, nullptr if unknown
+std::wstring ImporterCatalogInfo();                           // e.g. "schema 1 · 2026.11.30 · 7 importer · cache" (for the Settings subtitle)
+bool RefreshImporterCatalog(std::wstring& err);               // worker thread: download, validate, write cache, swap snapshot
+// Resolves the release source for g following Cfg().impSource (catalog entry if present, else GameDef pkgOwner/pkgRepo/assetMatch).
+void ResolveImporterSource(const GameDef& g, std::wstring& owner, std::wstring& repo, std::wstring& assetMatch, bool& usesLibs);
+void ApplyImporterD3dxDefaults(const GameDef& g, const std::wstring& d3dxPath);   // packages.cpp calls it after [Loader] is written
+struct ImporterRemoteInfo { bool ok = false; std::wstring latest, assetName, url, releasePage, err; ULONGLONG size = 0; };
+ImporterRemoteInfo CheckImporterLatest(const GameDef& g);    // worker thread (network). Caches the result for ImporterUpdateAvailable()
+bool ImporterUpdateAvailable(const GameDef& g, std::wstring* latest = nullptr);  // no network: cached result of the last check
+void StartupImporterCheck();                                 // main.cpp after StartupCatalogAndIcons(): background thread; honours impCheckOnStart/impAutoUpdate
+// ---------------------------------------------------------------- credits (credits.cpp + generated credits_data.inc, owner: Claude)
+// Generated by tools_src/gen_credits.py from docs/credits.json (single source of truth, also used for README/CREDITS.md/website).
+enum class CreditStatus { Integrated = 0, Reference = 1, NotIntegrated = 2, Unavailable = 3, Bundled = 4 };
+struct CreditEntry {
+    const wchar_t* group;      // "Genshin Impact", "Mod managers", "Phần mềm đi kèm / Bundled software", ...
+    const wchar_t* project;    // "SilentNightSound/GI-Model-Importer" or software name ("7-Zip 26.06")
+    const wchar_t* author;     // "SilentNightSound" / "Igor Pavlov"
+    const wchar_t* url;
+    const wchar_t* license;    // SPDX id or "Không có LICENSE" / "EULA"
+    CreditStatus   status;
+    const wchar_t* noteVi;     // what Yomi uses from it / why it is not integrated
+    const wchar_t* noteEn;
+    bool           nsfw;       // listed only when Cfg().showNsfw
+};
+const CreditEntry* GetCredits(size_t* count);
+const wchar_t* CreditStatusText(CreditStatus s);            // localized ("Đã tích hợp" / "Integrated" ...)
+int SelftestV8(std::vector<std::wstring>& lines);            // main.cpp --selftest calls it after SelftestV7
 
 } // namespace yomi

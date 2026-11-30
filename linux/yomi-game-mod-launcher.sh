@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Yomi-Game Mod Launcher — Linux launcher (0.0.7)
+# Yomi-Game Mod Launcher — Linux launcher (0.0.8)
 # The launcher is a native Windows (Win32) app. On Linux it runs through Wine or Proton, ideally in the SAME prefix
 # as the game, so 3Dmigoto (GIMI/SRMI/ZZMI/WWMI/...) can hook the game exactly like on Windows (same model as
 # XXMI Launcher on Linux). Asset-mod games (Blue Archive, PGR, Aether Gazer, Seven Deadly Sins) only need file access.
@@ -13,7 +13,7 @@
 # Everything after the options (or after --) is passed to YomiGameModLauncher.exe (e.g. --selftest --exit).
 set -euo pipefail
 
-YOMI_VERSION="0.0.7"
+YOMI_VERSION="0.0.8"
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 HERE="$(dirname "$SELF")"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/yomi-game-mod-launcher"
@@ -41,8 +41,14 @@ prepare_app_dir() {
     if [ "$have" != "$YOMI_VERSION" ]; then
         info "copying launcher $YOMI_VERSION to $dst"
         mkdir -p "$dst"
-        # copy program files only (top level); never touch the user's Data/ folder
-        find "$src" -maxdepth 1 -type f -exec cp -f {} "$dst/" \;
+        # copy the program (files AND sub-folders 7z/, docs/, tools/ since 0.0.5) but never the user's Data/ folder.
+        # 0.0.8 fix: 0.0.5-0.0.7 copied top-level files only, so AppImage users had no bundled 7-Zip / FPS unlocker / guide.
+        local e
+        for e in "$src"/* ; do
+            [ -e "$e" ] || continue
+            [ "$(basename "$e")" = "Data" ] && continue
+            cp -rf "$e" "$dst/"
+        done
         echo "$YOMI_VERSION" > "$dst/VERSION"
     fi
     echo "$dst"

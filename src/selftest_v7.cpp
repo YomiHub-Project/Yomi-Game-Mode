@@ -17,7 +17,7 @@ int SelftestV7(std::vector<std::wstring>& lines) {
     std::wstring err;
 
     // ---- version / CurseForge direct link (gist FaustVX)
-    check(std::wstring(YOMI_VERSION) == L"0.0.7", L"v7 version string 0.0.7");
+    check(CompareVersions(YOMI_VERSION, L"0.0.7") >= 0, L"v7 version >= 0.0.7");   // 0.0.8: was an exact match (broke on every release)
     check(CurseForgeDirectUrl(4567890, L"My Mod 1.2.zip") == L"https://mediafilez.forgecdn.net/files/4567/890/My%20Mod%201.2.zip",
           L"v7 CurseForgeDirectUrl (ForgeCDN /files/<id/1000>/<id%1000>/<name>)");
     check(CurseForgeDirectUrl(0, L"x.zip").empty(), L"v7 CurseForgeDirectUrl refuses id 0");
