@@ -160,3 +160,11 @@ Ghi sau mỗi bước (nhịp ≤ 5 phút). Giờ Việt Nam (UTC+7).
 - 30/11/2026 - [Codex] Lưu bản nháp GitHub Release 0.0.8 và xác nhận đủ 8 tệp sau tải lại. Chờ commit nguồn 0.0.8 trước khi công bố tag.
 - 30/11/2026 - [Codex] Tạo nhánh release-prep/v0.0.8 và commit README.md, build.sh, package.sh. GitHub báo lỗi khi tải/commit nhóm src; xác minh core.h trên nhánh vẫn là 0.0.7. Release tiếp tục ở dạng nháp với 8 tệp.
 - 30/11/2026 - [Codex] Hợp nhất PR #1 lên main: mã 0.0.8, tài liệu, công cụ build và Output. Công bố v0.0.8 (Latest), SHA-256 8/8 khớp. Video QA nguyên bản còn chờ rà thông tin cá nhân; chưa dọn tệp trên máy.
+- 01/12/2026 22:36 — [Copilot] Đã đọc đủ AGENTS/Brain/TECH; worktree sạch, B1 hiện chỉ có NSIS (chưa có WiX/MSI); HANDOFF/SPEC 0.0.9 không có trong worktree/GitHub, đang chờ đồng bộ để tránh suy đoán.
+- 01/12/2026 22:43 — [Copilot] Nhận HANDOFF/SPEC từ điều phối; tạo bản sao cô lập sáu repo, đối chiếu FPS/search và NSIS; WiX cùng portable 0.0.9 chưa có, đang kiểm tra công cụ và tương thích MSI/Setup.
+- 01/12/2026 22:49 — [Copilot] Đối chiếu 15 nguồn và 12 manifest hiện có, xác minh giấy phép/release FPS; đang chuẩn bị danh mục, lưu ý MSI không thể kiểm thử 0.0.9 khi thiếu đầu vào.
+- 01/12/2026 22:59 — [Copilot] Đã tạo nháp catalog FPS/Search và nguồn WiX; compile MSI thử với payload 0.0.8 qua ICE cho x86/x64/arm64, chưa ký/chưa cài thực tế; 0.0.9 còn chờ payload và xử lý cập nhật MSI/NSIS.
+- 01/12/2026 23:03 — [Copilot] Đã công bố danh mục FPS và Search; đang hoàn thiện tài liệu game và trang tải, MSI chờ payload/ký và kiểm thử thực tế.
+- 01/12/2026 23:13 — [Copilot] WiX biên dịch lại ba fixture, ICE61 cảnh báo nâng cấp cùng phiên bản; đã cập nhật About bốn repo, đang kiểm tra thay đổi đồng thời trên hai repo game.
+- 01/12/2026 23:18 — [Copilot] Đã công bố README hai repo game, chuẩn bị website hiển thị APK/MSI chỉ khi release có tệp và lập bảng 53 upstream với baseline chưa rõ được ghi rõ.
+- 01/12/2026 23:22 — [Copilot] Đã push website; bổ sung nhật ký kỹ thuật và bài học, bàn giao phần MSI/upstream còn chặn, chưa đánh dấu DONE.

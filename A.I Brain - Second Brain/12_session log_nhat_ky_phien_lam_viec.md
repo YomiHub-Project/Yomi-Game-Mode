@@ -93,3 +93,6 @@ Codex ghi CODEX REVIEW 0.0.7, thực hiện sáu tệp giao diện/entry point �
 ### 29/11/2026 — Claude, 0.0.7 (điều phối Claude + ChatGPT Codex + một phần Gemini)
 - Lõi: FPS native (xiaonian233), hashdb nhân vật, Công cụ Genshin (tokafew420), ReShade, Gi72 (GB 16433), lưu trang mod (GB 23016), CurseForge ForgeCDN, mod gợi ý, selftest_v7. Codex: UI. Gemini: nội dung website/hướng dẫn (đã soát lại).
 - QA giao diện 23:20–23:40: phát hiện & sửa 5 lỗi UI (cột Nhân vật, bóng ma khung xem trước, giấy phép HTML, trạng thái FPS native, ghi chú công cụ mã nguồn mở) → build lại.
+
+### 01/12/2026 — Copilot, 0.0.9 bàn giao một phần
+- Công bố danh mục FPS/Search, README/About LoL/Witcher và website; ghi bảng 53 upstream. MSI mới là nguồn và fixture chưa ký, chưa có payload 0.0.9; updater MSI/NSIS và kiểm thử thực còn chờ. HANDOFF/SPEC không hiện diện trong worktree; nội dung được điều phối chuyển qua hội thoại, nhật ký này chưa đồng bộ với bản dùng chung.

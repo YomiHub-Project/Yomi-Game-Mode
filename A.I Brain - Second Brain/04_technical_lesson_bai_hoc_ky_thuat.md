@@ -104,3 +104,8 @@
 - Port công cụ Python sang C++: luôn so kết quả **từng byte** với bản gốc trên cùng mod thử (đã làm với 7.2 Fix), kiểm tra chạy lại không sửa trùng (idempotent) và khôi phục.
 - Văn bản trạng thái phải theo lựa chọn hiện tại (bản native "Có sẵn" chứ không "Chưa cài"; nguồn GitHub mã nguồn mở không ghi "tác giả cho phép").
 - GameBanana chặn tải từ container/VM (403) và bộ phân loại chặn lấy bằng JS → **không lách**; nhờ chủ dự án tải bằng Cốc Cốc (hộp thoại Save As) vào đúng thư mục dự án.
+
+### 0.0.9 — MSI và danh mục
+- Chung đường dẫn cài không đồng nghĩa hai trình cài NSIS/MSI chia sẻ quyền sở hữu: updater, gỡ và nâng cấp phải được phối hợp; không tự chạy Setup lên bản MSI.
+- Upstream `latestRelease` hoặc commit hiện tại không chứng minh phiên bản đang dùng đã cũ; cần nguồn baseline hoặc hash trước khi khuyến nghị cập nhật.
+- Đường tải dự kiến chỉ hiện khi release thực sự chứa asset; khi lỗi mạng giữ liên kết dự phòng có nhãn phiên bản rõ ràng.

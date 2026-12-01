@@ -817,3 +817,12 @@ Claude (container: MinGW-w64 GCC 13.2 build thử + kiểm tra cú pháp, ShellC
 - **Dữ liệu kiểm thử** lên `tests/test app/`: 2 video (đã làm mờ khung chat, tên tài khoản OneDrive, trang Home của Explorer và đường dẫn người dùng trong nhật ký; video 2 chỉ giữ 7 phút đầu vì phần sau ghi nhầm cửa sổ khác), 52 ảnh, script QA 0.0.8, log build/cài đặt/khởi động/thiết bị (đổi đường dẫn người dùng thành `%USERPROFILE%`). Sau đó xoá trên máy: `Output\QA`, script `QA\`, `_sync\c008_*`, gói 0.0.7 trong `Output\` (đã có ở Releases).
 - **A.I Brain** (cả hai bản trên máy): bài học 75–88 trong `04`, cập nhật `00/01/03/05/09/10/11/12`.
 - Công cụ: git, ffmpeg (libx264 CRF 30, boxblur), Pillow, device_bash, computer use. Ngày: 30/11/2026.
+
+## 0.0.9 — Copilot, bàn giao một phần
+
+1. **Hạng mục đã sửa** — Nguồn WiX/script MSI; danh mục FPS/Search và hướng dẫn; README/About LoL/Witcher; website tải về và hướng dẫn Android; bảng upstream 53 mục.
+2. **Lỗi phát hiện** — MSI dùng chung thư mục với NSIS nhưng updater hiện chạy Setup, tạo xung đột quản lý tệp; chưa sửa vì ngoài phạm vi. WiX báo ICE61 do cho phép nâng cấp cùng phiên bản. Nhiều upstream thiếu baseline; chưa kết luận có cập nhật cần tích hợp.
+3. **Dòng lệnh/tệp** — `installer/wix/Product.wxs`, `tools_src/build_msi.ps1`, `docs/UPSTREAM_CHECK_0.0.9.md`; FPS `6785165`, Search `69d8798`, LoL `3195624`, Witcher `d2769f3`, Website `6591f0c`. Không sửa `src/`, `extensions/`, `android/` hay `game-mod/extensions.json`.
+4. **Công cụ** — WiX 3.14.1 (heat/candle/light), PowerShell, Git, GitHub API/CLI, Node.js.
+5. **Kiểm thử** — WiX biên dịch ba fixture 0.0.8, ICE61 cảnh báo; kiểm tra cú pháp script và từ chối version/payload sai. JSON parse; Search có 15 ID; website loader thử 6 asset, thiếu asset và lỗi mạng. Chưa ký/build MSI 0.0.9, chưa thử cài/gỡ/nâng cấp thực, Win7/ARM hoặc giao diện browser; không khẳng định phát hành an toàn.
+6. **Ngày thực hiện** — 01/12/2026 (giờ Việt Nam). Bản tiến độ/Brain ở worktree riêng chưa đồng bộ với tác nhân khác; thiếu tệp HANDOFF thực để ghi nhật ký. Không ghi DONE.

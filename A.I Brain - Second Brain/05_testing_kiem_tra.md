@@ -85,3 +85,7 @@
 - Explorer chỉ được cấp tier "click": điều hướng bằng nhấp đúp; hộp thoại Open của app thì gõ đường dẫn đầy đủ được.
 - Kiểm tra kết quả trên đĩa sau mỗi thao tác (md5 `.buf` trước/sau khôi phục, nội dung `ReShade.ini`, `source_url.txt`) chứ không chỉ nhìn thông báo "thành công".
 - Khi quay video: hộp thoại Open hiện OneDrive cá nhân ở thanh trái → cần che/cắt trước khi tải lên GitHub.
+
+### 0.0.9 — MSI và trang tải (Copilot)
+- WiX 3.14 compile/ICE x86, x64, ARM64 với fixture 0.0.8; ICE61 cảnh báo same-version upgrade. Chưa cài thử hay xác minh ký: cần payload 0.0.9, khóa ký qua kênh an toàn và VM/thiết bị Win7, x64, ARM64 để thử install/repair/upgrade/uninstall và giữ Data.
+- Release loader đã kiểm tra bằng Node với đủ sáu asset, không có asset và lỗi mạng; chưa kiểm tra bố cục trực quan/browser.

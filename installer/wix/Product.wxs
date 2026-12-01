@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Yomi-Game Mod Launcher" Language="1033"
+           Version="$(var.Version)" Manufacturer="Yomi-Project"
+           UpgradeCode="E9D1F07E-80A3-42A5-98F9-CA08FC201D1F">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" />
+    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of Yomi-Game Mod Launcher is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Property Id="ARPCONTACT" Value="Yomi-Project" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/YomiHub-Project/Yomi-Game-Mode" />
+    <Property Id="NSISINSTALLED">
+      <RegistrySearch Id="FindNsisInstall" Root="HKLM"
+                      Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\YomiGameModLauncher"
+                      Name="InstallLocation" Type="raw" Win64="no" />
+    </Property>
+    <Condition Message="Windows 7 SP1 or newer is required.">
+      <![CDATA[Installed OR (VersionNT > 601) OR (VersionNT = 601 AND ServicePackLevel >= 1)]]>
+    </Condition>
+    <Condition Message="Uninstall the existing Setup.exe installation before installing this MSI; user data is retained.">
+      <![CDATA[Installed OR NOT NSISINSTALLED]]>
+    </Condition>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="$(var.ProgramFilesDir)">
+        <Directory Id="INSTALLFOLDER" Name="Yomi-Game Mod Launcher" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ProgramMenuDir" Name="Yomi-Game Mod Launcher" />
+      </Directory>
+      <Directory Id="DesktopFolder" />
+    </Directory>
+    <?if $(var.Platform) = x86 ?>
+    <CustomAction Id="UseNativeProgramFiles" Property="INSTALLFOLDER"
+                  Value="[ProgramFiles64Folder]Yomi-Game Mod Launcher" />
+    <InstallExecuteSequence>
+      <Custom Action="UseNativeProgramFiles" Before="CostFinalize">VersionNT64</Custom>
+    </InstallExecuteSequence>
+    <InstallUISequence>
+      <Custom Action="UseNativeProgramFiles" Before="CostFinalize">VersionNT64</Custom>
+    </InstallUISequence>
+    <?endif?>
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="Launcher" Guid="$(var.ShortcutGuid)" Win64="$(var.Win64)">
+        <File Id="LauncherExe" Source="$(var.SourceDir)\YomiGameModLauncher.exe" KeyPath="yes">
+          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuDir" Name="Yomi-Game Mod Launcher"
+                    Advertise="yes" WorkingDirectory="INSTALLFOLDER" />
+          <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="Yomi-Game Mod Launcher"
+                    Advertise="yes" WorkingDirectory="INSTALLFOLDER" />
+        </File>
+        <RemoveFolder Id="RemoveProgramMenuDir" Directory="ProgramMenuDir" On="uninstall" />
+      </Component>
+    </DirectoryRef>
+    <Feature Id="Main" Title="Yomi-Game Mod Launcher" Level="1">
+      <ComponentGroupRef Id="ProductFiles" />
+      <ComponentRef Id="Launcher" />
+    </Feature>
+  </Product>
+</Wix>
