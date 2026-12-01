@@ -90,3 +90,4 @@
 - WiX 3.14 compile/ICE x86, x64, ARM64 với fixture 0.0.8; ICE61 cảnh báo same-version upgrade. Chưa cài thử hay xác minh ký: cần payload 0.0.9, khóa ký qua kênh an toàn và VM/thiết bị Win7, x64, ARM64 để thử install/repair/upgrade/uninstall và giữ Data.
 - Release loader đã kiểm tra bằng Node với đủ sáu asset, không có asset và lỗi mạng; chưa kiểm tra bố cục trực quan/browser.
 - Fixture 0.0.8 dùng stub ký chỉ để kiểm thử script build: kiểm bảng Upgrade/LaunchCondition/File/Shortcut, điều kiện NSIS và Data/portable không nằm trong payload; giải nén để đối chiếu marker `install_source.msi` với `msi`. Đây không phải kiểm thử chữ ký hay cài đặt.
+- README và release notes nháp 0.0.9: so khớp chính xác 14 URL/14 placeholder SHA-256 trong từng tệp; GitHub release v0.0.9 trả 404 tại thời điểm kiểm tra. Không thay thế kiểm thử build/asset thật.

@@ -834,3 +834,11 @@ Claude (container: MinGW-w64 GCC 13.2 build thử + kiểm tra cú pháp, ShellC
 4. **Công cụ** — WiX 3.14.1 (heat/candle/light/dark), Windows Installer COM, PowerShell, Git, GitHub CLI.
 5. **Kiểm thử** — Script build ba MSI fixture 0.0.8 trong thư mục cô lập, dùng stub bỏ qua ký; ICE61 cảnh báo ở cả ba. Kiểm tra bảng Upgrade, điều kiện chặn NSIS, shortcut, không có Data/portable, chuỗi tiếng Việt và giải nén marker có đúng nội dung `msi`. Thiếu tệp đầu vào bị từ chối. Chưa ký, chưa cài/gỡ/nâng cấp thực, chưa thử Windows 7/ARM và chưa có payload 0.0.9.
 6. **Ngày thực hiện** — 01/12/2026. Chưa đồng bộ nhật ký chung; chưa đánh dấu DONE.
+
+### 0.0.9 — Copilot, tài liệu phát hành dự thảo
+1. **Hạng mục đã sửa** — README theo cấu trúc Standard và ghi chú phát hành song ngữ, nêu tính năng 0.0.9 và 14 asset dự kiến.
+2. **Lỗi phát hiện** — Danh sách yêu cầu ghi 12 nhưng thực tế có 14 tệp; GitHub trả 404 cho release v0.0.9 khi kiểm tra, nên chưa khẳng định asset tồn tại. Không điền SHA-256 giả.
+3. **Dòng lệnh/tệp** — `README.md`, `Output/RELEASE_NOTES_v0.0.9.md`; kiểm tra tên/URL và placeholder bằng PowerShell; không sửa mã ứng dụng.
+4. **Công cụ** — PowerShell, Git, GitHub CLI.
+5. **Kiểm thử** — Mỗi tài liệu có đúng 14 URL duy nhất, đúng tên yêu cầu và 14 placeholder SHA-256; `git diff --check`. Chưa xác minh build, chữ ký, hash hoặc các tính năng 0.0.9 thực tế.
+6. **Ngày thực hiện** — 02/12/2026 (giờ Việt Nam). Bản HANDOFF vắng trong worktree; nhật ký chính do điều phối đồng bộ. Chưa đánh dấu DONE khi còn các chặn B1–B5.

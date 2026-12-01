@@ -111,3 +111,4 @@
 - Đường tải dự kiến chỉ hiện khi release thực sự chứa asset; khi lỗi mạng giữ liên kết dự phòng có nhãn phiên bản rõ ràng.
 - WiX `AllowSameVersionUpgrades=yes` chủ ý bao gồm VersionMax nên gây ICE61; cùng phiên bản có thể thay thế nhau theo cả hai chiều. Không che cảnh báo hay coi tùy chọn này là cách sửa ICE61.
 - MSI có chuỗi tiếng Việt cần code page biểu diễn được dữ liệu; xác minh mã hóa và chuỗi đọc lại từ cơ sở MSI, rồi thử hiển thị thực trên hệ điều hành đích.
+- Tài liệu phát hành nháp phải phân biệt tên/URL dự kiến với asset đã công bố; đối chiếu số lượng thực tế và không điền checksum trước khi có build cuối.
