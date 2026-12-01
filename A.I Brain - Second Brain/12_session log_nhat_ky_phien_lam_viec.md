@@ -100,3 +100,6 @@ Codex ghi CODEX REVIEW 0.0.7, thực hiện sáu tệp giao diện/entry point �
 
 ### 02/12/2026 — Copilot, tài liệu phát hành 0.0.9 dự thảo
 - Cập nhật README và release notes song ngữ trên nhánh riêng, ghi rõ 14 asset/URL dự kiến và placeholder SHA-256; chưa có release xác minh. Đã gửi vị trí WiX tạm cho điều phối; không ghi bản checkout chính/HANDOFF chung.
+
+### 02/12/2026 — Copilot, kiểm kê B7
+- Kiểm tra archive và hash trong clone cô lập; soạn README/credits kiểm kê nhưng chưa sắp xếp hoặc xóa dữ liệu. Release và `tools.json` bị chặn bởi nguồn gốc/quyền phân phối binary và kiểm thử chưa được xác minh. Nhật ký chung cần điều phối ghép an toàn.

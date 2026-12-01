@@ -842,3 +842,11 @@ Claude (container: MinGW-w64 GCC 13.2 build thử + kiểm tra cú pháp, ShellC
 4. **Công cụ** — PowerShell, Git, GitHub CLI.
 5. **Kiểm thử** — Mỗi tài liệu có đúng 14 URL duy nhất, đúng tên yêu cầu và 14 placeholder SHA-256; `git diff --check`. Chưa xác minh build, chữ ký, hash hoặc các tính năng 0.0.9 thực tế.
 6. **Ngày thực hiện** — 02/12/2026 (giờ Việt Nam). Bản HANDOFF vắng trong worktree; nhật ký chính do điều phối đồng bộ. Chưa đánh dấu DONE khi còn các chặn B1–B5.
+
+### B7 — Kiểm kê công cụ gốc (chưa hoàn tất)
+1. **Hạng mục đã sửa** — Bổ sung kiểm kê song ngữ, hướng dẫn thư mục làm việc và ghi nhận tác giả trong bản sao cô lập của Yomi-Game-Mod-Fix.
+2. **Lỗi phát hiện** — Chưa xác minh được nguồn/giấy phép áp dụng cho từng binary hoặc sự tương ứng với mã nguồn; chưa kiểm thử exe. HSR ZIP chỉ có Python. Không thể công bố release hay danh mục exe đáng tin cậy; chưa di chuyển hoặc xóa archive.
+3. **Dòng lệnh/tệp** — `README.md`, `CREDITS.md`, `tools/README.md` trong clone; dùng 7-Zip liệt kê/giải nén, `Get-FileHash`, `git diff --check` và GitHub CLI kiểm tra release.
+4. **Công cụ** — 7-Zip, PowerShell, Git, GitHub CLI; không chạy exe của bên thứ ba.
+5. **Kiểm thử** — Mã GI 4.1 trong RAR và GI 7.2 trong ZIP khớp byte với upstream đã lưu; V1, V2 và source GI 4.1 có hash khác nhau. 7-Zip không mở trực tiếp các exe như archive. Chưa xác minh chạy thực tế hoặc tính toàn vẹn so với binary upstream.
+6. **Ngày thực hiện** — 02/12/2026; nhật ký riêng không đồng bộ với checkout chính. Handoff chung không có trong worktree; không ghi B7 DONE.

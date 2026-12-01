@@ -173,3 +173,5 @@ Ghi sau mỗi bước (nhịp ≤ 5 phút). Giờ Việt Nam (UTC+7).
 - 01/12/2026 23:45 — [Copilot] Build script đã tạo ba fixture 0.0.8 không ký bằng stub thử; kiểm bảng MSI và nội dung marker, đang kiểm lại thông báo tiếng Việt bằng code page Windows 1258.
 - 01/12/2026 23:48 — [Copilot] Ba fixture có marker, điều kiện chặn NSIS, shortcut và loại trừ Data; thông báo tiếng Việt đọc lại được. ICE61 vẫn có theo lựa chọn nâng cấp cùng phiên bản; chưa thử cài hay ký thật.
 - 02/12/2026 00:17 — [Copilot] Đã gửi đường dẫn WiX cho điều phối; soạn README và release notes dự thảo song ngữ, đủ 14 asset dự kiến, chưa công bố hoặc có SHA-256 cuối.
+- 02/12/2026 01:12 — [Copilot] Bắt đầu B7 trong clone cô lập; đang kiểm tra nội dung archive, nguồn gốc và quyền phân phối trước khi thay đổi hoặc phát hành.
+- 02/12/2026 01:20 — [Copilot] Đã kiểm kê và so hash nguồn Python; soạn tài liệu, chưa phát hành binary do chưa xác minh nguồn, quyền và khả năng chạy.
