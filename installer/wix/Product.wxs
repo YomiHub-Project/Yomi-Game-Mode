@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="Yomi-Game Mod Launcher" Language="1033"
+  <Product Id="*" Name="Yomi-Game Mod Launcher" Language="1033" Codepage="1258"
            Version="$(var.Version)" Manufacturer="Yomi-Project"
            UpgradeCode="E9D1F07E-80A3-42A5-98F9-CA08FC201D1F">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" />
@@ -17,7 +17,8 @@
     <Condition Message="Windows 7 SP1 or newer is required.">
       <![CDATA[Installed OR (VersionNT > 601) OR (VersionNT = 601 AND ServicePackLevel >= 1)]]>
     </Condition>
-    <Condition Message="Uninstall the existing Setup.exe installation before installing this MSI; user data is retained.">
+    <!-- Windows-1258 represents Vietnamese tone marks as combining characters. -->
+    <Condition Message="Đa&#x0303; có ba&#x0309;n cài bă&#x0300;ng Setup.exe — ha&#x0303;y gơ&#x0303; ba&#x0309;n đó trươ&#x0301;c / Remove the Setup.exe edition first">
       <![CDATA[Installed OR NOT NSISINSTALLED]]>
     </Condition>
     <Directory Id="TARGETDIR" Name="SourceDir">

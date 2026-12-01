@@ -826,3 +826,11 @@ Claude (container: MinGW-w64 GCC 13.2 build thử + kiểm tra cú pháp, ShellC
 4. **Công cụ** — WiX 3.14.1 (heat/candle/light), PowerShell, Git, GitHub API/CLI, Node.js.
 5. **Kiểm thử** — WiX biên dịch ba fixture 0.0.8, ICE61 cảnh báo; kiểm tra cú pháp script và từ chối version/payload sai. JSON parse; Search có 15 ID; website loader thử 6 asset, thiếu asset và lỗi mạng. Chưa ký/build MSI 0.0.9, chưa thử cài/gỡ/nâng cấp thực, Win7/ARM hoặc giao diện browser; không khẳng định phát hành an toàn.
 6. **Ngày thực hiện** — 01/12/2026 (giờ Việt Nam). Bản tiến độ/Brain ở worktree riêng chưa đồng bộ với tác nhân khác; thiếu tệp HANDOFF thực để ghi nhật ký. Không ghi DONE.
+
+### 0.0.9 — Copilot, cập nhật phối hợp MSI/NSIS
+1. **Hạng mục đã sửa** — MSI đặt `install_source.msi` chứa đúng `msi`; từ chối cài khi đã có Setup NSIS; tiếp tục dùng MajorUpgrade cùng phiên bản theo quyết định chủ dự án. Cập nhật homepage và ánh xạ tìm mod LoL.
+2. **Lỗi phát hiện** — `AllowSameVersionUpgrades="yes"` gây ICE61 theo thiết kế, không loại bỏ cảnh báo; MSI coi ba thành phần đầu của phiên bản là tương đương và có thể thay thế bản cùng phiên bản theo cả hai chiều. Không kiểm chứng runtime Win7/ARM hoặc tự cập nhật.
+3. **Dòng lệnh/tệp** — `installer/wix/Product.wxs`, `tools_src/build_msi.ps1`; repo Search `613aa79`, Website `d28968e`. Thông báo tiếng Việt dùng code page Windows 1258 với dấu kết hợp.
+4. **Công cụ** — WiX 3.14.1 (heat/candle/light/dark), Windows Installer COM, PowerShell, Git, GitHub CLI.
+5. **Kiểm thử** — Script build ba MSI fixture 0.0.8 trong thư mục cô lập, dùng stub bỏ qua ký; ICE61 cảnh báo ở cả ba. Kiểm tra bảng Upgrade, điều kiện chặn NSIS, shortcut, không có Data/portable, chuỗi tiếng Việt và giải nén marker có đúng nội dung `msi`. Thiếu tệp đầu vào bị từ chối. Chưa ký, chưa cài/gỡ/nâng cấp thực, chưa thử Windows 7/ARM và chưa có payload 0.0.9.
+6. **Ngày thực hiện** — 01/12/2026. Chưa đồng bộ nhật ký chung; chưa đánh dấu DONE.

@@ -53,6 +53,7 @@ try {
             if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
             Copy-Item -LiteralPath $item.FullName -Destination $dst
         }
+        Set-Content -LiteralPath (Join-Path $stage 'install_source.msi') -Value 'msi' -Encoding ASCII -NoNewline
         $harvest = Join-Path $scratch "$arch.wxs"
         $groupObj = Join-Path $scratch "$arch-files.wixobj"
         $productObj = Join-Path $scratch "$arch-product.wixobj"

@@ -109,3 +109,5 @@
 - Chung đường dẫn cài không đồng nghĩa hai trình cài NSIS/MSI chia sẻ quyền sở hữu: updater, gỡ và nâng cấp phải được phối hợp; không tự chạy Setup lên bản MSI.
 - Upstream `latestRelease` hoặc commit hiện tại không chứng minh phiên bản đang dùng đã cũ; cần nguồn baseline hoặc hash trước khi khuyến nghị cập nhật.
 - Đường tải dự kiến chỉ hiện khi release thực sự chứa asset; khi lỗi mạng giữ liên kết dự phòng có nhãn phiên bản rõ ràng.
+- WiX `AllowSameVersionUpgrades=yes` chủ ý bao gồm VersionMax nên gây ICE61; cùng phiên bản có thể thay thế nhau theo cả hai chiều. Không che cảnh báo hay coi tùy chọn này là cách sửa ICE61.
+- MSI có chuỗi tiếng Việt cần code page biểu diễn được dữ liệu; xác minh mã hóa và chuỗi đọc lại từ cơ sở MSI, rồi thử hiển thị thực trên hệ điều hành đích.

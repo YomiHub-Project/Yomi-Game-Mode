@@ -96,3 +96,4 @@ Codex ghi CODEX REVIEW 0.0.7, thực hiện sáu tệp giao diện/entry point �
 
 ### 01/12/2026 — Copilot, 0.0.9 bàn giao một phần
 - Công bố danh mục FPS/Search, README/About LoL/Witcher và website; ghi bảng 53 upstream. MSI mới là nguồn và fixture chưa ký, chưa có payload 0.0.9; updater MSI/NSIS và kiểm thử thực còn chờ. HANDOFF/SPEC không hiện diện trong worktree; nội dung được điều phối chuyển qua hội thoại, nhật ký này chưa đồng bộ với bản dùng chung.
+- Theo phối hợp tiếp theo, bổ sung marker MSI, ánh xạ LoL Search và homepage; kiểm thử fixture bằng stub không ký. ICE61 vẫn có do quyết định cho phép nâng cấp cùng phiên bản; cần thử vòng đời MSI/NSIS và hiển thị tiếng Việt trên hệ điều hành thật.
