@@ -1,0 +1,17 @@
+<Configuration>
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output</HostFolder>
+      <SandboxFolder>C:\YomiOutput</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>D:\A.I Project\A.I Project - Game Mode\Game Mod Launcher\Output\QA\sandbox</HostFolder>
+      <SandboxFolder>C:\YomiQA</SandboxFolder>
+      <ReadOnly>false</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <LogonCommand>
+    <Command>cmd /c C:\YomiOutput\QA\sandbox_cmd\62_chan_doan_trong_sandbox.bat</Command>
+  </LogonCommand>
+</Configuration>
