@@ -817,3 +817,79 @@ Claude (container: MinGW-w64 GCC 13.2 build thử + kiểm tra cú pháp, ShellC
 - **Dữ liệu kiểm thử** lên `tests/test app/`: 2 video (đã làm mờ khung chat, tên tài khoản OneDrive, trang Home của Explorer và đường dẫn người dùng trong nhật ký; video 2 chỉ giữ 7 phút đầu vì phần sau ghi nhầm cửa sổ khác), 52 ảnh, script QA 0.0.8, log build/cài đặt/khởi động/thiết bị (đổi đường dẫn người dùng thành `%USERPROFILE%`). Sau đó xoá trên máy: `Output\QA`, script `QA\`, `_sync\c008_*`, gói 0.0.7 trong `Output\` (đã có ở Releases).
 - **A.I Brain** (cả hai bản trên máy): bài học 75–88 trong `04`, cập nhật `00/01/03/05/09/10/11/12`.
 - Công cụ: git, ffmpeg (libx264 CRF 30, boxblur), Pillow, device_bash, computer use. Ngày: 30/11/2026.
+
+## Phiên bản 0.0.9 — 01/12/2026 22:19 → 02/12/2026 07:30 (Claude điều phối + Google Antigravity `/swarm` + GitHub Copilot)
+
+**Nguồn yêu cầu:** sheet "Project - Yomi-Game Mod Launcher" (Feature Check → Update Apps 25 dòng, Update Extensions 16 dòng, Website Update, Website Game Mod 15 trang, Menu Mods 51 mục) và "Project GitHub" (mục XXV 33 dự án + Rar/Zip Unpack + Aniyomi/Mangayomi/Nekoyomi); tin nhắn chủ dự án 01/12/2026 22:19 + 22:27 (đồng ý đề xuất), 22:33/22:41 (Galaxy Note 9), 23:24 (logo LoL/W3).
+**Quyết định của chủ dự án:** Android = app Kotlin native minSdk 23 (quản lý/tìm/tải mod; mục chỉ có trên PC làm mờ "Chỉ có trên Windows"); Windows giữ Setup.exe + **thêm .msi** + Portable + .appxbundle (Win10+); Linux giữ Wine/Proton. Đặc tả: `docs/SPEC_0.0.9.md`; giao việc: `docs/HANDOFF_ANTIGRAVITY_0.0.9.md` (Android), `docs/HANDOFF_COPILOT_0.0.9.md` (MSI, repo FPS/Search, README LoL/W3, website, upstream).
+
+### 1. Hạng mục đã sửa / thêm
+- **Ứng dụng Android 0.0.9** (Antigravity, `android/`): Kotlin + Jetpack Compose, minSdk 23 / targetSdk 35, applicationId `com.yomiproject.gamemodlauncher`, R8 + shrinkResources, 3 APK tách ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`), ký keystore riêng CN=Yomi-Project (không commit). Tính năng: Kho Extension đọc `Yomi-Website/game-mod/extensions.json` + *Thêm Repo Extension*; Tìm mod 15 nguồn (API công khai GameBanana/Modrinth/Thunderstore/SpaceDock/ModWorkshop, Nexus/CurseForge cần API key, trang không có API mở WebView trong app); thanh Tải xuống bo tròn có %/tốc độ/tạm dừng/huỷ; giải nén zip/7z/rar; thư viện mod theo game; **Menu Mods 7 nhóm / 51 mục** (mục PC làm mờ "Chỉ có trên Windows"); vị trí lưu mod (SAF); bật/tắt nguồn + NSFW; Cài đặt thu gọn + Giới thiệu 8 chức năng; tự cập nhật APK đúng ABI từ Releases; nhật ký + bắt crash; hướng dẫn tạo Extension trong app.
+- **2 game mới** (Claude): `extensions/w3.json` (The Witcher 3 — `modXXX` → `mods\`, `dlcXXX` → `dlc\`, `bin\config`, exe nằm ở `bin\x64` nên `assetRootUp: 2`, FOMOD, Script Merger) và `extensions/lol.json` (League of Legends — chọn `cslol-manager.exe` làm "file game", mod `.fantome`/`.zip` vào `installed\<tên mod>\META,WAD`, cảnh báo điều khoản Riot). `extension.json` đẩy lên 2 repo extension; `Yomi-Website/game-mod/extensions.json` + icon `lol.png`, `w3.png` (từ Yomi-Logo).
+- **Trường manifest mới** (tuỳ chọn, chỉ dữ liệu): `assetRootUp` (0..3), `assetWrap` (`[{match, prefix}]`, prefix `{mod}` = gói vào thư mục tên mod), `toolLinks` (`[{name, url https}]`, tối đa 8) → menu **Công cụ (game tương ứng)** (trước chỉ có "Công cụ Genshin").
+- **Danh mục FPS + Search** (`src/catalogs.cpp`, Claude; dữ liệu do Copilot đẩy lên repo `Yomi-Game-Mod-FPS/fps.json` và `Yomi-Game-Mode-Search/sources.json`): tải lúc khởi động → cache `Data\Extensions\{fps,sources}.cache` → bản biên dịch sẵn `catalogs_fallback.inc`; Cài đặt → FPS Unlocker hiện danh mục (repo, cách hoạt động, giấy phép, nguồn trực tuyến/cache/tích hợp); Tìm mod lấy mã GameBanana/miền Nexus từ danh mục khi manifest để trống.
+- **MSI** (Copilot `installer/wix/Product.wxs` + `tools_src/build_msi.ps1`, Claude `tools_src/make_msi_0.0.9.ps1` + `BUILD_MSI_0.0.9.bat`): WiX 3.14, x64/x86/arm64, per-machine cùng thư mục với Setup.exe, MajorUpgrade, chặn khi đã có bản NSIS, tệp đánh dấu `install_source.msi`, giữ `Data\` khi gỡ, ký CN=Yomi-Project. App: `InstallKind::Msi` → tự cập nhật tải `-<arch>.msi` + `msiexec /passive`; NSIS từ chối cài đè bản MSI.
+- **Repo/website** (Copilot): README chuẩn Standard + About cho `Yomi-Game-Mod-FPS` (+ `INTEGRATION_GUIDE.md`), `Yomi-Game-Mode-Search` (+ `EXTENSION_SEARCH_GUIDE.md`), LoL, W3; Yomi-Website trang chủ 0.0.9 / 14 game, trang Tải về (APK 3 ABI, MSI 3 kiến trúc), Hướng dẫn mục Android; `docs/UPSTREAM_CHECK_0.0.9.md` (53 repo gốc).
+- **Công cụ gốc (0.0.9, Claude)**: `src/catalogs.cpp` đọc `Yomi-Game-Mod-Fix/tools.json` (schema 1; url bắt buộc `https://github.com/YomiHub-Project/`, sha256 64 hex, tên exe an toàn, args không chứa `&|<>^%`) → cache `exttools.cache`; `RunExternalTool` tải vào `Data\Tools\External\<id>`, kiểm SHA-256 (CryptoAPI), sao lưu cả thư mục mod vào `Data\Backups\ExternalTools\<mod>_<id>_<thời gian>`, chạy `CreateProcessW` với thư mục làm việc = thư mục mod. Giao diện: *Công cụ sửa mod → Công cụ gốc (chạy trong thư mục mod)…* (menu theo game, hộp xác nhận nêu tác giả + cảnh báo).
+- **Repo Yomi-Game-Mod-Fix (Claude, thay Copilot B7)**: commit `cd258ea` — tệp .exe/.rar ra khỏi git, lên Release `external-tools-2026.12.02` (GamingFix.exe, genshin_update_mods_41_26.exe, GIFixVersion72.exe, bản 4.1 cũ, mã nguồn GamingFix + texconv, SHA256SUMS); `tools.json` 3 công cụ (`gi-gamingfix`, `gi-41fix`, `gi-72fix`); mã nguồn GamingFix (Gustav0) và HSR 2.0 Fix (Petrascyll) + INFO.md; 4.1 Fix V1/V2/V2.1 vào `upstream/14912…/old_versions/`; bỏ bản trùng (`gifixversion72.zip` = `upstream/16433…/GIFixVersion72.py`, `…_b2e3b.rar` = `upstream/14912…/genshin_update_mods_41_26.py`) và 2 tệp giữ chỗ `tools.txt`; README, CREDITS, `tools/README.md`; `.gitignore` chặn .exe/.rar/.7z/.dll.
+- **Gói Linux 0.0.9**: `tools_src/package_linux.sh` trong container + appimagetool → tar.gz + AppImage.
+- Phiên bản 0.0.9: `core.h`, `res/*.rc`, `appx/stage/*/AppxManifest.xml`, NSIS, Linux, script build; `.fantome` nhận là tệp nén (archive.cpp, assetmods.cpp ZipHasUnsafeEntry, bộ lọc hộp chọn tệp).
+
+### 2. Lỗi phát hiện
+| # | Lỗi | Nơi phát hiện | Sửa |
+|---|---|---|---|
+| L1 | Selftest cũ so chuỗi phiên bản cứng `"0.0.8"` (credits.cpp, main.cpp) → build 1 FAILED 2 mục (lặp lại bài học L3 của 0.0.8) | build 1 | `CompareVersions(...) >= 0`; mục "version hiện tại" ghi chú phải sửa cùng YOMI_VERSION |
+| L2 | Selftest v9 tạo game giả bằng `StateOf()` → id thử lọt vào `config.ini` | rà mã trước build | `Cfg().games.erase()` sau khi thử |
+| #1 | Dải cảnh báo ghi cứng "GTA Online" hiện ở mọi game `singlePlayerOnly` (The Witcher 3) | QA giao diện Portable | dải lấy `contentNote` của extension; GTA V giữ câu cũ |
+| #2 | `contentNote` (cảnh báo Riot) của LoL không bao giờ hiện trên trang game | QA | GameDef thêm `contentNoteVi/En`, dải hiện khi có note |
+| #3 | Nhãn danh mục FPS 1 dòng bị cắt mất phần nguồn [trực tuyến/cache] | QA Cài đặt | đưa nguồn lên đầu nhãn |
+| #4 | Game không có mã GameBanana (LoL/W3): API tìm theo từ khoá trả mod của game khác (Deadlock, Mafia…) | QA Tìm mod | GameBanana thành "mở trang web" khi không có mã; không chọn sẵn nguồn chỉ-web |
+| A1 | Android: nút "Cài tất cả" bị ép xuống dòng trên màn 1080×2220 | Antigravity, Note 9 | FlowRow |
+| A2 | Android: build-tools 35.0.0 thiếu tệp trên SDK máy | Antigravity | buildToolsVersion 36.0.0 |
+| A3 | Android 6.0: crash khi mở `ModalNavigationDrawer` | Antigravity, emulator API 23 | sửa cấu trúc drawer |
+| A4 | Android 6.0–7.1: lỗi TLS khi tải danh mục (thiếu Root CA mới) | Antigravity | thêm Root CA vào cấu hình mạng của app |
+| — | Logo LoL/W3 lỗi (chủ dự án báo 23:24) | chủ dự án | không phải lỗi mã: icon chỉ có từ 23:12 (commit 0226041) + GitHub Pages trễ; đã kiểm tra hiển thị đúng ở website và app |
+| L3 | Android 6.0 (API 23): Kho Extension báo `No virtual method putIfAbsent … LinkedHashMap` — `Map.putIfAbsent` chỉ có từ API 24, R8 không desugar | Claude, emulator API 23 (adb + ảnh chụp) | `ExtensionRepository.kt` 3 chỗ → `if (!merged.containsKey(k)) merged[k] = v`; lint `NewApi` sạch |
+| L4 | Lint lỗi `StateFlowValueCalledInComposition` (`GameModsScreen.kt:757`, đọc `AppPrefs.state.value` trong Compose) | `gradlew lintRelease` | `collectAsState()` |
+| L5 | Windows 11 **Smart App Control** chặn `YomiGameModLauncher.exe` và Setup.exe (chứng chỉ tự cấp CN=Yomi-Project); trong Windows Sandbox app không mở, Setup trả 1073751882 | Windows Sandbox 26100 | không sửa được bằng mã: ghi vào README/RELEASE_NOTES; hướng lâu dài là chứng chỉ code-signing từ CA tin cậy (hoặc Microsoft Store). Kiểm thử cài đặt chuyển sang máy thật |
+| L6 | Kịch bản adb lọc gói bằng "yomi" khớp cả các gói *tachiyomi* | QA Note 9 | dùng applicationId cố định `com.yomiproject.gamemodlauncher` |
+| R1 | Rủi ro MSI và Setup.exe cùng quản lý một thư mục (Copilot nêu) | thiết kế | phương án A/B ở mục 1 |
+
+### 3. Dòng lệnh / tệp đã sửa
+- Mới: `src/catalogs.cpp`, `src/catalogs_fallback.inc`, `extensions/w3.json`, `extensions/lol.json`, `docs/SPEC_0.0.9.md`, `docs/HANDOFF_ANTIGRAVITY_0.0.9.md`, `docs/HANDOFF_COPILOT_0.0.9.md`, `docs/UPSTREAM_CHECK_0.0.9.md` (Copilot), `installer/wix/Product.wxs` (Copilot), `tools_src/build_msi.ps1` (Copilot), `tools_src/make_msi_0.0.9.ps1`, `tools_src/BUILD_MSI_0.0.9.bat`, `tools_src/BUILD_WIN_0.0.9.bat`, `android/**` (Antigravity), `QA/16_GIA_LAP_W3_LOL.bat`, `QA/50/52/53_*009*`.
+- `src/core.h` (GameDef: `assetRootUp`, `assetWrap`, `toolLinks`, `contentNoteVi/En`; `InstallKind::Msi`; FpsUnlockerInfo/SearchSourceInfo + 11 hàm catalogs; SelftestV9; YOMI_VERSION 0.0.9), `src/extensions.cpp` (đọc/kiểm tra 3 trường mới, SelftestV9 10 mục), `src/assetmods.cpp` (`AssetTargetDir` lùi N cấp, `AssetWrapMatches`, `ApplyAssetWrap`, giữ thư mục `modXXX` khi giải nén, `.fantome`), `src/archive.cpp` (`.fantome`), `src/ui_game.cpp` (menu Công cụ theo `toolLinks`, dải cảnh báo theo `contentNote`, bộ lọc `*.fantome`), `src/ui_search.cpp` (#4), `src/search.cpp` (mã GameBanana/Nexus từ danh mục), `src/ui_settings.cpp` (nhãn FPS), `src/net.cpp` (InstallKind::Msi), `src/main.cpp` (StartupCatalogRefresh, SelftestV9 + SelftestCatalogs), `src/credits.cpp` (L1), `installer/YomiGameModLauncher.nsi` (chặn cài đè MSI), `tools_src/build_win_impl.ps1` (catalogs, bước MSI), `build.sh`, `res/*.rc`, `appx/**`, `linux/*.sh`, `tools_src/package_*.{ps1,sh}`.
+
+- Build 6: `src/core.h` (ExternalToolInfo + 4 hàm), `src/catalogs.cpp` (danh mục công cụ ngoài, `Sha256FileHex`, `RunExternalTool`, `SelftestExternalTools`), `src/ui_game.cpp` (nút Công cụ gốc, `WM_MF_EXT_DONE`), `src/main.cpp`. Android: `data/ExtensionRepository.kt` (L3), `ui/screens/GameModsScreen.kt` (L4). README.md, `Output/RELEASE_NOTES_v0.0.9.md`, `Output/SHA256SUMS_v0.0.9.txt`, `QA/40_tao_release_009.ps1` (15 tệp), `QA/61,62,63_*`, `tests/test app/0.0.9/**`.
+
+### 4. Công cụ đã dùng
+Claude (device_bash trên máy chủ dự án, container cloud: git push 3 repo + Pillow, computer use: File Explorer, Cốc Cốc, Antigravity, GitHub Copilot, app Yomi), **Google Antigravity** `/swarm` (Gradle 8 + Kotlin/Compose, Android SDK build-tools 36, apksigner, emulator API 34 + API 23, adb trên Galaxy Note 9 SM-N960N), **GitHub Copilot** (WiX Toolset 3.14 heat/candle/light, ICE, git/GitHub), **Visual Studio 2022 Build Tools (MSVC v143 /MT)** + Windows SDK 10.0.26100 (makeappx, signtool) + NSIS qua `tools_src\BUILD_WIN_0.0.9.bat`, Android Studio JBR, ffmpeg gdigrab (video QA) + ffmpeg trên máy (cắt, làm mờ khung chat và tên tài khoản), PowerShell, 7-Zip 7zz.exe (giải nén GamingFix .rar 3 phần), Windows Sandbox, appimagetool, Gradle 9.3.1 + Android Studio JBR (build lại APK, lint), adb (Note 9 + emulator API 23).
+
+### 5. Kết quả kiểm thử
+| Hạng mục | Môi trường | Kết quả |
+|---|---|---|
+| Build Windows (build 6) | MSVC v143 /MT, x86/x64/ARM64 | COMPLETED; quét import Win7 không có api-ms-win-*/ucrtbase; selftest x64/x86 exit 0 (gồm SelftestV9, SelftestCatalogs, SelftestExternalTools) |
+| Ký số | signtool CN=Yomi-Project | Setup, 3 MSI, 3 Portable, appxbundle: Valid |
+| QA giao diện #1–#4 | Portable x64 trên máy | đạt (#1, #2, #4 build 4; #3 build 5) |
+| Công cụ gốc | Portable build 6, mod giả lập "QA Gaming Test" | danh mục online 3 công cụ; tải GamingFix.exe 57,9 MB từ Release; SHA-256 khớp; sao lưu `Data\Backups\ExternalTools`; chạy trong thư mục mod; `.ini` đổi hash + dời slot + `ps-t1 = null` — ĐẠT |
+| MSI ↔ Setup | máy thật (UAC chủ dự án bấm) | MSI x64 cài/chạy/gỡ giữ `Data\` (exit 0); Setup đè MSI → Abort (exit 2); Setup nâng 0.0.8 → 0.0.9 (exit 0); MSI đè Setup → 1603 (LaunchCondition); appxbundle 0.0.9 X64 Status Ok — ĐẠT |
+| MSI sạch | Windows Sandbox 10.0.26100 | cài/lối tắt/Publisher/gỡ đạt; app bị Smart App Control chặn (L5) |
+| Android | Galaxy Note 9 SM-N960N (Android 10, arm64) + emulator Android 6.0 API 23 (x86_64) | cài + mở không crash; API 23 Kho Extension tải danh mục sau sửa L3; ký v1 + v2/v3; lint 0 lỗi |
+| Linux | container Ubuntu + appimagetool | tar.gz 2 635 629 B, AppImage 3 385 848 B, cấu trúc đúng; chưa chạy qua Wine (container không có Wine) |
+| Yomi-Game-Mod-Fix Release | GitHub API | 7/7 asset, digest SHA-256 trên GitHub khớp tệp gốc |
+
+Bằng chứng: `tests/test app/0.0.9/windows/` (7 ảnh + video 4 phút 10 giây, đã làm mờ khung chat và tên tài khoản), `tests/test app/0.0.9/android/` (24 ảnh, 2 video, log adb), log cài đặt `windows/logs/`.
+
+### Thống kê so với 0.0.8
+| | Số lượng | Nội dung |
+|---|---|---|
+| Nền tảng mới | 2 | Android (3 APK), MSI (3 kiến trúc) |
+| Game mới | 2 | The Witcher 3, League of Legends (14 game) |
+| Tính năng mới (Windows) | 6 | trường manifest `assetRootUp`/`assetWrap`/`toolLinks`/`contentNote`; menu Công cụ theo game; danh mục FPS; danh mục Search; Công cụ gốc (tools.json); tự cập nhật bản MSI |
+| Tính năng Android | 12 nhóm | Kho Extension, Tìm mod 15 nguồn, tải xuống, giải nén, thư viện mod, Menu Mods 51 mục, vị trí lưu, nguồn/NSFW, cài đặt, tự cập nhật APK, nhật ký, hướng dẫn Extension |
+| Lỗi đã sửa | 14 | L1–L4, L6, #1–#4, A1–A4 (A3 crash ModalNavigationDrawer API 23, A4 Root CA TLS Android 6–7.1) |
+| Hạn chế đã ghi nhận | 2 | L5 Smart App Control; Linux chưa chạy thử qua Wine trong lượt này |
+| Kích thước | — | Setup 4 983 352 B, appxbundle 7 750 719 B, Portable x64 2 558 190 B, MSI x64 2 596 864 B, APK arm64 4 310 205 B |
+
+
+### 6. Ngày thực hiện
+01/12/2026 22:19 → 02/12/2026 07:30 (giờ Việt Nam). Phát hành `v0.0.9` cùng ngày.

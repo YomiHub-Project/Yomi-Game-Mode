@@ -27,7 +27,9 @@ static const wchar_t* InternOrNull(const std::wstring& s) { return s.empty() ? n
 struct Manifest {
     std::wstring id, nameVi, nameEn, descVi, descEn, version, minApp, repo, importer, pkgOwner, pkgRepo, asset,
                  exeNames, process, folderHints, pakSubdir, nexus, assetRoot,
-                 icon, launchArgs, contentNoteVi, contentNoteEn, modrinth, thunderstore, webSources;   // 0.0.5
+                 icon, launchArgs, contentNoteVi, contentNoteEn, modrinth, thunderstore, webSources,   // 0.0.5
+                 assetWrap, toolLinks;                                                                                // 0.0.9
+    int assetRootUp = 0;                                                                                 // 0.0.9
     InjectMode inject = InjectMode::Hook;
     ModType modType = ModType::Migoto;   // 0.0.4
     bool exeAny = false;                 // 0.0.4
@@ -106,6 +108,19 @@ static bool ParseManifest(const std::string& text, Manifest& m, std::wstring& er
     if (IEquals(root.wstr("modType"), L"asset")) { m.modType = ModType::Asset; m.inject = InjectMode::None; }
     m.assetRoot = root.wstr("assetRoot");
     if (auto x = root.get("exeAny"); x && x->type == JVal::Bool) m.exeAny = x->b;
+    // 0.0.9: "assetRootUp": 0..3, "assetWrap": [{"match":"mod*","prefix":"mods"}, {"match":"*","prefix":"{mod}"}]
+    if (auto x = root.get("assetRootUp"); x && x->type == JVal::Num) m.assetRootUp = (int)x->num;
+    if (auto a = root.get("assetWrap"); a && a->type == JVal::Arr) {
+        for (auto& v : a->arr) {
+            if (v.type != JVal::Obj) continue;
+            std::wstring pat = v.wstr("match"), pre = v.wstr("prefix");
+            bool okPat = !pat.empty() && pat.size() <= 64 && pat.find_first_of(L"\\/:\"<>|=") == std::wstring::npos;
+            bool okPre = pre == L"{mod}" || (SafeName(pre) && pre.find(L'=') == std::wstring::npos);
+            if (!okPat || !okPre || m.assetWrap.size() > 1024) { err = L"extension.json: invalid assetWrap"; return false; }
+            if (!m.assetWrap.empty()) m.assetWrap += L"|";
+            m.assetWrap += pat + L"=" + pre;
+        }
+    }
     if (m.importer.empty() && m.modType == ModType::Asset) m.importer = L"NONE";
     m.accent = ParseColor(root.wstr("accent"), m.accent);
     m.pakSubdir = root.wstr("pakSubdir");
@@ -154,6 +169,21 @@ static bool ParseManifest(const std::string& text, Manifest& m, std::wstring& er
                                  m.pakSubdir[0] == L'\\' || m.pakSubdir[0] == L'/')) { err = L"extension.json: invalid pakSubdir"; return false; }
     if (!m.assetRoot.empty() && (m.assetRoot.find(L"..") != std::wstring::npos || m.assetRoot.find(L':') != std::wstring::npos ||
                                  m.assetRoot[0] == L'\\' || m.assetRoot[0] == L'/')) { err = L"extension.json: invalid assetRoot"; return false; }
+    // 0.0.9: "toolLinks": [{"name": "Script Merger" | {"vi":..,"en":..}, "url": "https://..."}] (max 8, https only)
+    if (auto a = root.get("toolLinks"); a && a->type == JVal::Arr) {
+        int cnt = 0;
+        for (auto& v : a->arr) {
+            if (v.type != JVal::Obj || ++cnt > 8) continue;
+            std::wstring nm = Local(v.get("name"), Cfg().lang == 0 ? "vi" : "en");
+            if (nm.empty()) nm = Local(v.get("name"), "en");
+            std::wstring url = v.wstr("url");
+            if (nm.empty() || nm.size() > 80 || !IStartsWith(url, L"https://") || url.size() > 400 ||
+                nm.find_first_of(L"\t\n") != std::wstring::npos || url.find_first_of(L"\t\n \"") != std::wstring::npos) continue;
+            if (!m.toolLinks.empty()) m.toolLinks += L"\n";
+            m.toolLinks += nm + L"\t" + url;
+        }
+    }
+    if (m.assetRootUp < 0 || m.assetRootUp > 3) { err = L"extension.json: assetRootUp must be 0..3"; return false; }
     if (m.modType == ModType::Migoto && m.inject == InjectMode::None) { err = L"extension.json: inject \"none\" needs modType \"asset\""; return false; }
     if (!m.minApp.empty() && CompareVersions(m.minApp, YOMI_VERSION) > 0) {
         err = L"Extension " + m.id + L" " + m.version + L" requires app " + m.minApp; return false;
@@ -186,6 +216,11 @@ static GameDef ToGameDef(const Manifest& m) {
     g.modType = m.modType;                     // 0.0.4
     g.assetRoot = InternOrNull(m.assetRoot);
     g.exeAny = m.exeAny;
+    g.assetRootUp = m.assetRootUp;             // 0.0.9
+    g.assetWrap = InternOrNull(m.assetWrap);
+    g.toolLinks = InternOrNull(m.toolLinks);
+    g.contentNoteVi = InternOrNull(m.contentNoteVi);   // 0.0.9
+    g.contentNoteEn = InternOrNull(m.contentNoteEn);
     // 0.0.5
     g.iconUrl = InternOrNull(m.icon);
     g.defaultLaunchArgs = InternOrNull(m.launchArgs);
@@ -813,6 +848,75 @@ bool RemoveExtensionIndex(const std::wstring& url, std::wstring& err) {
     { Guard g; auto& c = Catalog(); c.erase(std::remove_if(c.begin(), c.end(), [&](const CatalogEntry& e) { return IEquals(e.index, url); }), c.end()); }
     LOGI(L"Extension index removed: %ls", url.c_str());
     return true;
+}
+
+// ---------------------------------------------------------------- 0.0.9 selftest (Claude)
+// The Witcher 3 (assetRootUp + assetWrap mods/dlc), League of Legends (cslol-manager installed\<mod>), toolLinks, validation.
+int SelftestV9(std::vector<std::wstring>& lines) {
+    int fails = 0;
+    auto check = [&](bool ok, const wchar_t* what) {
+        lines.push_back(std::wstring(ok ? L"[PASS] v9 " : L"[FAIL] v9 ") + what);
+        if (!ok) ++fails;
+    };
+    check(CompareVersions(YOMI_VERSION, L"0.0.9") >= 0, L"YOMI_VERSION >= 0.0.9");
+    const std::string w3 = R"J({"schema":1,"id":"w3","version":"1.0.0","name":{"vi":"The Witcher 3","en":"The Witcher 3"},
+        "minAppVersion":"0.0.9","modType":"asset","assetRoot":"","assetRootUp":2,
+        "assetWrap":[{"match":"mod*","prefix":"mods"},{"match":"dlc*","prefix":"dlc"}],"importer":"NONE",
+        "exe":["witcher3.exe"],"process":"witcher3.exe","folderHints":["The Witcher 3"],"inject":"none","fomod":true,
+        "toolLinks":[{"name":{"vi":"Script Merger","en":"Script Merger"},"url":"https://github.com/AnotherSymbiote/WitcherScriptMerger/releases"},
+                     {"name":"bad","url":"http://insecure.example"}],
+        "search":{"nexus":"witcher3","web":["moddb","modworkshop"]}})J";
+    const std::string lol = R"J({"schema":1,"id":"lol","version":"1.0.0","name":"League of Legends","minAppVersion":"0.0.9",
+        "modType":"asset","assetRoot":"installed","assetWrap":[{"match":"*","prefix":"{mod}"}],"importer":"NONE",
+        "exe":["cslol-manager.exe"],"process":"League of Legends.exe","folderHints":["cslol-manager"],"inject":"none",
+        "search":{"nexus":"leagueoflegends","web":["runeforge"]}})J";
+    Manifest mw, ml; std::wstring err;
+    bool okW = ParseManifest(w3, mw, err), okL = ParseManifest(lol, ml, err);
+    check(okW && mw.assetRootUp == 2 && mw.assetWrap == L"mod*=mods|dlc*=dlc" && mw.modType == ModType::Asset, L"w3 manifest: assetRootUp 2 + assetWrap mods/dlc");
+    check(okW && mw.toolLinks.find(L"Script Merger\thttps://github.com/AnotherSymbiote/") == 0 && mw.toolLinks.find(L"insecure") == std::wstring::npos,
+          L"toolLinks: https kept, http dropped");
+    check(okL && ml.assetRoot == L"installed" && ml.assetWrap == L"*={mod}", L"lol manifest: installed + {mod} wrap");
+    {
+        Manifest bad;
+        std::string b1 = w3; size_t k = b1.find("\"assetRootUp\":2"); b1.replace(k, 15, "\"assetRootUp\":7");
+        std::string b2 = lol; size_t q = b2.find("{mod}"); b2.replace(q, 5, "..\\\\x");
+        bool r1 = ParseManifest(b1, bad, err), r2 = ParseManifest(b2, bad, err);
+        check(!r1 && !r2, L"reject assetRootUp 7 and unsafe assetWrap prefix");
+    }
+    GameDef gw = ToGameDef(mw), gl = ToGameDef(ml);
+    gw.id = L"selftest_v9_w3"; gl.id = L"selftest_v9_lol";
+    std::wstring root = JoinPath(TempDir(), L"selftest_v9_" + std::to_wstring(GetTickCount64()));
+    EnsureDir(JoinPath(root, L"game\\bin\\x64"));
+    std::wstring prevW = StateOf(gw).exePath, prevL = StateOf(gl).exePath;
+    StateOf(gw).exePath = JoinPath(root, L"game\\bin\\x64\\witcher3.exe");
+    StateOf(gl).exePath = JoinPath(root, L"cslol\\cslol-manager.exe");
+    check(IEquals(AssetTargetDir(gw), JoinPath(root, L"game")), L"AssetTargetDir: witcher3.exe in bin\\x64 -> game root");
+    check(IEquals(AssetTargetDir(gl), JoinPath(root, L"cslol\\installed")), L"AssetTargetDir: cslol-manager -> installed");
+    // w3 wrap: modFoo -> mods\modFoo, dlcBar -> dlc\dlcBar, bin\ and an existing mods\ stay
+    std::wstring m1 = JoinPath(root, L"w3mod");
+    EnsureDir(JoinPath(m1, L"modFoo\\content")); WriteFileBytes(JoinPath(m1, L"modFoo\\content\\a.txt"), "a");
+    EnsureDir(JoinPath(m1, L"dlcBar")); WriteFileBytes(JoinPath(m1, L"dlcBar\\b.txt"), "b");
+    EnsureDir(JoinPath(m1, L"bin\\config")); WriteFileBytes(JoinPath(m1, L"bin\\config\\c.xml"), "c");
+    EnsureDir(JoinPath(m1, L"mods\\modOld")); WriteFileBytes(JoinPath(m1, L"mods\\modOld\\d.txt"), "d");
+    int mv = ApplyAssetWrap(gw, m1, L"w3mod");
+    check(mv == 2 && PathExists(JoinPath(m1, L"mods\\modFoo\\content\\a.txt")) && PathExists(JoinPath(m1, L"dlc\\dlcBar\\b.txt")) &&
+          PathExists(JoinPath(m1, L"bin\\config\\c.xml")) && PathExists(JoinPath(m1, L"mods\\modOld\\d.txt")),
+          L"ApplyAssetWrap w3: modFoo->mods, dlcBar->dlc, bin + mods kept");
+    check(AssetWrapMatches(gw, L"modFoo", false) && !AssetWrapMatches(gw, L"mods", false) && !AssetWrapMatches(gw, L"bin", false),
+          L"AssetWrapMatches: modFoo yes, mods/bin no");
+    // lol wrap: META + WAD -> <mod>\META, <mod>\WAD; second run does nothing
+    std::wstring m2 = JoinPath(root, L"Ahri Skin");
+    EnsureDir(JoinPath(m2, L"META")); WriteFileBytes(JoinPath(m2, L"META\\info.json"), "{}");
+    EnsureDir(JoinPath(m2, L"WAD")); WriteFileBytes(JoinPath(m2, L"WAD\\x.wad.client"), "w");
+    int mv2 = ApplyAssetWrap(gl, m2, L"Ahri Skin");
+    int mv3 = ApplyAssetWrap(gl, m2, L"Ahri Skin");
+    check(mv2 == 2 && mv3 == 0 && PathExists(JoinPath(m2, L"Ahri Skin\\META\\info.json")) && PathExists(JoinPath(m2, L"Ahri Skin\\WAD\\x.wad.client")),
+          L"ApplyAssetWrap lol: META/WAD wrapped once into <mod>\\");
+    check(IsArchiveFile(L"skin.fantome"), L".fantome recognised as archive");
+    (void)prevW; (void)prevL;
+    Cfg().games.erase(gw.id); Cfg().games.erase(gl.id);   // selftest ids must not reach config.ini
+    DeleteDirRecursive(root);
+    return fails;
 }
 
 } // namespace yomi

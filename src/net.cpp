@@ -216,6 +216,7 @@ InstallKind CurrentInstallKind() {
     std::wstring d = ExeDir();
     for (auto& c : d) c = (wchar_t)towlower(c);
     if (d.find(L"\\windowsapps\\") != std::wstring::npos) return InstallKind::Msix;
+    if (PathExists(JoinPath(ExeDir(), L"install_source.msi"))) return InstallKind::Msi;   // 0.0.9: marker written by the WiX package
     return InstallKind::Setup;
 }
 
@@ -259,6 +260,7 @@ bool DownloadAndApplyUpdate(const ReleaseInfo& rel, std::function<void(int, cons
     for (auto& a : rel.assets) {
         if (kind == InstallKind::Portable && a.name.find(std::wstring(L"Portable-") + ArchName()) != std::wstring::npos && EndsWithI(a.name, L".zip")) asset = &a;
         if (kind == InstallKind::Setup && a.name.find(L"Setup") != std::wstring::npos && EndsWithI(a.name, L".exe")) asset = &a;
+        if (kind == InstallKind::Msi && EndsWithI(a.name, (std::wstring(L"-") + ArchName() + L".msi").c_str())) asset = &a;   // 0.0.9
     }
     if (!asset) { err = L"Release " + rel.tag + L" has no file for this edition (" + ArchName() + L")"; LOGE(L"Self-update: %ls", err.c_str()); return false; }
     EnsureDir(TempDir());
@@ -280,6 +282,20 @@ bool DownloadAndApplyUpdate(const ReleaseInfo& rel, std::function<void(int, cons
         if (!ShellExecuteExW(&sei)) { err = L"Setup could not start (UAC cancelled?)"; LOGE(L"Self-update: %ls (%lu)", err.c_str(), GetLastError()); return false; }
         LOGI(L"Self-update: setup %ls started, app will exit", asset->name.c_str());
         return true;   // the setup waits for us to exit, installs silently and starts the new version
+    }
+
+    if (kind == InstallKind::Msi) {   // 0.0.9: MajorUpgrade package of the same UpgradeCode; the app exits right after msiexec starts
+        if (progress) progress(90, TT("selfupdate.running_msi", L"Đang chạy bộ cài MSI…", L"Running the MSI installer…"));
+        std::wstring args = L"/i \"" + file + L"\" /passive /norestart";
+        SHELLEXECUTEINFOW sei{ sizeof(sei) };
+        sei.fMask = SEE_MASK_NOASYNC;
+        sei.lpVerb = L"runas";
+        sei.lpFile = L"msiexec.exe";
+        sei.lpParameters = args.c_str();
+        sei.nShow = SW_SHOWNORMAL;
+        if (!ShellExecuteExW(&sei)) { err = L"msiexec could not start (UAC cancelled?)"; LOGE(L"Self-update: %ls (%lu)", err.c_str(), GetLastError()); return false; }
+        LOGI(L"Self-update: msiexec %ls started, app will exit", asset->name.c_str());
+        return true;
     }
 
     // Portable: unzip next to Temp, rename the running exe (allowed by Windows), drop the new files in place, restart.

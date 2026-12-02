@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "id": "w3",
+  "version": "1.0.0",
+  "name": {
+    "vi": "The Witcher 3: Wild Hunt",
+    "en": "The Witcher 3: Wild Hunt"
+  },
+  "description": {
+    "vi": "Quản lý mod cho The Witcher 3 (bản thường & Next-Gen): mod thư mục modXXX vào mods\\, DLC dlcXXX vào dlc\\, tệp bin\\config, bật/tắt có sao lưu/khôi phục, FOMOD, Script Merger trong Công cụ",
+    "en": "Mod manager for The Witcher 3 (classic & Next-Gen): modXXX folders into mods\\, dlcXXX into dlc\\, bin\\config files, enable/disable with backup/restore, FOMOD, Script Merger under Tools"
+  },
+  "contentNote": {
+    "vi": "Mod có tệp .ws (script) có thể xung đột: chạy Script Merger (AnotherSymbiote/WitcherScriptMerger) sau khi bật mod.",
+    "en": "Mods with .ws scripts may conflict: run Script Merger (AnotherSymbiote/WitcherScriptMerger) after enabling mods."
+  },
+  "minAppVersion": "0.0.9",
+  "repo": "YomiHub-Project/The-Witcher-3-Mod-Tool-Yomi",
+  "icon": "https://yomihub-project.github.io/Yomi-Website/game-mod/icons/w3.png",
+  "modType": "asset",
+  "assetRoot": "",
+  "assetRootUp": 2,
+  "assetWrap": [
+    {
+      "match": "mod*",
+      "prefix": "mods"
+    },
+    {
+      "match": "dlc*",
+      "prefix": "dlc"
+    }
+  ],
+  "importer": "NONE",
+  "package": {
+    "owner": "",
+    "repo": "",
+    "asset": ""
+  },
+  "xxmiLibs": false,
+  "exe": [
+    "witcher3.exe"
+  ],
+  "exeAny": false,
+  "process": "witcher3.exe",
+  "folderHints": [
+    "The Witcher 3 Wild Hunt",
+    "The Witcher 3",
+    "The Witcher 3 Wild Hunt GOTY",
+    "Witcher 3"
+  ],
+  "inject": "none",
+  "accent": "#B71C1C",
+  "fpsUnlock": false,
+  "launchArgs": "",
+  "singlePlayerOnly": true,
+  "fomod": true,
+  "toolLinks": [
+    {
+      "name": {
+        "vi": "Script Merger (gộp script mod)",
+        "en": "Script Merger"
+      },
+      "url": "https://github.com/AnotherSymbiote/WitcherScriptMerger/releases"
+    },
+    {
+      "name": {
+        "vi": "W3HC — Hunter's Config (có trong repo extension)",
+        "en": "W3HC — Hunter's Config (in the extension repo)"
+      },
+      "url": "https://github.com/YomiHub-Project/The-Witcher-3-Mod-Tool-Yomi"
+    },
+    {
+      "name": {
+        "vi": "Mod The Witcher 3 trên Nexus Mods",
+        "en": "The Witcher 3 mods on Nexus Mods"
+      },
+      "url": "https://www.nexusmods.com/witcher3"
+    }
+  ],
+  "search": {
+    "gamebanana": 0,
+    "nexus": "witcher3",
+    "curseforge": 0,
+    "modrinth": "",
+    "thunderstore": "",
+    "steamWorkshop": 0,
+    "web": [
+      "moddb",
+      "modworkshop"
+    ]
+  },
+  "steamAppIds": [
+    292030
+  ],
+  "epicAppNames": [],
+  "hashFixes": []
+}

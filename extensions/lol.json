@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "id": "lol",
+  "version": "1.0.0",
+  "name": {
+    "vi": "League of Legends",
+    "en": "League of Legends"
+  },
+  "description": {
+    "vi": "Quản lý mod skin League of Legends qua cslol-manager (LeagueToolkit): chọn cslol-manager.exe làm \"file game\", mod .fantome/.zip được đặt vào installed\\<tên mod>\\, bật mod và bấm Run trong cslol-manager",
+    "en": "League of Legends skin mods through cslol-manager (LeagueToolkit): pick cslol-manager.exe as the \"game file\", .fantome/.zip mods go into installed\\<mod name>\\, tick the mod and press Run in cslol-manager"
+  },
+  "contentNote": {
+    "vi": "Mod skin chỉ hiển thị phía bạn nhưng vẫn trái Điều khoản của Riot Games; tự chịu rủi ro về tài khoản. Không dùng mod ảnh hưởng gameplay.",
+    "en": "Skin mods are client-side only but still against Riot Games' terms; use at your own account risk. Never use gameplay-affecting mods."
+  },
+  "minAppVersion": "0.0.9",
+  "repo": "YomiHub-Project/League-Of-Legend-Mod-Tool-Yomi",
+  "icon": "https://yomihub-project.github.io/Yomi-Website/game-mod/icons/lol.png",
+  "modType": "asset",
+  "assetRoot": "installed",
+  "assetWrap": [
+    {
+      "match": "*",
+      "prefix": "{mod}"
+    }
+  ],
+  "importer": "NONE",
+  "package": {
+    "owner": "",
+    "repo": "",
+    "asset": ""
+  },
+  "xxmiLibs": false,
+  "exe": [
+    "cslol-manager.exe"
+  ],
+  "exeAny": false,
+  "process": "League of Legends.exe",
+  "folderHints": [
+    "cslol-manager",
+    "cslol-manager-windows",
+    "CSLOL",
+    "cslol"
+  ],
+  "inject": "none",
+  "accent": "#C8AA6E",
+  "fpsUnlock": false,
+  "launchArgs": "",
+  "singlePlayerOnly": false,
+  "fomod": false,
+  "toolLinks": [
+    {
+      "name": {
+        "vi": "Tải cslol-manager (LeagueToolkit)",
+        "en": "Download cslol-manager (LeagueToolkit)"
+      },
+      "url": "https://github.com/LeagueToolkit/cslol-manager/releases"
+    },
+    {
+      "name": {
+        "vi": "Mod skin trên RuneForge",
+        "en": "Skin mods on RuneForge"
+      },
+      "url": "https://www.runeforge.io/"
+    },
+    {
+      "name": {
+        "vi": "Repo extension LoL (công cụ đi kèm)",
+        "en": "LoL extension repo (bundled tools)"
+      },
+      "url": "https://github.com/YomiHub-Project/League-Of-Legend-Mod-Tool-Yomi"
+    }
+  ],
+  "search": {
+    "gamebanana": 0,
+    "nexus": "leagueoflegends",
+    "curseforge": 0,
+    "modrinth": "",
+    "thunderstore": "",
+    "steamWorkshop": 0,
+    "web": [
+      "runeforge"
+    ]
+  },
+  "steamAppIds": [],
+  "epicAppNames": [],
+  "hashFixes": []
+}

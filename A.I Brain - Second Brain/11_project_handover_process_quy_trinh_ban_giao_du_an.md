@@ -28,3 +28,8 @@ Khi kết thúc một phiên hoặc một phiên bản:
 - Mã nguồn + 12 extension (gta5 mới; wuwa/zzz 1.0.3; còn lại 1.0.2) + kho website + 7-Zip đi kèm. Build MSVC 3 kiến trúc sạch, ký Yomi-Project; selftest ALL PASSED (60 mục/kiến trúc); Linux AppImage + tar.gz.
 - Kiểm thử UI Portable (video + ảnh) đạt; 9 lỗi QA tìm thấy và đã sửa.
 - Còn treo: kiểm thử bản cài Setup/MSIX (cần chủ dự án bấm UAC); Win7/ARM64/Wine thật; Release GitHub (proxy Claude chặn tạo Release → giao Antigravity `/swarm`).
+
+## Trạng thái bàn giao 0.0.8 (30/11/2026)
+- Đã phát hành v0.0.8; mã trên `main` khớp build 5. Website, Mod-Fix, Model-Importer, 12 extension đã có CREDITS.md.
+- Chưa kiểm trên: Windows 7 thật, ARM64 thật, Linux thật (Wine), FPS trên game thật; không có thiết bị ngoài khi QA.
+- Dữ liệu kiểm thử 0.0.8 đã lên `tests/test app/` và đã xoá khỏi máy.

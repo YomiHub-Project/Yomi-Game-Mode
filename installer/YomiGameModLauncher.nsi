@@ -1,4 +1,4 @@
-; Yomi-Game Mod Launcher 0.0.8 - NSIS installer (owner: Claude)
+; Yomi-Game Mod Launcher 0.0.9 - NSIS installer (owner: Claude)
 ; One setup.exe for x86 / x64 / ARM64: picks the native build at install time. Works on Windows 7 SP1+.
 Unicode true
 SetCompressor /SOLID lzma
@@ -7,7 +7,7 @@ ManifestSupportedOS all
 
 !define APPNAME   "Yomi-Game Mod Launcher"
 !define APPEXE    "YomiGameModLauncher.exe"
-!define VERSION   "0.0.8"
+!define VERSION   "0.0.9"
 !define PUBLISHER "Yomi-Project"
 !define URL       "https://github.com/YomiHub-Project/Yomi-Game-Mode"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\YomiGameModLauncher"
@@ -28,7 +28,7 @@ InstallDir "$PROGRAMFILES\${APPNAME}"
 InstallDirRegKey HKLM "${UNINSTKEY}" "InstallLocation"
 RequestExecutionLevel admin
 BrandingText "${APPNAME} ${VERSION} - ${PUBLISHER}"
-VIProductVersion "0.0.8.0"
+VIProductVersion "0.0.9.0"
 VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "FileDescription" "${APPNAME} Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
@@ -85,6 +85,11 @@ FunctionEnd
 
 Section "!$(SecApp)" SEC_APP
   SectionIn RO
+  ; 0.0.9: never install over the MSI edition (marker written by installer\wix); both would own the same files.
+  ${If} ${FileExists} "$INSTDIR\install_source.msi"
+    MessageBox MB_ICONSTOP "Thư mục này đang có bản cài MSI của Yomi-Game Mod Launcher. Hãy gỡ bản MSI (Cài đặt > Ứng dụng) trước khi dùng Setup.exe.$\n$\nThis folder holds the MSI edition. Uninstall it first (Settings > Apps), then run Setup.exe." /SD IDOK
+    Abort
+  ${EndIf}
   SetOutPath "$INSTDIR"
   ; Close a running instance (single-instance app) before overwriting files.
   nsExec::Exec 'taskkill /IM "${APPEXE}" /F'

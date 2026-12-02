@@ -60,3 +60,13 @@ LLVM_MINGW=/path/llvm-mingw ./build.sh all   # build/YomiGameModLauncher-{x86,x6
 - `BUILD_WIN_0.0.7.bat` còn build thêm `tools\FpsUnlock\unlockfps.exe` (x64, ký số) từ `third_party/genshin-fps-unlock`; `tools/` nằm trong `.gitignore` → `git add -f tools/FpsUnlock/LICENSE tools/FpsUnlock/README.txt` (không commit exe).
 - Sau QA có sửa mã thì **build lại toàn bộ** rồi mới phát hành; SHA-256 trong README/Release phải lấy từ build cuối (`build\BUILD_LOG_0.0.7.txt`, cuối log).
 - Video QA tải lên GitHub: cắt bỏ đoạn chỉ có cửa sổ chat, làm mờ khung chat nổi và tên tài khoản (ffmpeg `crop+boxblur+overlay`, chia đoạn ≤ 160 s vì lệnh device_bash tối đa 180 s và tiến trình nền bị dừng khi lệnh kết thúc).
+
+### 0.0.8
+- Build: nhấp đúp `tools_src\BUILD_WIN_0.0.8.bat` (MSVC 2022 `/MT`, x64/x86/arm64, ký `CN=Yomi-Project`, selftest x64/x86). Danh sách nguồn trong `build_win_impl.ps1` và `build.sh` phải thêm `importers`, `credits`.
+- `tools_src/check_imports.py`: quét bảng import PE của mọi exe, báo hàm không có trên Windows 7 (0.0.8: 6/6 exe đạt).
+- `tools_src/gen_credits.py`: sinh `src/credits_data.inc`, `docs/CREDITS.md`, CREDITS.md cho repo khác, trang website.
+- Release tạo bằng `QA\40_TAO_RELEASE_008.bat` hoặc do Codex qua GitHub Desktop; luôn đối chiếu SHA-256 tệp trên Release với build cuối.
+
+## 0.0.9
+- Windows: `tools_src\BUILD_WIN_0.0.9.bat` (x86/x64/ARM64 + NSIS + appx + MSI qua `make_msi_0.0.9.ps1`, WiX ở `tools\wix`). Android: `gradlew :app:assembleRelease` với JAVA_HOME = JBR của Android Studio, ANDROID_HOME = SDK; 3 APK ký v1+v2/v3 (keystore không commit). Linux: `tools_src/package_linux.sh` trong container với `APPIMAGETOOL`, `APPIMAGE_EXTRACT_AND_RUN=1`.
+- Release: `QA\40_TAO_RELEASE_009.bat` (15 tệp, gồm `SHA256SUMS_v0.0.9.txt`), kiểm tra `digest` từng asset trong log.

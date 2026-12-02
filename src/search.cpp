@@ -290,8 +290,9 @@ bool SearchGameBanana(const GameDef& g, const std::wstring& query, int page,
     std::wstring trimmed = TrimW(query);
     std::wstring pageStr = std::to_wstring(page);
     std::wstring url;
-    if (g.gameBananaId > 0) {
-        std::wstring gidStr = std::to_wstring(g.gameBananaId);
+    const int gbId = g.gameBananaId > 0 ? g.gameBananaId : _wtoi(SearchCatalogGameKey(L"gamebanana", g.id).c_str());   // 0.0.9 catalog
+    if (gbId > 0) {
+        std::wstring gidStr = std::to_wstring(gbId);
         if (!trimmed.empty()) {
             url = L"https://gamebanana.com/apiv11/Util/Search/Results?_sModelName=Mod&_sOrder=best_match"
                   L"&_idGameRow=" + gidStr +
@@ -464,13 +465,12 @@ bool GetGameBananaFiles(const ModSearchItem& item, std::vector<ModFileItem>& out
 
 bool SearchNexus(const GameDef& g, const std::wstring& query, int page,
                  std::vector<ModSearchItem>& out, std::wstring& err) {
-    if (!g.nexusDomain || !g.nexusDomain[0]) {
+    std::wstring domain = (g.nexusDomain && g.nexusDomain[0]) ? std::wstring(g.nexusDomain) : SearchCatalogGameKey(L"nexus", g.id);   // 0.0.9
+    if (domain.empty()) {
         err = T("err.not_found");
         LOGE(L"SearchMods(Nexus): nexusDomain missing for %ls", g.id ? g.id : L"?");
         return false;
     }
-
-    std::wstring domain = g.nexusDomain;
     std::string domainUtf8 = WToUtf8(domain);
     std::string queryUtf8 = WToUtf8(TrimW(query));
     int offset = (page - 1) * 20;
@@ -1717,8 +1717,8 @@ std::wstring ModSearchWebUrl(ModSource src, const GameDef& g, const std::wstring
 
     switch (src) {
     case ModSource::GameBanana:
-        if (g.gameBananaId > 0) {
-            std::wstring gid = std::to_wstring(g.gameBananaId);
+        if (const int gbWeb = g.gameBananaId > 0 ? g.gameBananaId : _wtoi(SearchCatalogGameKey(L"gamebanana", g.id).c_str()); gbWeb > 0) {   // 0.0.9
+            std::wstring gid = std::to_wstring(gbWeb);
             if (!q.empty()) {
                 return L"https://gamebanana.com/search?_sModelName=Mod&_idGameRow=" + gid +
                        L"&_sSearchString=" + encQ;

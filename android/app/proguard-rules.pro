@@ -1,0 +1,11 @@
+-keep class com.yomiproject.gamemodlauncher.data.** { *; }
+-dontwarn org.conscrypt.**
+-dontwarn org.apache.commons.compress.**
+-dontwarn org.tukaani.xz.**
+-dontwarn com.github.junrar.**
+-dontwarn org.slf4j.**
+-dontwarn javax.naming.**
+-dontwarn java.lang.management.**
+-dontwarn org.ietf.jgss.**
+-keep class org.conscrypt.** { *; }
+-keep class com.github.junrar.** { *; }

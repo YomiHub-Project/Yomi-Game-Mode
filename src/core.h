@@ -23,7 +23,8 @@
 #include <map>
 #include <functional>
 
-#define YOMI_VERSION      L"0.0.8"     // 0.0.8 (30/11/2026): Model Importer catalog (repo Yomi-Game-Mod-Model-Importer), unified Menu Mods, credits (authors+licenses), Win7..11 x86/x64/ARM64 + Linux audit
+#define YOMI_VERSION      L"0.0.9"     // 0.0.9 (01/12/2026): Android app (3 APK), MSI installers, The Witcher 3 + League of Legends extensions (assetRootUp/assetWrap), FPS + Search catalogs (repos Yomi-Game-Mod-FPS / Yomi-Game-Mode-Search)
+//#define YOMI_VERSION_PREV L"0.0.8"     // 0.0.8 (30/11/2026): Model Importer catalog (repo Yomi-Game-Mod-Model-Importer), unified Menu Mods, credits (authors+licenses), Win7..11 x86/x64/ARM64 + Linux audit
 //#define YOMI_VERSION_PREV L"0.0.7"     // 0.0.7 (29/11/2026): native GI FPS unlocker, character hash db, Genshin tools, ReShade, GB 16433/23016, mod
                                        // detail from web, suggested mods, CurseForge direct download. 0.0.6: 0.0.6 (29/11/2026): HoyoModManagerGo parity (space saver, exclusions, playlists, alt textures, remote
                                        // control server), 6 more GameBanana tools, companion apps, game-running guard. 0.0.5.1: gbtools.cpp
@@ -82,6 +83,14 @@ struct GameDef {
     ModType        modType = ModType::Migoto;  // Asset: no importer, no YomiLoader; mods = files copied over the game (assetmods.cpp)
     const wchar_t* assetRoot = nullptr;        // Asset games: folder (relative to the game exe folder) the mod files mirror. nullptr = exe folder
     bool           exeAny = false;             // true: the user may pick any .exe for this game (exe names not stable / not known)
+    // ---- 0.0.9 (extension.json "assetRootUp", "assetWrap") — The Witcher 3 (exe in bin\x64), League of Legends (cslol-manager)
+    const wchar_t* contentNoteVi = nullptr;    // 0.0.9 manifest "contentNote" (warning band on the game page; GTA V keeps its own text)
+    const wchar_t* contentNoteEn = nullptr;
+    const wchar_t* toolLinks = nullptr;        // 0.0.9 "toolLinks": "name\turl\n..." shown under Menu Mods > Công cụ (game tương ứng)
+    int            assetRootUp = 0;            // Asset games: go up N (0..3) folders from the exe folder before appending assetRoot
+    const wchar_t* assetWrap = nullptr;        // "pattern=prefix|..." top-level entries of an imported mod matching pattern (*,?) are moved
+                                               // into prefix\ ("mod*=mods", "dlc*=dlc"); prefix "{mod}" = wrap everything into a folder named
+                                               // after the mod (cslol-manager installed\<mod>\META,WAD). Entries equal to prefix are kept.
     // ---- 0.0.5 (extension.json "icon", "launchArgs", "singlePlayerOnly", "fomod", "steamAppIds", "search.*")
     const wchar_t* iconUrl = nullptr;          // logo URL from the manifest (Yomi-Website/Yomi-Logo). Downloaded at install to
                                                // DataDir()\Icons\ext\<id>.png - never compiled into the exe
@@ -358,7 +367,7 @@ struct ReleaseResult { bool ok; bool newer; ReleaseInfo info; std::wstring err; 
 void CheckAppUpdateAsync(HWND notify, bool silent);  // posts WM_YOMI_UPDATE with ReleaseResult* to notify
 void ShowUpdateResult(HWND owner, ReleaseResult* r); // shows dialog (0.0.2: offers "Update now"), deletes r
 // 0.0.2 self-update
-enum class InstallKind { Portable, Setup, Msix };
+enum class InstallKind { Portable, Setup, Msix, Msi /* 0.0.9: installed by the WiX .msi (marker file install_source.msi) */ };
 InstallKind CurrentInstallKind();   // portable.txt -> Portable; running from WindowsApps -> Msix; else Setup
 // Portable: downloads the matching Portable-<arch>.zip, replaces files after exit via a tiny cmd script, restarts.
 // Setup: downloads Setup.exe and runs it with /S /UPDATE, then restarts. Msix: opens the Releases page (returns false, err empty).
@@ -501,7 +510,9 @@ struct AssetMod {
     bool outdated = false;             // applied, but a game file no longer matches the mod copy (game update) -> Re-apply
 };
 std::wstring AssetModsDir(const GameDef& g);    // StorageDir()\AssetMods\<id>
-std::wstring AssetTargetDir(const GameDef& g);  // ParentOf(StateOf(g).exePath) + g.assetRoot ("" if the exe is unknown)
+std::wstring AssetTargetDir(const GameDef& g);  // ParentOf(StateOf(g).exePath) [up g.assetRootUp] + g.assetRoot ("" if the exe is unknown)
+bool AssetWrapMatches(const GameDef& g, const std::wstring& topName, bool includeModWrap);  // 0.0.9: name matches an assetWrap rule
+int  ApplyAssetWrap(const GameDef& g, const std::wstring& modDir, const std::wstring& modName); // 0.0.9: returns entries moved, -1 on error
 std::vector<AssetMod> ScanAssetMods(const GameDef& g);
 bool ImportAssetMod(const GameDef& g, const std::wstring& pathOrArchive, std::wstring& err); // archive or folder -> stored (not applied)
 bool SetAssetModEnabled(const GameDef& g, AssetMod& m, bool enable, std::wstring& err);      // apply / restore (rolls back on error)
@@ -822,5 +833,30 @@ struct CreditEntry {
 const CreditEntry* GetCredits(size_t* count);
 const wchar_t* CreditStatusText(CreditStatus s);            // localized ("Đã tích hợp" / "Integrated" ...)
 int SelftestV8(std::vector<std::wstring>& lines);            // main.cpp --selftest calls it after SelftestV7
+int SelftestV9(std::vector<std::wstring>& lines);            // 0.0.9 (extensions.cpp): w3/lol manifests, assetRootUp, assetWrap, toolLinks
+// ---- 0.0.9 FPS + Search catalogs (catalogs.cpp, Claude): repos YomiHub-Project/Yomi-Game-Mod-FPS (fps.json) and
+// YomiHub-Project/Yomi-Game-Mode-Search (sources.json). Cache DataDir()\Extensions\{fps,sources}.cache -> compiled-in fallback.
+struct FpsUnlockerInfo { std::wstring id, games /* "gi,hsr" */, name, author, repo, method /* native|registry|dotnet */, license, note; };
+struct SearchSourceInfo { std::wstring id, name, url, type; bool apiKeyRequired = false, nsfw = false; std::map<std::wstring, std::wstring> games; };
+std::vector<FpsUnlockerInfo>  FpsCatalog();
+std::vector<SearchSourceInfo> SearchCatalog();
+std::wstring FpsCatalogOrigin();       // "online" | "cache" | "fallback"
+std::wstring SearchCatalogOrigin();
+std::wstring FpsCatalogSummary();      // one line for Settings > FPS ("GI: repo (method, license) · ... — Catalog ... [origin]")
+std::wstring SearchCatalogGameKey(const wchar_t* sourceId, const wchar_t* gameId);   // "" if the catalog has no mapping
+bool RefreshFpsCatalog(std::wstring& err);
+bool RefreshSearchCatalog(std::wstring& err);
+void StartupCatalogRefresh();          // background thread, called once at startup
+int  SelftestCatalogs(std::vector<std::wstring>& lines);
+// ---- 0.0.9 external mod-fix tools (catalogs.cpp): repo YomiHub-Project/Yomi-Game-Mod-Fix tools.json + Release exe (SHA-256 checked).
+// Tools that must run inside the mod folder (GamingFix, HSR 2.0 Fix, 4.1/7.2 updaters). Cache DataDir()\Extensions\exttools.cache,
+// exe in DataDir()\Tools\External\<id>\, mod backup DataDir()\Backups\ExternalTools\<mod>_<id>_<time>\ before every run.
+struct ExternalToolInfo { std::wstring id, games /* "gi,hsr" */, nameVi, nameEn, author, source, license, url, sha256, exe, args, noteVi, noteEn;
+                          bool archive = false, runInModFolder = true, console = true; };
+bool RefreshExternalTools(std::wstring& err);
+std::vector<ExternalToolInfo> ExternalToolsFor(const GameDef& g);
+// Downloads/verifies the tool, backs modDir up, starts it (cwd = modDir). On success err = backup folder.
+bool RunExternalTool(const ExternalToolInfo& t, const std::wstring& modDir, std::function<void(int, const std::wstring&)> progress, std::wstring& err);
+int  SelftestExternalTools(std::vector<std::wstring>& lines);
 
 } // namespace yomi

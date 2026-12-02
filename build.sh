@@ -10,7 +10,7 @@ mkdir -p "$OUT"
 
 SRC="src/main.cpp src/ui.cpp src/games.cpp src/config.cpp src/util.cpp src/log.cpp src/net.cpp
      src/i18n.cpp src/mods.cpp src/packages.cpp src/ui_game.cpp src/ui_settings.cpp
-     src/extensions.cpp src/archive.cpp src/platforms.cpp src/fps.cpp src/search.cpp src/ui_search.cpp src/pakmods.cpp src/modmenu.cpp src/assetmods.cpp src/fomod.cpp src/gbtools.cpp src/hmm.cpp src/dlbar.cpp src/hashdb.cpp src/gitools.cpp src/reshade.cpp src/selftest_v7.cpp src/ui_gitools.cpp src/importers.cpp src/credits.cpp third_party/qrcodegen/qrcodegen.cpp"
+     src/extensions.cpp src/archive.cpp src/platforms.cpp src/fps.cpp src/search.cpp src/ui_search.cpp src/pakmods.cpp src/modmenu.cpp src/assetmods.cpp src/fomod.cpp src/gbtools.cpp src/hmm.cpp src/dlbar.cpp src/hashdb.cpp src/gitools.cpp src/reshade.cpp src/selftest_v7.cpp src/ui_gitools.cpp src/importers.cpp src/credits.cpp src/catalogs.cpp third_party/qrcodegen/qrcodegen.cpp"
 LZMA="7zAlloc 7zArcIn 7zBuf 7zCrc 7zCrcOpt 7zDec 7zStream Bcj2 Bra Bra86 BraIA64 CpuArch Delta Lzma2Dec LzmaDec Ppmd7 Ppmd7Dec"
 CXXFLAGS="-std=c++17 -Os -DNDEBUG -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -finput-charset=UTF-8
           -ffunction-sections -fdata-sections -fno-ident -Wall -Wno-unused-function -Wno-missing-field-initializers -Wno-cast-function-type -Ithird_party/qrcodegen"

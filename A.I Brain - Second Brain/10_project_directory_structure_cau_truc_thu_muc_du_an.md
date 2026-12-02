@@ -40,3 +40,7 @@ A.I Project - Game Mode/
 - Dữ liệu người dùng: `Data\Extensions\catalog.cache`, `Data\Icons\ext\<id>.png`.
 - QA: `QA/14_…`, `15_…`, `20_…`, `21_…`, `22_…`, `CHECK_CLAUDE_CORE.bat`, `DEBUG_TAR.bat`; `Output/QA/testmods_005/`, `Output/QA/fakegame/GTAV/`, `Output/QA/portable-005-x64/`, `portable-005b-x64/`, `old_0.0.4/`.
 - Repo ngoài: `D:\A.I Project\GitHub\Yomi-Website\game-mod\`, `D:\A.I Project\GitHub\7zip\`.
+
+## Bổ sung 0.0.8
+- `src/importers.cpp`, `src/importers_fallback.inc`, `src/credits.cpp`, `src/credits_data.inc`; `docs/credits.json`, `docs/importers.json`, `docs/CREDITS.md`, `docs/SPEC_0.0.8.md`, `docs/HANDOFF_CODEX_0.0.8.md`; `PROGRESS_TIEN_DO.md` ở gốc.
+- Repo `Yomi-Game-Mod-Model-Importer`: `importers.json`, `d3dx/*.ini`, README, CREDITS.

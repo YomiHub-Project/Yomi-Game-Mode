@@ -160,3 +160,18 @@ Ghi sau mỗi bước (nhịp ≤ 5 phút). Giờ Việt Nam (UTC+7).
 - 30/11/2026 - [Codex] Lưu bản nháp GitHub Release 0.0.8 và xác nhận đủ 8 tệp sau tải lại. Chờ commit nguồn 0.0.8 trước khi công bố tag.
 - 30/11/2026 - [Codex] Tạo nhánh release-prep/v0.0.8 và commit README.md, build.sh, package.sh. GitHub báo lỗi khi tải/commit nhóm src; xác minh core.h trên nhánh vẫn là 0.0.7. Release tiếp tục ở dạng nháp với 8 tệp.
 - 30/11/2026 - [Codex] Hợp nhất PR #1 lên main: mã 0.0.8, tài liệu, công cụ build và Output. Công bố v0.0.8 (Latest), SHA-256 8/8 khớp. Video QA nguyên bản còn chờ rà thông tin cá nhân; chưa dọn tệp trên máy.
+- 30/11/2026 13:54 — [Claude] Tiếp tục sau tạm dừng: Codex đã phát hành v0.0.8 (khớp build 5). Claude: README bổ sung, TECHNICAL_UPDATE_NOTES 6 mục, website Tải về v0.0.8 + 'Mới trong 0.0.8' (28b2034), Mod-Fix CREDITS; đang cắt/làm mờ video QA.
+- 30/11/2026 13:58 — [Claude] A.I Brain 00/01/03/04/05/09/10/11/12 cập nhật 0.0.8 (cả 2 bản). Đang mã hoá video QA đã che.
+- 30/11/2026 14:18 — [Claude] Đẩy Yomi-Game-Mode 611acd1: tests/test app 0.0.8 (2 video đã che, 52 ảnh, script+log), README, NOTES, HANDOFF. Website 28b2034. Đồng bộ NOTES 2 vị trí. Tiếp: dọn máy.
+- 30/11/2026 14:18 — [Claude] Đã xoá trên máy: Output\QA (video gốc, mod thử, portable thử, log), script QA, gói 0.0.7, thư mục old_* rỗng, _sync\c008_*. Còn trong Output: gói 0.0.8 + release notes 0.0.7/0.0.8. Hoàn tất 0.0.8.
+
+## 2026-12-02 06:10 (Claude) — build 6 + Yomi-Game-Mod-Fix
+- Build 6 COMPLETED (Công cụ gốc + catalogs), selftest x64/x86 exit=0. 3 APK mới nhất (sửa TLS) đã chép vào cả 2 thư mục Output; ký v1 + v2/v3.
+- Yomi-Game-Mod-Fix (cd258ea): sắp xếp tools/ — .exe/.rar ra khỏi git, lên Release `external-tools-2026.12.02` (7 tệp + SHA256SUMS); `tools.json` 3 công cụ (gi-gamingfix, gi-41fix, gi-72fix); bỏ bản trùng; mã nguồn GamingFix + HSR 2.0 Fix + 4.1 bản cũ có INFO.md; README/CREDITS/tools/README.md. Copilot chưa làm B7 → Claude làm.
+- QA build 6: Genshin → Công cụ sửa mod → Công cụ gốc → GamingFix: danh mục online 3 công cụ, tải 57,9 MB, SHA-256 khớp, sao lưu Data\Backups\ExternalTools, chạy trong thư mục mod, .ini sửa đúng. ĐẠT. Video Output\QA\video (đang quay).
+- Quyền: thêm WinRAR, Android Studio, Settings, Task Manager; quyền xoá đủ 6 thư mục.
+
+## 2026-12-02 07:30 (Claude) — chuẩn bị phát hành v0.0.9
+- Android L3 (putIfAbsent API 23) + L4 (lint) sửa, APK build lại; Note 9 + emulator API 23 ĐẠT. Kiểm thử cài trên máy thật ĐẠT (MSI↔Setup chặn chéo, gỡ giữ Data, appx). Sandbox bị Smart App Control chặn (ghi README).
+- Gói Linux xong. README/RELEASE_NOTES điền SHA-256; TECHNICAL_UPDATE_NOTES 0.0.9 (3 bản); A.I Brain 89–112 (3 bản); tests/test app/0.0.9/windows (7 ảnh + video đã làm mờ + log).
+- Tiếp: commit + push (GitHub Desktop) → 40_TAO_RELEASE_009.bat → kiểm tra → dọn máy.

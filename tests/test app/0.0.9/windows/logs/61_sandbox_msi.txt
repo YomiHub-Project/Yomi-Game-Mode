@@ -1,0 +1,82 @@
+=== Wed 12/02/2026  6:41:38.11 
+
+Microsoft Windows [Version 10.0.26100.10075]
+##### 1) Cai MSI x64 tren Windows sach 
+install_exit=0 
+C:\Program Files\Yomi-Game Mod Launcher\7z
+C:\Program Files\Yomi-Game Mod Launcher\docs
+C:\Program Files\Yomi-Game Mod Launcher\install_source.msi
+C:\Program Files\Yomi-Game Mod Launcher\LICENSE
+C:\Program Files\Yomi-Game Mod Launcher\tools
+C:\Program Files\Yomi-Game Mod Launcher\YomiGameModLauncher.exe
+C:\Program Files\Yomi-Game Mod Launcher\YomiLoader64.exe
+C:\Program Files\Yomi-Game Mod Launcher\7z\7zz.exe
+C:\Program Files\Yomi-Game Mod Launcher\7z\License.txt
+C:\Program Files\Yomi-Game Mod Launcher\docs\EXTENSION_GUIDE.html
+C:\Program Files\Yomi-Game Mod Launcher\tools\FpsUnlock
+C:\Program Files\Yomi-Game Mod Launcher\tools\ORFix
+C:\Program Files\Yomi-Game Mod Launcher\tools\FpsUnlock\LICENSE
+C:\Program Files\Yomi-Game Mod Launcher\tools\FpsUnlock\README.txt
+C:\Program Files\Yomi-Game Mod Launcher\tools\FpsUnlock\unlockfps.exe
+C:\Program Files\Yomi-Game Mod Launcher\tools\ORFix\LICENSE
+C:\Program Files\Yomi-Game Mod Launcher\tools\ORFix\ORFix.ini
+C:\Program Files\Yomi-Game Mod Launcher\tools\ORFix\README.txt
+marker: 
+msi 
+Microsoft Edge.lnk
+Yomi-Game Mod Launcher.lnk
+Yomi-Game Mod Launcher.lnk
+
+
+DisplayName     : Yomi-Game Mod Launcher
+DisplayVersion  : 0.0.9
+Publisher       : Yomi-Project
+InstallLocation : 
+
+
+
+
+
+FileVersion : 0.0.9
+CompanyName : Yomi-Project
+
+
+
+
+
+Status            : UnknownError
+SignerCertificate : [Subject]
+                      CN=Yomi-Project
+                    
+                    [Issuer]
+                      CN=Yomi-Project
+                    
+                    [Serial Number]
+                      4B0BCFEED6CAC19147DD669319DD7F1C
+                    
+                    [Not Before]
+                      11/28/2026 12:52:24 PM
+                    
+                    [Not After]
+                      11/28/2036 1:02:23 PM
+                    
+                    [Thumbprint]
+                      E330883B1EC6CEB57078EC2AC444E044D2E3081E
+                    
+
+
+
+##### 1b) Cai lai cung phien ban (MajorUpgrade, AllowSameVersionUpgrades) 
+uninstall_exit=0 
+C:\Program Files\Yomi-Game Mod Launcher\Data
+C:\Program Files\Yomi-Game Mod Launcher\Data\test_keep.txt
+##### 2) Cai Setup.exe (NSIS) roi thu cai MSI - phai bi chan 
+setup_exit=1073751882 
+msi_over_nsis_exit=0 (mong doi 1603) 
+FINDSTR: Warning - input file C:\YomiQA\msi_block_x64.log is in Unicode format.
+##### 3) Go NSIS, cai MSI, roi chay Setup.exe - Setup phai tu choi 
+ERROR: The system was unable to find the specified registry key or value.
+install2_exit=0 
+setup_over_msi_exit=1073751882 (mong doi khac 0, Setup bi Abort) 
+msiERROR: The system was unable to find the specified registry key or value.
+=== DONE  6:49:45.90 

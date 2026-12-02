@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <cwctype>
 #include <map>
 #include <utility>
 
@@ -287,7 +288,7 @@ void CleanupEmptyParentDirs(std::wstring dir, const std::wstring& stopAtDir) {
 // Pre-scans .zip archive entries so zip-slip attempts (e.g. "..\evil.dll") are rejected explicitly
 // rather than silently skipped by ExtractZip.
 bool ZipHasUnsafeEntry(const std::wstring& zipPath, std::wstring& badEntry) {
-    if (!EndsWithI(zipPath, L".zip")) return false;
+    if (!EndsWithI(zipPath, L".zip") && !EndsWithI(zipPath, L".fantome")) return false;   // 0.0.9: LoL .fantome = zip
     HANDLE h = CreateFileW(zipPath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
                            OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
     if (h == INVALID_HANDLE_VALUE) return false;
@@ -426,6 +427,93 @@ void PopulateModFilesFromDisk(AssetMod& m) {
 
 } // namespace
 
+// ---- 0.0.9: assetWrap rules (The Witcher 3 mods\ / dlc\, cslol-manager installed\<mod>\)
+static bool WildMatchI(const wchar_t* p, const wchar_t* s) {
+    while (*p) {
+        if (*p == L'*') {
+            while (*p == L'*') ++p;
+            if (!*p) return true;
+            for (; *s; ++s) if (WildMatchI(p, s)) return true;
+            return false;
+        }
+        if (!*s) return false;
+        if (*p != L'?' && towlower(*p) != towlower(*s)) return false;
+        ++p; ++s;
+    }
+    return *s == 0;
+}
+
+static std::vector<std::pair<std::wstring, std::wstring>> WrapRules(const GameDef& g) {
+    std::vector<std::pair<std::wstring, std::wstring>> out;
+    if (!g.assetWrap || !*g.assetWrap) return out;
+    std::wstring all = g.assetWrap;
+    size_t a = 0;
+    while (a <= all.size()) {
+        size_t b = all.find(L'|', a);
+        if (b == std::wstring::npos) b = all.size();
+        std::wstring item = all.substr(a, b - a);
+        size_t eq = item.find(L'=');
+        if (eq != std::wstring::npos && eq > 0 && eq + 1 < item.size()) out.emplace_back(item.substr(0, eq), item.substr(eq + 1));
+        a = b + 1;
+    }
+    return out;
+}
+
+bool AssetWrapMatches(const GameDef& g, const std::wstring& topName, bool includeModWrap) {
+    for (const auto& r : WrapRules(g)) {
+        if (r.second == L"{mod}" && !includeModWrap) continue;
+        if (IEquals(topName, r.second)) continue;
+        if (WildMatchI(r.first.c_str(), topName.c_str())) return true;
+    }
+    return false;
+}
+
+int ApplyAssetWrap(const GameDef& g, const std::wstring& modDir, const std::wstring& modName) {
+    auto rules = WrapRules(g);
+    if (rules.empty() || !IsDir(modDir)) return 0;
+    std::vector<std::pair<std::wstring, bool>> tops;   // name, isDir
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW(JoinPath(modDir, L"*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do {
+        if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+        tops.emplace_back(fd.cFileName, (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    int moved = 0;
+    for (const auto& r : rules) {
+        if (r.second == L"{mod}") {
+            // wrap everything once (skip when the mod already is a single folder named like the mod)
+            std::wstring folder = SanitizeModFolderName(modName);
+            if (folder.empty()) folder = L"Mod";
+            if (tops.size() == 1 && tops[0].second && IEquals(tops[0].first, folder)) return moved;
+            std::wstring tmp = JoinPath(modDir, L"_yomi_wrap_tmp");
+            if (!EnsureDir(tmp)) return -1;
+            for (const auto& t : tops) {
+                if (!MoveFileW(JoinPath(modDir, t.first).c_str(), JoinPath(tmp, t.first).c_str())) { LOGE(L"ApplyAssetWrap: move %ls failed", t.first.c_str()); return -1; }
+                ++moved;
+            }
+            if (!MoveFileW(tmp.c_str(), JoinPath(modDir, folder).c_str())) return -1;
+            LOGI(L"ApplyAssetWrap: wrapped %d entr(y/ies) into '%ls'", moved, folder.c_str());
+            return moved;
+        }
+    }
+    for (const auto& t : tops) {
+        for (const auto& r : rules) {
+            if (r.second == L"{mod}" || IEquals(t.first, r.second) || !WildMatchI(r.first.c_str(), t.first.c_str())) continue;
+            std::wstring dstRoot = JoinPath(modDir, r.second);
+            if (!EnsureDir(dstRoot)) return -1;
+            std::wstring dst = JoinPath(dstRoot, t.first);
+            if (PathExists(dst)) { LOGW(L"ApplyAssetWrap: %ls already exists, kept", dst.c_str()); break; }
+            if (!MoveFileW(JoinPath(modDir, t.first).c_str(), dst.c_str())) { LOGE(L"ApplyAssetWrap: move %ls failed", t.first.c_str()); return -1; }
+            LOGI(L"ApplyAssetWrap: %ls -> %ls\\%ls", t.first.c_str(), r.second.c_str(), t.first.c_str());
+            ++moved;
+            break;
+        }
+    }
+    return moved;
+}
+
 std::wstring AssetModsDir(const GameDef& g) {
     if (!g.id || !*g.id) return L"";
     return JoinPath(JoinPath(StorageDir(), L"AssetMods"), g.id);
@@ -436,6 +524,11 @@ std::wstring AssetTargetDir(const GameDef& g) {
     if (exePath.empty()) return L"";
     std::wstring exeDir = StripTrailingSlashes(ParentOf(exePath));
     if (exeDir.empty()) return L"";
+    for (int up = 0; up < g.assetRootUp && up < 3; ++up) {   // 0.0.9: The Witcher 3 exe lives in <game>\bin\x64
+        std::wstring p = StripTrailingSlashes(ParentOf(exeDir));
+        if (p.empty() || p.size() >= exeDir.size()) return L"";
+        exeDir = p;
+    }
     if (g.assetRoot && *g.assetRoot) {
         std::wstring sub = NormalizeSlashes(TrimW(g.assetRoot));
         while (!sub.empty() && sub.front() == L'\\') sub.erase(0, 1);
@@ -606,6 +699,7 @@ bool ImportAssetMod(const GameDef& g, const std::wstring& pathOrArchive, std::ws
                 std::wstring target = AssetTargetDir(g);
                 if (!target.empty()) isGameFolder = IsDir(JoinPath(target, singleDir));
                 else isGameFolder = EndsWithI(singleDir, L"_Data") || IEquals(singleDir, L"Content") || IEquals(singleDir, L"Paks");
+                if (!isGameFolder && AssetWrapMatches(g, singleDir, false)) isGameFolder = true;   // 0.0.9: "modXXX" (The Witcher 3)
                 if (isGameFolder) LOGI(L"ImportAssetMod: top folder '%ls' is a game folder - kept as part of the paths", singleDir.c_str());
             }
             if (dirCount == 1 && fileCount == 0 && !isGameFolder) {
@@ -742,6 +836,13 @@ bool ImportAssetMod(const GameDef& g, const std::wstring& pathOrArchive, std::ws
         DeleteDirRecursive(destDir);
         err = T("err.access_denied");
         LOGE(L"ImportAssetMod: failed storing mod to %ls", destDir.c_str());
+        return false;
+    }
+
+    if (ApplyAssetWrap(g, destDir, destName) < 0) {   // 0.0.9
+        DeleteDirRecursive(destDir);
+        err = T("err.access_denied");
+        LOGE(L"ImportAssetMod: assetWrap failed for %ls", destDir.c_str());
         return false;
     }
 

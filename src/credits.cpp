@@ -48,7 +48,7 @@ int SelftestV8(std::vector<std::wstring>& lines) {
     for (auto& g : Games())
         if (g.modType == ModType::Migoto && g.importer && g.inject != InjectMode::None && !FindImporterDef(g.importer)) allKnown = false;
     check(allKnown, L"v8 every 3Dmigoto extension has a catalog importer");
-    check(wcscmp(YOMI_VERSION, L"0.0.8") == 0, L"v8 version string 0.0.8");
+    check(CompareVersions(YOMI_VERSION, L"0.0.8") >= 0, L"v8 version >= 0.0.8");   // 0.0.9: never compare the exact string (lesson L3)
     return fails;
 }
 

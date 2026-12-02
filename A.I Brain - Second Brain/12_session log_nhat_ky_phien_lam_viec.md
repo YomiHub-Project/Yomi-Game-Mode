@@ -93,3 +93,17 @@ Codex ghi CODEX REVIEW 0.0.7, thực hiện sáu tệp giao diện/entry point �
 ### 29/11/2026 — Claude, 0.0.7 (điều phối Claude + ChatGPT Codex + một phần Gemini)
 - Lõi: FPS native (xiaonian233), hashdb nhân vật, Công cụ Genshin (tokafew420), ReShade, Gi72 (GB 16433), lưu trang mod (GB 23016), CurseForge ForgeCDN, mod gợi ý, selftest_v7. Codex: UI. Gemini: nội dung website/hướng dẫn (đã soát lại).
 - QA giao diện 23:20–23:40: phát hiện & sửa 5 lỗi UI (cột Nhân vật, bóng ma khung xem trước, giấy phép HTML, trạng thái FPS native, ghi chú công cụ mã nguồn mở) → build lại.
+
+### 30/11/2026 — Codex, UI 0.0.8
+- Hoàn thành C1–C5 trong ba tệp được giao; ghi review, kết quả /Zs x86/x64 và bàn giao QA tích hợp trong docs/HANDOFF_CODEX_0.0.8.md.
+
+### 30/11/2026 — Claude, 0.0.8 (Claude + ChatGPT Desktop Codex)
+- Lõi: importers.cpp, credits.cpp (141 mục), ModBatchScope, PickFiles, sửa AppImage thiếu thư mục, selftest v8. Codex: Menu Mods 51 mục, nhóm Model Importer, bảng ghi công.
+- QA 08:30–10:30 có quay video: sửa 9 lỗi + 3 lỗi build/selftest; build 5 ALL PASSED; khởi động 318 → 312 ms. Codex gộp PR #1 và phát hành v0.0.8 (SHA khớp).
+- Sau phát hành: website Tải về v0.0.8 + "Mới trong 0.0.8", CREDITS libarchive BSD-2-Clause cho mọi repo, dữ liệu kiểm thử lên `tests/test app/`, dọn máy.
+
+### 01/12/2026 22:19 → 02/12/2026 07:30 — Phiên bản 0.0.9 (Claude điều phối + Google Antigravity `/swarm` + GitHub Copilot)
+- Android Kotlin/Compose minSdk 23 (Antigravity, hết credit giữa chừng → Claude nhận phần kiểm thử lại); MSI WiX x64/x86/arm64 (Copilot + Claude); The Witcher 3 + League of Legends; trường manifest assetRootUp/assetWrap/toolLinks/contentNote; danh mục FPS/Search/Công cụ gốc.
+- Build 1–6; QA #1–#4; Copilot không làm B7 → Claude sắp xếp Yomi-Game-Mod-Fix (cd258ea) + Release `external-tools-2026.12.02`; QA Công cụ gốc GamingFix đạt.
+- Sửa Android L3 (putIfAbsent API 23) + L4 (lint); Note 9 + emulator API 23 đạt. Sandbox bị Smart App Control chặn → kiểm thử cài đặt trên máy thật (UAC chủ dự án), đạt hết. Gói Linux trong container.
+- Phát hành v0.0.9 (15 tệp), README/RELEASE_NOTES có SHA-256, TECHNICAL_UPDATE_NOTES 0.0.9, dữ liệu kiểm thử `tests/test app/0.0.9/` (ảnh + video đã làm mờ), dọn máy.

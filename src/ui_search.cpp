@@ -549,8 +549,10 @@ bool IsWebOnlySource(ModSource src) {
 bool IsWebOnlyForGame(ModSource src, const GameDef& g) {
     if (IsWebOnlySource(src)) return true;
     switch (src) {
-    case ModSource::Nexus:
-        return !(g.nexusDomain && g.nexusDomain[0]);
+    case ModSource::Nexus:   // 0.0.9: domain may also come from the Search catalog (sources.json)
+        return !(g.nexusDomain && g.nexusDomain[0]) && SearchCatalogGameKey(L"nexus", g.id).empty();
+    case ModSource::GameBanana:   // 0.0.9 QA fix #4 (Claude): no GameBanana game id -> keyword API search returned other games' mods
+        return g.gameBananaId <= 0 && SearchCatalogGameKey(L"gamebanana", g.id).empty();
     case ModSource::CurseForge:
         return g.curseforgeId <= 0;
     case ModSource::Thunderstore:
@@ -632,6 +634,12 @@ void PopulateSourcesCombo(SearchPageState* st, ModSource preferred) {
         if ((ModSource)SendMessageW(st->cmbSource, CB_GETITEMDATA, (WPARAM)i, 0) == preferred) {
             selectIdx = i;
             break;
+        }
+    }
+    // 0.0.9 QA fix #4: never preselect a source that can only open a web page for this game (LoL/W3 on GameBanana)
+    if (IsWebOnlyForGame((ModSource)SendMessageW(st->cmbSource, CB_GETITEMDATA, (WPARAM)selectIdx, 0), g)) {
+        for (int i = 0; i < count; ++i) {
+            if (!IsWebOnlyForGame((ModSource)SendMessageW(st->cmbSource, CB_GETITEMDATA, (WPARAM)i, 0), g)) { selectIdx = i; break; }
         }
     }
     SendMessageW(st->cmbSource, CB_SETCURSEL, (WPARAM)selectIdx, 0);

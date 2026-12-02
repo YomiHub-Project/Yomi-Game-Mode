@@ -60,3 +60,8 @@ DataDir/
 - `fomod.cpp` (Antigravity): parser XML tự viết + `ShowFomodWizard`; `assetmods.cpp`: `AssetSkinSlots/SelectAssetSkin`; `modmenu.cpp`: `ApplyHashFixes`, `CleanupMods`; `ui.cpp`: `MakeRoundedInput`.
 - `GameDef` 0.0.5: `iconUrl, defaultLaunchArgs, singlePlayerOnly, fomod, steamAppId, modrinthQuery, thunderstoreCommunity, workshopAppId, webSources`.
 - FPS Unlocker (GI gói SpectrumQT + HSR/HI3 registry) chỉ ở *Cài đặt → FPS Unlocker* (sheet dòng 31).
+
+## Bổ sung 0.0.8
+- `importers.cpp`: `ImporterCatalog()` (cache → fallback), `ResolveImporterSource` (nguồn Yomi hoặc repo gốc theo `impSource`), `CheckImporterLatest`/`ImporterUpdateAvailable` (so **tag phát hành với tag trong `yomi_version.txt`**, không so chuỗi phiên bản trong exe), `ApplyImporterD3dxDefaults`, `StartupImporterCheck()` (cấu hình `impCheckOnStart`, `impAutoUpdate`).
+- `credits.cpp`: `GetCredits()`, `CreditStatus{Integrated,Reference,NotIntegrated,Unavailable,Bundled}`.
+- `ModBatchScope` (mods.cpp): bọc mọi thao tác bật/tắt hàng loạt → chỉ gửi F10 một lần. `PickFiles()` (util.cpp) chọn nhiều tệp.

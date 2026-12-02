@@ -39,7 +39,7 @@ static bool EndsWithI(const std::wstring& s, const wchar_t* suf) {
 bool IsArchiveFile(const std::wstring& path) {
     std::wstring e = Ext(path);
     static const wchar_t* const exts[] = { L".zip", L".7z", L".rar", L".tar", L".gz", L".tgz", L".xz", L".txz", L".bz2", L".tbz2",
-                                           L".tbz", L".cab", L".iso", L".zipx", L".001",
+                                           L".tbz", L".cab", L".iso", L".zipx", L".001", L".fantome" /* 0.0.9 LoL (zip) */,
                                            // 0.0.5 (ip7z/7zip bundled 7zz.exe): more formats 7-Zip reads
                                            L".zst", L".tzst", L".lzma", L".wim", L".lzh", L".lha", L".arj", L".z", L".taz", L".dmg", L".vhd",
                                            L".msi", L".rpm", L".deb", L".cpio", L".squashfs" };

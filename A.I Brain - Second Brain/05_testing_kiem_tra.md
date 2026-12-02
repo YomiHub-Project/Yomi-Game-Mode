@@ -85,3 +85,18 @@
 - Explorer chỉ được cấp tier "click": điều hướng bằng nhấp đúp; hộp thoại Open của app thì gõ đường dẫn đầy đủ được.
 - Kiểm tra kết quả trên đĩa sau mỗi thao tác (md5 `.buf` trước/sau khôi phục, nội dung `ReShade.ini`, `source_url.txt`) chứ không chỉ nhìn thông báo "thành công".
 - Khi quay video: hộp thoại Open hiện OneDrive cá nhân ở thanh trái → cần che/cắt trước khi tải lên GitHub.
+
+### 0.0.8 — Kiểm thử giao diện Codex
+- Kiểm tra cú pháp src/ui_game.cpp, src/ui_settings.cpp, src/main.cpp bằng MSVC /Zs với vcvarsall amd64_x86 và amd64. Đối chiếu số mục theo nhóm 7/7/8/5/11/9/4.
+- Trong lượt tích hợp, chuyển qua game 3Dmigoto, .pak và asset khi từng nhóm đang mở. Kiểm tra vị trí, nhãn mục không áp dụng, tab bị khóa, trạng thái nút gạt khi có mod bị loại trừ và khi bật/tắt từng mod. Kiểm tra danh mục importer, kiểm tra bản mới, mở trang nguồn và bộ lọc ghi công.
+
+### 0.0.8 — QA tích hợp (Claude, computer use, có quay video)
+- Selftest bản cài: không đọc được console của tiến trình admin → cho script ghi log vào tệp rồi đọc (`install_log_008.txt`). Selftest ReShade **thất bại nếu game giả còn mở** (ReShade từ chối bật/tắt khi game chạy) → đóng game giả trước khi selftest.
+- Cấp quyền computer use cho bản MSIX bằng AUMID `YomiHub.YomiGameModLauncher_wga08xepayj4j!YomiGameModLauncher`; bản cài/portable bằng đường dẫn exe.
+- 9 lỗi UI phát hiện khi QA (bảng importer trống, F10 lặp, vệt dải xung đột, nhãn Script Hook, ô thay thế không khung, chỉ nhập 1 tệp…) → xem TECHNICAL_UPDATE_NOTES 0.0.8.
+- Video: hộp UAC làm dừng gdigrab; bấm "dừng quay" có thể không ăn → kiểm tra thời lượng, cắt bỏ phần ghi nhầm cửa sổ chat. Trước khi đẩy: làm mờ khung chat nổi bên phải + tên tài khoản OneDrive ở thanh bên Explorer, đổi `C:\Users\<tên>` trong log thành `%USERPROFILE%`.
+
+## 0.0.9
+- Android: `yh\qa_apk009\70_NOTE9_APK.bat` (cài + mở + ảnh + log crash trên Note 9 và emulator API 23), build lại `71_BUILD_APK.bat` (assembleRelease + lintRelease).
+- Cài đặt Windows: `QA\63_KIEM_THU_CAI_DAT_MAY_THAT_ADMIN.bat` (MSI cài/chạy/gỡ giữ Data, Setup đè MSI → exit 2, MSI đè Setup → 1603, appxbundle) → `QA\install_test_009.txt`. Sandbox `61_SANDBOX_MSI.wsb` chỉ dùng cho cài/gỡ MSI (app bị Smart App Control chặn).
+- Công cụ gốc: mod giả lập `Data\Importers\GIMI\Mods\QA Gaming Test\GamingQA.ini` (hash Gaming cũ) → Công cụ sửa mod → Công cụ gốc → GamingFix; kiểm tra `.ini`, `Data\Backups\ExternalTools`, log "External tool … started".

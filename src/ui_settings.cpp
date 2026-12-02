@@ -1413,10 +1413,8 @@ static void RefreshSettingsRows(SettingsState* st) {
         SetFont(st->lblFpsSource, Th().fontSmall);
         const GameDef* giSrc = FindGame(L"gi");
         const bool nativeSrc = giSrc && StateOf(*giSrc).fpsNative;
-        SetWindowTextW(st->lblFpsSource, nativeSrc
-            ? TT("fps.section_source_native", L"GI: xiaonian233/genshin-fps-unlock (native, kèm sẵn) · HSR/HI3: TwintailTeam/KeqingUnlock",
-                 L"GI: xiaonian233/genshin-fps-unlock (native, bundled) · HSR/HI3: TwintailTeam/KeqingUnlock")
-            : T("fps.section_source"));
+        (void)nativeSrc;
+        SetWindowTextW(st->lblFpsSource, FpsCatalogSummary().c_str());   // 0.0.9: from repo Yomi-Game-Mod-FPS (fps.json)
     }
     for (auto& r : st->fpsRows) {
         if (r.card) SendMessageW(r.card, WM_YOMI_THEME, 0, 0);

@@ -1289,17 +1289,17 @@ std::wstring FormatPakSummary(int enabledCount, size_t totalCount) {
 }
 
 const wchar_t* ArchivePickFilter() {
-    return L"Archive (*.zip;*.7z;*.rar;*.tar;*.gz;*.tgz;*.xz;*.txz;*.bz2;*.tbz2;*.cab;*.iso;*.zipx;*.001)\0"
-           L"*.zip;*.7z;*.rar;*.tar;*.gz;*.tgz;*.xz;*.txz;*.bz2;*.tbz2;*.cab;*.iso;*.zipx;*.001\0"
+    return L"Archive (*.zip;*.7z;*.rar;*.tar;*.gz;*.tgz;*.xz;*.txz;*.bz2;*.tbz2;*.cab;*.iso;*.zipx;*.001;*.fantome)\0"
+           L"*.zip;*.7z;*.rar;*.tar;*.gz;*.tgz;*.xz;*.txz;*.bz2;*.tbz2;*.cab;*.iso;*.zipx;*.001;*.fantome\0"
            L"All Files (*.*)\0*.*\0";
 }
 
 std::wstring BuildPakPickFilter() {
     const wchar_t* raw = T("pak.pick_file_filter");
     if (!raw || !raw[0]) {
-        std::wstring f = L"Pak / Archive (*.pak;*.zip;*.7z;*.rar;*.tar;*.gz;*.tgz;*.xz;*.txz;*.bz2;*.tbz2;*.cab;*.iso;*.zipx;*.001)";
+        std::wstring f = L"Pak / Archive (*.pak;*.zip;*.7z;*.rar;*.tar;*.gz;*.tgz;*.xz;*.txz;*.bz2;*.tbz2;*.cab;*.iso;*.zipx;*.001;*.fantome)";
         f.push_back(L'\0');
-        f += L"*.pak;*.zip;*.7z;*.rar;*.tar;*.gz;*.tgz;*.xz;*.txz;*.bz2;*.tbz2;*.cab;*.iso;*.zipx;*.001";
+        f += L"*.pak;*.zip;*.7z;*.rar;*.tar;*.gz;*.tgz;*.xz;*.txz;*.bz2;*.tbz2;*.cab;*.iso;*.zipx;*.001;*.fantome";
         f.push_back(L'\0');
         f += L"All Files (*.*)";
         f.push_back(L'\0');
@@ -1332,7 +1332,7 @@ std::wstring BuildPakPickFilter() {
 
     std::wstring out = s;
     out.push_back(L'\0');
-    out += L"*.pak;*.zip;*.7z;*.rar;*.tar;*.gz;*.tgz;*.xz;*.txz;*.bz2;*.tbz2;*.cab;*.iso;*.zipx;*.001";
+    out += L"*.pak;*.zip;*.7z;*.rar;*.tar;*.gz;*.tgz;*.xz;*.txz;*.bz2;*.tbz2;*.cab;*.iso;*.zipx;*.001;*.fantome";
     out.push_back(L'\0');
     out += L"All Files (*.*)";
     out.push_back(L'\0');
@@ -1517,7 +1517,7 @@ void UpdateTabVisibility(GamePageState* st, const GameDef* gp) {
     SetRowEnabled(st->btnTabPakInactive, hasPak && !st->busy);
     SetRowEnabled(st->btnTabAssetInactive, isAsset && !st->busy);
     SetRowEnabled(st->btnTabSkinInactive, isAsset && !st->busy);
-    SetRowEnabled(st->giTools, validGame && IEquals(gp->id, L"gi") && !st->busy);
+    SetRowEnabled(st->giTools, validGame && (IEquals(gp->id, L"gi") || (gp->toolLinks && *gp->toolLinks)) && !st->busy);   // 0.0.9 toolLinks
     SetRowEnabled(st->giArgs, validGame && IEquals(gp->id, L"gi") && !st->busy);
     SetRowEnabled(st->hashRefresh, isMigoto && !st->busy);
     SetRowEnabled(st->reshade, validGame && !st->busy);
@@ -2265,6 +2265,7 @@ void LayoutPage(GamePageState* st) {
     const bool viewAsset = isAsset && st->assetTab == 0;
     const bool gi = gp && IEquals(gp->id, L"gi");
     const bool gta = gp && IEquals(gp->id, L"gta5");
+    const bool gameTools = gi || (gp && gp->toolLinks && *gp->toolLinks);   // 0.0.9: Menu Mods "Công cụ (game tương ứng)"
     const bool args = HasLaunchArgsRow(gp);
     const auto na = TT("menu.na", L"Không áp dụng cho game này", L"Not available for this game");
     const auto selected = TT("menu.selected", L"Đang chọn", L"Selected");
@@ -2297,6 +2298,9 @@ void LayoutPage(GamePageState* st) {
         ? TT("menu.hook_ready", L"Đã cài", L"Installed")
         : TT("menu.hook_missing", L"Chưa cài", L"Not installed");
 
+    if (gi) SetRowTitle(st->giTools, TT("gi.tools", L"Công cụ Genshin", L"Genshin tools"));   // 0.0.9: title follows the game
+    else if (gp) SetRowTitle(st->giTools, (std::wstring(TT("game.tools_for", L"Công cụ ", L"Tools: ")) + ((Cfg().lang == 0) ? gp->nameVi : gp->nameEn)).c_str());
+    else SetRowTitle(st->giTools, TT("game.tools_generic", L"Công cụ (game tương ứng)", L"Game tools"));
     SetRowTitle(st->unavailableHunting, TT("mimitools.header", L"Công cụ tạo mod (MIMITools)", L"Mod creator tools (MIMITools)"));
     SetRowTitle(st->unavailableArgs, T("game.launch_args"));
     SetRowTitle(st->unavailableSearch, T("game.search_placeholder"));
@@ -2319,7 +2323,7 @@ void LayoutPage(GamePageState* st) {
             {st->btnChangeIcon, gp != nullptr}, {st->btnResetIcon, gp != nullptr}
         }, {
             {st->btnScriptHookUrl, HasScriptHookRow(gp), nullptr, false, HasScriptHookRow(gp) ? hookStatus : L""},
-            {st->reshade, gp != nullptr}, {st->giTools, gi}, {st->giArgs, gi},
+            {st->reshade, gp != nullptr}, {st->giTools, gameTools}, {st->giArgs, gi},
             {st->hashRefresh, migoto},
             {migoto ? st->cmbHunting : st->unavailableHunting, migoto,
                 migoto ? st->unavailableHunting : st->cmbHunting, migoto},
@@ -2429,7 +2433,23 @@ void LayoutPage(GamePageState* st) {
         y += S(32);
     }
 
-    const bool showWarning = gp && gp->singlePlayerOnly;
+    // 0.0.9 QA fix (Claude): the band showed the GTA Online text for every singlePlayerOnly game (The Witcher 3) and never showed
+    // the extension "contentNote" (League of Legends / Riot terms). GTA V keeps its text; other games use their own note.
+    const wchar_t* gameNote = gp ? ((Cfg().lang == 1 && gp->contentNoteEn) ? gp->contentNoteEn : gp->contentNoteVi) : nullptr;
+    const bool isGta = gp && IEquals(gp->id, L"gta5");
+    const bool showWarning = gp && (gp->singlePlayerOnly || (gameNote && *gameNote));
+    if (showWarning) {
+        std::wstring warnText;
+        if (isGta || !(gameNote && *gameNote)) {
+            warnText = isGta ? TT("game.singleplayer_warn",
+                L"⚠ Chỉ dùng mod ở chế độ chơi đơn (Story Mode). Không vào GTA Online khi đang cài mod để tránh bị khoá tài khoản.",
+                L"⚠ Use mods in Single Player (Story Mode) only. Do not enter GTA Online while mods are installed to avoid an account ban.")
+                : TT("game.singleplayer_warn_generic", L"⚠ Chỉ dùng mod khi chơi đơn (ngoại tuyến).", L"⚠ Use mods in single-player (offline) only.");
+        } else {
+            warnText = std::wstring(L"⚠ ") + gameNote;
+        }
+        SetWindowTextW(st->lblSpWarn, warnText.c_str());
+    }
     ShowWindow(st->lblSpWarn, showWarning ? SW_SHOW : SW_HIDE);
     if (showWarning) {
         MoveWindow(st->lblSpWarn, pad, y, width, S(44), TRUE);
@@ -5477,6 +5497,31 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         }
         case ID_V7_GI_TOOLS:
             if (const auto* game = CurrentGamePtr(st); game && IEquals(game->id, L"gi")) ShowGenshinTools(MainWindow());
+            else if (game && game->toolLinks && *game->toolLinks) {   // 0.0.9: extension "toolLinks" (The Witcher 3, League of Legends...)
+                std::vector<std::pair<std::wstring, std::wstring>> links;
+                std::wstring all = game->toolLinks;
+                size_t a = 0;
+                while (a < all.size()) {
+                    size_t b = all.find(L'\n', a);
+                    if (b == std::wstring::npos) b = all.size();
+                    std::wstring item = all.substr(a, b - a);
+                    size_t t = item.find(L'\t');
+                    if (t != std::wstring::npos) links.emplace_back(item.substr(0, t), item.substr(t + 1));
+                    a = b + 1;
+                }
+                HMENU menu = CreatePopupMenu();
+                if (menu) {
+                    for (size_t i = 0; i < links.size(); ++i) AppendMenuW(menu, MF_STRING, (UINT_PTR)(i + 1), links[i].first.c_str());
+                    RECT r{};
+                    GetWindowRect(st->giTools, &r);
+                    UINT cmd = TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD | TPM_NONOTIFY, r.left, r.bottom, 0, hwnd, nullptr);
+                    DestroyMenu(menu);
+                    if (cmd >= 1 && cmd <= links.size()) {
+                        LOGI(L"Game tools (%ls): open %ls", game->id, links[cmd - 1].second.c_str());
+                        OpenUrl(links[cmd - 1].second);
+                    }
+                }
+            }
             return 0;
         case ID_V7_HASH:
             RunGameAction(st, [](const GameDef& game, std::wstring& err) { return RefreshHashDb(game, true, err); });
@@ -7902,13 +7947,16 @@ enum ModFixCtrlId {
     ID_MF_BTN_PREVIEW,
     ID_MF_BTN_APPLY,
     ID_MF_BTN_CLOSE,
-    ID_MF_LBL_STATUS
+    ID_MF_LBL_STATUS,
+    ID_MF_BTN_EXTTOOLS   // 0.0.9: external tools run inside the mod folder (Yomi-Game-Mod-Fix tools.json)
 };
 
 constexpr UINT WM_MF_SECTIONS_DONE = WM_APP + 21;
 constexpr UINT WM_MF_RUN_DONE      = WM_APP + 22;
 constexpr UINT WM_MF_ORFIX_DONE    = WM_APP + 23;
 constexpr UINT WM_MF_ROLLBACK_DONE = WM_APP + 24;
+constexpr UINT WM_MF_EXT_DONE      = WM_APP + 25;   // 0.0.9
+struct ModFixExtMsg { bool ok; std::wstring name; std::wstring info; };
 
 enum class ModFixMode : int {
     ORFix = 0,
@@ -7980,6 +8028,7 @@ struct ModFixState {
     HWND cmbMode = nullptr;
     HWND btnOrfixLib = nullptr;
     HWND btnRollback = nullptr;
+    HWND btnExtTools = nullptr;   // 0.0.9
     HWND lblModeDesc = nullptr;
 
     HWND lblSections = nullptr;
@@ -8334,6 +8383,7 @@ void UpdateModFixButtons(ModFixState* st) {
     EnableWindow(st->cmbMode, en);
     SetRowEnabled(st->btnOrfixLib, en);
     SetRowEnabled(st->btnRollback, en && !st->modDir.empty() && HasModFixBackup(st->modDir));
+    SetRowEnabled(st->btnExtTools, en && !st->modDir.empty() && !ExternalToolsFor(st->game).empty());   // 0.0.9
     SetRowEnabled(st->btnSecAll, en);
     SetRowEnabled(st->btnSecNone, en);
     EnableWindow(st->cmbMaster, en && !st->iniFiles.empty());
@@ -8406,6 +8456,7 @@ void LayoutModFixDialog(HWND hwnd, ModFixState* st) {
     int modeLblW = MeasureButtonWidth(hdc, uiFont, modeLblTxt, S(60), S(8));
     int orfixBtnW = MeasureButtonWidth(hdc, btnFont, TT("modfix.btn_orfix_lib", L"Cài / Cập nhật ORFix.ini", L"Install / Update ORFix.ini"), S(160), S(24));
     int rbBtnW = MeasureButtonWidth(hdc, btnFont, TT("modfix.btn_rollback", L"Khôi phục bản trước", L"Rollback previous backup"), S(150), S(24));
+    int extBtnW = MeasureButtonWidth(hdc, btnFont, TT("modfix.btn_ext", L"Công cụ gốc (chạy trong thư mục mod)…", L"Original tools (run in mod folder)…"), S(170), S(24));   // 0.0.9
 
     int descH = S(24);
     if (st->mode != (int)ModFixMode::ORFixComplex && !UsesMasterIni(static_cast<ModFixMode>(st->mode))) {
@@ -8436,7 +8487,7 @@ void LayoutModFixDialog(HWND hwnd, ModFixState* st) {
     y += creditsH + S(10);
 
     int cmbModeW = std::min(S(280), std::max(S(180), contentW - modeLblW - orfixBtnW - rbBtnW - gap * 3));
-    if (modeLblW + cmbModeW + orfixBtnW + rbBtnW + gap * 3 <= contentW) {
+    if (modeLblW + cmbModeW + orfixBtnW + rbBtnW + extBtnW + gap * 4 <= contentW) {
         int x = pad;
         MoveWindow(st->lblMode, x, y + (btnH - S(18)) / 2, modeLblW, S(18), TRUE);
         x += modeLblW + S(6);
@@ -8445,6 +8496,8 @@ void LayoutModFixDialog(HWND hwnd, ModFixState* st) {
         MoveWindow(st->btnOrfixLib, x, y, orfixBtnW, btnH, TRUE);
         x += orfixBtnW + gap;
         MoveWindow(st->btnRollback, x, y, rbBtnW, btnH, TRUE);
+        x += rbBtnW + gap;
+        MoveWindow(st->btnExtTools, x, y, extBtnW, btnH, TRUE);
         y += btnH + S(10);
     } else {
         int row1CmbW = std::max(S(160), contentW - modeLblW - S(6));
@@ -8453,6 +8506,12 @@ void LayoutModFixDialog(HWND hwnd, ModFixState* st) {
         y += ctlH + S(6);
         MoveWindow(st->btnOrfixLib, pad, y, orfixBtnW, btnH, TRUE);
         MoveWindow(st->btnRollback, pad + orfixBtnW + gap, y, rbBtnW, btnH, TRUE);
+        if (pad + orfixBtnW + rbBtnW + extBtnW + gap * 2 <= pad + contentW) {
+            MoveWindow(st->btnExtTools, pad + orfixBtnW + rbBtnW + gap * 2, y, extBtnW, btnH, TRUE);
+        } else {
+            y += btnH + S(6);
+            MoveWindow(st->btnExtTools, pad, y, extBtnW, btnH, TRUE);
+        }
         y += btnH + S(10);
     }
 
@@ -8608,6 +8667,7 @@ void RefreshModFixTheme(HWND hwnd, ModFixState* st) {
 
     SetRowTitle(st->btnOrfixLib, TT("modfix.btn_orfix_lib", L"Cài / Cập nhật ORFix.ini", L"Install / Update ORFix.ini"));
     SetRowTitle(st->btnRollback, TT("modfix.btn_rollback", L"Khôi phục bản trước", L"Rollback previous backup"));
+    SetRowTitle(st->btnExtTools, TT("modfix.btn_ext", L"Công cụ gốc (chạy trong thư mục mod)…", L"Original tools (run in mod folder)…"));
     SetRowTitle(st->btnSecAll, TT("modfix.sec_select_all", L"Chọn tất cả", L"Select all"));
     SetRowTitle(st->btnSecNone, TT("modfix.sec_clear_all", L"Bỏ chọn", L"Clear all"));
     SetRowTitle(st->btnMasterBrowse, T("app.browse"));
@@ -8701,6 +8761,56 @@ void StartRollbackModFixAsync(HWND hwnd, ModFixState* st) {
         if (!PostMessageW(hwnd, WM_MF_ROLLBACK_DONE, 0, reinterpret_cast<LPARAM>(msg))) {
             delete msg;
         }
+    }).detach();
+}
+
+// 0.0.9: original GameBanana tools that only work when started inside the mod folder (Yomi-Game-Mod-Fix tools.json)
+void StartExternalToolAsync(HWND hwnd, ModFixState* st) {
+    if (!st || st->busy) return;
+    if (st->modDir.empty() || !IsDir(st->modDir) || IEquals(st->modDir, ModsDir(st->game))) {
+        Msg(hwnd, TT("modfix.select_one_mod", L"Vui lòng chọn đúng 1 mod trong danh sách trước khi mở Công cụ sửa mod.",
+                     L"Please select exactly 1 mod from the list before opening Mod Repair Tools."), MB_OK | MB_ICONWARNING);
+        return;
+    }
+    auto tools = ExternalToolsFor(st->game);
+    if (tools.empty()) {
+        Msg(hwnd, TT("ext.none", L"Chưa có công cụ gốc nào cho game này trong danh mục Yomi-Game-Mod-Fix.",
+                     L"No original tools for this game in the Yomi-Game-Mod-Fix catalog yet."), MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    const bool vi = Cfg().lang == 0;
+    HMENU menu = CreatePopupMenu();
+    if (!menu) return;
+    for (size_t i = 0; i < tools.size(); ++i) {
+        std::wstring item = (vi ? tools[i].nameVi : tools[i].nameEn) + (tools[i].author.empty() ? L"" : L"  —  " + tools[i].author);
+        AppendMenuW(menu, MF_STRING, (UINT_PTR)(i + 1), item.c_str());
+    }
+    RECT r{};
+    GetWindowRect(st->btnExtTools, &r);
+    UINT cmd = TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD | TPM_NONOTIFY, r.left, r.bottom, 0, hwnd, nullptr);
+    DestroyMenu(menu);
+    if (cmd < 1 || cmd > tools.size()) return;
+    ExternalToolInfo t = tools[cmd - 1];
+    std::wstring name = vi ? t.nameVi : t.nameEn, note = vi ? t.noteVi : t.noteEn;
+    std::wstring q = name + (t.author.empty() ? L"" : L" (" + t.author + L")") + L"\n\n" +
+        TT("ext.confirm1", L"Đây là công cụ gốc của tác giả bên thứ ba, chạy trực tiếp trong thư mục mod:\n",
+                           L"This is the original third-party tool. It runs directly inside the mod folder:\n") + st->modDir + L"\n\n" +
+        TT("ext.confirm2", L"Launcher sẽ tải tệp từ Release của Yomi-Game-Mod-Fix, kiểm tra SHA-256 và sao lưu toàn bộ thư mục mod trước khi chạy.",
+                           L"The launcher downloads it from the Yomi-Game-Mod-Fix release, checks SHA-256 and backs up the whole mod folder first.") +
+        (note.empty() ? L"" : L"\n\n" + note) + L"\n\n" + TT("ext.confirm3", L"Tiếp tục?", L"Continue?");
+    if (MessageBoxW(hwnd, q.c_str(), TT("modfix.title", L"Công cụ sửa mod (3Dmigoto)", L"Mod Repair Tools (3Dmigoto)"), MB_YESNO | MB_ICONQUESTION) != IDYES) return;
+    st->busy = true;
+    st->statusIsSuccess = st->statusIsError = false;
+    UpdateModFixButtons(st);
+    SetWindowTextW(st->lblStatus, T("app.working"));
+    std::wstring modDir = st->modDir;
+    auto alive = st->alive;
+    std::thread([alive, hwnd, modDir, t, name]() {
+        std::wstring info;
+        bool ok = RunExternalTool(t, modDir, nullptr, info);
+        if (!*alive) return;
+        auto* msg = new ModFixExtMsg{ ok, name, info };
+        if (!PostMessageW(hwnd, WM_MF_EXT_DONE, 0, reinterpret_cast<LPARAM>(msg))) delete msg;
     }).detach();
 }
 
@@ -8896,6 +9006,7 @@ LRESULT CALLBACK ModFixWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
 
         st->btnOrfixLib = CreateRow(hwnd, ID_MF_BTN_ORFIX_LIB, RowKind::Button, L"");
         st->btnRollback = CreateRow(hwnd, ID_MF_BTN_ROLLBACK, RowKind::Button, L"");
+        st->btnExtTools = CreateRow(hwnd, ID_MF_BTN_EXTTOOLS, RowKind::Button, L"");   // 0.0.9
 
         st->lblModeDesc = CreateWindowExW(
             0, L"STATIC", L"",
@@ -9083,6 +9194,23 @@ LRESULT CALLBACK ModFixWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
         }
         return 0;
     }
+    case WM_MF_EXT_DONE: {   // 0.0.9
+        std::unique_ptr<ModFixExtMsg> res(reinterpret_cast<ModFixExtMsg*>(lParam));
+        if (st && res) {
+            st->busy = false;
+            st->statusIsSuccess = res->ok;
+            st->statusIsError = !res->ok;
+            std::wstring txt = res->ok
+                ? std::wstring(TT("ext.started", L"Đã chạy ", L"Started ")) + res->name +
+                  TT("ext.started2", L" trong thư mục mod. Sao lưu: ", L" in the mod folder. Backup: ") + res->info
+                : res->name + L": " + res->info;
+            SetWindowTextW(st->lblStatus, txt.c_str());
+            InvalidateRect(st->lblStatus, nullptr, TRUE);
+            UpdateModFixButtons(st);
+            if (res->ok) NotifyGamePageRefresh();
+        }
+        return 0;
+    }
     case WM_MF_ROLLBACK_DONE: {
         std::unique_ptr<ModFixRollbackMsg> res(reinterpret_cast<ModFixRollbackMsg*>(lParam));
         if (st && res) {
@@ -9159,6 +9287,9 @@ LRESULT CALLBACK ModFixWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
             return 0;
         case ID_MF_BTN_ROLLBACK:
             StartRollbackModFixAsync(hwnd, st);
+            return 0;
+        case ID_MF_BTN_EXTTOOLS:   // 0.0.9
+            StartExternalToolAsync(hwnd, st);
             return 0;
         case ID_MF_BTN_SEC_ALL:
         case ID_MF_BTN_SEC_NONE: {
