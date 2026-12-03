@@ -893,3 +893,61 @@ Bằng chứng: `tests/test app/0.0.9/windows/` (7 ảnh + video 4 phút 10 giâ
 
 ### 6. Ngày thực hiện
 01/12/2026 22:19 → 02/12/2026 07:30 (giờ Việt Nam). Phát hành `v0.0.9` cùng ngày.
+
+---
+
+
+## Phiên bản 0.1.0 — 03/12/2026 22:01 → (Claude điều phối + Google Antigravity `/swarm`; ChatGPT Desktop Codex bỏ lúc 22:25 vì hết token)
+
+**Nguồn yêu cầu:** sheet "Project - Yomi-Game Mod Launcher" (Feature Check 4 mục → Update Apps 25 dòng, Update Extensions 16 dòng, Website Update, Website Game Mod 15 trang, Menu Mods 51 mục) và "Project GitHub" (237 repo liên quan); tin nhắn chủ dự án 03/12 22:01 (yêu cầu), 22:05 ("nhiều mã nguồn mới và tính năng mới chưa được đưa vào, check lại"), 22:17 (chốt: đẩy mã lên từng repo + chống trùng lặp khi tải; đồng ý WebView2; LoL tuỳ Claude; giữ như cũ), 22:23 (xin đủ quyền, chia việc, lưu tiến độ 5 phút, nhắc 02:51), 22:25 (bỏ Codex), 22:35 (bài học xin quyền).
+**Rà soát trước khi làm:** `docs/AUDIT_0.0.9_THIEU_SOT.md` + `docs/UPSTREAM_STATUS_2026-12-03.md` — 0.0.9 chỉ ghi 52/237 repo gốc và hầu hết "chưa kết luận"; 110 repo chưa có trong credits; 8 nguồn tìm mod mở trình duyệt ngoài; Android chỉ 22/52 mục Menu Mods; FPS chỉ 3/14 game; 4 repo vệ tinh thiếu CREDITS; repo LoL chứa 57 tệp nhị phân cũ.
+**Đặc tả / giao việc:** `docs/SPEC_0.1.0.md`, `docs/HANDOFF_ANTIGRAVITY_0.1.0.md` (Phần A Android, Phần B Windows WebView2 + Tìm mod).
+
+### 1. Hạng mục đã sửa / thêm
+- **Gói extension + kho nội dung chống trùng lặp (Claude)**: `src/extstore.cpp` (mới) — kho theo SHA-256 `Data\Extensions\store\<aa>\<sha256>`, chỉ mục `<id>.files`, tệp đã có không tải lại, kiểm SHA-256 khi tải + lần mở đầu, GC khi gỡ/cập nhật, thống kê (đối tượng / dùng chung / dung lượng tiết kiệm). `extensions.cpp`: đọc `files[]` + `code{}` (chấp nhận schema ≤ 2; manifest giữ `"schema": 1` để 0.0.9 vẫn cài), cài tệp qua kho trước khi lưu manifest, GC sau cập nhật/gỡ. `SelftestV10` + `SelftestExtStore`.
+- **Đẩy mã/dữ liệu lên 14 repo `*-Mod-Tool-Yomi`**: `data/` (hashdb.tsv, hashfix.csv, fix_gi41.json 185 dòng, fix_gi72.json 5 nhóm 548 dòng + 7 bảng remap, `menu_mods.json` chuẩn 51 mục giống hệt ở 14 repo), `src/windows/` (Genshin: gitools.cpp, ui_gitools.cpp, gi41_table.inc, gi72_table.inc — đã **xoá khỏi repo app**), `src/README.md`; manifest 1.1.0 với `files[]` ghim theo commit (28 tệp → 15 đối tượng trong kho); README mẫu Standard (sinh tự động `tools_src/gen_ext_readme.py`); CREDITS sinh lại. Build lấy mã riêng game theo `extensions.lock` (`tools_src/fetch_ext_src.ps1`, `build.sh`), cache SHA-256 `build\ext-src\_store`.
+- **Dùng dữ liệu từ gói**: `hashdb.cpp` ưu tiên `data/hashdb.tsv` của extension (không cần mạng; "Cập nhật bảng nhân vật" vẫn hỏi website bản mới nhất); `modmenu.cpp` `ManifestHashFixes` gộp `data/hashfix.csv`.
+- **Repo gốc (237)**: `docs/UPSTREAM_CHECK_0.1.0.md` — baseline commit/tag cho toàn bộ, kết luận từng repo; `docs/credits.json` +111 mục (253, đọc LICENSE thật từng repo: 48 không có LICENSE, 37 MIT, 12 GPL-3.0…); 31 repo không tích hợp có lý do (cheat/hack/mod menu/bot/vượt anti-cheat/NSFW can thiệp/né Cloudflare-dấu vân tay). Tích hợp ý tưởng IMM v4.8.9: danh sách nhân vật sắp A–Z (Windows `ui_game.cpp`), sắp "Mới cập nhật"/A–Z (Android A5); EndfieldModController v1.7.3 (mốc tệp gốc) → ROADMAP.
+- **FPS**: `Yomi-Game-Mod-FPS/fps.json` khối `games{}` — trạng thái đủ 14 game (3 bộ mở khoá tích hợp, 10 dùng tuỳ chọn trong game, Endfield không hỗ trợ vì ACE); `catalogs.cpp` đọc + hiển thị ở Cài đặt → FPS; fallback biên dịch sẵn cập nhật.
+- **Repo vệ tinh**: LoL bỏ `siu_434-lite/` (58 tệp, 19 MB, công cụ 2013 không tích hợp) + `.gitignore` + toolLinks; CREDITS cho LoL/W3/FPS/Search; README FPS/Search cập nhật 0.1.0; Yomi-Website: danh mục extension 1.1.0 + credits.html (253 mục); `docs/EXTENSION_GUIDE.md/.html` mục 12 (gói, `files[]`, chống trùng lặp, phát hành, FPS/Tìm mod cho extension ngoài).
+- **About repo**: proxy phiên cloud chặn ghi cài đặt repo → `docs/GITHUB_ABOUT_0.1.0.md` + `QA\42_CAP_NHAT_ABOUT_010.bat` (20 repo) cho chủ dự án chạy.
+- **Phiên bản 0.1.0**: core.h, res/*.rc, appx 3 kiến trúc, NSIS (+ WebView2Loader.dll 3 kiến trúc), Portable, MSI (từ Portable), Linux, `tools_src\BUILD_WIN_0.1.0.bat`, `build_win_impl.ps1` (biến `$V`, ext-src, WebView2), script phát hành `QA\40_TAO_RELEASE_010.*`.
+- **A.I Brain**: bài học 113 (xin đủ quyền một lượt) vào 04/08/02.
+- **Trình duyệt trong app (WebView2, Antigravity + Claude)**: `src/webview.cpp` (mới) — nạp động `WebView2Loader.dll` (SDK Microsoft.Web.WebView2 1.0.4370.26), 8 nguồn không API mở trong app; DownloadStarting → tải vào `Temp\web` → tự cài vào đúng game → `.yomi_source.json` + `source_url.txt`; Windows 7/8 hoặc không có Runtime → trình duyệt ngoài.
+- **Android (Antigravity, đợt 1–2)**: ExtensionStore SHA-256 (`data/ExtensionStore.kt`), CatalogRepository (FPS/Tìm mod/Công cụ), Menu Mods trên Android, GiModFixer GI 4.1/7.2 (`ext/gi/`, nguồn gốc ở repo Genshin `src/android`), ModIniTools, giải nén .tar.xz/.tar.bz2/tệp chia phần, sắp xếp/lọc kiểu IMM 4.8.9, 12 unit test. Chi tiết: `docs/NOTES_ANDROID_0.1.0.md`.
+
+### 2. Lỗi phát hiện (và đã sửa)
+| # | Lỗi | Người sửa | Cách sửa |
+|---|-----|-----------|----------|
+| L1 lặp lại | Selftest "version 0.0.9" FAIL do số phiên bản viết cứng ở `main.cpp:816` | Claude | đổi thành `YOMI_VERSION == L"0.1.0"`; bài học bổ sung: rà `0.0.9` toàn repo trước build |
+| B1 | `BUILD_APPXBUNDLE.bat` viết cứng 0.0.9 → tạo bundle sai tên | Claude | dùng biến phiên bản, xoá tệp sai, đóng gói lại |
+| B2 | `modmenu.cpp` code gộp hashfix nằm sau `return` (không chạy) | Claude | tách `ManifestJsonHashFixes` + `ManifestHashFixes` |
+| B3 | Mangayomi bị đánh dấu "không truy cập được" (ls-remote lỗi mạng) | Claude | kiểm tra lại trang công khai, hoàn tác + ghi chú |
+| QA #1 | Thanh tải extension hiện tên `<sha256>.part` | Claude | `extstore.cpp`: tải vào `Temp\ext\<sha12>\<tên tệp>` rồi chuyển vào kho sau khi khớp SHA-256 |
+| QA #2 | Cài đặt chưa có thống kê kho | Claude | `ui_settings.cpp`: "Kho tệp SHA-256: N tệp · N tham chiếu · N dùng chung · KB (tiết kiệm KB)" |
+| QA #3 | ModDB qua Cloudflare xong vẫn ghi "Không tải được trang." | Claude (nhận thay Antigravity) | bỏ qua WebErrorStatus OPERATION_CANCELED/CONNECTION_ABORTED; cờ `statusStale` xoá khi trang có tiêu đề; hiện mã HTTP ≥400 |
+| QA #4 | Thanh tải WebView đứng 0% và không báo "Đã tải xong" | Claude (nhận thay Antigravity) | `FinishWebDownload()` dùng chung + `PollWebDownload()` trong WM_TIMER 250 ms |
+| QA #5 | Cài đặt → FPS dòng bị cắt mất trạng thái 14 game | Claude | `FpsCatalogSummary` đưa trạng thái từng game lên đầu |
+| QA #6 | RuneForge (SPA) thanh trạng thái kẹt "Đang khởi tạo trình duyệt…" | Claude | đặt `statusStale` khi khởi tạo, xoá khi DocumentTitleChanged |
+| Hạn chế | `appimagetool` (nhị phân tải về) bị bộ lọc an toàn chặn | — | Linux chỉ phát hành `.tar.gz` (Wine/Proton) |
+| Hạn chế | Proxy phiên cloud chặn ghi About/topics repo | — | script `QA\42_CAP_NHAT_ABOUT_010.bat` cho chủ dự án |
+
+### 3. Dòng lệnh / tệp đã sửa
+- Repo chính (so với 0.0.9, không tính android/Output/tests): 72 tệp, +12 828 / −7 630 dòng. Mới: `src/extstore.cpp`, `src/webview.cpp`, `third_party/webview2/`, `extensions.lock`, `tools_src/{fetch_ext_src.ps1, make_ext_packages.py, gen_ext_readme.py, gen_readme_downloads.py, BUILD_WIN_0.1.0.bat}`, `docs/{SPEC_0.1.0, HANDOFF_ANTIGRAVITY_0.1.0, AUDIT_0.0.9_THIEU_SOT, UPSTREAM_STATUS_2026-12-03, UPSTREAM_CHECK_0.1.0, GITHUB_ABOUT_0.1.0}.md`. Xoá: `src/gitools.cpp`, `src/ui_gitools.cpp`, `src/gi41_table.inc`, `src/gi72_table.inc` (chuyển sang repo Genshin). Sửa chính: `core.h`, `extensions.cpp`, `hashdb.cpp`, `modmenu.cpp`, `catalogs.cpp`, `ui_settings.cpp`, `ui_game.cpp`, `search.cpp`, `ui_search.cpp`, `main.cpp`, `credits_data.inc`, `build_win_impl.ps1`, `package_win.ps1`, NSIS, `res/*.rc`, appx manifest, Linux.
+- Android: 22 tệp, +5 083 / −117 dòng (chi tiết `docs/NOTES_ANDROID_0.1.0.md`).
+- 14 repo extension 1.1.0, Genshin `src/windows` + `src/android` (b05ed33), LoL, FPS, Search, Fix, Model-Importer, Yomi-Website.
+
+### 4. Công cụ đã dùng
+Claude (điều phối, Windows/extension/QA, môi trường cloud + máy chủ dự án qua cầu nối thiết bị, điều khiển màn hình), Google Antigravity `/swarm` (Android, WebView2 ban đầu, IMM/ZZZ); MSVC v143 (VS 2022 Build Tools), NSIS, WiX, MakeAppx/SignTool, Gradle/AGP + Android SDK/Emulator API 23, Samsung Galaxy Note 9, Python 3, PowerShell, Git/GitHub CLI, ffmpeg (quay video QA), File Explorer.
+
+### 5. Kết quả kiểm thử
+- Build Windows lần cuối 04/12 00:02: exit 0, `SELFTEST RESULT: ALL PASSED (0 failures)` (gồm 14 kiểm tra ExtStore, SelftestV10, SelftestWebView); MSI x64/x86/arm64 ký Valid; appxbundle 8,26 MB; Setup 5,28 MB; Portable x86/x64/arm64.
+- QA Portable x64 (có video): cài 14 extension → 15 đối tượng / 13 lần dùng lại, kho 132 KB, SHA-256 khớp; Tìm mod GameBanana; ModDB qua Cloudflare trong app; RuneForge tải `.fantome` → cài `AssetMods\lol` + `.yomi_source.json`; Cài đặt thu gọn; FPS 14 game; Giới thiệu 8 chức năng. QA lại sau sửa: #1 #3 #4 ĐẠT; #6 sửa trong build cuối.
+- Android (Antigravity): 12/12 unit test, lint 0 NewApi, apksigner OK, Note 9 + emulator API 23 không crash.
+- Linux: `.tar.gz` tạo từ Portable x64 (AppImage bỏ qua).
+- `SHA256SUMS_v0.1.0.txt`: 12/12 tệp khớp sau khi chuyển lên cloud.
+
+### 6. Ngày thực hiện
+03/12/2026 22:01 → 04/12/2026 (Claude + Google Antigravity).
+
+---

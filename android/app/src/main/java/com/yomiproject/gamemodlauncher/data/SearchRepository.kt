@@ -16,6 +16,19 @@ import java.net.URLEncoder
 
 object SearchRepository {
 
+    private fun resolveGameBananaId(ext: ExtensionDef?): Long {
+        if (ext == null) return 0L
+        if (ext.search.gameBananaId > 0L) return ext.search.gameBananaId
+        return runCatching { CatalogRepository.gameBananaIdFor(ext.id) }.getOrElse { 0L }
+    }
+
+    private fun resolveNexusDomain(ext: ExtensionDef?): String {
+        if (ext == null) return ""
+        val fromExt = ext.search.nexusDomain.trim()
+        if (fromExt.isNotBlank()) return fromExt
+        return runCatching { CatalogRepository.nexusDomainFor(ext.id) }.getOrElse { "" }
+    }
+
     fun sourceAppliesTo(src: ModSource, ext: ExtensionDef): Boolean {
         if (!AppPrefs.isSourceEnabled(src.key)) return false
         val s = ext.search
@@ -25,7 +38,7 @@ object SearchRepository {
             ModSource.MODDB -> true
             ModSource.MODWORKSHOP -> true
             ModSource.AYAKAMODS -> AppPrefs.state.value.showNsfw
-            ModSource.NEXUS -> s.nexusDomain.isNotBlank()
+            ModSource.NEXUS -> resolveNexusDomain(ext).isNotBlank()
             ModSource.CURSEFORGE -> s.curseforgeId > 0 || "curseforge" in web
             ModSource.MODRINTH -> s.modrinthQuery.isNotBlank() || "modrinth" in web
             ModSource.THUNDERSTORE -> s.thunderstoreCommunity.isNotBlank() || "thunderstore" in web
@@ -55,7 +68,7 @@ object SearchRepository {
         val gName = ext?.nameEn ?: ""
         return when (src) {
             ModSource.GAMEBANANA -> {
-                val gid = ext?.search?.gameBananaId ?: 0L
+                val gid = resolveGameBananaId(ext)
                 if (gid > 0) {
                     if (q.isNotEmpty()) "https://gamebanana.com/search?_sModelName=Mod&_idGameRow=$gid&_sSearchString=${enc(q)}"
                     else "https://gamebanana.com/mods/games/$gid"
@@ -65,7 +78,7 @@ object SearchRepository {
                 }
             }
             ModSource.NEXUS -> {
-                val dom = ext?.search?.nexusDomain.orEmpty()
+                val dom = resolveNexusDomain(ext)
                 if (dom.isNotBlank()) {
                     if (q.isNotEmpty()) "https://www.nexusmods.com/$dom/search/?gsearch=${enc(q)}&gsearchtype=mods"
                     else "https://www.nexusmods.com/$dom/mods/"
@@ -114,13 +127,14 @@ object SearchRepository {
         src: ModSource,
         ext: ExtensionDef?,
         query: String,
-        page: Int = 1
+        page: Int = 1,
+        sortOrder: SearchSortOrder = SearchSortOrder.UPDATED
     ): Result<List<ModSearchItem>> = withContext(Dispatchers.IO) {
         runCatching {
             val showNsfw = AppPrefs.state.value.showNsfw
             val items = when (src) {
-                ModSource.GAMEBANANA -> searchGameBanana(ext, query, page)
-                ModSource.MODRINTH -> searchModrinth(ext, query, page)
+                ModSource.GAMEBANANA -> searchGameBanana(ext, query, page, sortOrder)
+                ModSource.MODRINTH -> searchModrinth(ext, query, page, sortOrder)
                 ModSource.THUNDERSTORE -> searchThunderstore(context, ext, query, page, showNsfw)
                 ModSource.SPACEDOCK -> searchSpaceDock(ext, query, page)
                 ModSource.MODWORKSHOP -> searchModWorkshop(ext, query, page)
@@ -134,27 +148,33 @@ object SearchRepository {
         }
     }
 
-    private fun searchGameBanana(ext: ExtensionDef?, query: String, page: Int): List<ModSearchItem> {
+    fun buildGameBananaSearchUrl(gid: Long, query: String, page: Int, sortOrder: SearchSortOrder): String {
         val q = query.trim()
-        val gid = ext?.search?.gameBananaId ?: 0L
-        val url = if (gid > 0) {
-            if (q.isNotEmpty()) {
-                "https://gamebanana.com/apiv11/Util/Search/Results?_sModelName=Mod&_sOrder=best_match&_idGameRow=$gid&_sSearchString=${enc(q)}&_nPage=$page&_nPerpage=20"
-            } else {
-                "https://gamebanana.com/apiv11/Mod/Index?_nPage=$page&_nPerpage=20&_aFilters[Generic_Game]=$gid&_sSort=Generic_Newest"
-            }
+        return if (q.isNotEmpty()) {
+            "https://gamebanana.com/apiv11/Util/Search/Results?_sModelName=Mod&_sOrder=best_match&_idGameRow=$gid&_sSearchString=${enc(q)}&_nPage=$page&_nPerpage=20"
         } else {
-            val gName = ext?.nameEn.orEmpty()
-            val full = listOf(gName, q).filter { it.isNotBlank() }.joinToString(" ")
-            if (full.isNotEmpty()) {
-                "https://gamebanana.com/apiv11/Util/Search/Results?_sModelName=Mod&_sOrder=best_match&_sSearchString=${enc(full)}&_nPage=$page&_nPerpage=20"
-            } else {
-                "https://gamebanana.com/apiv11/Mod/Index?_nPage=$page&_nPerpage=20&_sSort=Generic_Newest"
+            val sortParam = when (sortOrder) {
+                SearchSortOrder.UPDATED -> "Generic_LatestModified"
+                SearchSortOrder.NEWEST -> "Generic_Newest"
+                SearchSortOrder.BEST_MATCH -> "Generic_LatestModified"
             }
+            "https://gamebanana.com/apiv11/Mod/Index?_nPage=$page&_nPerpage=20&_aFilters[Generic_Game]=$gid&_sSort=$sortParam"
         }
+    }
+
+    private fun searchGameBanana(
+        ext: ExtensionDef?,
+        query: String,
+        page: Int,
+        sortOrder: SearchSortOrder = SearchSortOrder.UPDATED
+    ): List<ModSearchItem> {
+        val gid = resolveGameBananaId(ext)
+        if (gid <= 0L) return emptyList()
+        val q = query.trim()
+        val url = buildGameBananaSearchUrl(gid, q, page, sortOrder)
         val root = JSONObject(HttpClientProvider.getText(url))
         val recs = root.optJSONArray("_aRecords") ?: return emptyList()
-        val list = mutableListOf<ModSearchItem>()
+        val parsed = mutableListOf<Pair<Long, ModSearchItem>>()
         for (i in 0 until recs.length()) {
             val rec = recs.optJSONObject(i) ?: continue
             val id = rec.opt("_idRow")?.toString().orEmpty()
@@ -179,8 +199,11 @@ object SearchRepository {
             val rootCat = rec.optJSONObject("_aRootCategory")?.optString("_sName").orEmpty()
             val subCat = rec.optJSONObject("_aSubCategory")?.optString("_sName").orEmpty()
             val cat = if (rootCat.isNotBlank() && subCat.isNotBlank() && !rootCat.equals(subCat, true)) "$rootCat / $subCat" else subCat.ifBlank { rootCat }
-            list.add(
-                ModSearchItem(
+            val tsAdded = rec.optLong("_tsDateAdded", 0L)
+            val tsMod = maxOf(rec.optLong("_tsDateModified", 0L), rec.optLong("_tsDateUpdated", 0L), tsAdded)
+            val sortTs = if (sortOrder == SearchSortOrder.NEWEST) tsAdded else tsMod
+            parsed.add(
+                sortTs to ModSearchItem(
                     source = ModSource.GAMEBANANA,
                     id = id,
                     name = name,
@@ -196,14 +219,27 @@ object SearchRepository {
                 )
             )
         }
-        return list
+        if (q.isNotEmpty() && sortOrder != SearchSortOrder.BEST_MATCH) {
+            return parsed.sortedByDescending { it.first }.map { it.second }
+        }
+        return parsed.map { it.second }
     }
 
-    private fun searchModrinth(ext: ExtensionDef?, query: String, page: Int): List<ModSearchItem> {
+    private fun searchModrinth(
+        ext: ExtensionDef?,
+        query: String,
+        page: Int,
+        sortOrder: SearchSortOrder = SearchSortOrder.UPDATED
+    ): List<ModSearchItem> {
         val mq = ext?.search?.modrinthQuery?.trim().orEmpty()
         val q = listOf(mq, query.trim()).filter { it.isNotBlank() }.joinToString(" ")
         val offset = (page - 1) * 20
-        val url = "https://api.modrinth.com/v2/search?query=${enc(q)}&limit=20&offset=$offset"
+        val index = when (sortOrder) {
+            SearchSortOrder.UPDATED -> "updated"
+            SearchSortOrder.NEWEST -> "newest"
+            SearchSortOrder.BEST_MATCH -> "relevance"
+        }
+        val url = "https://api.modrinth.com/v2/search?query=${enc(q)}&limit=20&offset=$offset&index=$index"
         val root = JSONObject(HttpClientProvider.getText(url))
         val hits = root.optJSONArray("hits") ?: return emptyList()
         val list = mutableListOf<ModSearchItem>()
@@ -347,7 +383,7 @@ object SearchRepository {
     private fun searchNexus(ext: ExtensionDef?, query: String, page: Int): List<ModSearchItem> {
         val apiKey = AppPrefs.state.value.nexusApiKey
         require(apiKey.isNotBlank()) { "Nexus Mods requires an API key in Settings" }
-        val domain = ext?.search?.nexusDomain.orEmpty()
+        val domain = resolveNexusDomain(ext)
         require(domain.isNotBlank()) { "Nexus domain not set for this extension" }
         val offset = (page - 1) * 20
         val qEsc = JSONObject.quote(query.trim())

@@ -10,6 +10,14 @@ Publisher: **Yomi-Project** · 03/12/2026 · 14 game · Windows 7+ (x86/x64), Wi
 - **FPS**: trạng thái rõ ràng cho đủ 14 game (Genshin/HSR/HI3 có bộ mở khoá tích hợp; 10 game dùng tuỳ chọn trong game; Endfield không hỗ trợ do anti-cheat ACE).
 - **Rà soát 237 repo gốc** (`docs/UPSTREAM_CHECK_0.1.0.md`) + ghi công 253 dự án (đọc LICENSE thật); danh sách nhân vật sắp A–Z; bảng nhân vật dùng được không cần mạng.
 
+## Sửa lỗi so với 0.0.9 / Fixes
+- Danh sách nhân vật không sắp xếp; bảng nhân vật phải có mạng mới dùng được.
+- Bảng sửa hash trong gói extension không được áp dụng (code gộp không chạy).
+- FPS chỉ có thông tin 3/14 game; dòng trạng thái FPS bị cắt.
+- 8 nguồn tìm mod chỉ mở trình duyệt ngoài, mod tải về phải cài tay.
+- Thanh tải hiển thị tên tạm `<sha256>.part`; thanh tải trong trình duyệt app đứng 0%; thông báo "Không tải được trang" / "Đang khởi tạo trình duyệt" bị kẹt sau khi trang đã mở (Cloudflare, trang SPA).
+- Android: thiếu 29 mục Menu Mods, không giải nén được .tar.xz/.tar.bz2/tệp chia phần.
+
 ## Tải về / Downloads
 (bảng tệp + SHA-256: xem README và `SHA256SUMS_v0.1.0.txt`)
 

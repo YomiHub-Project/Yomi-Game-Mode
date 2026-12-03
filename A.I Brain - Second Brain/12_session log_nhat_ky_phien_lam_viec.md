@@ -107,3 +107,12 @@ Codex ghi CODEX REVIEW 0.0.7, thực hiện sáu tệp giao diện/entry point �
 - Build 1–6; QA #1–#4; Copilot không làm B7 → Claude sắp xếp Yomi-Game-Mod-Fix (cd258ea) + Release `external-tools-2026.12.02`; QA Công cụ gốc GamingFix đạt.
 - Sửa Android L3 (putIfAbsent API 23) + L4 (lint); Note 9 + emulator API 23 đạt. Sandbox bị Smart App Control chặn → kiểm thử cài đặt trên máy thật (UAC chủ dự án), đạt hết. Gói Linux trong container.
 - Phát hành v0.0.9 (15 tệp), README/RELEASE_NOTES có SHA-256, TECHNICAL_UPDATE_NOTES 0.0.9, dữ liệu kiểm thử `tests/test app/0.0.9/` (ảnh + video đã làm mờ), dọn máy.
+
+## 2026-12-03 22:01 → 2026-12-04 — Phiên 0.1.0 (Claude + Google Antigravity `/swarm`; Codex bỏ 22:25 vì hết token)
+- 22:01–22:35: Đọc 2 sheet + TECHNICAL_UPDATE_NOTES, rà 0.0.9 (`docs/AUDIT_0.0.9_THIEU_SOT.md`), chủ dự án chốt: đẩy mã lên từng repo + chống trùng lặp, WebView2, LoL tuỳ Claude, giữ như cũ. Xin quyền một lượt (bài học 113).
+- 22:35–23:20: Claude: `extstore.cpp`, manifest `files[]`/`code{}`, 14 repo extension 1.1.0, tách mã Genshin, FPS 14 game, credits 253. Antigravity: Android đợt 1, WebView2.
+- 23:20–23:40: Build + QA Portable có video; lỗi QA #1–#5. 23:39 mất kết nối máy → backup nhánh `wip/0.1.0`.
+- 23:43–00:06: Claude nhận #3/#4 thay Antigravity; build cuối ĐẠT; QA lại #1 #3 #4 ĐẠT; phát hiện + sửa #6; Antigravity xong đợt 2 (3 APK, 12/12 test). GiModFixer → repo Genshin `src/android`.
+- 00:08–05:56: chờ chủ dự án duyệt lại quyền điều khiển máy (~3 giờ) → lỡ mốc nhắc 02:51.
+- 05:58–06:15: Antigravity đợt 3 (ảnh/video Android đã che, NOTES_ANDROID, SHA-256 APK); QA #6 ĐẠT; Linux tar.gz; SHA256SUMS 12 tệp; README/RELEASE_NOTES/TECHNICAL_UPDATE_NOTES; tests/test app/0.1.0; đẩy `main` + Release.
+- **Còn treo:** test cài/gỡ Setup.exe, MSI, appxbundle trên máy thật (cần chủ dự án bấm UAC); cập nhật About 20 repo (`QA\42_CAP_NHAT_ABOUT_010.bat`).

@@ -8,8 +8,16 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <set>
 
 namespace yomi {
+
+struct GbCharCategory {
+    int id = 0;
+    std::wstring name;
+    int count = 0;
+};
+
 namespace {
 
 std::mutex g_thumbFallbackMtx;
@@ -18,6 +26,9 @@ std::map<std::wstring, std::wstring> g_thumbFallbacks;
 std::mutex g_modFilesCacheMtx;
 std::map<std::wstring, std::vector<ModFileItem>> g_thunderstoreFiles;
 std::map<std::wstring, std::vector<ModFileItem>> g_spaceDockFiles;
+
+std::mutex g_gbCharCatCacheMtx;
+std::map<int, std::vector<GbCharCategory>> g_gbCharCatCache;
 
 constexpr size_t kMaxThumbBytes = 4u * 1024u * 1024u;
 
@@ -285,34 +296,56 @@ std::wstring GameSearchName(const GameDef& g) {
     return L"";
 }
 
-bool SearchGameBanana(const GameDef& g, const std::wstring& query, int page,
+bool SearchGameBanana(const GameDef& g, const std::wstring& query, int page, int sortOrder, int categoryId,
                       std::vector<ModSearchItem>& out, std::wstring& err) {
     std::wstring trimmed = TrimW(query);
     std::wstring pageStr = std::to_wstring(page);
     std::wstring url;
     const int gbId = g.gameBananaId > 0 ? g.gameBananaId : _wtoi(SearchCatalogGameKey(L"gamebanana", g.id).c_str());   // 0.0.9 catalog
+    // sortOrder: 0 = LatestModified (IMM v4.8.9 default), 1 = Newest, 2 = best_match
+    const wchar_t* gbIndexSort = (sortOrder == 1) ? L"Generic_Newest" : L"Generic_LatestModified";
+    const wchar_t* gbSearchOrder = (sortOrder == 0 || sortOrder == 1) ? L"date" : L"best_match";
+    bool usedSearchResults = false;
     if (gbId > 0) {
         std::wstring gidStr = std::to_wstring(gbId);
         if (!trimmed.empty()) {
-            url = L"https://gamebanana.com/apiv11/Util/Search/Results?_sModelName=Mod&_sOrder=best_match"
+            usedSearchResults = true;
+            url = L"https://gamebanana.com/apiv11/Util/Search/Results?_sModelName=Mod&_sOrder=" +
+                  std::wstring(gbSearchOrder) +
                   L"&_idGameRow=" + gidStr +
                   L"&_sSearchString=" + UrlEncodeW(trimmed) +
                   L"&_nPage=" + pageStr + L"&_nPerpage=20";
+            if (categoryId > 0) {
+                url += L"&_idCategoryRow=" + std::to_wstring(categoryId);
+            }
+        } else if (categoryId > 0) {
+            url = L"https://gamebanana.com/apiv11/Mod/Index?_nPage=" + pageStr +
+                  L"&_nPerpage=20&_aFilters[Generic_Category]=" + std::to_wstring(categoryId) +
+                  L"&_sSort=" + gbIndexSort;
         } else {
             url = L"https://gamebanana.com/apiv11/Mod/Index?_nPage=" + pageStr +
                   L"&_nPerpage=20&_aFilters[Generic_Game]=" + gidStr +
-                  L"&_sSort=Generic_Newest";
+                  L"&_sSort=" + gbIndexSort;
         }
     } else {
         std::wstring gName = GameSearchName(g);
         std::wstring qFull = TrimW(gName.empty() ? trimmed : (trimmed.empty() ? gName : (gName + L" " + trimmed)));
         if (!qFull.empty()) {
-            url = L"https://gamebanana.com/apiv11/Util/Search/Results?_sModelName=Mod&_sOrder=best_match"
+            usedSearchResults = true;
+            url = L"https://gamebanana.com/apiv11/Util/Search/Results?_sModelName=Mod&_sOrder=" +
+                  std::wstring(gbSearchOrder) +
                   L"&_sSearchString=" + UrlEncodeW(qFull) +
                   L"&_nPage=" + pageStr + L"&_nPerpage=20";
+            if (categoryId > 0) {
+                url += L"&_idCategoryRow=" + std::to_wstring(categoryId);
+            }
+        } else if (categoryId > 0) {
+            url = L"https://gamebanana.com/apiv11/Mod/Index?_nPage=" + pageStr +
+                  L"&_nPerpage=20&_aFilters[Generic_Category]=" + std::to_wstring(categoryId) +
+                  L"&_sSort=" + gbIndexSort;
         } else {
             url = L"https://gamebanana.com/apiv11/Mod/Index?_nPage=" + pageStr +
-                  L"&_nPerpage=20&_sSort=Generic_Newest";
+                  L"&_nPerpage=20&_sSort=" + gbIndexSort;
         }
     }
 
@@ -332,6 +365,13 @@ bool SearchGameBanana(const GameDef& g, const std::wstring& query, int page,
     if (!recs || recs->type != JVal::Arr) {
         return true;
     }
+
+    struct GbRow {
+        ModSearchItem item;
+        ULONGLONG sortTs = 0;
+    };
+    std::vector<GbRow> rows;
+    rows.reserve(recs->arr.size());
 
     for (const JVal& rec : recs->arr) {
         if (rec.type != JVal::Obj) continue;
@@ -393,8 +433,33 @@ bool SearchGameBanana(const GameDef& g, const std::wstring& query, int page,
         }
 
         if (!item.id.empty() && !item.name.empty()) {
-            out.push_back(std::move(item));
+            ULONGLONG modTs = JU64(&rec, "_tsDateModified");
+            if (modTs == 0) modTs = JU64(&rec, "_tsDateAdded");
+            rows.push_back({std::move(item), modTs});
         }
+    }
+
+    if (usedSearchResults && sortOrder == 0 && rows.size() > 1) {
+        std::stable_sort(rows.begin(), rows.end(), [](const GbRow& a, const GbRow& b) {
+            return a.sortTs > b.sortTs;
+        });
+    }
+    for (auto& r : rows) {
+        out.push_back(std::move(r.item));
+    }
+    return true;
+}
+
+bool FetchGbCategoriesArray(const std::wstring& url, JVal& outArr, std::wstring& err) {
+    outArr = JVal{};
+    std::string body;
+    if (!HttpRequest(L"GET", url, "", L"Accept: application/json\r\n", body, err)) {
+        return false;
+    }
+    if (!ParseJson(body, outArr) || outArr.type != JVal::Arr) {
+        err = L"Invalid JSON from GameBanana";
+        LOGE(L"FetchGameBananaCharCategories(%ls): %ls", url.c_str(), err.c_str());
+        return false;
     }
     return true;
 }
@@ -552,7 +617,8 @@ bool SearchNexus(const GameDef& g, const std::wstring& query, int page,
     return true;
 }
 
-bool GetNexusFiles(const ModSearchItem& item, std::vector<ModFileItem>& out, std::wstring& err) {
+bool GetNexusFilesInternal(const ModSearchItem& item, std::vector<ModFileItem>& out, std::wstring& err,
+                           bool resolveDownloadLinks, std::vector<ModFileItem>* fallbackList = nullptr) {
     if (Cfg().nexusApiKey.empty()) {
         err = T("search.nexus_key_needed");
         LOGE(L"GetModFiles(Nexus): API key not configured");
@@ -632,6 +698,19 @@ bool GetNexusFiles(const ModSearchItem& item, std::vector<ModFileItem>& out, std
     });
     if (candidates.size() > 6) candidates.resize(6);
 
+    if (fallbackList) {
+        fallbackList->clear();
+        for (const NxFile& nf : candidates) {
+            fallbackList->push_back({nf.name, item.url, nf.sizeBytes});
+        }
+    }
+    if (!resolveDownloadLinks) {
+        for (const NxFile& nf : candidates) {
+            out.push_back({nf.name, item.url, nf.sizeBytes});
+        }
+        return !out.empty();
+    }
+
     for (const NxFile& nf : candidates) {
         std::wstring dlUrl = L"https://api.nexusmods.com/v1/games/" + UrlEncodeW(domain) +
                              L"/mods/" + UrlEncodeW(modId) + L"/files/" + UrlEncodeW(nf.fileId) +
@@ -670,7 +749,11 @@ bool GetNexusFiles(const ModSearchItem& item, std::vector<ModFileItem>& out, std
     return true;
 }
 
-bool SearchCurseForge(const GameDef& g, const std::wstring& query, int page,
+bool GetNexusFiles(const ModSearchItem& item, std::vector<ModFileItem>& out, std::wstring& err) {
+    return GetNexusFilesInternal(item, out, err, true, nullptr);
+}
+
+bool SearchCurseForge(const GameDef& g, const std::wstring& query, int page, int sortOrder,
                       std::vector<ModSearchItem>& out, std::wstring& err) {
     if (Cfg().curseforgeApiKey.empty()) {
         err = T("search.cf_key_needed");
@@ -684,9 +767,13 @@ bool SearchCurseForge(const GameDef& g, const std::wstring& query, int page,
     }
 
     int index = (page - 1) * 20;
+    std::wstring sortParams;
+    if (sortOrder == 0) sortParams = L"&sortField=3&sortOrder=desc";
+    else if (sortOrder == 1) sortParams = L"&sortField=11&sortOrder=desc";
     std::wstring url = L"https://api.curseforge.com/v1/mods/search?gameId=" +
                        std::to_wstring(g.curseforgeId) +
                        L"&searchFilter=" + UrlEncodeW(TrimW(query)) +
+                       sortParams +
                        L"&index=" + std::to_wstring(index) + L"&pageSize=20";
     std::wstring headers = L"Accept: application/json\r\nx-api-key: " + Cfg().curseforgeApiKey + L"\r\n";
 
@@ -790,7 +877,7 @@ bool GetCurseForgeFiles(const ModSearchItem& item, std::vector<ModFileItem>& out
     return true;
 }
 
-bool SearchModrinth(const GameDef& g, const std::wstring& query, int page,
+bool SearchModrinth(const GameDef& g, const std::wstring& query, int page, int sortOrder,
                     std::vector<ModSearchItem>& out, std::wstring& err) {
     std::wstring trimmed = TrimW(query);
     std::wstring mq = (g.modrinthQuery && g.modrinthQuery[0]) ? TrimW(g.modrinthQuery) : L"";
@@ -814,8 +901,10 @@ bool SearchModrinth(const GameDef& g, const std::wstring& query, int page,
     }
 
     int offset = (page - 1) * 20;
+    const wchar_t* mrIndex = (sortOrder == 0) ? L"updated" : (sortOrder == 1 ? L"newest" : L"relevance");
     std::wstring url = L"https://api.modrinth.com/v2/search?query=" + UrlEncodeW(qStr) +
                        L"&facets=" + UrlEncodeW(facets) +
+                       L"&index=" + mrIndex +
                        L"&limit=20&offset=" + std::to_wstring(offset);
 
     std::string body;
@@ -1607,8 +1696,125 @@ bool DownloadThumbImage(const std::wstring& url, const std::wstring& destPath, D
     return ok;
 }
 
-bool SearchMods(ModSource src, const GameDef& g, const std::wstring& query, int page,
-                std::vector<ModSearchItem>& out, std::wstring& err) {
+bool FetchGameBananaCharCategories(const GameDef& g, std::vector<GbCharCategory>& out, std::wstring& err) {
+    out.clear();
+    err.clear();
+
+    const int gbId = g.gameBananaId > 0 ? g.gameBananaId : _wtoi(SearchCatalogGameKey(L"gamebanana", g.id).c_str());
+    if (gbId <= 0) {
+        return true;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(g_gbCharCatCacheMtx);
+        auto it = g_gbCharCatCache.find(gbId);
+        if (it != g_gbCharCatCache.end()) {
+            out = it->second;
+            return true;
+        }
+    }
+
+    std::wstring topUrl = L"https://gamebanana.com/apiv11/Mod/Categories?_idGameRow=" +
+                          std::to_wstring(gbId) + L"&_sSort=a_to_z&_bShowEmpty=true";
+    JVal topArr;
+    if (!FetchGbCategoriesArray(topUrl, topArr, err)) {
+        return false;
+    }
+
+    int bestRootId = 0;
+    int bestRank = 99;
+    for (const JVal& entry : topArr.arr) {
+        if (entry.type != JVal::Obj || JBool(&entry, "_bIsObsolete", false)) continue;
+        int id = static_cast<int>(JU64(&entry, "_idRow"));
+        if (id <= 0) continue;
+        std::wstring name = TrimW(entry.wstr("_sName"));
+        int rank = 99;
+        if (IEquals(name, L"Character Skins")) rank = 1;
+        else if (IEquals(name, L"Skins")) rank = 2;
+        else if (IEquals(name, L"Agents") || IEquals(name, L"Resonators")) rank = 3;
+        else if (id == 30305) rank = 4;
+
+        if (rank < bestRank) {
+            bestRank = rank;
+            bestRootId = id;
+        }
+    }
+
+    if (bestRootId <= 0) {
+        std::lock_guard<std::mutex> lock(g_gbCharCatCacheMtx);
+        g_gbCharCatCache[gbId] = {};
+        return true;
+    }
+
+    std::wstring rootUrl = L"https://gamebanana.com/apiv11/Mod/Categories?_idCategoryRow=" +
+                           std::to_wstring(bestRootId) + L"&_sSort=a_to_z&_bShowEmpty=true";
+    JVal rootArr;
+    if (!FetchGbCategoriesArray(rootUrl, rootArr, err)) {
+        return false;
+    }
+
+    std::vector<GbCharCategory> items;
+    std::set<int> seenIds;
+    bool allSubOk = true;
+
+    auto readItemCount = [](const JVal& obj) -> int {
+        int c = static_cast<int>(JU64(&obj, "_nItemCount"));
+        if (c == 0) c = static_cast<int>(JU64(&obj, "_nRecordCount"));
+        return c;
+    };
+
+    for (const JVal& entry : rootArr.arr) {
+        if (entry.type != JVal::Obj || JBool(&entry, "_bIsObsolete", false)) continue;
+        int entryId = static_cast<int>(JU64(&entry, "_idRow"));
+        std::wstring entryName = TrimW(entry.wstr("_sName"));
+        if (entryId <= 0 || entryName.empty()) continue;
+
+        int subCatCount = static_cast<int>(JU64(&entry, "_nCategoryCount"));
+        if (subCatCount > 0) {
+            std::wstring subUrl = L"https://gamebanana.com/apiv11/Mod/Categories?_idCategoryRow=" +
+                                  std::to_wstring(entryId) + L"&_sSort=a_to_z&_bShowEmpty=true";
+            JVal subArr;
+            std::wstring subErr;
+            if (!FetchGbCategoriesArray(subUrl, subArr, subErr)) {
+                allSubOk = false;
+                LOGW(L"FetchGameBananaCharCategories sub-category %d (%ls) failed: %ls",
+                     entryId, entryName.c_str(), subErr.c_str());
+                continue;
+            }
+            for (const JVal& sub : subArr.arr) {
+                if (sub.type != JVal::Obj || JBool(&sub, "_bIsObsolete", false)) continue;
+                int cid = static_cast<int>(JU64(&sub, "_idRow"));
+                std::wstring cname = TrimW(sub.wstr("_sName"));
+                if (cid <= 0 || cname.empty()) continue;
+                if (seenIds.insert(cid).second) {
+                    items.push_back({cid, std::move(cname), readItemCount(sub)});
+                }
+            }
+        } else {
+            if (seenIds.insert(entryId).second) {
+                items.push_back({entryId, std::move(entryName), readItemCount(entry)});
+            }
+        }
+    }
+
+    std::sort(items.begin(), items.end(), [](const GbCharCategory& a, const GbCharCategory& b) {
+        int cmp = CompareStringW(LOCALE_INVARIANT, NORM_IGNORECASE,
+                                 a.name.c_str(), -1, b.name.c_str(), -1);
+        if (cmp == CSTR_LESS_THAN) return true;
+        if (cmp == CSTR_GREATER_THAN) return false;
+        return a.id < b.id;
+    });
+
+    if (allSubOk) {
+        std::lock_guard<std::mutex> lock(g_gbCharCatCacheMtx);
+        g_gbCharCatCache[gbId] = items;
+    }
+    out = std::move(items);
+    return true;
+}
+
+bool SearchModsWithCategory(ModSource src, const GameDef& g, const std::wstring& query, int page, int sortOrder,
+                            int categoryId, std::vector<ModSearchItem>& out, std::wstring& err) {
     out.clear();
     err.clear();
     if (page < 1) page = 1;
@@ -1622,16 +1828,16 @@ bool SearchMods(ModSource src, const GameDef& g, const std::wstring& query, int 
     bool ok = false;
     switch (src) {
     case ModSource::GameBanana:
-        ok = SearchGameBanana(g, query, page, out, err);
+        ok = SearchGameBanana(g, query, page, sortOrder, categoryId, out, err);
         break;
     case ModSource::Nexus:
         ok = SearchNexus(g, query, page, out, err);
         break;
     case ModSource::CurseForge:
-        ok = SearchCurseForge(g, query, page, out, err);
+        ok = SearchCurseForge(g, query, page, sortOrder, out, err);
         break;
     case ModSource::Modrinth:
-        ok = SearchModrinth(g, query, page, out, err);
+        ok = SearchModrinth(g, query, page, sortOrder, out, err);
         break;
     case ModSource::Thunderstore:
         ok = SearchThunderstore(g, query, page, out, err);
@@ -1668,6 +1874,16 @@ bool SearchMods(ModSource src, const GameDef& g, const std::wstring& query, int 
                   out.end());
     }
     return ok;
+}
+
+bool SearchModsSorted(ModSource src, const GameDef& g, const std::wstring& query, int page, int sortOrder,
+                      std::vector<ModSearchItem>& out, std::wstring& err) {
+    return SearchModsWithCategory(src, g, query, page, sortOrder, 0, out, err);
+}
+
+bool SearchMods(ModSource src, const GameDef& g, const std::wstring& query, int page,
+                std::vector<ModSearchItem>& out, std::wstring& err) {
+    return SearchModsWithCategory(src, g, query, page, 0, 0, out, err);
 }
 
 bool GetModFiles(const ModSearchItem& item, std::vector<ModFileItem>& out, std::wstring& err) {
@@ -1991,6 +2207,14 @@ static std::wstring DateFromTs(ULONGLONG ts) {
     return b;
 }
 
+static void AppendUniqueImage(std::vector<std::wstring>& images, const std::wstring& url) {
+    if (url.empty()) return;
+    for (const auto& existing : images) {
+        if (IEquals(existing, url)) return;
+    }
+    images.push_back(url);
+}
+
 static bool DetailGameBanana(const ModSearchItem& item, ModDetail& d, std::wstring& err) {
     std::wstring url = L"https://gamebanana.com/apiv11/Mod/" + UrlEncodeW(item.id) + L"/ProfilePage";
     std::string body;
@@ -2000,7 +2224,7 @@ static bool DetailGameBanana(const ModSearchItem& item, ModDetail& d, std::wstri
     d.title = r.wstr("_sName");
     if (const JVal* sub = r.get("_aSubmitter")) d.author = sub->wstr("_sName");
     d.description = StripHtml(r.wstr("_sText"));
-    if (d.description.empty()) d.description = r.wstr("_sDescription");
+    if (d.description.empty()) d.description = StripHtml(r.wstr("_sDescription"));
     // 0.0.7 QA fix (Claude): GameBanana returns the licence as entity-encoded HTML
     // ("&lt;a rel=license ...&gt;"); decode, then strip tags, so only text is shown.
     d.license = StripHtml(StripHtml(r.wstr("_sLicense")));
@@ -2018,13 +2242,37 @@ static bool DetailGameBanana(const ModSearchItem& item, ModDetail& d, std::wstri
             std::wstring b = x.wstr("_sBaseUrl"), f = x.wstr("_sFile");
             if (f.empty()) f = x.wstr("_sFile220");                       // GB 23016 build_image_url() fallbacks
             if (!b.empty() && b.back() == L'/') b.pop_back();
-            if (!b.empty() && !f.empty()) d.images.push_back(b + L"/" + f);
-            else if (!x.wstr("_sUrl").empty()) d.images.push_back(x.wstr("_sUrl"));
+            if (!b.empty() && !f.empty()) AppendUniqueImage(d.images, b + L"/" + f);
+            else if (!x.wstr("_sUrl").empty()) AppendUniqueImage(d.images, x.wstr("_sUrl"));
         }
-    std::wstring e2;
-    GetModFiles(item, d.files, e2);   // non-fatal
+    if (const JVal* files = r.get("_aFiles")) {
+        struct Entry { ModFileItem file; bool archived; };
+        std::vector<Entry> entries;
+        auto addFileObj = [&](const JVal& fObj) {
+            if (fObj.type != JVal::Obj) return;
+            ModFileItem mf;
+            mf.name = fObj.wstr("_sFile");
+            mf.url = fObj.wstr("_sDownloadUrl");
+            mf.size = JU64(&fObj, "_nFilesize");
+            if (!mf.name.empty() && !mf.url.empty()) {
+                entries.push_back({std::move(mf), JBool(&fObj, "_bIsArchived", false)});
+            }
+        };
+        if (files->type == JVal::Arr) {
+            for (const JVal& fObj : files->arr) addFileObj(fObj);
+        } else if (files->type == JVal::Obj) {
+            for (const auto& kv : files->obj) addFileObj(kv.second);
+        }
+        std::stable_partition(entries.begin(), entries.end(), [](const Entry& e) { return !e.archived; });
+        for (auto& e : entries) d.files.push_back(std::move(e.file));
+    }
+    if (d.files.empty()) {
+        std::wstring e2;
+        GetModFiles(item, d.files, e2);   // non-fatal
+    }
     return true;
 }
+
 static bool DetailModrinth(const ModSearchItem& item, ModDetail& d, std::wstring& err) {
     std::string body;
     if (!HttpRequest(L"GET", L"https://api.modrinth.com/v2/project/" + UrlEncodeW(item.id), "", L"Accept: application/json\r\n", body, err)) return false;
@@ -2036,9 +2284,373 @@ static bool DetailModrinth(const ModSearchItem& item, ModDetail& d, std::wstring
     if (const JVal* l = r.get("license")) d.license = l->type == JVal::Obj ? l->wstr("id") : L"";
     std::wstring up = r.wstr("updated"); d.updated = up.substr(0, 10);
     d.downloads = JU64(&r, "downloads"); d.likes = JU64(&r, "followers");
-    if (const JVal* g = r.get("gallery")) if (g->type == JVal::Arr) for (auto& x : g->arr) { std::wstring u = x.wstr("url"); if (!u.empty()) d.images.push_back(u); }
+    if (const JVal* g = r.get("gallery")) if (g->type == JVal::Arr) for (auto& x : g->arr) { AppendUniqueImage(d.images, x.wstr("url")); }
+    AppendUniqueImage(d.images, r.wstr("icon_url"));
     d.author = item.author; d.url = item.url; d.category = item.category;
     std::wstring e2; GetModFiles(item, d.files, e2);
+    return true;
+}
+
+static bool DetailNexus(const ModSearchItem& item, ModDetail& d, std::wstring& err) {
+    if (Cfg().nexusApiKey.empty()) return false;
+    size_t slash = item.id.find(L'/');
+    if (slash == std::wstring::npos || slash == 0 || slash + 1 >= item.id.size()) {
+        err = T("err.invalid_name");
+        return false;
+    }
+    std::wstring domain = item.id.substr(0, slash);
+    std::wstring modId = item.id.substr(slash + 1);
+    std::wstring headers = L"Accept: application/json\r\napikey: " + Cfg().nexusApiKey + L"\r\n";
+
+    bool gotInfo = false;
+    std::wstring modUrl = L"https://api.nexusmods.com/v1/games/" + UrlEncodeW(domain) +
+                          L"/mods/" + UrlEncodeW(modId) + L".json";
+    std::string body;
+    std::wstring v1Err;
+    if (HttpRequest(L"GET", modUrl, "", headers, body, v1Err)) {
+        JVal r;
+        if (ParseJson(body, r) && r.type == JVal::Obj) {
+            gotInfo = true;
+            d.title = r.wstr("name");
+            d.author = r.wstr("author");
+            if (d.author.empty()) d.author = r.wstr("uploaded_by");
+            std::wstring desc = r.wstr("description");
+            if (desc.empty()) desc = r.wstr("summary");
+            d.description = StripHtml(desc);
+            d.license = r.wstr("license");
+            ULONGLONG ts = JU64(&r, "updated_timestamp");
+            if (!ts) ts = JU64(&r, "created_timestamp");
+            d.updated = DateFromTs(ts);
+            d.likes = JU64(&r, "endorsement_count");
+            d.downloads = JU64(&r, "mod_downloads");
+            d.nsfw = JBool(&r, "contains_adult_content", item.nsfw);
+            AppendUniqueImage(d.images, r.wstr("picture_url"));
+        }
+    }
+
+    // Fallback/enrichment via GraphQL v2 when v1 mod info fails or misses fields
+    if (!gotInfo) {
+        std::string domainUtf8 = WToUtf8(domain);
+        std::string modIdUtf8 = WToUtf8(modId);
+        std::string gqQuery = "query { mods(filter: { gameDomainName: [{ value: \"" +
+                              JsonEscapeUtf8(domainUtf8) + "\", op: EQUALS }], modId: [{ value: \"" +
+                              JsonEscapeUtf8(modIdUtf8) + "\", op: EQUALS }] }, count: 1) { nodes { name author summary description pictureUrl thumbnailUrl adultContent endorsements downloads updatedAt createdAt modCategory { name } } } }";
+        std::string gqBody = "{\"query\":\"" + JsonEscapeUtf8(gqQuery) + "\"}";
+        std::wstring gqHeaders = L"Content-Type: application/json\r\n" + headers;
+        std::string gqResp;
+        std::wstring gqErr;
+        if (HttpRequest(L"POST", L"https://api.nexusmods.com/v2/graphql", gqBody, gqHeaders, gqResp, gqErr)) {
+            JVal root;
+            if (ParseJson(gqResp, root) && root.type == JVal::Obj) {
+                const JVal* data = root.get("data");
+                const JVal* mods = data ? data->get("mods") : nullptr;
+                const JVal* nodes = mods ? mods->get("nodes") : nullptr;
+                if (nodes && nodes->type == JVal::Arr && !nodes->arr.empty() && nodes->arr[0].type == JVal::Obj) {
+                    const JVal& node = nodes->arr[0];
+                    gotInfo = true;
+                    d.title = node.wstr("name");
+                    d.author = node.wstr("author");
+                    std::wstring desc = node.wstr("description");
+                    if (desc.empty()) desc = node.wstr("summary");
+                    d.description = StripHtml(desc);
+                    std::wstring up = node.wstr("updatedAt");
+                    if (up.empty()) up = node.wstr("createdAt");
+                    d.updated = up.substr(0, 10);
+                    d.likes = JU64(&node, "endorsements");
+                    d.downloads = JU64(&node, "downloads");
+                    d.nsfw = JBool(&node, "adultContent", item.nsfw);
+                    if (const JVal* cat = node.get("modCategory")) d.category = cat->wstr("name");
+                    AppendUniqueImage(d.images, node.wstr("pictureUrl"));
+                    AppendUniqueImage(d.images, node.wstr("thumbnailUrl"));
+                }
+            }
+        }
+    }
+
+    d.url = L"https://www.nexusmods.com/" + domain + L"/mods/" + modId;
+    std::vector<ModFileItem> fallbackNames;
+    std::wstring filesErr;
+    bool gotFiles = GetNexusFilesInternal(item, d.files, filesErr, true, &fallbackNames);
+    if (!gotFiles && d.files.empty() && !fallbackNames.empty()) {
+        // Free accounts get HTTP 403 on download_link.json; still display file names from files.json.
+        d.files = std::move(fallbackNames);
+    }
+
+    if (!gotInfo && d.files.empty()) {
+        err = !v1Err.empty() ? v1Err : filesErr;
+        return false;
+    }
+    return true;
+}
+
+static bool DetailCurseForge(const ModSearchItem& item, ModDetail& d, std::wstring& err) {
+    if (Cfg().curseforgeApiKey.empty()) return false;
+    std::wstring headers = L"Accept: application/json\r\nx-api-key: " + Cfg().curseforgeApiKey + L"\r\n";
+    std::wstring url = L"https://api.curseforge.com/v1/mods/" + UrlEncodeW(item.id);
+    std::string body;
+    bool gotInfo = false;
+    std::wstring modErr;
+    if (HttpRequest(L"GET", url, "", headers, body, modErr)) {
+        JVal root;
+        if (ParseJson(body, root) && root.type == JVal::Obj) {
+            if (const JVal* m = root.get("data"); m && m->type == JVal::Obj) {
+                gotInfo = true;
+                d.title = m->wstr("name");
+                if (const JVal* authors = m->get("authors"); authors && authors->type == JVal::Arr && !authors->arr.empty()) {
+                    d.author = authors->arr[0].wstr("name");
+                }
+                d.description = m->wstr("summary");
+                if (const JVal* cats = m->get("categories"); cats && cats->type == JVal::Arr && !cats->arr.empty()) {
+                    d.category = cats->arr[0].wstr("name");
+                }
+                if (const JVal* links = m->get("links")) d.url = links->wstr("websiteUrl");
+                std::wstring up = m->wstr("dateModified");
+                if (up.empty()) up = m->wstr("dateReleased");
+                d.updated = up.substr(0, 10);
+                d.downloads = JU64(m, "downloadCount");
+                d.likes = JU64(m, "thumbsUpCount");
+                if (const JVal* shots = m->get("screenshots"); shots && shots->type == JVal::Arr) {
+                    for (const JVal& s : shots->arr) {
+                        if (s.type != JVal::Obj) continue;
+                        std::wstring u = s.wstr("url");
+                        if (u.empty()) u = s.wstr("thumbnailUrl");
+                        AppendUniqueImage(d.images, u);
+                    }
+                }
+                if (const JVal* logo = m->get("logo"); logo && logo->type == JVal::Obj) {
+                    std::wstring u = logo->wstr("url");
+                    if (u.empty()) u = logo->wstr("thumbnailUrl");
+                    AppendUniqueImage(d.images, u);
+                }
+            }
+        }
+    }
+
+    // Fetch full HTML description if available
+    std::string descBody;
+    std::wstring descErr;
+    if (HttpRequest(L"GET", url + L"/description", "", headers, descBody, descErr)) {
+        JVal descRoot;
+        if (ParseJson(descBody, descRoot) && descRoot.type == JVal::Obj) {
+            std::wstring fullDesc = StripHtml(descRoot.wstr("data"));
+            if (!fullDesc.empty()) d.description = std::move(fullDesc);
+        }
+    }
+
+    std::wstring filesErr;
+    bool gotFiles = GetCurseForgeFiles(item, d.files, filesErr);
+    if (!gotInfo && !gotFiles) {
+        err = !modErr.empty() ? modErr : filesErr;
+        return false;
+    }
+    return true;
+}
+
+static bool DetailThunderstore(const ModSearchItem& item, ModDetail& d, std::wstring& err) {
+    size_t slash = item.id.find(L'/');
+    if (slash == std::wstring::npos || slash == 0 || slash + 1 >= item.id.size()) {
+        err = T("err.not_found");
+        return false;
+    }
+    std::wstring comm = item.id.substr(0, slash);
+    std::wstring fullName = item.id.substr(slash + 1);
+
+    std::string body;
+    if (!LoadThunderstorePackageJson(comm, body, err)) return false;
+
+    JVal root;
+    if (!ParseJson(body, root) || root.type != JVal::Arr) {
+        err = L"Invalid JSON from Thunderstore";
+        return false;
+    }
+
+    for (const JVal& pkg : root.arr) {
+        if (pkg.type != JVal::Obj) continue;
+        std::wstring pkgFull = pkg.wstr("full_name");
+        if (pkgFull.empty()) {
+            std::wstring owner = pkg.wstr("owner");
+            std::wstring name = pkg.wstr("name");
+            pkgFull = owner.empty() ? name : (owner + L"-" + name);
+        }
+        if (!IEquals(pkgFull, fullName)) continue;
+
+        d.title = pkg.wstr("name");
+        d.author = pkg.wstr("owner");
+        d.url = pkg.wstr("package_url");
+        if (d.url.empty() && !d.author.empty() && !d.title.empty()) {
+            d.url = L"https://thunderstore.io/c/" + UrlEncodeW(comm) + L"/p/" +
+                    UrlEncodeW(d.author) + L"/" + UrlEncodeW(d.title) + L"/";
+        }
+        d.nsfw = JBool(&pkg, "has_nsfw_content", item.nsfw);
+        d.likes = JU64(&pkg, "rating_score");
+        d.updated = pkg.wstr("date_updated").substr(0, 10);
+
+        if (const JVal* cats = pkg.get("categories"); cats && cats->type == JVal::Arr) {
+            int added = 0;
+            for (const JVal& c : cats->arr) {
+                if (c.type != JVal::Str || c.str.empty()) continue;
+                if (!d.category.empty()) d.category += L", ";
+                d.category += Utf8ToW(c.str);
+                if (++added >= 3) break;
+            }
+        }
+
+        if (const JVal* versions = pkg.get("versions"); versions && versions->type == JVal::Arr) {
+            for (const JVal& v : versions->arr) {
+                if (v.type == JVal::Obj) d.downloads += JU64(&v, "downloads");
+            }
+            if (!versions->arr.empty() && versions->arr[0].type == JVal::Obj) {
+                const JVal& v0 = versions->arr[0];
+                d.description = v0.wstr("description");
+                if (d.updated.empty()) d.updated = v0.wstr("date_created").substr(0, 10);
+                AppendUniqueImage(d.images, v0.wstr("icon"));
+
+                ModFileItem mf;
+                mf.url = v0.wstr("download_url");
+                std::wstring verFull = v0.wstr("full_name");
+                if (verFull.empty()) {
+                    std::wstring verNum = v0.wstr("version_number");
+                    verFull = verNum.empty() ? fullName : (fullName + L"-" + verNum);
+                }
+                mf.name = SanitizeFileName(verFull) + L".zip";
+                mf.size = JU64(&v0, "file_size");
+                if (!mf.url.empty()) {
+                    d.files.push_back(mf);
+                    std::lock_guard<std::mutex> lock(g_modFilesCacheMtx);
+                    if (g_thunderstoreFiles.size() > 4096) g_thunderstoreFiles.clear();
+                    g_thunderstoreFiles[item.id] = {mf};
+                }
+            }
+        }
+        return true;
+    }
+
+    err = T("err.not_found");
+    return false;
+}
+
+static bool DetailSpaceDock(const ModSearchItem& item, ModDetail& d, std::wstring& err) {
+    std::wstring url = L"https://spacedock.info/api/mod/" + UrlEncodeW(item.id);
+    std::string body;
+    if (!HttpRequest(L"GET", url, "", L"Accept: application/json\r\n", body, err)) return false;
+
+    JVal r;
+    if (!ParseJson(body, r) || r.type != JVal::Obj) {
+        err = L"Invalid JSON from SpaceDock";
+        return false;
+    }
+
+    d.title = r.wstr("name");
+    d.author = r.wstr("author");
+    d.description = StripHtml(r.wstr("description"));
+    if (d.description.empty()) d.description = StripHtml(r.wstr("short_description"));
+    d.license = r.wstr("license");
+    d.url = FixSpaceDockUrl(r.wstr("url"));
+    d.downloads = JU64(&r, "downloads");
+    d.likes = JU64(&r, "followers");
+    d.nsfw = JBool(&r, "nsfw", item.nsfw);
+    std::wstring bg = FixSpaceDockUrl(r.wstr("background"));
+    if (bg.empty()) bg = FixSpaceDockUrl(r.wstr("background_thumb"));
+    AppendUniqueImage(d.images, bg);
+
+    if (const JVal* versions = r.get("versions"); versions && versions->type == JVal::Arr) {
+        if (!versions->arr.empty() && versions->arr[0].type == JVal::Obj) {
+            d.updated = versions->arr[0].wstr("created").substr(0, 10);
+        }
+        for (const JVal& v : versions->arr) {
+            if (v.type != JVal::Obj) continue;
+            std::wstring fver = v.wstr("friendly_version");
+            std::wstring dlPath = v.wstr("download_path");
+            if (dlPath.empty() && !fver.empty()) {
+                dlPath = L"/mod/" + item.id + L"/download/" + UrlEncodeW(fver);
+            }
+            ModFileItem mf;
+            mf.url = FixSpaceDockUrl(dlPath);
+            std::wstring baseName = !d.title.empty() ? d.title : (!item.name.empty() ? item.name : (L"mod_" + item.id));
+            mf.name = SanitizeFileName(fver.empty() ? baseName : (baseName + L"-" + fver)) + L".zip";
+            mf.size = JU64(&v, "file_size");
+            if (!mf.url.empty()) {
+                d.files.push_back(std::move(mf));
+                if (d.files.size() >= 20) break;
+            }
+        }
+        if (!d.files.empty()) {
+            std::lock_guard<std::mutex> lock(g_modFilesCacheMtx);
+            if (g_spaceDockFiles.size() > 4096) g_spaceDockFiles.clear();
+            g_spaceDockFiles[item.id] = d.files;
+        }
+    }
+    return true;
+}
+
+static bool DetailModWorkshop(const ModSearchItem& item, ModDetail& d, std::wstring& err) {
+    std::wstring url = L"https://api.modworkshop.net/mods/" + UrlEncodeW(item.id);
+    std::string body;
+    bool gotInfo = false;
+    std::wstring modErr;
+    if (HttpRequest(L"GET", url, "", L"Accept: application/json\r\n", body, modErr)) {
+        JVal root;
+        if (ParseJson(body, root) && root.type == JVal::Obj) {
+            const JVal* m = root.get("data");
+            if (!m || m->type != JVal::Obj) m = &root;
+            gotInfo = true;
+            d.title = m->wstr("name");
+            if (d.title.empty()) d.title = m->wstr("title");
+            if (const JVal* u = m->get("user"); u && u->type == JVal::Obj) d.author = u->wstr("name");
+            if (d.author.empty()) d.author = m->wstr("author");
+            d.description = StripHtml(m->wstr("description"));
+            if (d.description.empty()) d.description = StripHtml(m->wstr("short_description"));
+            if (const JVal* lic = m->get("license")) {
+                if (lic->type == JVal::Str) d.license = Utf8ToW(lic->str);
+                else if (lic->type == JVal::Obj) d.license = lic->wstr("name");
+            }
+            std::wstring up = m->wstr("updated_at");
+            if (up.empty()) up = m->wstr("created_at");
+            d.updated = up.substr(0, 10);
+            if (const JVal* c = m->get("category"); c && c->type == JVal::Obj) d.category = c->wstr("name");
+            if (d.category.empty()) {
+                if (const JVal* gm = m->get("game"); gm && gm->type == JVal::Obj) d.category = gm->wstr("name");
+            }
+            d.downloads = JU64(m, "downloads");
+            if (!d.downloads) d.downloads = JU64(m, "download_count");
+            d.likes = JU64(m, "likes");
+            if (!d.likes) d.likes = JU64(m, "like_count");
+            d.views = JU64(m, "views");
+            if (!d.views) d.views = JU64(m, "view_count");
+            d.nsfw = JBool(m, "nsfw", false) || JBool(m, "is_nsfw", item.nsfw);
+            std::wstring modUrl = m->wstr("url");
+            if (!modUrl.empty() && modUrl.front() == L'/') modUrl = L"https://modworkshop.net" + modUrl;
+            d.url = modUrl;
+
+            auto fixMwImg = [](std::wstring img) -> std::wstring {
+                if (!img.empty() && img.front() == L'/') return L"https://modworkshop.net" + img;
+                return img;
+            };
+            const JVal* imgs = m->get("images");
+            if (!imgs || imgs->type != JVal::Arr) imgs = m->get("gallery");
+            if (imgs && imgs->type == JVal::Arr) {
+                for (const JVal& x : imgs->arr) {
+                    if (x.type == JVal::Str) AppendUniqueImage(d.images, fixMwImg(Utf8ToW(x.str)));
+                    else if (x.type == JVal::Obj) {
+                        std::wstring iu = x.wstr("url");
+                        if (iu.empty()) iu = x.wstr("image");
+                        if (iu.empty()) iu = x.wstr("src");
+                        AppendUniqueImage(d.images, fixMwImg(iu));
+                    }
+                }
+            }
+            std::wstring thumb = m->wstr("thumbnail");
+            if (thumb.empty()) thumb = m->wstr("thumb_url");
+            AppendUniqueImage(d.images, fixMwImg(thumb));
+        }
+    }
+
+    std::wstring filesErr;
+    bool gotFiles = GetModWorkshopFiles(item, d.files, filesErr);
+    if (!gotInfo && !gotFiles) {
+        err = !modErr.empty() ? modErr : filesErr;
+        return false;
+    }
     return true;
 }
 
@@ -2046,19 +2658,37 @@ bool GetModDetail(const ModSearchItem& item, ModDetail& out, std::wstring& err) 
     err.clear();
     out = ModDetail();
     bool ok = false;
-    if (item.src == ModSource::GameBanana && !item.id.empty()) ok = DetailGameBanana(item, out, err);
-    else if (item.src == ModSource::Modrinth && !item.id.empty()) ok = DetailModrinth(item, out, err);
+    if (!item.id.empty()) {
+        switch (item.src) {
+        case ModSource::GameBanana:   ok = DetailGameBanana(item, out, err); break;
+        case ModSource::Modrinth:     ok = DetailModrinth(item, out, err); break;
+        case ModSource::Nexus:        ok = DetailNexus(item, out, err); break;
+        case ModSource::CurseForge:   ok = DetailCurseForge(item, out, err); break;
+        case ModSource::Thunderstore: ok = DetailThunderstore(item, out, err); break;
+        case ModSource::SpaceDock:    ok = DetailSpaceDock(item, out, err); break;
+        case ModSource::ModWorkshop:  ok = DetailModWorkshop(item, out, err); break;
+        default: break;
+        }
+    }
     if (!ok) {
         // other sources (and API failures): what the search result already has + files
         if (!err.empty()) LOGW(L"GetModDetail(%ls): %ls -> using search result", item.id.c_str(), err.c_str());
         err.clear();
         out.title = item.name; out.author = item.author; out.description = item.summary; out.url = item.url; out.category = item.category;
         out.likes = item.likes; out.downloads = item.downloads; out.views = item.views; out.nsfw = item.nsfw;
-        if (!item.thumbUrl.empty()) out.images.push_back(item.thumbUrl);
+        AppendUniqueImage(out.images, item.thumbUrl);
         std::wstring e2; GetModFiles(item, out.files, e2);
     }
     if (out.title.empty()) out.title = item.name;
+    if (out.author.empty()) out.author = item.author;
+    if (out.description.empty()) out.description = item.summary;
+    if (out.category.empty()) out.category = item.category;
     if (out.url.empty()) out.url = item.url;
+    if (out.images.empty()) AppendUniqueImage(out.images, item.thumbUrl);
+    if (out.likes == 0) out.likes = item.likes;
+    if (out.downloads == 0) out.downloads = item.downloads;
+    if (out.views == 0) out.views = item.views;
+    out.nsfw = out.nsfw || item.nsfw;
     return true;
 }
 

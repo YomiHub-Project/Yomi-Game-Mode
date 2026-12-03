@@ -118,6 +118,9 @@ object ExtensionRepository {
                 parsed.copy(iconUrl = entry.iconUrl)
             } else parsed
 
+            if (finalDef.files.isNotEmpty()) {
+                ExtensionStore.installFiles(finalDef.id, finalDef.files)
+            }
             val outFile = File(extDir, "${finalDef.id}.ext.json")
             outFile.writeText(serializeExtensionDef(finalDef), Charsets.UTF_8)
             reloadInstalled()
@@ -136,6 +139,9 @@ object ExtensionRepository {
             if (normalized.endsWith("extension.json", ignoreCase = true)) {
                 val raw = HttpClientProvider.getText(normalized)
                 val def = parseExtensionJson(raw, normalized)
+                if (def.files.isNotEmpty()) {
+                    ExtensionStore.installFiles(def.id, def.files)
+                }
                 val outFile = File(extDir, "${def.id}.ext.json")
                 outFile.writeText(serializeExtensionDef(def), Charsets.UTF_8)
                 AppPrefs.addCustomRepo(trimmed)
@@ -155,6 +161,8 @@ object ExtensionRepository {
     fun uninstall(id: String) {
         if (!::extDir.isInitialized) return
         File(extDir, "$id.ext.json").delete()
+        ExtensionStore.uninstallIndex(id)
+        ExtensionStore.gc()
         AppPrefs.setExtensionEnabled(id, true)
         reloadInstalled()
         AppLogger.info("Uninstalled extension $id")
@@ -235,8 +243,10 @@ object ExtensionRepository {
 
     fun parseExtensionJson(raw: String, manifestUrl: String = ""): ExtensionDef {
         val o = JSONObject(raw)
+        val schema = o.optInt("schema", 1)
         val id = o.getString("id").trim()
         require(id.matches(Regex("[a-z0-9_-]{1,24}"))) { "Invalid extension id: $id" }
+        val resolvedManifestUrl = manifestUrl.ifBlank { o.optString("manifestUrl") }
         val nameObj = o.optJSONObject("name")
         val nameVi = nameObj?.optString("vi")?.ifBlank { null } ?: id
         val nameEn = nameObj?.optString("en")?.ifBlank { null } ?: nameVi
@@ -260,6 +270,50 @@ object ExtensionRepository {
             }
         }
 
+        val filesList = mutableListOf<ExtFileDef>()
+        val filesArr = o.optJSONArray("files")
+        if (filesArr != null) {
+            for (i in 0 until filesArr.length()) {
+                val f = filesArr.optJSONObject(i) ?: continue
+                val fPath = f.optString("path").trim()
+                val sha = f.optString("sha256").trim().lowercase()
+                val rawUrl = f.optString("url").trim()
+                val url = if (resolvedManifestUrl.isNotBlank()) resolveRelativeUrl(resolvedManifestUrl, rawUrl) else rawUrl
+                val role = f.optString("role", "data").ifBlank { "data" }
+                val size = f.optLong("size", 0L)
+                if (fPath.isNotEmpty() && !fPath.contains("..") && sha.isNotEmpty()) {
+                    filesList.add(ExtFileDef(path = fPath, sha256 = sha, url = url, role = role, size = size))
+                }
+            }
+        }
+
+        val toolLinksList = mutableListOf<ExtToolLink>()
+        val toolsArr = o.optJSONArray("toolLinks")
+        if (toolsArr != null) {
+            for (i in 0 until toolsArr.length()) {
+                val t = toolsArr.optJSONObject(i) ?: continue
+                val name = t.optString("name").trim()
+                val url = t.optString("url").trim()
+                if (name.isNotEmpty() && url.isNotEmpty()) {
+                    toolLinksList.add(ExtToolLink(name = name, url = url))
+                }
+            }
+        }
+
+        val hashFixesList = mutableListOf<ExtHashFix>()
+        val fixesArr = o.optJSONArray("hashFixes")
+        if (fixesArr != null) {
+            for (i in 0 until fixesArr.length()) {
+                val h = fixesArr.optJSONObject(i) ?: continue
+                val oldHash = h.optString("oldHash").trim().ifBlank { h.optString("old").trim() }
+                val newHash = h.optString("newHash").trim().ifBlank { h.optString("new").trim() }
+                val note = h.optString("note").trim()
+                if (oldHash.isNotEmpty() && newHash.isNotEmpty()) {
+                    hashFixesList.add(ExtHashFix(oldHash = oldHash, newHash = newHash, note = note))
+                }
+            }
+        }
+
         return ExtensionDef(
             id = id,
             version = o.optString("version", "1.0.0"),
@@ -268,7 +322,7 @@ object ExtensionRepository {
             descVi = descVi,
             descEn = descEn,
             repo = o.optString("repo"),
-            manifestUrl = manifestUrl.ifBlank { o.optString("manifestUrl") },
+            manifestUrl = resolvedManifestUrl,
             iconUrl = o.optString("icon"),
             modType = o.optString("modType", "3dmigoto").ifBlank { "3dmigoto" },
             importer = o.optString("importer"),
@@ -280,6 +334,10 @@ object ExtensionRepository {
             singlePlayerOnly = o.optBoolean("singlePlayerOnly", false),
             fomod = o.optBoolean("fomod", false),
             nsfw = o.optBoolean("nsfw", false),
+            schema = schema,
+            files = filesList,
+            toolLinks = toolLinksList,
+            hashFixes = hashFixesList,
             search = ExtensionSearchConfig(
                 gameBananaId = sObj?.optLong("gamebanana", 0L) ?: 0L,
                 nexusDomain = sObj?.optString("nexus") ?: "",
@@ -294,7 +352,7 @@ object ExtensionRepository {
 
     private fun serializeExtensionDef(d: ExtensionDef): String {
         val o = JSONObject()
-        o.put("schema", 1)
+        o.put("schema", d.schema)
         o.put("id", d.id)
         o.put("version", d.version)
         o.put("name", JSONObject().put("vi", d.nameVi).put("en", d.nameEn))
@@ -311,6 +369,39 @@ object ExtensionRepository {
         o.put("singlePlayerOnly", d.singlePlayerOnly)
         o.put("fomod", d.fomod)
         o.put("nsfw", d.nsfw)
+        if (d.files.isNotEmpty()) {
+            val fArr = JSONArray()
+            for (f in d.files) {
+                fArr.put(
+                    JSONObject()
+                        .put("path", f.path)
+                        .put("sha256", f.sha256)
+                        .put("url", f.url)
+                        .put("role", f.role)
+                        .put("size", f.size)
+                )
+            }
+            o.put("files", fArr)
+        }
+        if (d.toolLinks.isNotEmpty()) {
+            val tArr = JSONArray()
+            for (t in d.toolLinks) {
+                tArr.put(JSONObject().put("name", t.name).put("url", t.url))
+            }
+            o.put("toolLinks", tArr)
+        }
+        if (d.hashFixes.isNotEmpty()) {
+            val hArr = JSONArray()
+            for (h in d.hashFixes) {
+                hArr.put(
+                    JSONObject()
+                        .put("oldHash", h.oldHash)
+                        .put("newHash", h.newHash)
+                        .put("note", h.note)
+                )
+            }
+            o.put("hashFixes", hArr)
+        }
         val s = JSONObject()
         s.put("gamebanana", d.search.gameBananaId)
         s.put("nexus", d.search.nexusDomain)

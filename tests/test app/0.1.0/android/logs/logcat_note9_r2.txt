@@ -1,0 +1,302 @@
+﻿12-03 23:40:18.663 D/MARsDBManager(  913): doInsertPkg com.yomiproject.gamemodlauncher
+12-03 23:40:18.663 D/MARsDBManager(  913): doInsertPkg com.yomiproject.gamemodlauncher(uid : 10782) is already exist in DB!
+12-03 23:40:19.293 I/ActivityManager(  913): Force stopping com.yomiproject.gamemodlauncher appid=10782 user=0: from pid 32063
+12-03 23:40:19.302 D/SamsungAlarmManager(  913): Remove alarm for next reason : android.intent.action.PACKAGE_RESTARTED : package: com.yomiproject.gamemodlauncher
+12-03 23:40:19.594 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to cm.aptoide.pt/.install.InstalledBroadcastReceiver
+12-03 23:40:19.597 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.google.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver
+12-03 23:40:19.599 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.android.vending/com.google.android.finsky.packagemonitor.impl.PackageMonitorReceiverImpl$RegisteredReceiver
+12-03 23:40:19.603 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.android.vending/com.google.android.finsky.packagemonitor.backgroundimpl.BackgroundPackageMonitorReceiverImpl$RegisteredReceiver
+12-03 23:40:19.603 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+12-03 23:40:19.604 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-03 23:40:19.605 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.samsung.android.app.taskedge/.edgepanel.TaskEdgePanelProvider
+12-03 23:40:19.606 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.samsung.android.sm.devicesecurity/.PackageReceiver
+12-03 23:40:19.606 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.sec.android.app.safetyassurance/.emergencyreporthelper.EmergencyReportStartMonitorReceiver
+12-03 23:40:19.607 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.sec.android.app.samsungapps/.receiver.PackageAddedReceiver
+12-03 23:40:19.607 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.sec.android.app.soundalive/.SAControlPanelReceiver
+12-03 23:40:19.611 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.sec.imsservice/com.sec.internal.ims.imsservice.ImsIntentReceiver
+12-03 23:40:19.614 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.skt.t_smart_charge/.receiver.AppInstallReceiver
+12-03 23:40:19.615 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.appsinnova.android.videoeditor/com.igg.live.WakeUpReceiver$WakeUpAutoStartReceiver
+12-03 23:40:19.618 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.funcamerastudio.videomaker/com.xvideostudio.videoeditor.receiver.AppInstallReceiver
+12-03 23:40:19.618 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.google.android.apps.nbu.files/.documentbrowser.browselanding.rootcontainerlist.receiver.PackageChangeReceiver_Receiver
+12-03 23:40:19.618 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.ss.android.ugc.trill/com.ss.android.common.applog.HotsoonReceiver
+12-03 23:40:19.619 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.vng.inputmethod.labankey/me.zalo.startuphelper.StartupHelperReceiver
+12-03 23:40:19.619 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.zing.zalo/.receiver.ZaloReceiver
+12-03 23:40:19.620 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.zing.zalo/me.zalo.startuphelper.StartupHelperReceiver
+12-03 23:40:19.828 D/EnterpriseDeviceManagerService(  913): onPackageUpdateFinished - packageName: com.yomiproject.gamemodlauncher, uid: 10782
+12-03 23:40:20.846 I/ActivityTaskManager(  913): START u0 {flg=0x10000000 cmp=com.yomiproject.gamemodlauncher/.MainActivity} from uid 2000
+12-03 23:40:20.914 I/SurfaceFlinger(  521): id=388 createSurf (0x0),-1 flag=80004, AppWindowToken{fec7f0f token=Token{13f8c6e ActivityRecord{ff107e9 u0 com.yomiproject.gamemodlauncher/.MainActivity t822}}}#0
+12-03 23:40:20.930 D/GameManagerService(  913): getForegroundPair(), state=0, bounds=[0,0][1080,2220], displayId=0, userId=0, taskName=com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:20.930 D/GameManagerService(  913): MultiWindowEventListener.onFocusedStackChanged(), pkgName: com.yomiproject.gamemodlauncher, clsName: com.yomiproject.gamemodlauncher.MainActivity, fgActivityName:com.yomiproject.gamemodlauncher/.MainActivity, userID:0
+12-03 23:40:20.930 D/GameManagerService(  913): onLooperPrepared(), msg: { when=0 what=10000 obj=ComponentInfo{com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity} target=com.samsung.android.game.GameManagerService$FgCheckThread$1 }
+12-03 23:40:20.931 D/GameManagerService(  913): notifyResumePause(). of pkg: com.yomiproject.gamemodlauncher, type: 4, isMinimized: false, isTunableApp: false
+12-03 23:40:20.939 D/GameSDK@LifeCycle(  913):   taskId=822: com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity bounds=[0,0][1080,2220] userId=0 visible=true topActivity=ComponentInfo{com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity}
+12-03 23:40:20.950 D/GameSDK@LifeCycle(  913): onFocusedPackageChanged(): newPkgName: com.yomiproject.gamemodlauncher, newPid: -999
+12-03 23:40:20.954 I/ApplicationPolicy(  913): isApplicationExternalStorageWhitelisted:com.yomiproject.gamemodlauncher user:0
+12-03 23:40:20.954 D/ActivityManager(  913): package  com.yomiproject.gamemodlauncher, user - 0 is SDcard whitelisted
+12-03 23:40:20.954 I/ApplicationPolicy(  913): isApplicationExternalStorageBlacklisted:com.yomiproject.gamemodlauncher user:0
+12-03 23:40:20.954 I/ApplicationPolicy(  913): isApplicationExternalStorageBlacklisted:com.yomiproject.gamemodlauncher user:0
+12-03 23:40:20.971 D/PhoneWindow(  913): forceLight changed to true [Splash Screen com.yomiproject.gamemodlauncher] from com.android.internal.policy.PhoneWindow.updateForceLightNavigationBar:4274 com.android.internal.policy.DecorView.updateColorViews:1547 com.android.internal.policy.PhoneWindow.dispatchWindowAttributesChanged:3252 android.view.Window.setFlags:1153 com.android.internal.policy.PhoneWindow.generateLayout:2474 
+12-03 23:40:20.971 I/ActivityManager(  913): Start proc 28360:com.yomiproject.gamemodlauncher/u0a782 for activity {com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity}
+12-03 23:40:20.981 I/SurfaceFlinger(  521): id=389 createSurf (0x0),-1 flag=80004, 6ed3d6d Splash Screen com.yomiproject.gamemodlauncher#0
+12-03 23:40:20.983 D/WindowManager(  913): w is invisible : 6ed3d6d Splash Screen com.yomiproject.gamemodlauncher
+12-03 23:40:20.983 D/WindowManager(  913): w is invisible : 6ed3d6d Splash Screen com.yomiproject.gamemodlauncher
+12-03 23:40:20.986 V/WindowManager(  913): Relayout Window{6ed3d6d u0 Splash Screen com.yomiproject.gamemodlauncher}: viewVisibility=0 req=1080x2220
+12-03 23:40:20.988 I/SurfaceFlinger(  521): id=390 createSurf (1080x2220),1 flag=404, Splash Screen com.yomiproject.gamemodlauncher#0
+12-03 23:40:20.990 D/WindowManager(  913): makeSurface duration=1 name=Splash Screen com.yomiproject.gamemodlauncher
+12-03 23:40:20.993 I/ActivityManager(  913): DSS OFF for com.yomiproject.gamemodlauncher
+12-03 23:40:21.002 D/GamePkgDataHelper(  913): notifyAppCreate(), pkgName: com.yomiproject.gamemodlauncher, sendRet: true
+12-03 23:40:21.002 D/GameManagerService(  913): onLooperPrepared(), msg: { when=0 what=10010 obj=com.yomiproject.gamemodlauncher target=com.samsung.android.game.GameManagerService$FgCheckThread$1 }
+12-03 23:40:21.002 D/GameManagerService(  913): handleMessage(), received MSG_APP_CREATE of pkgName: com.yomiproject.gamemodlauncher
+12-03 23:40:21.004 D/MARsPolicyManager(  913): onPackageResumedFG pkgName = com.yomiproject.gamemodlauncher, userId = 0
+12-03 23:40:21.008 D/WindowManager(  913): finishDrawingWindow: Window{6ed3d6d u0 Splash Screen com.yomiproject.gamemodlauncher} mDrawState=DRAW_PENDING
+12-03 23:40:21.015 V/WindowManager(  913): performShow on Window{6ed3d6d u0 Splash Screen com.yomiproject.gamemodlauncher}: mDrawState=READY_TO_SHOW readyForDisplay=false starting=true during animation: policyVis=true parentHidden=false tok.hiddenRequested=false tok.hidden=true animating=true tok animating=true Callers=com.android.server.wm.WindowState.performShowLocked:4819 com.android.server.wm.WindowStateAnimator.commitFinishDrawingLocked:415 com.android.server.wm.DisplayContent.lambda$new$8$DisplayContent:1026 com.android.server.wm.-$$Lambda$DisplayContent$qxt4izS31fb0LF2uo_OF9DMa7gc.accept:4 
+12-03 23:40:21.020 D/WindowManager(  913): setSystemUiVisibility: displayId=0, vis=0x8018, fullVis=0x0, dockVis=0x0, win=Window{6ed3d6d u0 Splash Screen com.yomiproject.gamemodlauncher}
+12-03 23:40:21.029 D/PkgPredictorService(  913): com.yomiproject.gamemodlauncher go to foreground!
+12-03 23:40:21.029 D/PkgPredictorService(  913): previous pkgs: com.yomiproject.gamemodlauncher,com.yomiproject.gamemodlauncher,com.yomihub.app running pkg: com.yomiproject.gamemodlauncher, uid: 0 is system: false
+12-03 23:40:21.029 D/PkgPredictorService-Collector(  913):  (hour:23 day:5 previous:[com.yomiproject.gamemodlauncher, com.yomiproject.gamemodlauncher, com.yomihub.app] activityName:unknown running:com.yomiproject.gamemodlauncher userId:0 screenOrientation:0 wifi:1 bt:1 predictTime:8 apkVersion:0.1.0 consumeTime:-1 preloaded:false>)
+12-03 23:40:21.029 D/PkgPredictorService-NapPreloadController(  913): User using: com.yomiproject.gamemodlauncher
+12-03 23:40:21.029 D/CodecSolution(  913): isMaxAspectPackageEx: com.yomiproject.gamemodlauncher : true(2)
+12-03 23:40:21.030 D/GamePkgDataHelper(  913): getSosPolicy(). com.yomiproject.gamemodlauncher
+12-03 23:40:21.030 D/GameManagerService(  913): identifyGamePackage. com.yomiproject.gamemodlauncher, mCurrentUserId: 0, callerUserId: 0
+12-03 23:40:21.030 D/GamePkgDataHelper(  913): getGamePkgData(). com.yomiproject.gamemodlauncher
+12-03 23:40:21.030 D/WifiLowLatency(  913): resume: com.yomiproject.gamemodlauncher
+12-03 23:40:21.033 I/SAMSUNGWALLET(24571): [Hint_SimpleHintProcessMonitor] isHomePackageRunning topPkgName = com.yomiproject.gamemodlauncher, topClsName = com.yomiproject.gamemodlauncher.MainActivity, return false , se : false
+12-03 23:40:21.033 D/GameManagerService(  913): identifyGamePackage. com.yomiproject.gamemodlauncher, mCurrentUserId: 0, callerUserId: 0
+12-03 23:40:21.034 D/GamePkgDataHelper(  913): getGamePkgData(). com.yomiproject.gamemodlauncher
+12-03 23:40:21.034 D/GameManagerService(  913): noteResumeComponent(), received resumed-component: com.yomiproject.gamemodlauncher
+12-03 23:40:21.034 D/GameManagerService(  913): onLooperPrepared(), msg: { when=0 what=10000 obj=ComponentInfo{com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity} target=com.samsung.android.game.GameManagerService$FgCheckThread$1 }
+12-03 23:40:21.034 D/GameManagerService(  913): notifyResumePause(). of pkg: com.yomiproject.gamemodlauncher, type: 4, isMinimized: false, isTunableApp: false
+12-03 23:40:21.035 D/GamePkgDataHelper(  913): getSosPolicy(). com.yomiproject.gamemodlauncher
+12-03 23:40:21.035 D/WindowManager(  913): finishDrawingWindow: Window{6ed3d6d u0 Splash Screen com.yomiproject.gamemodlauncher} mDrawState=HAS_DRAWN
+12-03 23:40:21.049 I/SurfaceFlinger(  521):      DEVICE | 0x76896ad580 | 0002 | RGBA_8888 |   0.0    0.0 1080.0 2220.0 |    0    0 1080 2220 | Splash Screen com.yomiproject.gamemodlauncher#0
+12-03 23:40:21.063 I/SurfaceFlinger(  521):      DEVICE | 0x76896ad580 | 0002 | RGBA_8888 |   0.0    0.0 1080.0 2220.0 |    0    0 1080 2220 | Splash Screen com.yomiproject.gamemodlauncher#0
+12-03 23:40:21.066 D/GameManagerService(  913): identifyGamePackage. com.yomiproject.gamemodlauncher, mCurrentUserId: 0, callerUserId: 0
+12-03 23:40:21.066 D/GamePkgDataHelper(  913): getGamePkgData(). com.yomiproject.gamemodlauncher
+12-03 23:40:21.070 D/GameManagerService(  913): identifyForegroundApp. com.yomiproject.gamemodlauncher, mCurrentUserId: 0, callerUserId: 0
+12-03 23:40:21.070 D/GamePkgDataHelper(  913): getGamePkgData(). com.yomiproject.gamemodlauncher
+12-03 23:40:21.160 D/MdnieScenarioControlService(  913):  packageName : com.yomiproject.gamemodlauncher    className : com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:21.192 I/SurfaceFlinger(  521): id=391 createSurf (0x0),-1 flag=80004, e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity#0
+12-03 23:40:21.393 W/WifiTransportLayerUtils(  913): getApplicationCategory - IOException com.yomiproject.gamemodlauncher
+12-03 23:40:21.403 V/WindowManager(  913): Relayout Window{e0a3177 u0 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity}: viewVisibility=0 req=1080x2220
+12-03 23:40:21.404 I/SurfaceFlinger(  521): id=392 createSurf (1080x2220),1 flag=404, com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity$_28360#0
+12-03 23:40:21.405 D/WindowManager(  913): makeSurface duration=1 name=com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity$_28360
+12-03 23:40:21.405 V/WindowManager(  913): Changing focus from null to Window{e0a3177 u0 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity} displayId=0 Callers=com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:204 com.android.server.wm.WindowManagerService.updateFocusedWindowLocked:6458 com.android.server.wm.WindowManagerService.relayoutWindow:2618 com.android.server.wm.Session.relayout:202 android.view.IWindowSession$Stub.onTransact:716 com.android.server.wm.Session.onTransact:142 
+12-03 23:40:21.406 I/WindowManager(  913): Focus moving from null to Window{e0a3177 u0 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity} displayId=0
+12-03 23:40:21.407 D/WindowManager(  913): w is invisible : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:21.407 D/WindowManager(  913): w is invisible : 6ed3d6d Splash Screen com.yomiproject.gamemodlauncher
+12-03 23:40:21.407 D/WindowManager(  913): windowMattersToAccessibility, check : 6ed3d6d Splash Screen com.yomiproject.gamemodlauncher
+12-03 23:40:21.407 D/WindowManager(  913): windowMattersToAccessibility : 6ed3d6d Splash Screen com.yomiproject.gamemodlauncher
+12-03 23:40:21.407 D/WindowManager(  913): windowMattersToAccessibility, check : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:21.407 I/WindowManager(  913): Gaining focus: Window{e0a3177 u0 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity}
+12-03 23:40:21.501 I/Finsky  (32138): [2] AIM: AppInfoCacheUpdater -> invalidating apps: [com.yomiproject.gamemodlauncher]
+12-03 23:40:21.550 I/Finsky  (32138): [20301] AIM: AppInfoManager-Perf > OnDeviceAppInfo > cacheHitCount=0, cacheMissCount=1. Missed  in cache (limit 10) : [com.yomiproject.gamemodlauncher]
+12-03 23:40:21.571 D/WindowManager(  913): finishDrawingWindow: Window{e0a3177 u0 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity} mDrawState=DRAW_PENDING
+12-03 23:40:21.576 D/PkgPredictorService(  913): pkg:com.yomiproject.gamemodlauncher activity:com.yomiproject.gamemodlauncher.MainActivity thisTime:732
+12-03 23:40:21.582 D/[AirCmd]_RemoteSpenMainController( 3356): hasGeneralAction : packageName is com.yomiproject.gamemodlauncher, activityName is com.yomiproject.gamemodlauncher.MainActivity, hasActions is false
+12-03 23:40:21.584 I/WindowManager(  913): Reparenting to leash, surface=Surface(name=6ed3d6d Splash Screen com.yomiproject.gamemodlauncher)/@0xd763c4b
+12-03 23:40:21.584 I/SurfaceFlinger(  521): id=393 createSurf (0x0),-1 flag=80004, Surface(name=6ed3d6d Splash Screen com.yomiproject.gamemodlauncher)/@0xd763c4b - animation-leash#0
+12-03 23:40:21.585 D/WindowManager(  913): makeSurface duration=1 leash=Surface(name=Surface(name=6ed3d6d Splash Screen com.yomiproject.gamemodlauncher)/@0xd763c4b - animation-leash)/@0x715ef41
+12-03 23:40:21.590 I/WindowManager(  913): Reparenting to original parent: Surface(name=AppWindowToken{fec7f0f token=Token{13f8c6e ActivityRecord{ff107e9 u0 com.yomiproject.gamemodlauncher/.MainActivity t822}}})/@0xc0fe172, destroyLeash=true, surface=Surface(name=6ed3d6d Splash Screen com.yomiproject.gamemodlauncher)/@0xd763c4b
+12-03 23:40:21.591 D/[AirCmd]_RemoteSpenMainController( 3356): onSwitch : package is com.yomiproject.gamemodlauncher   and activity is com.yomiproject.gamemodlauncher.MainActivity and isBleConnected is true and hasActions is false
+12-03 23:40:21.596 E/WindowManager(  913): win=Window{6ed3d6d u0 Splash Screen com.yomiproject.gamemodlauncher EXITING} destroySurfaces: appStopped=false win.mWindowRemovalAllowed=true win.mRemoveOnExit=true win.mViewVisibility=0 caller=com.android.server.wm.AppWindowToken.destroySurfaces:1249 com.android.server.wm.AppWindowToken.destroySurfaces:1230 com.android.server.wm.WindowState.onExitAnimationDone:5189 com.android.server.wm.WindowStateAnimator.onAnimationFinished:320 com.android.server.wm.WindowState.onAnimationFinished:5630 com.android.server.wm.-$$Lambda$yVRF8YoeNdTa8GR1wDStVsHu8xM.run:2 com.android.server.wm.SurfaceAnimator.lambda$getFinishedCallback$0$SurfaceAnimator:100 
+12-03 23:40:21.597 I/WindowManager(  913): Destroying surface Surface(name=Splash Screen com.yomiproject.gamemodlauncher)/@0x1b2ce3b called by com.android.server.wm.WindowStateAnimator.destroySurface:1834 com.android.server.wm.WindowStateAnimator.destroySurfaceLocked:733 com.android.server.wm.WindowState.destroySurfaceUnchecked:3649 com.android.server.wm.WindowState.destroySurface:3623 com.android.server.wm.AppWindowToken.destroySurfaces:1249 com.android.server.wm.AppWindowToken.destroySurfaces:1230 com.android.server.wm.WindowState.onExitAnimationDone:5189 com.android.server.wm.WindowStateAnimator.onAnimationFinished:320 
+12-03 23:40:21.597 I/Layer   (  521): id=390 removeFromCurrentState Splash Screen com.yomiproject.gamemodlauncher#0 (72)
+12-03 23:40:21.598 I/SurfaceFlinger(  521):      DEVICE | 0x766b892f80 | 0002 | RGBA_8888 |   0.0    0.0 1080.0 2220.0 |    0    0 1080 2220 | com.yomiproject.gamemodlauncher/com.[...]amemodlauncher.MainActivity$_28360#0
+12-03 23:40:21.599 I/Layer   (  521): id=389 removeFromCurrentState 6ed3d6d Splash Screen com.yomiproject.gamemodlauncher#0 (72)
+12-03 23:40:21.599 I/Layer   (  521): id=393 removeFromCurrentState Surface(name=6ed3d6d Splash Screen com.yomiproject.gamemodlauncher)/@0xd763c4b - animation-leash#0 (72)
+12-03 23:40:21.599 I/SurfaceFlinger(  521): id=389 Removed 6ed3d6d Splash Screen com.yomiproject.gamemodlauncher#0 (72)
+12-03 23:40:21.599 I/SurfaceFlinger(  521): id=393 Removed Surface(name=6ed3d6d Splash Screen com.yomiproject.gamemodlauncher)/@0xd763c4b - animation-leash#0 (72)
+12-03 23:40:21.599 I/SurfaceFlinger(  521): id=390 Removed Splash Screen com.yomiproject.gamemodlauncher#0 (72)
+12-03 23:40:21.604 I/Layer   (  521): id=393[1] Destroyed Surface(name=6ed3d6d Splash Screen com.yomiproject.gamemodlauncher)/@0xd763c4b - animation-leash#0
+12-03 23:40:21.604 I/Layer   (  521): id=389[1] Destroyed 6ed3d6d Splash Screen com.yomiproject.gamemodlauncher#0
+12-03 23:40:21.604 I/Layer   (  521): id=390[1] Destroyed Splash Screen com.yomiproject.gamemodlauncher#0
+12-03 23:40:21.625 V/InputMethodManager(28360): Starting input: tba=com.yomiproject.gamemodlauncher ic=null mNaviBarColor -855310 mIsGetNaviBarColorSuccess true , NavVisible : true , NavTrans : false
+12-03 23:40:21.643 V/InputMethodManager(28360): Starting input: tba=com.yomiproject.gamemodlauncher ic=null mNaviBarColor -855310 mIsGetNaviBarColorSuccess true , NavVisible : true , NavTrans : false
+12-03 23:40:21.660 D/CodecSolution(  913): isMaxAspectPackageEx: com.yomiproject.gamemodlauncher : true(2)
+12-03 23:40:21.662 I/SAMSUNGWALLET(24571): [Hint_SimpleHintProcessMonitor] isHomePackageRunning topPkgName = com.yomiproject.gamemodlauncher, topClsName = com.yomiproject.gamemodlauncher.MainActivity, return false , se : false
+12-03 23:40:21.679 D/WindowManager(  913): w is invisible : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:21.679 D/WindowManager(  913): windowMattersToAccessibility, check : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:21.790 D/MdnieScenarioControlService(  913):  packageName : com.yomiproject.gamemodlauncher    className : com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:21.805 I/Finsky  (32138): [20314] Asset module broadcast after update successful for package com.yomiproject.gamemodlauncher.
+12-03 23:40:22.873 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to cm.aptoide.pt/.install.InstalledBroadcastReceiver
+12-03 23:40:22.877 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+12-03 23:40:22.878 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-03 23:40:22.878 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.samsung.android.beaconmanager/.BeaconBroadcastReceiver
+12-03 23:40:22.879 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.samsung.android.calendar/com.samsung.android.app.calendar.model.settings.receiver.UpdateReceiver
+12-03 23:40:22.879 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.sec.android.app.samsungapps/.receiver.PackageAddedReceiver
+12-03 23:40:22.880 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.sec.android.app.samsungapps/com.samsung.android.iap.receiver.IapReceiver
+12-03 23:40:22.883 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.sec.imsservice/com.sec.internal.tapi.service.receiver.PackageEventReceiver
+12-03 23:40:22.887 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.sec.imsservice/com.sec.internal.ims.imsservice.ImsIntentReceiver
+12-03 23:40:22.888 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to app.revanced.android.photos/com.google.android.apps.photos.account.full.FetchAccountPropertiesAppUpgradeBroadcastReceiver
+12-03 23:40:22.888 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to app.revanced.android.photos/com.google.android.apps.photos.account.full.SyncAccountsForLoginBroadcastReceiver
+12-03 23:40:22.888 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to app.revanced.android.photos/com.google.android.apps.photos.notificationchannels.AppUpdateBroadcastReceiver
+12-03 23:40:22.889 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.google.android.apps.nbu.files/.documentbrowser.browselanding.rootcontainerlist.receiver.PackageChangeReceiver_Receiver
+12-03 23:40:22.889 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) } to com.zing.zalo/.receiver.ZaloReceiver
+12-03 23:40:23.097 I/CameraFilterIntentReceiver(32432): pkgName : com.yomiproject.gamemodlauncher
+12-03 23:40:23.255 I/CameraFilterInstaller(32432): removeFromFS : com.yomiproject.gamemodlauncher, cursor size : 0
+12-03 23:40:23.375 I/CameraFilterInstaller(32432): Delete DB result : com.yomiproject.gamemodlauncher, 0
+12-03 23:40:23.415 I/EdgeLightingReceiver(32455): com.samsung.android.app.edgelighting.PACKAGE_REMOVED com.yomiproject.gamemodlauncher
+12-03 23:40:23.419 I/EdgeLightingSettingManager(32455): removeSilentInstalledPackage : off, packageName = com.yomiproject.gamemodlauncher
+12-03 23:40:23.450 I/CameraFilterIntentReceiver(32432): pkgName : com.yomiproject.gamemodlauncher
+12-03 23:40:23.458 I/EdgeLightingReceiver(32455): com.samsung.android.app.edgelighting.PACKAGE_ADDED com.yomiproject.gamemodlauncher
+12-03 23:40:23.492 I/EdgeLightingReceiver(32455): com.samsung.android.app.edgelighting.PACKAGE_REPLACED com.yomiproject.gamemodlauncher
+12-03 23:40:23.493 I/EdgeLightingSettingManager(32455): replaceSilentInstalledPackage : false, packageName = com.yomiproject.gamemodlauncher
+12-03 23:40:23.676 W/BroadcastQueue(  913): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_RESTARTED dat=package:com.yomiproject.gamemodlauncher flg=0x10 (has extras) } to android/com.kddi.android.CpaNotiReceiver
+12-03 23:40:24.638 I/GameManagerService(  913): PkgInstallationReceiver, onPackageUpdateFinished : com.yomiproject.gamemodlauncher uid : 10782 userID : UserHandle{0}
+12-03 23:40:24.638 D/MetaDataCollector(  913): onReceive: done pkgName=com.yomiproject.gamemodlauncher
+12-03 23:40:24.639 D/GameManagerService:GosNotifyThread(  913): notifyPackageChangedToGos(), before send intent to GOS. type:2, changeType: 8, packageName:com.yomiproject.gamemodlauncher
+12-03 23:40:24.871 I/GOS:MainIntentService(32672): onHandleIntent(). changeType(REPLACED), packageName(com.yomiproject.gamemodlauncher), UserHandle(0), Installed(true)
+12-03 23:40:24.872 D/GOS:SystemEventReactor(32672): onPackageUpdated(). packageName: com.yomiproject.gamemodlauncher, versionCode: 3010
+12-03 23:40:24.878 D/GOS:EventSubscriptionDbHelper(32672): getSubscriberApps(com.yomiproject.gamemodlauncher)
+12-03 23:40:24.903 D/GameManagerService(  913): identifyForegroundApp. com.yomiproject.gamemodlauncher, mCurrentUserId: 0, callerUserId: 0
+12-03 23:40:24.903 D/GamePkgDataHelper(  913): getGamePkgData(). com.yomiproject.gamemodlauncher
+12-03 23:40:24.912 D/LauncherAppsService(  913): onReceive: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.yomiproject.gamemodlauncher flg=0x4000010 (has extras) }
+12-03 23:40:24.916 D/RecommendedItemsProvider( 1898): onPackageChanged: com.yomiproject.gamemodlauncher / UserHandle{0}
+12-03 23:40:24.916 D/RecommendedItemsProvider( 1898): onPackageRemoved: com.yomiproject.gamemodlauncher / UserHandle{0}
+12-03 23:40:24.917 D/PackageUpdatedTask( 1898): mAllAppsList.updatePackage com.yomiproject.gamemodlauncher
+12-03 23:40:24.921 D/RecommendedItemsProvider( 1898): onPackageAdded: com.yomiproject.gamemodlauncher / UserHandle{0}
+12-03 23:40:24.921 D/TaskIconCache( 1898): onPackageChanged = com.yomiproject.gamemodlauncher
+12-03 23:40:24.931 D/MetaDataCollector(  913): onReceive: done pkgName=com.yomiproject.gamemodlauncher
+12-03 23:40:25.021 I/AppIconSolution( 1898): getThemeIconWithBG called with public API, pkg = com.yomiproject.gamemodlauncher
+12-03 23:40:25.021 I/LauncherActivityInfo( 1898): packageName: com.yomiproject.gamemodlauncher, useThemeIcon: false, height: 288, width: 288, density: 640
+12-03 23:40:25.043 D/PackageUpdatedTask( 1898): modified, appInfo : AppInfo(id=335 type=APP hidden=0 container=-102 screen=1 rank=19 user=UserHandle{0} title=Yomi-Game Mod Launcher componentName=ComponentInfo{com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity} screenType=0)
+12-03 23:40:25.125 I/PostPositionOperator( 1898): addItem() - com.yomiproject.gamemodlauncher, isWidgetOnly : true
+12-03 23:40:25.239 D/AndroidRuntime(32716): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 23:40:25.253 I/AndroidRuntime(32716): Using default boot image
+12-03 23:40:25.253 I/AndroidRuntime(32716): Leaving lock profiling enabled
+12-03 23:40:25.261 D/AndroidRuntime(32716): addProductProperty
+12-03 23:40:25.261 D/AndroidRuntime(32716): addProductProperty: pBrand1 != NULL
+12-03 23:40:25.261 D/AndroidRuntime(32716): addProductProperty: else
+12-03 23:40:25.674 D/AndroidRuntime(32716): Calling main entry com.android.commands.uiautomator.Launcher
+12-03 23:40:26.216 D/LauncherAppsService(  913): onReceive: Intent { act=android.intent.action.PACKAGE_RESTARTED dat=package:com.yomiproject.gamemodlauncher flg=0x10 (has extras) }
+12-03 23:40:26.262 I/ActivityTaskManager(  913): Displayed com.yomiproject.gamemodlauncher/.MainActivity: +732ms
+12-03 23:40:26.395 D/ProfileInstaller(28360): Installing profile for com.yomiproject.gamemodlauncher
+12-03 23:40:26.914 D/WindowManager(  913): w is invisible : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:26.914 D/WindowManager(  913): windowMattersToAccessibility, check : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:26.977 D/AndroidRuntime(32716): Shutting down VM
+12-03 23:40:27.059 D/GameManagerService(  913): identifyGamePackage. com.yomiproject.gamemodlauncher, mCurrentUserId: 0, callerUserId: 0
+12-03 23:40:27.059 D/GamePkgDataHelper(  913): getGamePkgData(). com.yomiproject.gamemodlauncher
+12-03 23:40:28.416 D/AndroidRuntime(  465): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 23:40:28.421 I/AndroidRuntime(  465): Using default boot image
+12-03 23:40:28.421 I/AndroidRuntime(  465): Leaving lock profiling enabled
+12-03 23:40:28.423 D/AndroidRuntime(  465): addProductProperty
+12-03 23:40:28.423 D/AndroidRuntime(  465): addProductProperty: pBrand1 != NULL
+12-03 23:40:28.423 D/AndroidRuntime(  465): addProductProperty: else
+12-03 23:40:28.561 D/AndroidRuntime(  465): Calling main entry com.android.commands.uiautomator.Launcher
+12-03 23:40:30.677 D/WindowManager(  913): w is invisible : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:30.677 D/WindowManager(  913): windowMattersToAccessibility, check : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:30.687 D/AndroidRuntime(  465): Shutting down VM
+12-03 23:40:32.515 D/AndroidRuntime(  727): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 23:40:32.519 I/AndroidRuntime(  727): Using default boot image
+12-03 23:40:32.519 I/AndroidRuntime(  727): Leaving lock profiling enabled
+12-03 23:40:32.522 D/AndroidRuntime(  727): addProductProperty
+12-03 23:40:32.522 D/AndroidRuntime(  727): addProductProperty: pBrand1 != NULL
+12-03 23:40:32.522 D/AndroidRuntime(  727): addProductProperty: else
+12-03 23:40:32.642 D/AndroidRuntime(  727): Calling main entry com.android.commands.input.Input
+12-03 23:40:32.667 D/AndroidRuntime(  727): Shutting down VM
+12-03 23:40:34.029 D/AndroidRuntime(  832): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 23:40:34.032 I/AndroidRuntime(  832): Using default boot image
+12-03 23:40:34.032 I/AndroidRuntime(  832): Leaving lock profiling enabled
+12-03 23:40:34.034 D/AndroidRuntime(  832): addProductProperty
+12-03 23:40:34.034 D/AndroidRuntime(  832): addProductProperty: pBrand1 != NULL
+12-03 23:40:34.034 D/AndroidRuntime(  832): addProductProperty: else
+12-03 23:40:34.143 D/AndroidRuntime(  832): Calling main entry com.android.commands.uiautomator.Launcher
+12-03 23:40:35.285 D/WindowManager(  913): w is invisible : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:35.285 D/WindowManager(  913): windowMattersToAccessibility, check : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:35.288 D/AndroidRuntime(  832): Shutting down VM
+12-03 23:40:35.759 D/AndroidRuntime(  937): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 23:40:35.766 I/AndroidRuntime(  937): Using default boot image
+12-03 23:40:35.766 I/AndroidRuntime(  937): Leaving lock profiling enabled
+12-03 23:40:35.768 D/AndroidRuntime(  937): addProductProperty
+12-03 23:40:35.768 D/AndroidRuntime(  937): addProductProperty: pBrand1 != NULL
+12-03 23:40:35.768 D/AndroidRuntime(  937): addProductProperty: else
+12-03 23:40:35.884 D/AndroidRuntime(  937): Calling main entry com.android.commands.input.Input
+12-03 23:40:35.912 D/AndroidRuntime(  937): Shutting down VM
+12-03 23:40:39.278 D/AndroidRuntime( 1036): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 23:40:39.282 I/AndroidRuntime( 1036): Using default boot image
+12-03 23:40:39.282 I/AndroidRuntime( 1036): Leaving lock profiling enabled
+12-03 23:40:39.285 D/AndroidRuntime( 1036): addProductProperty
+12-03 23:40:39.285 D/AndroidRuntime( 1036): addProductProperty: pBrand1 != NULL
+12-03 23:40:39.285 D/AndroidRuntime( 1036): addProductProperty: else
+12-03 23:40:39.421 D/AndroidRuntime( 1036): Calling main entry com.android.commands.uiautomator.Launcher
+12-03 23:40:40.759 D/WindowManager(  913): w is invisible : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:40.760 D/WindowManager(  913): windowMattersToAccessibility, check : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:40.790 D/AndroidRuntime( 1036): Shutting down VM
+12-03 23:40:41.270 D/AndroidRuntime( 1067): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 23:40:41.274 I/AndroidRuntime( 1067): Using default boot image
+12-03 23:40:41.274 I/AndroidRuntime( 1067): Leaving lock profiling enabled
+12-03 23:40:41.276 D/AndroidRuntime( 1067): addProductProperty
+12-03 23:40:41.276 D/AndroidRuntime( 1067): addProductProperty: pBrand1 != NULL
+12-03 23:40:41.276 D/AndroidRuntime( 1067): addProductProperty: else
+12-03 23:40:41.390 D/AndroidRuntime( 1067): Calling main entry com.android.commands.input.Input
+12-03 23:40:41.451 D/AndroidRuntime( 1067): Shutting down VM
+12-03 23:40:47.718 D/AndroidRuntime( 1703): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 23:40:47.729 I/AndroidRuntime( 1703): Using default boot image
+12-03 23:40:47.729 I/AndroidRuntime( 1703): Leaving lock profiling enabled
+12-03 23:40:47.735 D/AndroidRuntime( 1703): addProductProperty
+12-03 23:40:47.735 D/AndroidRuntime( 1703): addProductProperty: pBrand1 != NULL
+12-03 23:40:47.735 D/AndroidRuntime( 1703): addProductProperty: else
+12-03 23:40:47.921 D/AndroidRuntime( 1703): Calling main entry com.android.commands.uiautomator.Launcher
+12-03 23:40:49.093 D/WindowManager(  913): w is invisible : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:49.093 D/WindowManager(  913): windowMattersToAccessibility, check : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:49.108 D/AndroidRuntime( 1703): Shutting down VM
+12-03 23:40:49.605 D/AndroidRuntime( 1963): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 23:40:49.609 I/AndroidRuntime( 1963): Using default boot image
+12-03 23:40:49.609 I/AndroidRuntime( 1963): Leaving lock profiling enabled
+12-03 23:40:49.612 D/AndroidRuntime( 1963): addProductProperty
+12-03 23:40:49.612 D/AndroidRuntime( 1963): addProductProperty: pBrand1 != NULL
+12-03 23:40:49.612 D/AndroidRuntime( 1963): addProductProperty: else
+12-03 23:40:49.746 D/AndroidRuntime( 1963): Calling main entry com.android.commands.input.Input
+12-03 23:40:49.763 D/AndroidRuntime( 1963): Shutting down VM
+12-03 23:40:52.103 D/AndroidRuntime( 2174): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 23:40:52.107 I/AndroidRuntime( 2174): Using default boot image
+12-03 23:40:52.107 I/AndroidRuntime( 2174): Leaving lock profiling enabled
+12-03 23:40:52.110 D/AndroidRuntime( 2174): addProductProperty
+12-03 23:40:52.110 D/AndroidRuntime( 2174): addProductProperty: pBrand1 != NULL
+12-03 23:40:52.110 D/AndroidRuntime( 2174): addProductProperty: else
+12-03 23:40:52.249 D/AndroidRuntime( 2174): Calling main entry com.android.commands.uiautomator.Launcher
+12-03 23:40:53.534 D/WindowManager(  913): w is invisible : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:53.535 D/WindowManager(  913): windowMattersToAccessibility, check : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:53.562 D/AndroidRuntime( 2174): Shutting down VM
+12-03 23:40:55.741 D/AndroidRuntime( 2273): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 23:40:55.745 I/AndroidRuntime( 2273): Using default boot image
+12-03 23:40:55.745 I/AndroidRuntime( 2273): Leaving lock profiling enabled
+12-03 23:40:55.748 D/AndroidRuntime( 2273): addProductProperty
+12-03 23:40:55.748 D/AndroidRuntime( 2273): addProductProperty: pBrand1 != NULL
+12-03 23:40:55.748 D/AndroidRuntime( 2273): addProductProperty: else
+12-03 23:40:55.881 D/AndroidRuntime( 2273): Calling main entry com.android.commands.uiautomator.Launcher
+12-03 23:40:57.138 D/WindowManager(  913): w is invisible : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:57.138 D/WindowManager(  913): windowMattersToAccessibility, check : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:40:57.160 D/AndroidRuntime( 2273): Shutting down VM
+12-03 23:41:00.266 D/AndroidRuntime( 2320): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 23:41:00.268 I/AndroidRuntime( 2320): Using default boot image
+12-03 23:41:00.268 I/AndroidRuntime( 2320): Leaving lock profiling enabled
+12-03 23:41:00.270 D/AndroidRuntime( 2320): addProductProperty
+12-03 23:41:00.270 D/AndroidRuntime( 2320): addProductProperty: pBrand1 != NULL
+12-03 23:41:00.270 D/AndroidRuntime( 2320): addProductProperty: else
+12-03 23:41:00.405 D/AndroidRuntime( 2320): Calling main entry com.android.commands.uiautomator.Launcher
+12-03 23:41:01.734 D/WindowManager(  913): w is invisible : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:41:01.735 D/WindowManager(  913): windowMattersToAccessibility, check : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:41:01.763 D/AndroidRuntime( 2320): Shutting down VM
+12-03 23:41:03.292 D/AndroidRuntime( 2574): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 23:41:03.296 I/AndroidRuntime( 2574): Using default boot image
+12-03 23:41:03.297 I/AndroidRuntime( 2574): Leaving lock profiling enabled
+12-03 23:41:03.299 D/AndroidRuntime( 2574): addProductProperty
+12-03 23:41:03.299 D/AndroidRuntime( 2574): addProductProperty: pBrand1 != NULL
+12-03 23:41:03.299 D/AndroidRuntime( 2574): addProductProperty: else
+12-03 23:41:03.442 D/AndroidRuntime( 2574): Calling main entry com.android.commands.uiautomator.Launcher
+12-03 23:41:04.328 D/GameManagerService(  913): identifyForegroundApp. com.yomiproject.gamemodlauncher, mCurrentUserId: 0, callerUserId: 0
+12-03 23:41:04.328 D/GamePkgDataHelper(  913): getGamePkgData(). com.yomiproject.gamemodlauncher
+12-03 23:41:04.329 D/GameManagerService(  913): identifyGamePackage. com.yomiproject.gamemodlauncher, mCurrentUserId: 0, callerUserId: 0
+12-03 23:41:04.329 D/GamePkgDataHelper(  913): getGamePkgData(). com.yomiproject.gamemodlauncher
+12-03 23:41:04.625 D/WindowManager(  913): w is invisible : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:41:04.625 D/WindowManager(  913): windowMattersToAccessibility, check : e0a3177 com.yomiproject.gamemodlauncher/com.yomiproject.gamemodlauncher.MainActivity
+12-03 23:41:04.663 D/AndroidRuntime( 2574): Shutting down VM
+12-03 23:41:05.081 D/AndroidRuntime( 2843): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 23:41:05.085 I/AndroidRuntime( 2843): Using default boot image
+12-03 23:41:05.085 I/AndroidRuntime( 2843): Leaving lock profiling enabled
+12-03 23:41:05.088 D/AndroidRuntime( 2843): addProductProperty
+12-03 23:41:05.088 D/AndroidRuntime( 2843): addProductProperty: pBrand1 != NULL
+12-03 23:41:05.088 D/AndroidRuntime( 2843): addProductProperty: else
+12-03 23:41:05.223 D/AndroidRuntime( 2843): Calling main entry com.android.commands.input.Input
+12-03 23:41:05.245 D/AndroidRuntime( 2843): Shutting down VM

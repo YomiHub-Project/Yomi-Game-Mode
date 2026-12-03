@@ -6,12 +6,14 @@ import androidx.documentfile.provider.DocumentFile
 import com.yomiproject.gamemodlauncher.core.AppLogger
 import com.yomiproject.gamemodlauncher.core.AppPrefs
 import com.yomiproject.gamemodlauncher.core.ArchiveExtractor
+import com.yomiproject.gamemodlauncher.core.ModIniTools
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.net.URLEncoder
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -44,6 +46,7 @@ object ModRepository {
         val dirs = modsDir.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }
             ?.sortedBy { stripDisabled(it.name).lowercase() }
             ?: return@withContext emptyList()
+        val hashDb = runCatching { CatalogRepository.getCachedHashDb(context, gameId) }.getOrElse { emptyMap() }
 
         dirs.map { dir ->
             val enabled = !isDisabledFolder(dir.name)
@@ -52,6 +55,7 @@ object ModRepository {
             var fileCount = 0
             var sizeBytes = 0L
             var previewPath: String? = null
+            var hasPak = false
             val keys = LinkedHashSet<String>()
             var groupName = ""
 
@@ -60,6 +64,9 @@ object ModRepository {
                     fileCount++
                     sizeBytes += f.length()
                     val lname = f.name.lowercase()
+                    if (lname.endsWith(".pak") || lname.endsWith(".utoc") || lname.endsWith(".ucas")) {
+                        hasPak = true
+                    }
                     if (lname.endsWith(".ini") && !lname.endsWith(".yomi.bak")) {
                         iniCount++
                         if (keys.size < 6) {
@@ -76,7 +83,7 @@ object ModRepository {
                             }
                         }
                     }
-                    if (previewPath == null && (lname.startsWith("preview.") || lname.endsWith(".png") || lname.endsWith(".jpg") || lname.endsWith(".webp"))) {
+                    if (previewPath == null && (lname.startsWith("preview.") || lname.endsWith(".png") || lname.endsWith(".jpg") || lname.endsWith(".webp") || lname.endsWith(".gif"))) {
                         previewPath = f.absolutePath
                     }
                 }
@@ -89,8 +96,8 @@ object ModRepository {
             if (metaFile.isFile) {
                 runCatching {
                     val m = JSONObject(metaFile.readText(Charsets.UTF_8))
-                    sourceUrl = m.optString("sourceUrl")
-                    downloadPageUrl = m.optString("downloadPageUrl")
+                    sourceUrl = m.optString("pageUrl").ifBlank { m.optString("sourceUrl") }
+                    downloadPageUrl = m.optString("downloadUrl").ifBlank { m.optString("downloadPageUrl") }
                     sourceModId = m.optString("modId")
                     groupName = m.optString("category")
                 }
@@ -101,6 +108,15 @@ object ModRepository {
                     sourceUrl = lines.getOrNull(0) ?: ""
                     downloadPageUrl = lines.getOrNull(1) ?: sourceUrl
                 }
+            }
+
+            val character = if (hashDb.isNotEmpty()) {
+                runCatching { ModIniTools.detectCharacter(dir, hashDb) }.getOrElse { "" }
+            } else ""
+            val modTypeTag = when {
+                iniCount > 0 -> "3dmigoto"
+                hasPak -> "pak"
+                else -> ""
             }
 
             ModItem(
@@ -116,7 +132,9 @@ object ModRepository {
                 sourceUrl = sourceUrl,
                 downloadPageUrl = downloadPageUrl,
                 sourceModId = sourceModId,
-                previewPath = previewPath
+                previewPath = previewPath,
+                character = character,
+                modTypeTag = modTypeTag
             )
         }
     }
@@ -200,7 +218,8 @@ object ModRepository {
         sourceUrl: String = "",
         downloadPageUrl: String = "",
         modId: String = "",
-        sourceKey: String = ""
+        sourceKey: String = "",
+        category: String = ""
     ): ModItem? {
         val modsDir = getGameModsDir(context, gameId)
         val stage = File(context.cacheDir, "stage_${System.currentTimeMillis()}")
@@ -222,22 +241,31 @@ object ModRepository {
             }
             contentRoot.copyRecursively(targetDir, overwrite = true)
 
-            if (sourceUrl.isNotBlank() || downloadPageUrl.isNotBlank()) {
-                writeSourceMetadata(targetDir, sourceUrl, downloadPageUrl, modId, sourceKey)
+            if (sourceUrl.isNotBlank() || downloadPageUrl.isNotBlank() || modId.isNotBlank() || sourceKey.isNotBlank()) {
+                writeSourceMetadata(targetDir, sourceUrl, downloadPageUrl, modId, sourceKey, originalName, category)
             }
             mirrorToSafIfConfigured(context, gameId, targetDir)
+            val hashDb = runCatching { CatalogRepository.getCachedHashDb(context, gameId) }.getOrElse { emptyMap() }
+            val character = if (hashDb.isNotEmpty()) {
+                runCatching { ModIniTools.detectCharacter(targetDir, hashDb) }.getOrElse { "" }
+            } else ""
+            val iniCount = targetDir.walkTopDown().count {
+                it.isFile && it.name.lowercase().endsWith(".ini") && !it.name.lowercase().endsWith(".yomi.bak")
+            }
             AppLogger.info("Imported mod '${targetDir.name}' into $gameId")
             return ModItem(
                 folderName = targetDir.name,
                 displayName = targetDir.name,
                 path = targetDir.absolutePath,
                 enabled = true,
-                iniCount = 0,
+                iniCount = iniCount,
                 fileCount = targetDir.walkTopDown().count { it.isFile },
                 sizeBytes = targetDir.walkTopDown().filter { it.isFile }.sumOf { it.length() },
+                groupName = category,
                 sourceUrl = sourceUrl,
                 downloadPageUrl = downloadPageUrl,
-                sourceModId = modId
+                sourceModId = modId,
+                character = character
             )
         } finally {
             stage.deleteRecursively()
@@ -279,20 +307,36 @@ object ModRepository {
         }
     }
 
-    fun writeSourceMetadata(modDir: File, sourceUrl: String, downloadPageUrl: String, modId: String, sourceKey: String) {
+    fun writeSourceMetadata(
+        modDir: File,
+        sourceUrl: String,
+        downloadPageUrl: String,
+        modId: String,
+        sourceKey: String,
+        fileName: String = "",
+        category: String = ""
+    ) {
+        val pageUrl = sourceUrl.ifBlank { downloadPageUrl }
+        val dlUrl = downloadPageUrl.ifBlank { sourceUrl }
         val txt = buildString {
-            if (sourceUrl.isNotBlank()) appendLine(sourceUrl)
-            if (downloadPageUrl.isNotBlank() && downloadPageUrl != sourceUrl) appendLine(downloadPageUrl)
+            if (pageUrl.isNotBlank()) appendLine(pageUrl)
+            if (dlUrl.isNotBlank()) appendLine(dlUrl)
         }
         if (txt.isNotBlank()) {
             File(modDir, "source_url.txt").writeText(txt, Charsets.UTF_8)
         }
+        val now = System.currentTimeMillis()
         val meta = JSONObject()
-            .put("sourceUrl", sourceUrl)
-            .put("downloadPageUrl", downloadPageUrl.ifBlank { sourceUrl })
-            .put("modId", modId)
             .put("source", sourceKey)
-            .put("installedAt", System.currentTimeMillis())
+            .put("pageUrl", pageUrl)
+            .put("downloadUrl", dlUrl)
+            .put("fileName", fileName)
+            .put("time", now)
+            .put("modId", modId)
+            .put("category", category)
+            .put("sourceUrl", pageUrl)
+            .put("downloadPageUrl", dlUrl)
+            .put("installedAt", now)
         File(modDir, ".yomi_source.json").writeText(meta.toString(2), Charsets.UTF_8)
     }
 
@@ -433,6 +477,72 @@ object ModRepository {
             }
             changed to missing
         }
+
+    suspend fun checkGameBananaUpdates(context: Context, gameId: String): List<Pair<ModItem, ModSearchFile>> =
+        withContext(Dispatchers.IO) {
+            val mods = scanMods(context, gameId)
+            val updates = mutableListOf<Pair<ModItem, ModSearchFile>>()
+            for (m in mods) {
+                val metaFile = File(m.path, ".yomi_source.json")
+                if (!metaFile.isFile) continue
+                val meta = runCatching { JSONObject(metaFile.readText(Charsets.UTF_8)) }.getOrNull() ?: continue
+                val sourceKey = meta.optString("source")
+                val modId = meta.optString("modId").ifBlank { m.sourceModId }
+                if (!sourceKey.equals("gamebanana", ignoreCase = true) || modId.isBlank()) continue
+                val installedTime = meta.optLong("time", meta.optLong("installedAt", 0L))
+                val installedFile = meta.optString("fileName")
+
+                runCatching {
+                    val encodedId = URLEncoder.encode(modId, "UTF-8")
+                    val root = JSONObject(HttpClientProvider.getText("https://gamebanana.com/apiv11/Mod/$encodedId/ProfilePage"))
+                    val filesRaw = root.opt("_aFiles")
+                    val candidates = mutableListOf<Pair<Long, ModSearchFile>>()
+                    fun collectFile(fObj: JSONObject) {
+                        val name = fObj.optString("_sFile")
+                        val dlUrl = fObj.optString("_sDownloadUrl")
+                        if (name.isNotBlank() && dlUrl.isNotBlank()) {
+                            val tsMs = fObj.optLong("_tsDateAdded", 0L) * 1000L
+                            val size = fObj.optLong("_nFilesize", 0L)
+                            candidates.add(tsMs to ModSearchFile(name, dlUrl, size))
+                        }
+                    }
+                    if (filesRaw is JSONArray) {
+                        for (i in 0 until filesRaw.length()) filesRaw.optJSONObject(i)?.let(::collectFile)
+                    } else if (filesRaw is JSONObject) {
+                        filesRaw.keys().forEach { k -> filesRaw.optJSONObject(k)?.let(::collectFile) }
+                    }
+                    if (candidates.isEmpty()) return@runCatching
+                    val best = candidates.maxByOrNull { it.first } ?: candidates.first()
+                    val bestTs = best.first
+                    val bestFile = best.second
+                    val isNewer = when {
+                        installedTime > 0L && bestTs > 0L ->
+                            bestTs > installedTime || (installedFile.isNotBlank() && bestFile.name != installedFile && bestTs >= installedTime)
+                        installedFile.isNotBlank() -> bestFile.name != installedFile
+                        else -> true
+                    }
+                    if (isNewer) {
+                        updates.add(m.copy(hasUpdate = true, sourceModId = modId) to bestFile)
+                    }
+                }.onFailure {
+                    AppLogger.warn("checkGameBananaUpdates(${m.displayName}/$modId) failed: ${it.message}")
+                }
+            }
+            updates
+        }
+
+    suspend fun reapplyAll(context: Context, gameId: String): Int = withContext(Dispatchers.IO) {
+        val mods = scanMods(context, gameId)
+        var applied = 0
+        for (m in mods) {
+            if (m.enabled) {
+                mirrorToSafIfConfigured(context, gameId, File(m.path))
+                applied++
+            }
+        }
+        AppLogger.info("Reapplied $applied active mods ($gameId)")
+        applied
+    }
 
     fun sanitizeName(raw: String): String {
         val cleaned = raw.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().trim('.')

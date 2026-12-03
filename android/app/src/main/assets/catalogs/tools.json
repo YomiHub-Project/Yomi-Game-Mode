@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "updated": "2026-12-02",
+  "release": "https://github.com/YomiHub-Project/Yomi-Game-Mod-Fix/releases/tag/external-tools-2026.12.02",
+  "tools": [
+    {
+      "id": "gi-gamingfix",
+      "games": ["gi"],
+      "name": { "vi": "GamingFix – sửa mod Gaming (4.8)", "en": "GamingFix – Gaming mod fix (4.8)" },
+      "author": "Gustav0 (AGMG)",
+      "source": "https://github.com/YomiHub-Project/Yomi-Game-Mod-Fix/tree/main/tools/genshin-impact/gamingfix",
+      "license": "© AGMG – author permission",
+      "url": "https://github.com/YomiHub-Project/Yomi-Game-Mod-Fix/releases/download/external-tools-2026.12.02/GamingFix.exe",
+      "sha256": "6d7b6767109c2c9f52c151f56e4695a553cbb99e29f83fb69e4658f568165811",
+      "exe": "GamingFix.exe",
+      "args": "",
+      "archive": false,
+      "runInModFolder": true,
+      "console": true,
+      "note": {
+        "vi": "Chỉ cho mod nhân vật Gaming. Đổi hash cũ, dời slot texture và chỉnh màu NormalMap (xoá .dds gốc, tạo .png). Mod chưa lên 4.4 thì chạy sửa 4.1/7.2 trước. Launcher đã sao lưu thư mục mod trước khi chạy.",
+        "en": "Gaming character mods only. Updates old hashes, shifts texture slots and recolours the NormalMap (deletes the original .dds, writes .png). Run the 4.1/7.2 fix first on mods older than 4.4. The launcher backs up the mod folder before running."
+      }
+    },
+    {
+      "id": "gi-41fix",
+      "games": ["gi"],
+      "name": { "vi": "4.1 Fix All Character Mods (bản gốc V2.6)", "en": "4.1 Fix All Character Mods (original V2.6)" },
+      "author": "SilentNightSound, LeoMods",
+      "source": "https://gamebanana.com/tools/14912",
+      "license": "Author permission (see upstream/14912 INFO.md)",
+      "url": "https://github.com/YomiHub-Project/Yomi-Game-Mod-Fix/releases/download/external-tools-2026.12.02/genshin_update_mods_41_26.exe",
+      "sha256": "aa126abde8bf474ff9d0c8b3c589848d1a352b944ded4828970267d2a0c038bf",
+      "exe": "genshin_update_mods_41_26.exe",
+      "args": "",
+      "archive": false,
+      "runInModFolder": true,
+      "console": true,
+      "note": {
+        "vi": "Bản gốc của công cụ đã có sẵn trong launcher (Công cụ sửa mod → 14912). Chỉ dùng khi bản tích hợp không nhận ra mod.",
+        "en": "Original build of the tool already built into the launcher (Mod fix tools → 14912). Use only if the built-in version does not recognise the mod."
+      }
+    },
+    {
+      "id": "gi-72fix",
+      "games": ["gi"],
+      "name": { "vi": "7.2 Fix All Character Mods (bản gốc)", "en": "7.2 Fix All Character Mods (original)" },
+      "author": "Gustav0, LeoTorreZ, SilentNightSound",
+      "source": "https://gamebanana.com/tools/16433",
+      "license": "CC BY-NC-ND 4.0",
+      "url": "https://github.com/YomiHub-Project/Yomi-Game-Mod-Fix/releases/download/external-tools-2026.12.02/GIFixVersion72.exe",
+      "sha256": "4bd98b988f2f08e80c6f51c9c205bf4fcf1b500b2309872d4f00c908e39c8f0b",
+      "exe": "GIFixVersion72.exe",
+      "args": "",
+      "archive": false,
+      "runInModFolder": true,
+      "console": true,
+      "note": {
+        "vi": "Bản gốc của công cụ đã có sẵn trong launcher (Công cụ sửa mod → 16433). Công cụ hỏi trong cửa sổ dòng lệnh; đọc kỹ trước khi trả lời.",
+        "en": "Original build of the tool already built into the launcher (Mod fix tools → 16433). It asks questions in the console window; read them before answering."
+      }
+    }
+  ]
+}

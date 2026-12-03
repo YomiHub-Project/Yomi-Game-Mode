@@ -31,8 +31,8 @@ android {
         applicationId = "com.yomiproject.gamemodlauncher"
         minSdk = 23
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.0.9"
+        versionCode = 10
+        versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -115,7 +115,7 @@ androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
             val abi = output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
-            val baseCode = 9
+            val baseCode = 10
             if (abi != null) {
                 output.versionCode.set(baseCode + (abiCodes[abi] ?: 0))
             }
@@ -155,8 +155,9 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.conscrypt:conscrypt-android:2.5.2")
 
-    // Image loading
+    // Image loading + animated GIF (API 23+)
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("io.coil-kt:coil-gif:2.7.0")
 
     // Archives: zip, 7z, rar, tar/gz/xz/bz2
     implementation("org.apache.commons:commons-compress:1.27.1")

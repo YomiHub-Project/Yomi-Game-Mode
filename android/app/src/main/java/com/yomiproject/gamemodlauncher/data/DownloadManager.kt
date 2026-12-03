@@ -36,7 +36,9 @@ object YomiDownloadManager {
         modPageUrl: String,
         gameId: String,
         modId: String,
-        sourceKey: String
+        sourceKey: String,
+        cookie: String = "",
+        userAgent: String = ""
     ): String {
         return enqueueInternal(
             context = context,
@@ -46,7 +48,9 @@ object YomiDownloadManager {
             gameId = gameId,
             modId = modId,
             sourceKey = sourceKey,
-            installToModLibrary = true
+            installToModLibrary = true,
+            cookie = cookie,
+            userAgent = userAgent
         )
     }
 
@@ -71,7 +75,9 @@ object YomiDownloadManager {
         gameId: String,
         modId: String,
         sourceKey: String,
-        installToModLibrary: Boolean
+        installToModLibrary: Boolean,
+        cookie: String = "",
+        userAgent: String = ""
     ): String {
         val id = UUID.randomUUID().toString()
         val destFile = File(File(context.filesDir, "downloads").apply { mkdirs() }, "${id}_${ModRepository.sanitizeName(fileName)}")
@@ -85,7 +91,9 @@ object YomiDownloadManager {
             sourceKey = sourceKey,
             status = DownloadStatus.QUEUED,
             installToModLibrary = installToModLibrary,
-            localDestPath = destFile.absolutePath
+            localDestPath = destFile.absolutePath,
+            cookie = cookie,
+            userAgent = userAgent
         )
         _tasks.value = _tasks.value + task
         pausedFlags[id] = false
@@ -162,9 +170,13 @@ class DownloadWorker(
         val existingBytes = if (partFile.exists()) partFile.length() else 0L
 
         return try {
+            val ua = task.userAgent.ifBlank { HttpClientProvider.userAgent }
             val reqBuilder = Request.Builder()
                 .url(task.url)
-                .header("User-Agent", HttpClientProvider.userAgent)
+                .header("User-Agent", ua)
+            if (task.cookie.isNotBlank()) {
+                reqBuilder.header("Cookie", task.cookie)
+            }
             if (existingBytes > 0) {
                 reqBuilder.header("Range", "bytes=$existingBytes-")
             }

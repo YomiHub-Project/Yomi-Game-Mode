@@ -51,6 +51,8 @@ import com.yomiproject.gamemodlauncher.core.AppLang
 import com.yomiproject.gamemodlauncher.core.AppPrefs
 import com.yomiproject.gamemodlauncher.data.ExtensionCatalogEntry
 import com.yomiproject.gamemodlauncher.data.ExtensionRepository
+import com.yomiproject.gamemodlauncher.data.ExtensionStore
+import com.yomiproject.gamemodlauncher.ui.components.formatBytes
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -72,6 +74,11 @@ fun ExtensionStoreScreen(
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var busyId by remember { mutableStateOf<String?>(null) }
     var showAddRepoDialog by remember { mutableStateOf(false) }
+    var storeStats by remember { mutableStateOf(ExtensionStore.getStats()) }
+
+    LaunchedEffect(installed) {
+        storeStats = ExtensionStore.getStats()
+    }
 
     LaunchedEffect(Unit) {
         if (catalog.isEmpty()) {
@@ -126,6 +133,7 @@ fun ExtensionStoreScreen(
                                 for (e in visibleCatalog) {
                                     if (ExtensionRepository.installOrUpdate(e).isSuccess) ok++
                                 }
+                                storeStats = ExtensionStore.getStats()
                                 loading = false
                                 Toast.makeText(
                                     ctx,
@@ -137,6 +145,52 @@ fun ExtensionStoreScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(if (vi) "Cài tất cả" else "Install all")
+                    }
+                }
+            }
+        }
+
+        item {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (vi) "Kho tệp SHA-256" else "SHA-256 Content Store",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = if (vi) {
+                                "${storeStats.objects} tệp (${formatBytes(storeStats.bytes)}) · ${storeStats.shared} dùng chung · Tiết kiệm ${formatBytes(storeStats.savedBytes)}"
+                            } else {
+                                "${storeStats.objects} objects (${formatBytes(storeStats.bytes)}) · ${storeStats.shared} shared · Saved ${formatBytes(storeStats.savedBytes)}"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val removed = ExtensionStore.gc()
+                            storeStats = ExtensionStore.getStats()
+                            Toast.makeText(
+                                ctx,
+                                if (vi) "Đã dọn $removed tệp thừa" else "Cleaned $removed orphaned objects",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(if (vi) "Dọn kho (GC)" else "Clean store (GC)")
                     }
                 }
             }
@@ -274,7 +328,10 @@ fun ExtensionStoreScreen(
                                         shape = RoundedCornerShape(10.dp)
                                     ) { Text(if (vi) "Mở" else "Open") }
                                 }
-                                TextButton(onClick = { ExtensionRepository.uninstall(entry.id) }) {
+                                TextButton(onClick = {
+                                    ExtensionRepository.uninstall(entry.id)
+                                    storeStats = ExtensionStore.getStats()
+                                }) {
                                     Text(if (vi) "Gỡ" else "Remove", color = MaterialTheme.colorScheme.error)
                                 }
                             }

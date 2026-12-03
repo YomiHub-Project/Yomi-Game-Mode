@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "updated": "2026-12-01",
+  "repo": "YomiHub-Project/Yomi-Game-Mod-FPS",
+  "unlockers": [
+    {
+      "id": "gi-native",
+      "games": ["gi"],
+      "name": "Genshin FPS Unlocker (native)",
+      "author": "xiaonian233",
+      "repo": "xiaonian233/genshin-fps-unlock",
+      "asset": "unlockfps.exe",
+      "method": "native",
+      "license": "MIT",
+      "note": "The launcher bundles its own build; the upstream tool modifies the game's frame-rate value and may violate game terms. Requires elevation and an ANSI-compatible game path."
+    },
+    {
+      "id": "gi-dotnet",
+      "games": ["gi"],
+      "name": "Genshin FPS Unlocker (.NET)",
+      "author": "34736384; package by SpectrumQT",
+      "repo": "SpectrumQT/GI-FPS-Unlocker-Package",
+      "asset": "GENSHIN-FPS-UNLOCK-PACKAGE",
+      "upstream": "34736384/genshin-fps-unlock",
+      "method": "dotnet",
+      "license": "MIT",
+      "note": "The package wraps unlockfps_nc.exe. Requires .NET Desktop Runtime; using an unlocker may violate game terms."
+    },
+    {
+      "id": "honkai-registry",
+      "games": ["hsr", "hi3"],
+      "name": "Honkai FPS graphics setting",
+      "author": "TwintailTeam / KeqingUnlock",
+      "repo": "TwintailTeam/KeqingUnlock",
+      "asset": null,
+      "method": "registry",
+      "license": "GPL-3.0",
+      "note": "Yomi implements the registry-based approach itself and backs up the original graphics value. A game update may change the setting; using it may violate game terms."
+    }
+  ],
+  "excluded": [
+    {
+      "repo": "EightySixK/Arknights-Endfield-FPS-Unlocker",
+      "reason": "Uses ace_inject; excluded because anti-cheat bypass or injection is outside project policy."
+    }
+  ]
+}

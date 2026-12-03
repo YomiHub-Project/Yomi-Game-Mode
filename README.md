@@ -1,10 +1,10 @@
 # Yomi-Game Mod Launcher
 
-Trình quản lý mod cho Windows và Linux (Wine/Proton), và ứng dụng Android (từ 0.0.9). Mỗi game sử dụng extension riêng.
+Trình quản lý mod cho Windows và Linux (Wine/Proton), và ứng dụng Android. Mỗi game sử dụng extension riêng.
 
-Mod manager for Windows and Linux (Wine/Proton), and an Android app (since 0.0.9). Each game uses a separate extension.
+Mod manager for Windows and Linux (Wine/Proton), and an Android app. Each game uses a separate extension.
 
-> **Bản mới nhất: [v0.0.9](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.9)** (02/12/2026) — tải tại [Releases](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/latest). / Latest release: v0.0.9.
+> **Bản mới nhất: [v0.1.0](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.1.0)** (04/12/2026) — tải tại [Releases](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/latest). / Latest release: v0.1.0.
 
 ## Mục lục / Contents
 
@@ -22,15 +22,14 @@ Mod manager for Windows and Linux (Wine/Proton), and an Android app (since 0.0.9
 
 <a id="about"></a>
 
-### Mới trong 0.0.9 / New in 0.0.9
+### Mới trong 0.1.0 / New in 0.1.0
 
-- **Android:** ứng dụng Kotlin/Compose cho Android 6.0 (API 23) trở lên, có ba APK arm64-v8a, armeabi-v7a và x86_64. Các chức năng chỉ có trên PC được đánh dấu “Chỉ có trên Windows”. / Kotlin/Compose app for Android 6.0+ with three ABI-specific APKs; PC-only functions are marked Windows-only.
-- **MSI:** gói x86, x64, ARM64 bổ sung cho Setup, Portable và MSIX. Windows 7 SP1 chỉ hỗ trợ x86/x64; ARM64 cần Windows 10/11. / MSI packages add x86, x64 and ARM64 choices. Windows 7 SP1 supports x86/x64 only; ARM64 requires Windows 10/11.
-- **The Witcher 3:** thư mục `modXXX` trong `mods\`, `dlcXXX` trong `dlc\`; công cụ [Script Merger](https://github.com/AnotherSymbiote/WitcherScriptMerger) hỗ trợ xử lý xung đột script. / Folder mods, DLC and Script Merger support.
-- **League of Legends:** công cụ [cslol-manager](https://github.com/LeagueToolkit/cslol-manager), mod `.fantome` trong `installed\<mod>`. Mod skin có thể vi phạm điều khoản Riot và gây rủi ro tài khoản; người dùng tự chịu trách nhiệm. / Skin mods may violate Riot's terms and risk account penalties.
-- **Danh mục FPS và Search:** [Yomi-Game-Mod-FPS](https://github.com/YomiHub-Project/Yomi-Game-Mod-FPS) và [Yomi-Game-Mode-Search](https://github.com/YomiHub-Project/Yomi-Game-Mode-Search). / FPS and search catalogs are maintained separately.
-- **Công cụ gốc:** Công cụ sửa mod → *Công cụ gốc (chạy trong thư mục mod)* tải tệp chạy của tác giả từ [Yomi-Game-Mod-Fix](https://github.com/YomiHub-Project/Yomi-Game-Mod-Fix) (`tools.json`), kiểm tra SHA-256, sao lưu mod rồi chạy. / Original mod-fix tools with SHA-256 check and backup.
-- **Công cụ theo game:** menu “Công cụ (game tương ứng)” lấy liên kết từ `toolLinks`; cảnh báo nội dung theo `contentNote` của từng extension. / Game-specific tools use extension `toolLinks`; per-game content warnings use `contentNote`.
+- **Extension = dữ liệu + mã trong từng repo `*-Mod-Tool-Yomi` (bản 1.1.0):** bảng nhân vật (`hashdb.tsv`), bảng sửa hash, bảng sửa mod Genshin 4.1/7.2, Menu Mods 51 mục; mã riêng của Genshin nằm trong repo extension và được lấy về lúc build theo commit + SHA-256. / Extensions now carry data files and game-specific code in their own repos.
+- **Chống trùng lặp khi tải:** kho nội dung theo SHA-256 — tệp đã có không tải lại, cập nhật chỉ tải tệp thay đổi, gỡ extension tự dọn tệp không còn dùng (14 extension: 28 tệp → 15 đối tượng). Cài đặt → Extension hiển thị thống kê kho. / SHA-256 content store, no duplicate downloads.
+- **Trình duyệt trong app (WebView2, Windows 10+):** ModDB, AyakaMods, Steam Workshop, GTA5-Mods, ModTheSims, Planet Minecraft, Flightsim.to, RuneForge mở ngay trong app; mod tải về được tự cài vào đúng game và lưu link nguồn (`.yomi_source.json`). Windows 7/8 vẫn mở trình duyệt ngoài. / In-app browser with one-click install.
+- **FPS cho đủ 14 game:** bộ mở khoá tích hợp (Genshin/HSR/HI3), tuỳ chọn trong game (10 game), Endfield không hỗ trợ (anti-cheat ACE). / FPS status for all 14 games.
+- **Android:** kho extension SHA-256, Menu Mods đầy đủ, công cụ sửa mod Genshin 4.1/7.2, giải nén .tar.xz/.tar.bz2/tệp chia phần, sắp xếp/lọc kiểu Integrated Mod Manager. / Android parity improvements.
+- **Rà soát 237 repo gốc** và ghi công 253 dự án ([`docs/CREDITS.md`](docs/CREDITS.md)); danh sách nhân vật sắp xếp A–Z; bảng nhân vật dùng được khi không có mạng.
 
 Lưu ý / Note:
 - **Smart App Control (Windows 11):** máy cài mới có bật Smart App Control sẽ chặn app vì chứng chỉ ký là tự cấp (CN=Yomi-Project). Cần tắt Smart App Control hoặc dùng bản Portable trên máy khác; cách khắc phục lâu dài là ký bằng chứng chỉ code-signing của CA được tin cậy. / Windows 11 Smart App Control blocks the self-signed build.
@@ -39,26 +38,24 @@ Lưu ý / Note:
 
 <a id="downloads"></a>
 
-Tất cả tệp nằm ở **[Releases → v0.0.9](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.0.9)** (các bản trước: [Releases](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases)). SHA-256: [`Output/SHA256SUMS_v0.0.9.txt`](Output/SHA256SUMS_v0.0.9.txt). / All files are on the v0.0.9 release page.
+Tất cả tệp nằm ở **[Releases → v0.1.0](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.1.0)** (các bản trước: [Releases](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases)). SHA-256: [`Output/SHA256SUMS_v0.1.0.txt`](Output/SHA256SUMS_v0.1.0.txt). / All files are on the v0.1.0 release page.
 
 | Tệp / Asset | SHA-256 |
 |---|---|
-| [YomiGameModLauncher-0.0.9-arm64-v8a.apk](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.9/YomiGameModLauncher-0.0.9-arm64-v8a.apk) | `9c9c39cb54397e543f1782e448f661fa13cc43da84a450e73105625b166cf800` |
-| [YomiGameModLauncher-0.0.9-armeabi-v7a.apk](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.9/YomiGameModLauncher-0.0.9-armeabi-v7a.apk) | `7375d8a01356bb46a00826cb6c7af9c9ddc2dd761086278a8a2cccd81cc78714` |
-| [YomiGameModLauncher-0.0.9-x86_64.apk](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.9/YomiGameModLauncher-0.0.9-x86_64.apk) | `534217874c0677de49a9667ebf2c9213193771132a8066e01d5c7aaccaa0c8ff` |
-| [YomiGameModLauncher-0.0.9-Setup.exe](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.9/YomiGameModLauncher-0.0.9-Setup.exe) | `fbc141eeb5812fb653d6999b65332755db8580aae852df17141711c373d53480` |
-| [YomiGameModLauncher-0.0.9-x64.msi](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.9/YomiGameModLauncher-0.0.9-x64.msi) | `0069b5c86b4e485d9dae29216e4837d8c91316dcab024025ea105bb5c7292c98` |
-| [YomiGameModLauncher-0.0.9-x86.msi](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.9/YomiGameModLauncher-0.0.9-x86.msi) | `1e58d2b29d0b993a9dc25b0ebcf2b8692c24dc9cff61f78a88bfcb245a3ef196` |
-| [YomiGameModLauncher-0.0.9-arm64.msi](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.9/YomiGameModLauncher-0.0.9-arm64.msi) | `3a55dd69138f46d919fc8fcea21b3bfb2f8125b01e390ab7f20b00f64c5744da` |
-| [YomiGameModLauncher-0.0.9-Portable-x64.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.9/YomiGameModLauncher-0.0.9-Portable-x64.zip) | `657605774921056a24d83d36ebf3958789e2e1a1cb7522d1d3e2145d1a55416f` |
-| [YomiGameModLauncher-0.0.9-Portable-x86.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.9/YomiGameModLauncher-0.0.9-Portable-x86.zip) | `bbfe5195ec0668e5163e4a7a3be54841100ef9f23e372087395dca75b62b4a77` |
-| [YomiGameModLauncher-0.0.9-Portable-arm64.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.9/YomiGameModLauncher-0.0.9-Portable-arm64.zip) | `38c977edb95f8246cd422887e99d39629bc2130fb0980f32bea6bbb4fdd2e267` |
-| [YomiGameModLauncher-0.0.9.appxbundle](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.9/YomiGameModLauncher-0.0.9.appxbundle) | `02307c275f39f4357ffff3b68b100dcc243489450d0b4080508e06f0a5fcb3a1` |
-| [YomiGameModLauncher-0.0.9-x86_64.AppImage](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.9/YomiGameModLauncher-0.0.9-x86_64.AppImage) | `1402f0d71151bbdefd179423925098ad03ce37d5a4307e98e7cfe3e77b2c2c88` |
-| [YomiGameModLauncher-0.0.9-Linux-x86_64.tar.gz](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.9/YomiGameModLauncher-0.0.9-Linux-x86_64.tar.gz) | `43f9b98bdb4b474d3361b5e57fc7c62ff65c718655b0bcfcaf0ffa97ddde723c` |
-| [Yomi-Project.cer](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.0.9/Yomi-Project.cer) | `ad44f201f8b81b3cb970aa4a638858d6967d32749e035c0b60ba73ec0c1a5132` |
+| [YomiGameModLauncher-0.1.0-Linux-x86_64.tar.gz](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.1.0/YomiGameModLauncher-0.1.0-Linux-x86_64.tar.gz) | `3e69fed395ed553c48734d060fdba227ef6a70b6c7cae08a979fd4841393c639` |
+| [YomiGameModLauncher-0.1.0-Portable-arm64.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.1.0/YomiGameModLauncher-0.1.0-Portable-arm64.zip) | `54addddb219d322a9522f0620a9623b9d7a1a853aebf7e9d868449782678a6f8` |
+| [YomiGameModLauncher-0.1.0-Portable-x64.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.1.0/YomiGameModLauncher-0.1.0-Portable-x64.zip) | `3afc007f0e76346e654e43a3969b49933fa8544b3a76427ec44336d7ab1e26bd` |
+| [YomiGameModLauncher-0.1.0-Portable-x86.zip](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.1.0/YomiGameModLauncher-0.1.0-Portable-x86.zip) | `0f167490b2aad5c147bbd21654052788ea1597be97e677e77cf066667644eccd` |
+| [YomiGameModLauncher-0.1.0-Setup.exe](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.1.0/YomiGameModLauncher-0.1.0-Setup.exe) | `0e66df2e638061a403f9d422488c320da20a3acbba40d008039d0a30156bcd6a` |
+| [YomiGameModLauncher-0.1.0-arm64-v8a.apk](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.1.0/YomiGameModLauncher-0.1.0-arm64-v8a.apk) | `8348e3695aa9058761dd43364b389d06c6d5cba2cfed1c7961609b08f6f10293` |
+| [YomiGameModLauncher-0.1.0-arm64.msi](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.1.0/YomiGameModLauncher-0.1.0-arm64.msi) | `a4aea43624abf858aff3c5828e8a0556c7cbc9ab7171912e5bc6a769be598750` |
+| [YomiGameModLauncher-0.1.0-armeabi-v7a.apk](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.1.0/YomiGameModLauncher-0.1.0-armeabi-v7a.apk) | `6e0983c38e65cdf41749552dab85b8a345314f7e2df07c11d461850a89e1a975` |
+| [YomiGameModLauncher-0.1.0-x64.msi](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.1.0/YomiGameModLauncher-0.1.0-x64.msi) | `7cbc20f1e04645b781c8ecd72cfd9fc59a494315de3fc4c55e3fe39a3d061e92` |
+| [YomiGameModLauncher-0.1.0-x86.msi](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.1.0/YomiGameModLauncher-0.1.0-x86.msi) | `558dbf7490c634c1a0e5b356d02a151cae4ff941958d4d12bc6006100dabd4b9` |
+| [YomiGameModLauncher-0.1.0-x86_64.apk](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.1.0/YomiGameModLauncher-0.1.0-x86_64.apk) | `83efad04cdd09d9a45ac6660c02afd4e2000f88fe6d961254ced043991739b6d` |
+| [YomiGameModLauncher-0.1.0.appxbundle](https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/download/v0.1.0/YomiGameModLauncher-0.1.0.appxbundle) | `4de176760a19e8e4a00e7fdad332c5c5b9bdc8a7cac4aea3b8b6f071d2af420e` |
 
-[Ghi chú phát hành / Release notes](Output/RELEASE_NOTES_v0.0.9.md) · [Website](https://yomihub-project.github.io/Yomi-Website/game-mod/)
+[Ghi chú phát hành / Release notes](Output/RELEASE_NOTES_v0.1.0.md) · [Website](https://yomihub-project.github.io/Yomi-Website/game-mod/)
 
 ## Bắt đầu / Getting started
 
@@ -84,16 +81,15 @@ Select the game and extension, read its warning, choose the game or tool path, t
 
 <a id="tests"></a>
 
-Windows: `YomiGameModLauncher.exe --selftest --exit`. Kết quả 0.0.9 (02/12/2026):
+Windows: `YomiGameModLauncher.exe --selftest --exit`. Kết quả 0.1.0 (04/12/2026):
 
-- **Windows (build 6, MSVC v143):** selftest x64/x86 đạt (exit 0); 12 tệp Windows/Linux ký CN=Yomi-Project. Cài trên máy thật: MSI x64 cài/chạy/gỡ (giữ `Data\`), Setup.exe nâng 0.0.8 → 0.0.9, Setup đè lên MSI bị chặn (exit 2), MSI đè lên Setup bị chặn (1603), appxbundle 0.0.9 cài OK, chữ ký Valid. Windows Sandbox: MSI cài/gỡ/lối tắt/Publisher đạt.
-- **Công cụ gốc (Yomi-Game-Mod-Fix):** Genshin → Công cụ sửa mod → GamingFix: tải danh mục online (3 công cụ), tải 57,9 MB từ Release, SHA-256 khớp, sao lưu mod, chạy trong thư mục mod, `.ini` sửa đúng.
-- **Android:** cài và mở trên Galaxy Note 9 (Android 10, arm64) và emulator Android 6.0 (API 23, x86_64), không crash; ký v1 + v2/v3; lint không còn lỗi.
-- **Linux:** tar.gz + AppImage đóng gói đúng cấu trúc (appimagetool); chưa chạy thử qua Wine trong lượt này.
+- **Windows (MSVC v143):** selftest đạt (ALL PASSED, gồm kho SHA-256 và WebView2); MSI x64/x86/arm64 ký CN=Yomi-Project, chữ ký Valid. Portable x64 (có video): cài 14 extension (15 đối tượng, 13 lần dùng lại), tìm mod GameBanana, ModDB qua Cloudflare trong app, tải `.fantome` từ RuneForge và tự cài vào League of Legends.
+- **Android:** 12/12 unit test, lint không lỗi NewApi, ký APK hợp lệ; chạy trên Galaxy Note 9 và emulator Android 6.0 (API 23) không crash.
+- **Linux:** gói tar.gz (chạy bản Windows qua Wine/Proton); không có AppImage ở bản này.
 
-Ảnh chụp và video kiểm thử (đã che thông tin đăng nhập): [`tests/test app/0.0.9`](tests/test%20app/0.0.9).
+Ảnh chụp và video kiểm thử (đã che thông tin đăng nhập): [`tests/test app/0.1.0`](tests/test%20app/0.1.0).
 
-Windows: run `YomiGameModLauncher.exe --selftest --exit`. Test screenshots and videos: `tests/test app/0.0.9`.
+Windows: run `YomiGameModLauncher.exe --selftest --exit`. Test screenshots and videos: `tests/test app/0.1.0`.
 
 ## Phát hành / Deployment
 
@@ -109,7 +105,7 @@ Verify every asset, signature, SHA-256 and install/uninstall/upgrade before rele
 
 - Windows: C++17, Win32, MSVC, [7-Zip](https://github.com/ip7z/7zip), NSIS và WiX.
 - Android: Kotlin và Jetpack Compose (từ 0.0.9).
-- Linux: Wine/Proton; các gói AppImage và tar.gz.
+- Linux: Wine/Proton; gói tar.gz.
 - Extension, tác giả và giấy phép: [docs/EXTENSION_GUIDE.md](docs/EXTENSION_GUIDE.md), [docs/CREDITS.md](docs/CREDITS.md).
 
 ## Tác giả / Authors

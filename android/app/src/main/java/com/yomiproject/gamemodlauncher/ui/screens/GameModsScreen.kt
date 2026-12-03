@@ -2,6 +2,7 @@ package com.yomiproject.gamemodlauncher.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,15 +28,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
-import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,26 +61,50 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import androidx.documentfile.provider.DocumentFile
 import coil.compose.AsyncImage
+import com.yomiproject.gamemodlauncher.MainActivity
+import com.yomiproject.gamemodlauncher.R
 import com.yomiproject.gamemodlauncher.core.AppLang
 import com.yomiproject.gamemodlauncher.core.AppPrefs
+import com.yomiproject.gamemodlauncher.core.ArchiveExtractor
+import com.yomiproject.gamemodlauncher.core.ModIniTools
+import com.yomiproject.gamemodlauncher.core.ModKeyBind
+import com.yomiproject.gamemodlauncher.data.CatalogRepository
+import com.yomiproject.gamemodlauncher.data.ExtHashFix
 import com.yomiproject.gamemodlauncher.data.ExtensionDef
+import com.yomiproject.gamemodlauncher.data.HttpClientProvider
 import com.yomiproject.gamemodlauncher.data.ModItem
 import com.yomiproject.gamemodlauncher.data.ModRepository
+import com.yomiproject.gamemodlauncher.data.ModSearchFile
 import com.yomiproject.gamemodlauncher.data.PresetItem
+import com.yomiproject.gamemodlauncher.data.YomiDownloadManager
+import com.yomiproject.gamemodlauncher.ext.gi.GiFixReport
+import com.yomiproject.gamemodlauncher.ext.gi.GiModFixer
 import com.yomiproject.gamemodlauncher.ui.MenuModsCatalog
 import com.yomiproject.gamemodlauncher.ui.MenuSlotDef
 import com.yomiproject.gamemodlauncher.ui.components.formatBytes
 import com.yomiproject.gamemodlauncher.ui.theme.parseHexColor
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
+
+private const val MIMI_DOCS_URL = "https://github.com/StarBobis/MIMITools"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -88,23 +117,54 @@ fun GameModsScreen(
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val vi = lang == AppLang.VI
+    val prefs by AppPrefs.state.collectAsState()
+    val catalogSnap by CatalogRepository.snapshot.collectAsState()
 
     var mods by remember(ext.id) { mutableStateOf<List<ModItem>>(emptyList()) }
     var presets by remember(ext.id) { mutableStateOf<List<PresetItem>>(emptyList()) }
     var selectedPreset by remember(ext.id) { mutableStateOf<PresetItem?>(null) }
     var query by remember(ext.id) { mutableStateOf("") }
+    var selectedCharacter by remember(ext.id) { mutableStateOf<String?>(null) }
+    var activeModTab by remember(ext.id) { mutableStateOf("all") }
     var selectedFolders by remember(ext.id) { mutableStateOf<Set<String>>(emptySet()) }
     var openGroup by remember(ext.id) { mutableIntStateOf(4) } // Danh sách mod open by default
     var statusText by remember(ext.id) { mutableStateOf("") }
+    var iconVersion by remember(ext.id) { mutableIntStateOf(0) }
 
     var showPresetSaveDialog by remember { mutableStateOf(false) }
     var showPresetListDialog by remember { mutableStateOf(false) }
     var showPlaylistDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf<List<ModItem>?>(null) }
     var showFolderInfoDialog by remember { mutableStateOf(false) }
+    var showGameToolsDialog by remember { mutableStateOf(false) }
+    var showImporterDialog by remember { mutableStateOf(false) }
+    var importerBusy by remember { mutableStateOf(false) }
+    var importerStatus by remember { mutableStateOf("") }
+    var modMenuTarget by remember { mutableStateOf<ModItem?>(null) }
+    var showHashFixDialog by remember { mutableStateOf(false) }
+    var customHashFixes by remember(ext.id) { mutableStateOf<List<ExtHashFix>>(emptyList()) }
+    var showModFixDialog by remember { mutableStateOf(false) }
+    var modFixTarget by remember { mutableStateOf<ModItem?>(null) }
+    var pickModForAction by remember { mutableStateOf<String?>(null) }
+    var showModUpdatesDialog by remember { mutableStateOf(false) }
+    var modUpdatesLoading by remember { mutableStateOf(false) }
+    var availableUpdates by remember(ext.id) { mutableStateOf<List<Pair<ModItem, ModSearchFile>>>(emptyList()) }
+
+    val filterFocusRequester = remember { FocusRequester() }
 
     suspend fun reload() {
-        mods = ModRepository.scanMods(ctx, ext.id)
+        val scanned = ModRepository.scanMods(ctx, ext.id)
+        val hashDb = CatalogRepository.getCachedHashDb(ctx, ext.id)
+        mods = if (hashDb.isNotEmpty() && scanned.any { it.character.isBlank() }) {
+            withContext(Dispatchers.IO) {
+                scanned.map { item ->
+                    if (item.character.isNotBlank()) item
+                    else item.copy(character = ModIniTools.detectCharacter(File(item.path), hashDb))
+                }
+            }
+        } else {
+            scanned
+        }
         presets = ModRepository.listPresets(ctx, ext.id)
         if (selectedPreset == null || presets.none { it.name == selectedPreset?.name }) {
             selectedPreset = presets.firstOrNull()
@@ -148,6 +208,85 @@ fun GameModsScreen(
         }
     }
 
+    val changeIconLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val iconDir = File(ctx.filesDir, "game_icons").apply { mkdirs() }
+                        val dst = File(iconDir, "${ext.id}.img")
+                        ctx.contentResolver.openInputStream(uri)?.use { ins ->
+                            FileOutputStream(dst).use { out -> ins.copyTo(out, 32768) }
+                        } ?: return@runCatching false
+                        true
+                    }.getOrElse { false }
+                }
+                if (ok) {
+                    iconVersion++
+                    Toast.makeText(ctx, if (vi) "Đã đổi icon" else "Icon updated", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    val pickHashCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val parsed = withContext(Dispatchers.IO) {
+                    runCatching {
+                        ctx.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                            ModIniTools.parseHashFixCsv(it.readText())
+                        } ?: emptyList()
+                    }.getOrElse { emptyList() }
+                }
+                customHashFixes = parsed
+                Toast.makeText(
+                    ctx,
+                    if (vi) "Đã nạp ${parsed.size} quy tắc hash từ tệp" else "Loaded ${parsed.size} hash rule(s) from file",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    fun openUrlInBrowser(url: String) {
+        if (url.isBlank()) return
+        runCatching {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }.onFailure {
+            Toast.makeText(ctx, it.message ?: "Cannot open URL", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun requestPinnedShortcut() {
+        if (!ShortcutManagerCompat.isRequestPinShortcutSupported(ctx)) {
+            Toast.makeText(
+                ctx,
+                if (vi) "Android ${Build.VERSION.SDK_INT}: Launcher không hỗ trợ ghim shortcut tự động"
+                else "Android ${Build.VERSION.SDK_INT}: Pinned shortcuts not supported",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        val launchIntent = Intent(ctx, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            putExtra("gameId", ext.id)
+        }
+        val label = if (vi) ext.nameVi else ext.nameEn
+        val shortcut = ShortcutInfoCompat.Builder(ctx, "yomi_game_${ext.id}")
+            .setShortLabel(label.take(24))
+            .setLongLabel(label)
+            .setIcon(IconCompat.createWithResource(ctx, R.mipmap.ic_launcher))
+            .setIntent(launchIntent)
+            .build()
+        ShortcutManagerCompat.requestPinShortcut(ctx, shortcut, null)
+        Toast.makeText(
+            ctx,
+            if (vi) "Đã gửi yêu cầu tạo shortcut cho $label" else "Shortcut pin requested for $label",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
     fun handleSlotAction(slot: MenuSlotDef) {
         if (!slot.androidSupported) {
             Toast.makeText(
@@ -160,8 +299,51 @@ fun GameModsScreen(
         when (slot.id) {
             "open_mods_dir" -> showFolderInfoDialog = true
             "search_mods" -> onOpenSearchForGame()
+            "shortcut" -> requestPinnedShortcut()
+            "change_icon" -> changeIconLauncher.launch(arrayOf("image/*"))
+            "reset_icon" -> {
+                File(ctx.filesDir, "game_icons/${ext.id}.img").delete()
+                iconVersion++
+                Toast.makeText(ctx, if (vi) "Đã khôi phục icon mặc định" else "Default icon restored", Toast.LENGTH_SHORT).show()
+            }
+            "game_tools" -> showGameToolsDialog = true
+            "mimi_docs" -> openUrlInBrowser(MIMI_DOCS_URL)
+            "update_hashdb" -> scope.launch {
+                statusText = if (vi) "Đang tải bảng nhân vật (${ext.id})..." else "Fetching character table (${ext.id})..."
+                runCatching { CatalogRepository.fetchHashDb(ctx, ext.id) }
+                    .onSuccess { db ->
+                        reload()
+                        statusText = if (vi) "Đã cập nhật bảng nhân vật: ${db.size} hash" else "Updated character table: ${db.size} hashes"
+                        Toast.makeText(ctx, statusText, Toast.LENGTH_SHORT).show()
+                    }
+                    .onFailure { err ->
+                        statusText = if (vi) "Chưa có/lỗi bảng nhân vật: ${err.message}" else "HashDB error: ${err.message}"
+                        Toast.makeText(ctx, statusText, Toast.LENGTH_SHORT).show()
+                    }
+            }
+            "install_importer" -> {
+                importerStatus = ""
+                showImporterDialog = true
+            }
+            "tab_3dmigoto" -> activeModTab = if (activeModTab == "3dmigoto") "all" else "3dmigoto"
+            "tab_pak" -> activeModTab = if (activeModTab == "pak") "all" else "pak"
+            "tab_asset" -> activeModTab = if (activeModTab == "asset") "all" else "asset"
+            "tab_skin" -> activeModTab = if (activeModTab == "skin") "all" else "skin"
+            "filter_mods" -> {
+                runCatching { filterFocusRequester.requestFocus() }
+                Toast.makeText(
+                    ctx,
+                    if (vi) "Nhập từ khoá vào ô lọc bên dưới" else "Enter keywords in the filter box below",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
             "import_mod" -> importArchiveLauncher.launch(arrayOf("*/*"))
             "import_folder" -> importFolderLauncher.launch(null)
+            "reapply_all" -> scope.launch {
+                val count = ModRepository.reapplyAll(ctx, ext.id)
+                reload()
+                statusText = if (vi) "Đã áp dụng lại $count mod" else "Re-applied $count mod(s)"
+            }
             "refresh", "refresh_local" -> scope.launch {
                 reload()
                 statusText = if (vi) "Đã làm mới (${mods.size} mod)" else "Refreshed (${mods.size} mods)"
@@ -211,12 +393,33 @@ fun GameModsScreen(
                     scope.launch { reload() }
                 }
             }
+            "mod_menu_skin" -> {
+                val selected = mods.filter { it.folderName in selectedFolders }
+                when {
+                    selected.size == 1 -> modMenuTarget = selected.first()
+                    mods.size == 1 -> modMenuTarget = mods.first()
+                    mods.isNotEmpty() -> pickModForAction = "mod_menu_skin"
+                    else -> Toast.makeText(ctx, if (vi) "Chưa có mod nào" else "No mods available", Toast.LENGTH_SHORT).show()
+                }
+            }
+            "hash_fix" -> {
+                if (mods.isEmpty()) {
+                    Toast.makeText(ctx, if (vi) "Chưa có mod nào" else "No mods available", Toast.LENGTH_SHORT).show()
+                } else {
+                    showHashFixDialog = true
+                }
+            }
+            "mod_fix_tools" -> {
+                val selected = mods.filter { it.folderName in selectedFolders }
+                modFixTarget = selected.firstOrNull() ?: mods.firstOrNull()
+                showModFixDialog = true
+            }
             "cleanup_mods" -> {
                 val dir = ModRepository.getGameModsDir(ctx, ext.id)
                 var cleaned = 0
                 dir.walkBottomUp().forEach { f ->
                     val n = f.name.lowercase()
-                    if (n == "thumbs.db" || n == "desktop.ini" || n == "__macosx" || n.endsWith(".tmp")) {
+                    if (n == "thumbs.db" || n == "desktop.ini" || n == "__macosx" || n == ".ds_store" || n.endsWith(".tmp")) {
                         if (f.deleteRecursively()) cleaned++
                     }
                 }
@@ -224,8 +427,39 @@ fun GameModsScreen(
                 scope.launch { reload() }
             }
             "check_mod_updates" -> {
-                val withUrl = mods.count { it.sourceUrl.isNotBlank() }
-                statusText = if (vi) "Đã kiểm tra $withUrl mod có liên kết nguồn" else "Checked $withUrl mods with source URLs"
+                showModUpdatesDialog = true
+                scope.launch {
+                    modUpdatesLoading = true
+                    val updates = runCatching { ModRepository.checkGameBananaUpdates(ctx, ext.id) }.getOrElse { emptyList() }
+                    availableUpdates = updates
+                    modUpdatesLoading = false
+                    statusText = if (vi) "Tìm thấy ${updates.size} mod có bản cập nhật" else "Found ${updates.size} mod update(s)"
+                }
+            }
+            "update_all_mods" -> scope.launch {
+                modUpdatesLoading = true
+                val updates = availableUpdates.ifEmpty {
+                    runCatching { ModRepository.checkGameBananaUpdates(ctx, ext.id) }.getOrElse { emptyList() }
+                }
+                availableUpdates = updates
+                modUpdatesLoading = false
+                if (updates.isEmpty()) {
+                    Toast.makeText(ctx, if (vi) "Không có bản cập nhật mod nào" else "No mod updates found", Toast.LENGTH_SHORT).show()
+                } else {
+                    updates.forEach { (m, f) ->
+                        YomiDownloadManager.enqueueModDownload(
+                            context = ctx,
+                            fileName = f.name,
+                            url = f.url,
+                            modPageUrl = m.sourceUrl,
+                            gameId = ext.id,
+                            modId = m.sourceModId,
+                            sourceKey = "gamebanana"
+                        )
+                    }
+                    statusText = if (vi) "Đã xếp hàng tải ${updates.size} bản cập nhật mod" else "Queued ${updates.size} mod update(s)"
+                    Toast.makeText(ctx, statusText, Toast.LENGTH_SHORT).show()
+                }
             }
             else -> {
                 Toast.makeText(ctx, slot.title(lang), Toast.LENGTH_SHORT).show()
@@ -234,13 +468,34 @@ fun GameModsScreen(
     }
 
     val accent = parseHexColor(ext.accentHex)
-    val filteredMods = remember(mods, query) {
+    val characters = remember(mods) {
+        mods.map { it.character.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .sortedBy { it.lowercase() }
+    }
+    val customIconFile = remember(ext.id, iconVersion) {
+        File(ctx.filesDir, "game_icons/${ext.id}.img").takeIf { it.isFile }
+    }
+
+    val filteredMods = remember(mods, query, selectedCharacter, activeModTab, ext.modType) {
         val q = query.trim()
-        if (q.isEmpty()) mods
-        else mods.filter {
-            it.displayName.contains(q, true) ||
-                it.keysSummary.contains(q, true) ||
-                it.groupName.contains(q, true)
+        mods.filter { mod ->
+            val matchesQuery = q.isEmpty() ||
+                mod.displayName.contains(q, true) ||
+                mod.keysSummary.contains(q, true) ||
+                mod.groupName.contains(q, true) ||
+                mod.character.contains(q, true)
+            val matchesChar = selectedCharacter == null ||
+                mod.character.equals(selectedCharacter, ignoreCase = true)
+            val matchesTab = when (activeModTab) {
+                "3dmigoto" -> mod.modTypeTag.equals("3dmigoto", true) || (mod.modTypeTag.isBlank() && mod.iniCount > 0)
+                "pak" -> mod.modTypeTag.equals("pak", true) || mod.folderName.endsWith(".pak", true)
+                "asset" -> mod.modTypeTag.equals("asset", true) || (mod.modTypeTag.isBlank() && ext.modType.equals("asset", true))
+                "skin" -> mod.modTypeTag.equals("skin", true) || mod.character.isNotBlank() || mod.keysSummary.isNotBlank()
+                else -> true
+            }
+            matchesQuery && matchesChar && matchesTab
         }
     }
 
@@ -263,7 +518,16 @@ fun GameModsScreen(
                     modifier = Modifier.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (ext.iconUrl.isNotBlank()) {
+                    if (customIconFile != null) {
+                        AsyncImage(
+                            model = customIconFile,
+                            contentDescription = ext.nameEn,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else if (ext.iconUrl.isNotBlank()) {
                         AsyncImage(
                             model = ext.iconUrl,
                             contentDescription = ext.nameEn,
@@ -334,11 +598,13 @@ fun GameModsScreen(
             }
         }
 
-        // 7-group Menu Mods (51 exact slots matching Windows)
+        // 7-group Menu Mods (51 exact slots matching Windows, 35/51 Android)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val activeCount = MenuModsCatalog.supportedCount()
+                val totalCount = MenuModsCatalog.allSlots().size
                 Text(
-                    text = if (vi) "Menu Mods (7 nhóm · 51 mục)" else "Menu Mods (7 groups · 51 items)",
+                    text = if (vi) "Menu Mods (7 nhóm · $activeCount/$totalCount khả dụng)" else "Menu Mods (7 groups · $activeCount/$totalCount active)",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -372,12 +638,21 @@ fun GameModsScreen(
                         ) {
                             expandedGrp.items.forEach { slot ->
                                 val enabled = slot.androidSupported
+                                val isActiveTab = (slot.id == "tab_$activeModTab")
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (enabled) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
+                                    color = when {
+                                        isActiveTab -> accent.copy(alpha = 0.22f)
+                                        enabled -> MaterialTheme.colorScheme.surface
+                                        else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
+                                    },
                                     border = BorderStroke(
                                         1.dp,
-                                        if (enabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                        when {
+                                            isActiveTab -> accent
+                                            enabled -> MaterialTheme.colorScheme.outline
+                                            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                        }
                                     ),
                                     modifier = Modifier
                                         .alpha(if (enabled) 1f else 0.45f)
@@ -405,7 +680,7 @@ fun GameModsScreen(
             }
         }
 
-        // Search filter + Master toggle + Batch actions
+        // Search filter + Master toggle + Batch actions + Character/Tab filter chips
         item {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -415,7 +690,9 @@ fun GameModsScreen(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(filterFocusRequester),
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
@@ -445,6 +722,56 @@ fun GameModsScreen(
                     )
                 }
             }
+
+            if (activeModTab != "all") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (vi) "Đang lọc loại:" else "Type filter:",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FilterChip(
+                        selected = true,
+                        onClick = { activeModTab = "all" },
+                        label = { Text("${activeModTab.uppercase()} ✕") },
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                }
+            }
+
+            if (characters.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = selectedCharacter == null,
+                        onClick = { selectedCharacter = null },
+                        label = { Text(if (vi) "Tất cả nhân vật" else "All characters") },
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                    characters.forEach { charName ->
+                        FilterChip(
+                            selected = selectedCharacter == charName,
+                            onClick = {
+                                selectedCharacter = if (selectedCharacter == charName) null else charName
+                            },
+                            label = { Text(charName) },
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                    }
+                }
+            }
+
             if (statusText.isNotBlank()) {
                 Text(
                     text = statusText,
@@ -488,7 +815,7 @@ fun GameModsScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = if (vi) "Chưa có mod nào cho game này" else "No mods installed for this game",
+                            text = if (vi) "Chưa có mod nào khớp bộ lọc" else "No mods match current filter",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
@@ -552,6 +879,7 @@ fun GameModsScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             val meta = buildString {
+                                if (mod.character.isNotBlank()) append("${mod.character} · ")
                                 append("${mod.iniCount} INI · ${mod.fileCount} files · ${formatBytes(mod.sizeBytes)}")
                                 if (mod.keysSummary.isNotBlank()) append(" · [${mod.keysSummary}]")
                             }
@@ -609,7 +937,8 @@ fun GameModsScreen(
         item { Spacer(Modifier.height(84.dp)) }
     }
 
-    // Dialogs
+    // --- Dialogs ---
+
     if (showPresetSaveDialog) {
         var presetName by remember { mutableStateOf("") }
         AlertDialog(
@@ -755,7 +1084,7 @@ fun GameModsScreen(
 
     if (showFolderInfoDialog) {
         val dir = ModRepository.getGameModsDir(ctx, ext.id)
-        val safUri = AppPrefs.state.collectAsState().value.storageTreeUri  // lint StateFlowValueCalledInComposition
+        val safUri = prefs.storageTreeUri
         AlertDialog(
             onDismissRequest = { showFolderInfoDialog = false },
             title = { Text(if (vi) "Thư mục Mods (${ext.id})" else "Mods Folder (${ext.id})") },
@@ -779,4 +1108,788 @@ fun GameModsScreen(
             }
         )
     }
+
+    if (showGameToolsDialog) {
+        val catalogTools = remember(ext.id, catalogSnap) { CatalogRepository.toolsForGame(ext.id) }
+        AlertDialog(
+            onDismissRequest = { showGameToolsDialog = false },
+            title = { Text(if (vi) "Công cụ (${ext.id.uppercase()})" else "Game Tools (${ext.id.uppercase()})") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (ext.toolLinks.isEmpty() && catalogTools.isEmpty()) {
+                        Text(if (vi) "Chưa có công cụ nào cho game này." else "No tools configured for this game.")
+                    } else {
+                        ext.toolLinks.forEach { link ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { openUrlInBrowser(link.url) }
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    Text(link.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                                    Text(link.url, style = MaterialTheme.typography.labelSmall, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                        catalogTools.forEach { t ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { openUrlInBrowser(t.source.ifBlank { t.url }) }
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    Text(if (vi) t.nameVi else t.nameEn, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                                    Text("${t.author} · ${t.license}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    val note = if (vi) t.noteVi else t.noteEn
+                                    if (note.isNotBlank()) Text(note, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showGameToolsDialog = false }) { Text(if (vi) "Đóng" else "Close") }
+            }
+        )
+    }
+
+    if (showImporterDialog) {
+        val imp = remember(ext.id, ext.importer, catalogSnap) {
+            CatalogRepository.importerFor(ext.importer.ifBlank { ext.id })
+        }
+        val importerDir = remember(ext.id) { File(ctx.filesDir, "YomiMods/${ext.id}/Importer") }
+        AlertDialog(
+            onDismissRequest = { if (!importerBusy) showImporterDialog = false },
+            title = { Text(if (vi) "Cài/Cập nhật Model Importer" else "Install/Update Model Importer") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (imp == null) {
+                        Text(
+                            if (vi) "Game '${ext.id}' chưa có gói Model Importer trong danh mục."
+                            else "No Model Importer entry found for '${ext.id}'."
+                        )
+                    } else {
+                        Text("${imp.name} (${imp.id})", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "${imp.pkg.owner}/${imp.pkg.repo} · ${imp.license}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            if (vi) "Thư mục đích: ${importerDir.absolutePath}" else "Target: ${importerDir.absolutePath}",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        if (importerBusy) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                Text(if (vi) "Đang tải & giải nén..." else "Downloading & extracting...", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        if (importerStatus.isNotBlank()) {
+                            Text(importerStatus, style = MaterialTheme.typography.labelSmall, color = accent)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (imp != null) {
+                    Button(
+                        enabled = !importerBusy,
+                        onClick = {
+                            scope.launch {
+                                importerBusy = true
+                                importerStatus = if (vi) "Đang kiểm tra phát hành mới nhất..." else "Fetching latest release..."
+                                val res = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val apiUrl = "https://api.github.com/repos/${imp.pkg.owner}/${imp.pkg.repo}/releases/latest"
+                                        val releaseJson = JSONObject(HttpClientProvider.getText(apiUrl))
+                                        val tag = releaseJson.optString("tag_name")
+                                        val assets = releaseJson.optJSONArray("assets")
+                                            ?: throw IllegalStateException("No release assets found")
+                                        var assetUrl = ""
+                                        var assetName = ""
+                                        for (i in 0 until assets.length()) {
+                                            val a = assets.optJSONObject(i) ?: continue
+                                            val n = a.optString("name")
+                                            if (n.endsWith(".zip", true) && (imp.pkg.asset.isBlank() || n.contains(imp.pkg.asset, true))) {
+                                                assetUrl = a.optString("browser_download_url")
+                                                assetName = n
+                                                break
+                                            }
+                                        }
+                                        if (assetUrl.isBlank()) {
+                                            for (i in 0 until assets.length()) {
+                                                val a = assets.optJSONObject(i) ?: continue
+                                                val n = a.optString("name")
+                                                if (n.endsWith(".zip", true)) {
+                                                    assetUrl = a.optString("browser_download_url")
+                                                    assetName = n
+                                                    break
+                                                }
+                                            }
+                                        }
+                                        require(assetUrl.isNotBlank()) { "No .zip asset in latest release" }
+                                        val tmpZip = File(ctx.cacheDir, "importer_${ext.id}_${System.currentTimeMillis()}.zip")
+                                        try {
+                                            val req = Request.Builder()
+                                                .url(assetUrl)
+                                                .header("User-Agent", HttpClientProvider.userAgent)
+                                                .build()
+                                            HttpClientProvider.client.newCall(req).execute().use { resp ->
+                                                if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+                                                val body = resp.body ?: throw IllegalStateException("Empty body")
+                                                FileOutputStream(tmpZip).use { fos ->
+                                                    body.byteStream().use { ins -> ins.copyTo(fos, 32768) }
+                                                }
+                                            }
+                                            importerDir.mkdirs()
+                                            val count = ArchiveExtractor.extract(tmpZip, importerDir)
+                                            "$assetName ($tag) · $count files"
+                                        } finally {
+                                            tmpZip.delete()
+                                        }
+                                    }
+                                }
+                                importerBusy = false
+                                res.onSuccess { info ->
+                                    importerStatus = if (vi) "Đã cài xong: $info" else "Installed: $info"
+                                    statusText = importerStatus
+                                }.onFailure { err ->
+                                    importerStatus = err.message ?: "Error"
+                                }
+                            }
+                        }
+                    ) { Text(if (vi) "Tải & Cài đặt" else "Download & Install") }
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !importerBusy, onClick = { showImporterDialog = false }) {
+                    Text(if (vi) "Đóng" else "Close")
+                }
+            }
+        )
+    }
+
+    pickModForAction?.let { actionId ->
+        AlertDialog(
+            onDismissRequest = { pickModForAction = null },
+            title = { Text(if (vi) "Chọn mod" else "Select a mod") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    mods.forEach { m ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    pickModForAction = null
+                                    if (actionId == "mod_menu_skin") modMenuTarget = m
+                                }
+                        ) {
+                            Text(m.displayName, modifier = Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pickModForAction = null }) { Text(if (vi) "Huỷ" else "Cancel") }
+            }
+        )
+    }
+
+    modMenuTarget?.let { target ->
+        var binds by remember(target.path) { mutableStateOf<List<ModKeyBind>>(emptyList()) }
+        var loadingBinds by remember(target.path) { mutableStateOf(true) }
+        var menuMsg by remember(target.path) { mutableStateOf("") }
+
+        LaunchedEffect(target.path) {
+            loadingBinds = true
+            binds = withContext(Dispatchers.IO) { ModIniTools.readKeyBinds(File(target.path)) }
+            loadingBinds = false
+        }
+
+        AlertDialog(
+            onDismissRequest = { modMenuTarget = null },
+            title = { Text("Mod Menu: ${target.displayName}") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 380.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (loadingBinds) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    } else if (binds.isEmpty()) {
+                        Text(
+                            if (vi) "Không tìm thấy phím tắt ([Key*] với biến $) trong mod này."
+                            else "No editable [Key*] sections with $ variables found."
+                        )
+                    } else {
+                        binds.forEach { b ->
+                            var keyInput by remember(b) { mutableStateOf(b.currentKey) }
+                            var defInput by remember(b) { mutableStateOf(b.defaultVal) }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("[${b.section}] · ${b.varName}", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                                    Text(File(b.filePath).name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    OutlinedTextField(
+                                        value = keyInput,
+                                        onValueChange = { keyInput = it },
+                                        singleLine = true,
+                                        label = { Text(if (vi) "Phím (key)" else "Key") },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    OutlinedTextField(
+                                        value = defInput,
+                                        onValueChange = { defInput = it },
+                                        singleLine = true,
+                                        label = { Text(if (vi) "Mặc định ([Constants])" else "Default ([Constants])") },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Button(
+                                        onClick = {
+                                            scope.launch {
+                                                val ok = withContext(Dispatchers.IO) {
+                                                    ModIniTools.writeKeyBind(b, keyInput, defInput)
+                                                }
+                                                if (ok) {
+                                                    binds = withContext(Dispatchers.IO) { ModIniTools.readKeyBinds(File(target.path)) }
+                                                    reload()
+                                                    menuMsg = if (vi) "Đã lưu [${b.section}] (sao lưu .yomi.bak)" else "Saved [${b.section}] (.yomi.bak created)"
+                                                } else {
+                                                    menuMsg = if (vi) "Lỗi ghi tệp .ini hoặc phím không hợp lệ" else "Failed to write .ini or invalid key"
+                                                }
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) { Text(if (vi) "Lưu" else "Save") }
+                                }
+                            }
+                        }
+                    }
+                    if (menuMsg.isNotBlank()) {
+                        Text(menuMsg, style = MaterialTheme.typography.labelSmall, color = accent)
+                    }
+                }
+            },
+            confirmButton = {
+                OutlinedButton(onClick = {
+                    scope.launch {
+                        val restored = withContext(Dispatchers.IO) { ModIniTools.restoreIniBackups(File(target.path)) }
+                        binds = withContext(Dispatchers.IO) { ModIniTools.readKeyBinds(File(target.path)) }
+                        reload()
+                        menuMsg = if (vi) "Đã khôi phục $restored tệp .yomi.bak" else "Restored $restored .yomi.bak file(s)"
+                    }
+                }) { Text(if (vi) "Khôi phục .bak" else "Restore .bak") }
+            },
+            dismissButton = {
+                TextButton(onClick = { modMenuTarget = null }) { Text(if (vi) "Đóng" else "Close") }
+            }
+        )
+    }
+
+    if (showHashFixDialog) {
+        val targetMods = remember(mods, selectedFolders) {
+            mods.filter { it.folderName in selectedFolders }.ifEmpty { mods }
+        }
+        val isGi = ext.id.equals("gi", ignoreCase = true)
+        var storeRules by remember(ext.id, ext.hashFixes) { mutableStateOf(ext.hashFixes) }
+        var gi41Ready by remember(ext.id) { mutableStateOf(false) }
+        var gi72Ready by remember(ext.id) { mutableStateOf(false) }
+        var fixMode by remember(ext.id) { mutableStateOf("csv") }
+        var hashFixResult by remember { mutableStateOf("") }
+        var giFixBusy by remember { mutableStateOf(false) }
+
+        LaunchedEffect(ext.id, ext.hashFixes, showHashFixDialog) {
+            withContext(Dispatchers.IO) {
+                storeRules = ModIniTools.loadRulesFromExtensionStore(ext.id, ext.hashFixes)
+                if (isGi) {
+                    gi41Ready = GiModFixer.isGi41Available()
+                    gi72Ready = GiModFixer.isGi72Available()
+                }
+            }
+        }
+
+        val activeRules = remember(storeRules, customHashFixes) {
+            if (customHashFixes.isEmpty()) {
+                storeRules
+            } else {
+                val merged = LinkedHashMap<String, ExtHashFix>()
+                for (r in customHashFixes + storeRules) {
+                    val key = "${r.oldHash.trim().lowercase()}->${r.newHash.trim().lowercase()}"
+                    if (!merged.containsKey(key)) merged[key] = r
+                }
+                merged.values.toList()
+            }
+        }
+
+        fun runGiBatch(useGi72: Boolean, dryRun: Boolean) {
+            if (giFixBusy) return
+            giFixBusy = true
+            scope.launch {
+                val reports = withContext(Dispatchers.IO) {
+                    targetMods.map { m ->
+                        val dir = File(m.path)
+                        val rep = if (useGi72) GiModFixer.runGi72(dir, dryRun = dryRun) else GiModFixer.runGi41(dir, dryRun = dryRun)
+                        m.displayName to rep
+                    }
+                }
+                if (!dryRun) reload()
+                val summary = formatGiFixSummary(reports, dryRun = dryRun, vi = vi)
+                hashFixResult = summary
+                if (!dryRun) {
+                    val totalChanged = reports.sumOf { it.second.filesChanged }
+                    val totalChanges = reports.sumOf { it.second.changes.size }
+                    val label = if (useGi72) "GI 7.2" else "GI 4.1"
+                    statusText = if (vi) "$label: $totalChanges thay đổi trong $totalChanged tệp" else "$label: $totalChanges change(s) in $totalChanged file(s)"
+                }
+                giFixBusy = false
+            }
+        }
+
+        AlertDialog(
+            onDismissRequest = { if (!giFixBusy) showHashFixDialog = false },
+            title = { Text(if (vi) "Sửa skin sau cập nhật game" else "Fix skin after game update") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (isGi) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(
+                                selected = fixMode == "csv",
+                                onClick = { fixMode = "csv"; hashFixResult = "" },
+                                label = { Text("Hash CSV (${activeRules.size})") }
+                            )
+                            FilterChip(
+                                selected = fixMode == "gi41",
+                                onClick = { fixMode = "gi41"; hashFixResult = "" },
+                                label = { Text("GI 4.1 Fix") }
+                            )
+                            FilterChip(
+                                selected = fixMode == "gi72",
+                                onClick = { fixMode = "gi72"; hashFixResult = "" },
+                                label = { Text("GI 7.2 + VG") }
+                            )
+                        }
+                    }
+
+                    if (!isGi || fixMode == "csv") {
+                        Text(
+                            if (vi) "Áp dụng cho ${targetMods.size} mod · ${activeRules.size} quy tắc hash (ExtensionStore + CSV)."
+                            else "Target: ${targetMods.size} mod(s) · ${activeRules.size} hash rule(s) (ExtensionStore + CSV).",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        OutlinedButton(
+                            onClick = { pickHashCsvLauncher.launch(arrayOf("text/*", "*/*")) },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(if (vi) "Chọn thêm file .csv/.txt (old,new)" else "Pick extra .csv/.txt (old,new)")
+                        }
+                        if (activeRules.isEmpty()) {
+                            Text(
+                                if (vi) "Extension chưa có data/hashfix.csv hoặc hashFixes. Hãy cập nhật extension hoặc chọn tệp .csv/.txt (oldHash,newHash)."
+                                else "No data/hashfix.csv or manifest hashFixes. Update extension or pick a .csv/.txt file (oldHash,newHash).",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        val useGi72 = fixMode == "gi72"
+                        val dataReady = if (useGi72) gi72Ready else gi41Ready
+                        val dataName = if (useGi72) GiModFixer.FIX_GI72_PATH else GiModFixer.FIX_GI41_PATH
+                        Text(
+                            if (vi) "Áp dụng cho ${targetMods.size} mod · Bảng ${if (useGi72) "GI 7.2 (4.1→7.2 + VG Remap)" else "GI 4.1 (VertexLimitRaise)"}."
+                            else "Target: ${targetMods.size} mod(s) · ${if (useGi72) "GI 7.2 (4.1→7.2 + VG Remap)" else "GI 4.1 (VertexLimitRaise)"}.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = if (dataReady) {
+                                    if (vi) "Đã nạp $dataName từ ExtensionStore."
+                                    else "Loaded $dataName from ExtensionStore."
+                                } else {
+                                    if (vi) "Chưa có $dataName trong ExtensionStore. Vui lòng cập nhật hoặc cài lại extension Genshin Impact."
+                                    else "Missing $dataName in ExtensionStore. Please update or reinstall the Genshin Impact extension."
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (dataReady) accent else MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(8.dp)
+                            )
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OutlinedButton(
+                                enabled = dataReady && !giFixBusy,
+                                onClick = { runGiBatch(useGi72 = useGi72, dryRun = true) }
+                            ) { Text(if (vi) "Xem trước" else "Preview") }
+
+                            Button(
+                                enabled = dataReady && !giFixBusy,
+                                onClick = { runGiBatch(useGi72 = useGi72, dryRun = false) }
+                            ) { Text(if (vi) "Áp dụng" else "Apply") }
+
+                            OutlinedButton(
+                                enabled = !giFixBusy,
+                                onClick = {
+                                    giFixBusy = true
+                                    scope.launch {
+                                        val restored = withContext(Dispatchers.IO) {
+                                            targetMods.sumOf { GiModFixer.restoreGiBackups(File(it.path)) }
+                                        }
+                                        reload()
+                                        hashFixResult = if (vi) "Đã khôi phục $restored tệp .yomi.bak (và xóa dấu VG remap)"
+                                        else "Restored $restored .yomi.bak file(s) (and cleared VG remap markers)"
+                                        giFixBusy = false
+                                    }
+                                }
+                            ) { Text(if (vi) "Khôi phục (.yomi.bak)" else "Restore (.yomi.bak)") }
+                        }
+                    }
+
+                    if (hashFixResult.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = hashFixResult,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(8.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (!isGi || fixMode == "csv") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                val restored = withContext(Dispatchers.IO) {
+                                    targetMods.sumOf { ModIniTools.restoreIniBackups(File(it.path)) }
+                                }
+                                reload()
+                                hashFixResult = if (vi) "Đã khôi phục $restored tệp .yomi.bak" else "Restored $restored .yomi.bak file(s)"
+                            }
+                        }) { Text(if (vi) "Khôi phục (.yomi.bak)" else "Restore (.yomi.bak)") }
+                        Button(
+                            enabled = activeRules.isNotEmpty(),
+                            onClick = {
+                                scope.launch {
+                                    val (filesTotal, replTotal) = withContext(Dispatchers.IO) {
+                                        var fc = 0
+                                        var rc = 0
+                                        for (m in targetMods) {
+                                            val (f, r) = ModIniTools.applyHashFixes(File(m.path), activeRules)
+                                            fc += f
+                                            rc += r
+                                        }
+                                        fc to rc
+                                    }
+                                    reload()
+                                    hashFixResult = if (vi) "Đã sửa $replTotal hash trong $filesTotal tệp .ini" else "Updated $replTotal hash(es) in $filesTotal file(s)"
+                                    statusText = hashFixResult
+                                }
+                            }
+                        ) { Text(if (vi) "Áp dụng" else "Apply") }
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !giFixBusy,
+                    onClick = { showHashFixDialog = false }
+                ) { Text(if (vi) "Đóng" else "Close") }
+            }
+        )
+    }
+
+    if (showModFixDialog) {
+        val catalogTools = remember(ext.id, catalogSnap) { CatalogRepository.toolsForGame(ext.id) }
+        var fixReport by remember(modFixTarget?.path) { mutableStateOf("") }
+        var fixCount by remember(modFixTarget?.path) { mutableIntStateOf(0) }
+
+        AlertDialog(
+            onDismissRequest = { showModFixDialog = false },
+            title = { Text(if (vi) "Công cụ sửa mod (ORFix/NNFix)" else "Mod Fix Tools (ORFix/NNFix)") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 400.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (mods.isNotEmpty()) {
+                        Text(
+                            if (vi) "Mod đang chọn: ${modFixTarget?.displayName ?: "(chưa chọn)"}"
+                            else "Selected mod: ${modFixTarget?.displayName ?: "(none)"}",
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        if (mods.size > 1) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                mods.take(12).forEach { m ->
+                                    FilterChip(
+                                        selected = modFixTarget?.folderName == m.folderName,
+                                        onClick = { modFixTarget = m },
+                                        label = { Text(m.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                    )
+                                }
+                            }
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OutlinedButton(
+                                enabled = modFixTarget != null,
+                                onClick = {
+                                    val target = modFixTarget ?: return@OutlinedButton
+                                    scope.launch {
+                                        val (cnt, rep) = withContext(Dispatchers.IO) {
+                                            ModIniTools.runOrFixNnFix(File(target.path), dryRun = true)
+                                        }
+                                        fixCount = cnt
+                                        fixReport = rep
+                                    }
+                                }
+                            ) { Text(if (vi) "Xem trước" else "Preview") }
+
+                            Button(
+                                enabled = modFixTarget != null,
+                                onClick = {
+                                    val target = modFixTarget ?: return@Button
+                                    scope.launch {
+                                        val (cnt, rep) = withContext(Dispatchers.IO) {
+                                            ModIniTools.runOrFixNnFix(File(target.path), dryRun = false)
+                                        }
+                                        fixCount = cnt
+                                        fixReport = rep
+                                        reload()
+                                        statusText = if (vi) "ORFix/NNFix: đã chèn $cnt dòng" else "ORFix/NNFix: inserted $cnt line(s)"
+                                    }
+                                }
+                            ) { Text(if (vi) "Áp dụng" else "Apply") }
+
+                            OutlinedButton(
+                                enabled = modFixTarget != null,
+                                onClick = {
+                                    val target = modFixTarget ?: return@OutlinedButton
+                                    scope.launch {
+                                        val ok = withContext(Dispatchers.IO) {
+                                            ModIniTools.rollbackModFix(File(target.path))
+                                        }
+                                        reload()
+                                        fixReport = if (ok) {
+                                            if (vi) "Đã hoàn tác từ _yomi_fix_backup" else "Rolled back from _yomi_fix_backup"
+                                        } else {
+                                            if (vi) "Không tìm thấy bản sao lưu _yomi_fix_backup" else "No _yomi_fix_backup found"
+                                        }
+                                    }
+                                }
+                            ) { Text(if (vi) "Hoàn tác" else "Rollback") }
+                        }
+                        if (fixReport.isNotBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "($fixCount) $fixReport",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(8.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (catalogTools.isNotEmpty()) {
+                        HorizontalDivider()
+                        Text(
+                            if (vi) "Công cụ ngoài (${ext.id.uppercase()}):" else "External tools (${ext.id.uppercase()}):",
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        catalogTools.forEach { t ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { openUrlInBrowser(t.source.ifBlank { t.url }) }
+                            ) {
+                                Column(modifier = Modifier.padding(8.dp)) {
+                                    Text(if (vi) t.nameVi else t.nameEn, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                                    Text("${t.exe} · ${t.author}", style = MaterialTheme.typography.labelSmall, color = accent)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showModFixDialog = false }) { Text(if (vi) "Đóng" else "Close") }
+            }
+        )
+    }
+
+    if (showModUpdatesDialog) {
+        AlertDialog(
+            onDismissRequest = { showModUpdatesDialog = false },
+            title = { Text(if (vi) "Kiểm tra cập nhật mod" else "Mod Updates") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 340.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (modUpdatesLoading) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Text(if (vi) "Đang kiểm tra GameBanana..." else "Checking GameBanana...")
+                        }
+                    } else if (availableUpdates.isEmpty()) {
+                        Text(
+                            if (vi) "Không tìm thấy bản cập nhật nào cho các mod GameBanana đã cài."
+                            else "No updates found for installed GameBanana mods."
+                        )
+                    } else {
+                        availableUpdates.forEach { (m, file) ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(m.displayName, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                                        Text("${file.name} (${formatBytes(file.sizeBytes)})", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    TextButton(onClick = {
+                                        YomiDownloadManager.enqueueModDownload(
+                                            context = ctx,
+                                            fileName = file.name,
+                                            url = file.url,
+                                            modPageUrl = m.sourceUrl,
+                                            gameId = ext.id,
+                                            modId = m.sourceModId,
+                                            sourceKey = "gamebanana"
+                                        )
+                                        Toast.makeText(ctx, if (vi) "Đã thêm vào hàng đợi tải" else "Queued download", Toast.LENGTH_SHORT).show()
+                                    }) { Text(if (vi) "Cập nhật" else "Update") }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (!modUpdatesLoading && availableUpdates.isNotEmpty()) {
+                    Button(onClick = {
+                        availableUpdates.forEach { (m, file) ->
+                            YomiDownloadManager.enqueueModDownload(
+                                context = ctx,
+                                fileName = file.name,
+                                url = file.url,
+                                modPageUrl = m.sourceUrl,
+                                gameId = ext.id,
+                                modId = m.sourceModId,
+                                sourceKey = "gamebanana"
+                            )
+                        }
+                        showModUpdatesDialog = false
+                        Toast.makeText(ctx, if (vi) "Đã xếp hàng ${availableUpdates.size} mod" else "Queued ${availableUpdates.size} mod(s)", Toast.LENGTH_SHORT).show()
+                    }) { Text(if (vi) "Cập nhật tất cả" else "Update all") }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showModUpdatesDialog = false }) { Text(if (vi) "Đóng" else "Close") }
+            }
+        )
+    }
+}
+
+private fun formatGiFixSummary(
+    reports: List<Pair<String, GiFixReport>>,
+    dryRun: Boolean,
+    vi: Boolean
+): String {
+    val scanned = reports.sumOf { it.second.filesScanned }
+    val changed = reports.sumOf { it.second.filesChanged }
+    val changesCount = reports.sumOf { it.second.changes.size }
+    val sb = StringBuilder()
+    sb.append(
+        if (vi) {
+            val mode = if (dryRun) "Xem trước" else "Đã áp dụng"
+            "$mode: $changesCount thay đổi, $changed/$scanned tệp."
+        } else {
+            val mode = if (dryRun) "Preview" else "Applied"
+            "$mode: $changesCount change(s), $changed/$scanned file(s)."
+        }
+    )
+    var shown = 0
+    for ((modName, rep) in reports) {
+        for (c in rep.changes) {
+            if (shown >= 18) break
+            val linePart = if (c.line > 0) " L${c.line}" else ""
+            sb.append('\n').append("• [").append(modName).append("] ")
+                .append(c.file).append(linePart).append(" [").append(c.tag).append("] ")
+                .append(c.from).append(" → ").append(c.to)
+            shown++
+        }
+        for (n in rep.notes) {
+            if (shown >= 24) break
+            sb.append('\n').append("  (").append(modName).append(") ").append(n)
+            shown++
+        }
+    }
+    return sb.toString()
 }

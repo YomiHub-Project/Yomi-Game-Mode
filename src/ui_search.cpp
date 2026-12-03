@@ -24,9 +24,20 @@ namespace Gdiplus { using std::min; using std::max; }
 
 namespace yomi {
 
+struct GbCharCategory {
+    int id = 0;
+    std::wstring name;
+    int count = 0;
+};
+
 extern void NotifyGamePageRefresh();
 extern bool DownloadThumbImage(const std::wstring& url, const std::wstring& destPath, DWORD& outStatus, std::wstring& err);
 extern std::wstring LookupThumbFallbackUrl(const std::wstring& url);
+extern bool FetchGameBananaCharCategories(const GameDef& g, std::vector<GbCharCategory>& out, std::wstring& err);
+extern bool SearchModsWithCategory(ModSource src, const GameDef& g, const std::wstring& query, int page, int sortOrder,
+                                   int categoryId, std::vector<ModSearchItem>& out, std::wstring& err);
+extern bool SearchModsSorted(ModSource src, const GameDef& g, const std::wstring& query, int page, int sortOrder,
+                             std::vector<ModSearchItem>& out, std::wstring& err);
 
 namespace {
 
@@ -54,11 +65,14 @@ enum ControlId {
     ID_CMB_SOURCE,
     ID_LBL_SOURCE_HOME,
     ID_EDIT_QUERY,
+    ID_CMB_SORT,
+    ID_CMB_CAT,
     ID_BTN_SEARCH,
     ID_BTN_OPEN_WEB,
     ID_BTN_BACK,
     ID_LV_RESULTS,
     ID_BTN_INSTALL,
+    ID_BTN_OPEN_IN_APP,
     ID_BTN_OPEN_PAGE,
     ID_BTN_PREV,
     ID_LBL_PAGE,
@@ -72,7 +86,8 @@ enum PrivateMsg : UINT {
     WM_SEARCH_FILES_DONE   = WM_APP + 20,
     WM_SEARCH_INSTALL_DONE = WM_APP + 21,
     WM_SEARCH_THUMB_DONE   = WM_APP + 22,
-    WM_SEARCH_DETAIL_DONE = WM_APP + 23
+    WM_SEARCH_DETAIL_DONE = WM_APP + 23,
+    WM_SEARCH_CATS_DONE    = WM_APP + 24
 };
 
 struct SearchWorkerResult {
@@ -114,6 +129,15 @@ struct DetailResult {
     std::wstring error;
 };
 
+struct CatWorkerResult {
+    int gameIndex = -1;
+    int gbId = 0;
+    uint64_t gen = 0;
+    bool ok = false;
+    std::vector<GbCharCategory> categories;
+    std::wstring err;
+};
+
 struct SearchPageState {
     HWND suggestionLabel = nullptr, suggestionCombo = nullptr, suggestionInstall = nullptr;
     bool rebuildingResults = false;
@@ -133,6 +157,11 @@ struct SearchPageState {
     bool hasEnabledSource = true;
 
     ModSource currentSrc = ModSource::GameBanana;
+    int sortOrder = 0; // 0 = LatestModified (IMM v4.8.9), 1 = Newest, 2 = Best match
+    int categoryId = 0;
+    int catGbId = 0;
+    uint64_t catGen = 0;
+    std::vector<GbCharCategory> charCategories;
     int page = 1;
     std::wstring lastQuery;
     std::vector<ModSearchItem> items;
@@ -158,12 +187,15 @@ struct SearchPageState {
     HWND cmbSource = nullptr;
     HWND lblSourceHome = nullptr;
     HWND editQuery = nullptr;
+    HWND cmbSort = nullptr;
+    HWND cmbCat = nullptr;
     HWND btnSearch = nullptr;
     HWND btnOpenWeb = nullptr;
     HWND btnBack = nullptr;
 
     HWND lvResults = nullptr;
     HWND btnInstall = nullptr;
+    HWND btnOpenInApp = nullptr;
     HWND btnOpenPage = nullptr;
     HWND btnOpenSettings = nullptr;
 
@@ -651,11 +683,111 @@ void PopulateSourcesCombo(SearchPageState* st, ModSource preferred) {
     }
 }
 
+void PopulateSortCombo(SearchPageState* st) {
+    if (!st || !st->cmbSort) return;
+    SendMessageW(st->cmbSort, CB_RESETCONTENT, 0, 0);
+    const wchar_t* labels[3] = {
+        TT("search.sort_updated", L"Mới cập nhật", L"Latest updated"),
+        TT("search.sort_newest", L"Mới nhất", L"Newest"),
+        TT("search.sort_best_match", L"Phù hợp nhất", L"Best match")
+    };
+    for (int i = 0; i < 3; ++i) {
+        int pos = (int)SendMessageW(st->cmbSort, CB_ADDSTRING, 0, (LPARAM)labels[i]);
+        if (pos >= 0) SendMessageW(st->cmbSort, CB_SETITEMDATA, (WPARAM)pos, (LPARAM)i);
+    }
+    int sel = (st->sortOrder >= 0 && st->sortOrder < 3) ? st->sortOrder : 0;
+    SendMessageW(st->cmbSort, CB_SETCURSEL, (WPARAM)sel, 0);
+}
+
+int ResolveGbId(const GameDef& g) {
+    return g.gameBananaId > 0 ? g.gameBananaId : _wtoi(SearchCatalogGameKey(L"gamebanana", g.id).c_str());
+}
+
+bool ShouldShowCatCombo(const SearchPageState* st) {
+    if (!st || !st->cmbCat) return false;
+    const auto& games = Games();
+    if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return false;
+    if (!st->hasEnabledSource || SendMessageW(st->cmbSource, CB_GETCOUNT, 0, 0) <= 0) return false;
+    return st->currentSrc == ModSource::GameBanana && ResolveGbId(games[st->gameIndex]) > 0;
+}
+
+void PopulateCatCombo(SearchPageState* st) {
+    if (!st || !st->cmbCat) return;
+    SendMessageW(st->cmbCat, CB_RESETCONTENT, 0, 0);
+    const wchar_t* allLabel = TT("search.all_chars", L"Tất cả nhân vật", L"All characters");
+    int pos0 = (int)SendMessageW(st->cmbCat, CB_ADDSTRING, 0, (LPARAM)allLabel);
+    if (pos0 >= 0) SendMessageW(st->cmbCat, CB_SETITEMDATA, (WPARAM)pos0, (LPARAM)0);
+
+    int selPos = 0;
+    for (const auto& cat : st->charCategories) {
+        if (cat.id <= 0 || cat.name.empty()) continue;
+        int pos = (int)SendMessageW(st->cmbCat, CB_ADDSTRING, 0, (LPARAM)cat.name.c_str());
+        if (pos >= 0) {
+            SendMessageW(st->cmbCat, CB_SETITEMDATA, (WPARAM)pos, (LPARAM)cat.id);
+            if (cat.id == st->categoryId) selPos = pos;
+        }
+    }
+    if (selPos == 0) st->categoryId = 0;
+    SendMessageW(st->cmbCat, CB_SETCURSEL, (WPARAM)selPos, 0);
+}
+
+void RefreshCharCategories(SearchPageState* st) {
+    if (!st || !st->cmbCat) return;
+    if (!ShouldShowCatCombo(st)) {
+        ++st->catGen;
+        st->categoryId = 0;
+        SendMessageW(st->cmbCat, CB_SETCURSEL, 0, 0);
+        return;
+    }
+
+    const auto& games = Games();
+    GameDef g = games[st->gameIndex];
+    int gbId = ResolveGbId(g);
+    if (st->catGbId == gbId && !st->charCategories.empty()) {
+        return;
+    }
+
+    st->catGbId = gbId;
+    st->categoryId = 0;
+    st->charCategories.clear();
+    PopulateCatCombo(st);
+
+    uint64_t gen = ++st->catGen;
+    int idx = st->gameIndex;
+    auto alive = st->alive;
+    HWND hwnd = st->hwnd;
+
+    std::thread([alive, hwnd, idx, gbId, gen, g]() {
+        std::vector<GbCharCategory> cats;
+        std::wstring err;
+        bool ok = FetchGameBananaCharCategories(g, cats, err);
+        if (!*alive) return;
+
+        auto* res = new CatWorkerResult();
+        res->gameIndex = idx;
+        res->gbId = gbId;
+        res->gen = gen;
+        res->ok = ok;
+        res->categories = std::move(cats);
+        res->err = std::move(err);
+        if (!PostMessageW(hwnd, WM_SEARCH_CATS_DONE, 0, (LPARAM)res)) {
+            delete res;
+        }
+    }).detach();
+}
+
+int DetailButtonsHeight(int btnH, int btnGap, int inPad) {
+    int rows = WebViewAvailable() ? 3 : 2;
+    return rows * btnH + (rows - 1) * btnGap + inPad;
+}
+
 void UpdateControlsState(SearchPageState* st) {
-    bool hasGames = !Games().empty();
-    bool validGame = (st->gameIndex >= 0 && st->gameIndex < (int)Games().size());
+    const auto& games = Games();
+    bool hasGames = !games.empty();
+    bool validGame = (st->gameIndex >= 0 && st->gameIndex < (int)games.size());
     bool hasSrc = validGame && st->hasEnabledSource && (SendMessageW(st->cmbSource, CB_GETCOUNT, 0, 0) > 0);
     bool hasSel = hasSrc && (st->selectedIdx >= 0 && st->selectedIdx < (int)st->items.size());
+    bool showCat = ShouldShowCatCombo(st);
     COLORREF acc = CurrentGameAccent(st);
 
     SetRowAccent(st->btnSearch, acc);
@@ -665,6 +797,11 @@ void UpdateControlsState(SearchPageState* st) {
     if (st->cmbGame) EnableWindow(st->cmbGame, !st->busy && hasGames);
     EnableWindow(st->cmbSource, !st->busy && hasSrc);
     EnableWindow(st->editQuery, !st->busy && hasSrc);
+    if (st->cmbSort) EnableWindow(st->cmbSort, !st->busy && hasSrc);
+    if (st->cmbCat) {
+        ShowWindow(st->cmbCat, showCat ? SW_SHOW : SW_HIDE);
+        EnableWindow(st->cmbCat, !st->busy && showCat);
+    }
     SetRowEnabled(st->btnSearch, !st->busy && hasSrc);
     SetRowEnabled(st->btnOpenWeb, !st->busy && hasSrc);
     SetRowEnabled(st->btnBack, validGame);
@@ -679,8 +816,14 @@ void UpdateControlsState(SearchPageState* st) {
 
     SetRowEnabled(st->btnInstall, !st->busy && hasSel);
     SetRowEnabled(st->suggestionInstall, !st->busy && !st->suggestions.empty());
-    const bool webOnly = hasSrc && IsWebOnlySource(st->currentSrc);
-    SetRowEnabled(st->btnOpenPage, webOnly || (hasSel && !st->items[st->selectedIdx].url.empty()));
+    const bool webOnly = hasSrc && validGame && IsWebOnlyForGame(st->currentSrc, games[st->gameIndex]);
+    const bool canOpenPage = webOnly || (hasSel && !st->items[st->selectedIdx].url.empty());
+    const bool wvAvail = WebViewAvailable();
+    if (st->btnOpenInApp) {
+        ShowWindow(st->btnOpenInApp, wvAvail ? SW_SHOW : SW_HIDE);
+        SetRowEnabled(st->btnOpenInApp, wvAvail && canOpenPage);
+    }
+    SetRowEnabled(st->btnOpenPage, canOpenPage);
     if (webOnly) {
         SetWindowTextW(st->fullDetail, TT("search.no_detail_api",
             L"Nguồn này không có API — mở trang web để xem chi tiết",
@@ -1002,9 +1145,25 @@ void LayoutPage(SearchPageState* st) {
     }
     y += btnH + S(8);
 
-    int editW = std::max(S(130), availW - (wSearch + S(6) + wOpenWeb + S(8)));
+    bool showCat = ShouldShowCatCombo(st);
+    int cmbSortW = S(132);
+    int cmbCatW = showCat ? S(156) : 0;
+    int catExtra = showCat ? (cmbCatW + S(8)) : 0;
+    int editW = std::max(S(100), availW - (cmbSortW + S(8) + catExtra + wSearch + S(6) + wOpenWeb + S(8)));
     MoveWindow(st->editQuery, pad, y + (btnH - editH) / 2, editW, editH, TRUE);
     int rx = pad + editW + S(8);
+    if (st->cmbSort) {
+        MoveWindow(st->cmbSort, rx, y + (btnH - cmbH) / 2, cmbSortW, S(200), TRUE);
+        rx += cmbSortW + S(8);
+    }
+    if (st->cmbCat) {
+        if (showCat) {
+            MoveWindow(st->cmbCat, rx, y + (btnH - cmbH) / 2, cmbCatW, S(280), TRUE);
+            rx += cmbCatW + S(8);
+        } else {
+            MoveWindow(st->cmbCat, 0, 0, 0, 0, FALSE);
+        }
+    }
     MoveWindow(st->btnSearch, rx, y, wSearch, btnH, TRUE); rx += wSearch + S(6);
     MoveWindow(st->btnOpenWeb, rx, y, wOpenWeb, btnH, TRUE);
     y += btnH + S(10);
@@ -1050,13 +1209,18 @@ void LayoutPage(SearchPageState* st) {
     int inPad = S(12);
     int detailInnerW = std::max<int>(S(80), (int)(st->detailRect.right - st->detailRect.left) - 2 * inPad);
     int btnGap = S(6);
-    int btnAreaTop = st->detailRect.bottom - inPad - 2 * btnH - btnGap;
+    int btnsAreaH = DetailButtonsHeight(btnH, btnGap, inPad);
+    int btnAreaTop = st->detailRect.bottom - btnsAreaH;
     MoveWindow(st->btnInstall, st->detailRect.left + inPad, btnAreaTop, detailInnerW, btnH, TRUE);
-    MoveWindow(st->btnOpenPage, st->detailRect.left + inPad, btnAreaTop + btnH + btnGap, detailInnerW, btnH, TRUE);
+    if (WebViewAvailable() && st->btnOpenInApp) {
+        MoveWindow(st->btnOpenInApp, st->detailRect.left + inPad, btnAreaTop + btnH + btnGap, detailInnerW, btnH, TRUE);
+        MoveWindow(st->btnOpenPage, st->detailRect.left + inPad, btnAreaTop + 2 * (btnH + btnGap), detailInnerW, btnH, TRUE);
+    } else {
+        MoveWindow(st->btnOpenPage, st->detailRect.left + inPad, btnAreaTop + btnH + btnGap, detailInnerW, btnH, TRUE);
+    }
 
     {
         int ph = st->detailRect.bottom - st->detailRect.top;
-        int btnsAreaH = 2 * btnH + btnGap + inPad;
         int availH = std::max(S(60), ph - inPad - btnsAreaH);
         int imgBoxH = std::max(S(80), std::min(S(155), (availH * 42) / 100));
         int settingsBtnY = std::min<int>(btnAreaTop - btnH - btnGap, (int)st->detailRect.top + inPad + imgBoxH + S(12));
@@ -1135,7 +1299,7 @@ void PaintPage(SearchPageState* st, HDC hdc, const RECT& rc) {
 
             int inPad = S(12);
             int btnH = RowPreferredHeight(RowKind::Button);
-            int btnsAreaH = 2 * btnH + S(6) + inPad;
+            int btnsAreaH = DetailButtonsHeight(btnH, S(6), inPad);
             int availH = std::max(S(60), ph - inPad - btnsAreaH);
 
             int imgBoxW = std::max(S(40), pw - 2 * inPad);
@@ -1297,25 +1461,35 @@ void StartSearch(SearchPageState* st, int targetPage) {
     int idx = st->gameIndex;
     GameDef g = games[idx];
 
-    if (src == ModSource::ModDB) {
-        std::wstring webUrl = ModSearchWebUrl(src, g, query);
-        if (!webUrl.empty()) OpenUrl(webUrl);
-        SetStatus(st, T("search.moddb_web_only"));
+    if (src == ModSource::AyakaMods && !Cfg().showNsfw) {
+        SetStatus(st, T("search.source_disabled"));
         return;
     }
-    if (src == ModSource::AyakaMods) {
-        const wchar_t* prompt = TT("search.ayakamods_web_only",
-            L"AyakaMods không có API công khai. Mở trang tìm kiếm AyakaMods trong trình duyệt?",
-            L"AyakaMods has no public API. Open AyakaMods search in your browser?");
-        SetStatus(st, prompt);
-        if (Msg(st->hwnd, prompt, MB_YESNO | MB_ICONQUESTION) == IDYES) {
-            std::wstring webUrl = ModSearchWebUrl(src, g, query);
-            if (!webUrl.empty()) OpenUrl(webUrl);
-        }
-        return;
-    }
+
     if (IsWebOnlyForGame(src, g)) {
         std::wstring webUrl = ModSearchWebUrl(src, g, query);
+        if (WebViewAvailable()) {
+            if (!webUrl.empty()) OpenModBrowser(st->hwnd, &games[idx], src, webUrl);
+            SetStatus(st, TT("search.opened_in_app",
+                             L"Đã mở trình duyệt trong ứng dụng.",
+                             L"Opened in-app mod browser."));
+            return;
+        }
+        if (src == ModSource::ModDB) {
+            if (!webUrl.empty()) OpenUrl(webUrl);
+            SetStatus(st, T("search.moddb_web_only"));
+            return;
+        }
+        if (src == ModSource::AyakaMods) {
+            const wchar_t* prompt = TT("search.ayakamods_web_only",
+                L"AyakaMods không có API công khai. Mở trang tìm kiếm AyakaMods trong trình duyệt?",
+                L"AyakaMods has no public API. Open AyakaMods search in your browser?");
+            SetStatus(st, prompt);
+            if (Msg(st->hwnd, prompt, MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                if (!webUrl.empty()) OpenUrl(webUrl);
+            }
+            return;
+        }
         if (!webUrl.empty()) OpenUrl(webUrl);
         SetStatus(st, TT("search.opened_web",
                          L"Đã mở trang tìm kiếm trong trình duyệt.",
@@ -1324,16 +1498,18 @@ void StartSearch(SearchPageState* st, int targetPage) {
     }
 
     int page = std::max(1, targetPage);
+    int sortOrder = st->sortOrder;
+    int categoryId = (src == ModSource::GameBanana) ? st->categoryId : 0;
     uint64_t gen = ++st->searchGen;
     SetBusy(st, true, T("search.searching"));
 
     auto alive = st->alive;
     HWND hwnd = st->hwnd;
 
-    std::thread([alive, hwnd, idx, gen, src, g, query, page]() {
+    std::thread([alive, hwnd, idx, gen, src, g, query, page, sortOrder, categoryId]() {
         std::vector<ModSearchItem> items;
         std::wstring err;
-        bool ok = SearchMods(src, g, query, page, items, err);
+        bool ok = SearchModsWithCategory(src, g, query, page, sortOrder, categoryId, items, err);
         if (!*alive) return;
 
         auto* res = new SearchWorkerResult();
@@ -1418,6 +1594,13 @@ void StartDownloadAndInstall(SearchPageState* st, const ModSearchItem& item, con
                     LOGW(L"Could not fetch mod details: %ls", extraError.c_str());
                 if (detail.url.empty()) detail.url = item.url.empty() ? file.url : item.url;
                 for (const auto& dir : newDirs) {
+                    if (!trackGb) {
+                        std::wstring srcErr;
+                        const wchar_t* srcKey = ModSourceKey(static_cast<int>(item.src));
+                        if (!WriteModSourceInfo(dir, srcKey ? srcKey : L"", detail.url, file.url, file.name, srcErr)) {
+                            LOGW(L"Could not write mod source info for %ls: %ls", dir.c_str(), srcErr.c_str());
+                        }
+                    }
                     if (!SaveModPageExtras(dir, detail, allShots, extraError))
                         LOGW(L"Could not save mod page extras for %ls: %ls", dir.c_str(), extraError.c_str());
                 }
@@ -1470,14 +1653,36 @@ void InstallSearchItem(SearchPageState* st, const ModSearchItem& item) {
 
 void OnOpenSearchWeb(SearchPageState* st);
 
-void OnOpenSelectedPage(SearchPageState* st) {
-    if (IsWebOnlySource(st->currentSrc)) {
-        OnOpenSearchWeb(st);
-        return;
+std::wstring ResolveDetailActionUrl(const SearchPageState* st, const GameDef** outGame) {
+    if (outGame) *outGame = nullptr;
+    const auto& games = Games();
+    const GameDef* gPtr = (st->gameIndex >= 0 && st->gameIndex < (int)games.size()) ? &games[st->gameIndex] : nullptr;
+    if (outGame) *outGame = gPtr;
+    if (st->selectedIdx >= 0 && st->selectedIdx < (int)st->items.size() && !st->items[st->selectedIdx].url.empty()) {
+        return st->items[st->selectedIdx].url;
     }
-    if (st->selectedIdx < 0 || st->selectedIdx >= (int)st->items.size()) return;
-    const std::wstring& url = st->items[st->selectedIdx].url;
+    if (gPtr && IsWebOnlyForGame(st->currentSrc, *gPtr)) {
+        return ModSearchWebUrl(st->currentSrc, *gPtr, GetWindowTextStr(st->editQuery));
+    }
+    return L"";
+}
+
+void OnOpenSelectedPage(SearchPageState* st) {
+    if (st->currentSrc == ModSource::AyakaMods && !Cfg().showNsfw) return;
+    std::wstring url = ResolveDetailActionUrl(st, nullptr);
     if (!url.empty()) {
+        OpenUrl(url);
+    }
+}
+
+void OnOpenSelectedInApp(SearchPageState* st) {
+    if (st->currentSrc == ModSource::AyakaMods && !Cfg().showNsfw) return;
+    const GameDef* gPtr = nullptr;
+    std::wstring url = ResolveDetailActionUrl(st, &gPtr);
+    if (url.empty()) return;
+    if (WebViewAvailable()) {
+        OpenModBrowser(st->hwnd, gPtr, st->currentSrc, url);
+    } else {
         OpenUrl(url);
     }
 }
@@ -1486,10 +1691,18 @@ void OnOpenSearchWeb(SearchPageState* st) {
     const auto& games = Games();
     if (st->gameIndex < 0 || st->gameIndex >= (int)games.size()) return;
     ModSource src = GetSelectedSource(st);
+    if (src == ModSource::AyakaMods && !Cfg().showNsfw) {
+        SetStatus(st, T("search.source_disabled"));
+        return;
+    }
     std::wstring query = GetWindowTextStr(st->editQuery);
     std::wstring url = ModSearchWebUrl(src, games[st->gameIndex], query);
     if (!url.empty()) {
-        OpenUrl(url);
+        if (WebViewAvailable() && IsWebOnlyForGame(src, games[st->gameIndex])) {
+            OpenModBrowser(st->hwnd, &games[st->gameIndex], src, url);
+        } else {
+            OpenUrl(url);
+        }
     }
 }
 
@@ -1524,6 +1737,11 @@ void ApplyThemeAndTexts(SearchPageState* st) {
     SetFont(st->allShots, Th().font);
     SetWindowTextW(st->allShots, TT("search.all_shots", L"Tải cả ảnh chụp", L"Download all screenshots"));
     SetFont(st->editQuery, Th().font);
+    if (st->cmbSort) SetFont(st->cmbSort, Th().font);
+    if (st->cmbCat) {
+        SetFont(st->cmbCat, Th().font);
+        MakeRoundedInput(st->cmbCat);
+    }
     SetFont(st->lblPage, Th().fontSmall);
     SetFont(st->lblStatus, Th().fontSmall);
 
@@ -1535,7 +1753,10 @@ void ApplyThemeAndTexts(SearchPageState* st) {
     SetRowTitle(st->btnOpenWeb, T("search.btn_open_web"));
     SetRowTitle(st->btnBack, T("search.btn_back"));
     SetRowTitle(st->btnInstall, T("search.btn_install"));
-    SetRowTitle(st->btnOpenPage, T("search.btn_open_page"));
+    if (st->btnOpenInApp) SetRowTitle(st->btnOpenInApp, TT("search.btn_open_in_app", L"Mở trong ứng dụng", L"Open in app"));
+    SetRowTitle(st->btnOpenPage, WebViewAvailable()
+        ? TT("search.btn_open_in_browser", L"Mở trong trình duyệt", L"Open in browser")
+        : T("search.btn_open_page"));
     if (st->btnOpenSettings) SetRowTitle(st->btnOpenSettings, T("nav.settings"));
     SetRowTitle(st->btnPrev, T("search.prev"));
     SetRowTitle(st->btnNext, T("search.next"));
@@ -1543,6 +1764,8 @@ void ApplyThemeAndTexts(SearchPageState* st) {
     PopulateGamesCombo(st);
     ModSource curSrc = GetSelectedSource(st);
     PopulateSourcesCombo(st, curSrc);
+    PopulateSortCombo(st);
+    PopulateCatCombo(st);
 
     ThemeListView(st->lvResults);
     SetupColumns(st->lvResults);
@@ -1550,6 +1773,8 @@ void ApplyThemeAndTexts(SearchPageState* st) {
     UpdateControlsState(st);
     LayoutPage(st);
     if (st->cmbGame) InvalidateRect(st->cmbGame, nullptr, TRUE);
+    if (st->cmbSort) InvalidateRect(st->cmbSort, nullptr, TRUE);
+    if (st->cmbCat) InvalidateRect(st->cmbCat, nullptr, TRUE);
     InvalidateRect(st->cmbSource, nullptr, TRUE);
     InvalidateRect(st->editQuery, nullptr, TRUE);
     InvalidateRect(st->hwnd, nullptr, TRUE);
@@ -1595,6 +1820,24 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         SendMessageW(st->editQuery, EM_SETCUEBANNER, FALSE, (LPARAM)T("search.query_placeholder"));
         SetWindowSubclass(st->editQuery, QueryEditSubclass, 10, reinterpret_cast<DWORD_PTR>(hwnd));
 
+        st->cmbSort = CreateWindowExW(
+            0, L"COMBOBOX", L"",
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
+            0, 0, 132, 200, hwnd, (HMENU)(INT_PTR)ID_CMB_SORT,
+            GetModuleHandleW(nullptr), nullptr);
+        SetFont(st->cmbSort, Th().font);
+        MakeRoundedInput(st->cmbSort);
+        PopulateSortCombo(st);
+
+        st->cmbCat = CreateWindowExW(
+            0, L"COMBOBOX", L"",
+            WS_CHILD | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
+            0, 0, 156, 280, hwnd, (HMENU)(INT_PTR)ID_CMB_CAT,
+            GetModuleHandleW(nullptr), nullptr);
+        SetFont(st->cmbCat, Th().font);
+        MakeRoundedInput(st->cmbCat);
+        PopulateCatCombo(st);
+
         st->btnSearch = CreateRow(hwnd, ID_BTN_SEARCH, RowKind::Button, T("search.btn_search"), L"", true);
         st->btnOpenWeb = CreateRow(hwnd, ID_BTN_OPEN_WEB, RowKind::Button, T("search.btn_open_web"));
         st->btnBack = CreateRow(hwnd, ID_BTN_BACK, RowKind::Button, T("search.btn_back"));
@@ -1621,7 +1864,12 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         st->nextImage = CreateRow(hwnd, ID_V7_IMAGE_NEXT, RowKind::Button, TT("search.image_next", L"›", L"›"));
         for (HWND h : {st->fullDetail, st->allShots, st->previousImage, st->nextImage}) ShowWindow(h, SW_HIDE);
         st->btnInstall = CreateRow(hwnd, ID_BTN_INSTALL, RowKind::Button, T("search.btn_install"), L"", true);
-        st->btnOpenPage = CreateRow(hwnd, ID_BTN_OPEN_PAGE, RowKind::Button, T("search.btn_open_page"));
+        st->btnOpenInApp = CreateRow(hwnd, ID_BTN_OPEN_IN_APP, RowKind::Button,
+            TT("search.btn_open_in_app", L"Mở trong ứng dụng", L"Open in app"));
+        if (!WebViewAvailable()) ShowWindow(st->btnOpenInApp, SW_HIDE);
+        st->btnOpenPage = CreateRow(hwnd, ID_BTN_OPEN_PAGE, RowKind::Button, WebViewAvailable()
+            ? TT("search.btn_open_in_browser", L"Mở trong trình duyệt", L"Open in browser")
+            : T("search.btn_open_page"));
         st->btnOpenSettings = CreateRow(hwnd, ID_BTN_OPEN_SETTINGS, RowKind::Button, T("nav.settings"), L"", true);
         ShowWindow(st->btnOpenSettings, SW_HIDE);
 
@@ -1640,6 +1888,7 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         PopulateGamesCombo(st);
         PopulateSourcesCombo(st, ModSource::GameBanana);
+        RefreshCharCategories(st);
         UpdateControlsState(st);
         LayoutPage(st);
         return 0;
@@ -1698,13 +1947,18 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         if (st) {
             const auto& games = Games();
             if (games.empty()) {
+                ++st->catGen;
                 st->gameIndex = -1;
                 st->gameId.clear();
+                st->categoryId = 0;
+                st->catGbId = 0;
+                st->charCategories.clear();
                 st->items.clear();
                 st->selectedIdx = -1;
                 FreeThumbImage(st);
                 PopulateGamesCombo(st);
                 PopulateSourcesCombo(st, st->currentSrc);
+                PopulateCatCombo(st);
                 PopulateResultsListView(st);
                 SetStatus(st, TT("search.no_games",
                                  L"Chưa có extension game nào được cài.",
@@ -1729,6 +1983,7 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 PopulateGamesCombo(st);
                 ModSource prevSrc = GetSelectedSource(st);
                 PopulateSourcesCombo(st, prevSrc);
+                RefreshCharCategories(st);
                 StyleSearchProgressBar(st->progressBar, CurrentGameAccent(st));
                 UpdateControlsState(st);
                 LayoutPage(st);
@@ -1943,6 +2198,25 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         return 0;
     }
 
+    case WM_SEARCH_CATS_DONE: {
+        std::unique_ptr<CatWorkerResult> res(reinterpret_cast<CatWorkerResult*>(lParam));
+        if (!st || !res) return 0;
+        if (res->gen != st->catGen || res->gameIndex != st->gameIndex) return 0;
+        const auto& games = Games();
+        if (st->gameIndex < 0 || st->gameIndex >= (int)games.size() ||
+            ResolveGbId(games[st->gameIndex]) != res->gbId) {
+            return 0;
+        }
+        if (res->ok) {
+            st->catGbId = res->gbId;
+            st->charCategories = std::move(res->categories);
+            PopulateCatCombo(st);
+        } else if (!res->err.empty()) {
+            LOGW(L"FetchGameBananaCharCategories failed (gbId=%d): %ls", res->gbId, res->err.c_str());
+        }
+        return 0;
+    }
+
     case WM_COMMAND: {
         if (!st) break;
         int id = LOWORD(wParam);
@@ -1961,7 +2235,12 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         if (id == ID_CMB_SOURCE && code == CBN_SELCHANGE) {
             st->currentSrc = GetSelectedSource(st);
             st->page = 1;
-            if (IsWebOnlySource(st->currentSrc)) {
+            const auto& games = Games();
+            bool webOnly = (st->gameIndex >= 0 && st->gameIndex < (int)games.size())
+                ? IsWebOnlyForGame(st->currentSrc, games[st->gameIndex])
+                : IsWebOnlySource(st->currentSrc);
+            RefreshCharCategories(st);
+            if (webOnly) {
                 ++st->searchGen;
                 st->items.clear();
                 PopulateResultsListView(st);
@@ -1969,6 +2248,38 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 UpdateControlsState(st);
             }
             LayoutPage(st);
+            return 0;
+        }
+        if (id == ID_CMB_SORT && code == CBN_SELCHANGE) {
+            LRESULT sel = SendMessageW(st->cmbSort, CB_GETCURSEL, 0, 0);
+            if (sel != CB_ERR) {
+                int newSort = (int)SendMessageW(st->cmbSort, CB_GETITEMDATA, (WPARAM)sel, 0);
+                if (newSort >= 0 && newSort < 3 && newSort != st->sortOrder) {
+                    st->sortOrder = newSort;
+                    const auto& games = Games();
+                    if (!st->busy && st->hasEnabledSource && st->gameIndex >= 0 &&
+                        st->gameIndex < (int)games.size() &&
+                        !IsWebOnlyForGame(st->currentSrc, games[st->gameIndex])) {
+                        StartSearch(st, 1);
+                    }
+                }
+            }
+            return 0;
+        }
+        if (id == ID_CMB_CAT && code == CBN_SELCHANGE) {
+            LRESULT sel = SendMessageW(st->cmbCat, CB_GETCURSEL, 0, 0);
+            if (sel != CB_ERR) {
+                int newCatId = (int)SendMessageW(st->cmbCat, CB_GETITEMDATA, (WPARAM)sel, 0);
+                if (newCatId >= 0 && newCatId != st->categoryId) {
+                    st->categoryId = newCatId;
+                    const auto& games = Games();
+                    if (!st->busy && st->hasEnabledSource && st->gameIndex >= 0 &&
+                        st->gameIndex < (int)games.size() &&
+                        !IsWebOnlyForGame(st->currentSrc, games[st->gameIndex])) {
+                        StartSearch(st, 1);
+                    }
+                }
+            }
             return 0;
         }
         if (id == ID_LBL_SOURCE_HOME && code == STN_CLICKED) {
@@ -2012,6 +2323,9 @@ LRESULT CALLBACK SearchPageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         case ID_BTN_INSTALL:
             if (st->selectedIdx >= 0 && st->selectedIdx < static_cast<int>(st->items.size()))
                 InstallSearchItem(st, st->items[st->selectedIdx]);
+            return 0;
+        case ID_BTN_OPEN_IN_APP:
+            OnOpenSelectedInApp(st);
             return 0;
         case ID_BTN_OPEN_PAGE:
             OnOpenSelectedPage(st);
@@ -2121,6 +2435,7 @@ void NotifySearchPageRefresh() {
         }
     }
 
+    RefreshCharCategories(st);
     UpdateControlsState(st);
     LayoutPage(st);
     InvalidateRect(g_searchPageHwnd, nullptr, TRUE);
@@ -2153,13 +2468,18 @@ void SearchPage_SetGame(HWND page, int gameIndex) {
 
     const auto& games = Games();
     if (games.empty() || gameIndex < 0 || gameIndex >= (int)games.size()) {
+        ++st->catGen;
         st->gameIndex = -1;
         st->gameId.clear();
+        st->categoryId = 0;
+        st->catGbId = 0;
+        st->charCategories.clear();
         st->items.clear();
         st->selectedIdx = -1;
         FreeThumbImage(st);
         PopulateGamesCombo(st);
         PopulateSourcesCombo(st, ModSource::GameBanana);
+        PopulateCatCombo(st);
         PopulateResultsListView(st);
         if (games.empty()) {
             SetStatus(st, TT("search.no_games",
@@ -2185,6 +2505,7 @@ void SearchPage_SetGame(HWND page, int gameIndex) {
         st->selectedIdx = -1;
         FreeThumbImage(st);
         PopulateSourcesCombo(st, ModSource::GameBanana);
+        RefreshCharCategories(st);
         PopulateResultsListView(st);
         if (st->hasEnabledSource) {
             SetStatus(st, T("app.ready"), 0);
@@ -2194,12 +2515,14 @@ void SearchPage_SetGame(HWND page, int gameIndex) {
             IsSourceEnabled(static_cast<int>(ModSource::GameBanana)) &&
             SendMessageW(st->cmbSource, CB_GETCOUNT, 0, 0) > 0 &&
             GetSelectedSource(st) == ModSource::GameBanana &&
+            !IsWebOnlyForGame(ModSource::GameBanana, games[gameIndex]) &&
             GetWindowTextStr(st->editQuery).empty()) {
             StartSearch(st, 1);
         }
     } else {
         ModSource cur = GetSelectedSource(st);
         PopulateSourcesCombo(st, cur);
+        RefreshCharCategories(st);
     }
 
     StyleSearchProgressBar(st->progressBar, games[gameIndex].accent);

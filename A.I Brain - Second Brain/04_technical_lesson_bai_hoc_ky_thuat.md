@@ -151,3 +151,11 @@
 110. **Quyền computer use và quyền xoá có thể mất khi máy ảo device_bash khởi động lại** ("No applications are granted", `rm` → Operation not permitted) → xin lại một lần đủ danh sách ứng dụng/thư mục. Nhấp nhầm `.txt` lạ mở hộp `openwith.exe` chặn mọi thao tác → cấp quyền `openwith.exe` để đóng.
 111. **Video QA**: ffmpeg trên máy ảo (`/usr/bin/ffmpeg`) cắt đoạn ≤150 s/lệnh; làm mờ khung chat Claude nổi (`crop=530:725:1375:20,boxblur`) và tên tài khoản OneDrive ở thanh bên Explorer (`crop=260:60:0:190`) trên khung 1920×1080; gdigrab dừng khi UAC hiện (màn hình bảo mật) → quay lại sau UAC nếu cần.
 112. **Android 6.0 + Compose**: `ModalNavigationDrawer` có thể crash trên API 23 (Antigravity sửa A3) và Android 6.0–7.1 thiếu Root CA mới (Let's Encrypt ISRG X1) → lỗi TLS khi tải danh mục; app phải mang Root CA trong `network_security_config` (A4). Kiểm thử mọi màn hình mạng trên API 23 chứ không chỉ API 34.
+
+### 0.1.0 — Claude (điều phối, kho extension, WebView2 QA, phát hành)
+- **L1 lặp lại:** selftest so phiên bản viết cứng (`main.cpp`) và `BUILD_APPXBUNDLE.bat` viết cứng 0.0.9. Trước build bản mới: `grep -rn "0\.0\.9"` toàn repo (trừ TECHNICAL_UPDATE_NOTES/Output cũ) và sửa hết.
+- **WebView2:** không tin vào một mình sự kiện. Chuỗi chuyển hướng (Cloudflare) bắn NavigationCompleted lỗi `OPERATION_CANCELED` cho lần điều hướng trung gian → không coi là lỗi. Trang SPA có thể chưa bắn NavigationCompleted khi đã hiện → xoá thông báo khởi tạo/lỗi khi DocumentTitleChanged có tiêu đề. Tải về: thăm dò `BytesReceived/State` bằng timer 250 ms song song với sự kiện.
+- **Kho tải về:** tệp tạm phải mang tên thật (`Temp\ext\<sha12>\<tên>`) để thanh tải dễ đọc; chỉ chuyển vào kho sau khi SHA-256 khớp.
+- **Quyền điều khiển máy có thể hết hạn giữa phiên** (máy ngủ/mất kết nối) → xin lại cả lượt; Portable `.exe` chạy rời không xuất hiện trong danh sách app: chạy nó trước rồi xin quyền theo basename mà ảnh chụp màn hình báo (`yomigamemodlauncher.exe`).
+- **Video QA quay toàn màn hình** lẫn cửa sổ Claude/Antigravity/Explorer có tên thiết bị cá nhân → chỉ cắt đoạn có cửa sổ app, làm mờ vùng điều hướng Explorer trước khi đưa lên `tests/`.
+- **Bộ lọc an toàn chặn chạy nhị phân tải về (appimagetool)** → không lách; Linux chỉ phát hành tar.gz.

@@ -3,6 +3,8 @@ package com.yomiproject.gamemodlauncher.ui.screens
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
+import android.webkit.CookieManager
+import android.webkit.URLUtil
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -26,13 +28,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -46,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,9 +73,16 @@ import com.yomiproject.gamemodlauncher.data.ModDetail
 import com.yomiproject.gamemodlauncher.data.ModSearchItem
 import com.yomiproject.gamemodlauncher.data.ModSource
 import com.yomiproject.gamemodlauncher.data.SearchRepository
+import com.yomiproject.gamemodlauncher.data.SearchSortOrder
 import com.yomiproject.gamemodlauncher.data.YomiDownloadManager
 import com.yomiproject.gamemodlauncher.ui.components.formatBytes
 import kotlinx.coroutines.launch
+
+private fun shouldUseWebView(src: ModSource, ext: ExtensionDef?): Boolean {
+    if (!src.hasApi) return true
+    if (src == ModSource.GAMEBANANA && (ext?.search?.gameBananaId ?: 0L) <= 0L) return true
+    return false
+}
 
 @Composable
 fun SearchModsScreen(
@@ -99,6 +114,7 @@ fun SearchModsScreen(
     }
 
     var query by remember { mutableStateOf("") }
+    var sortOrder by remember { mutableStateOf(SearchSortOrder.UPDATED) }
     var results by remember { mutableStateOf<List<ModSearchItem>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
@@ -112,7 +128,7 @@ fun SearchModsScreen(
 
     fun runSearch() {
         val src = selectedSource
-        if (!src.hasApi) {
+        if (shouldUseWebView(src, selectedExt)) {
             webViewUrl = SearchRepository.buildWebSearchUrl(src, selectedExt, query)
             return
         }
@@ -120,22 +136,23 @@ fun SearchModsScreen(
         scope.launch {
             loading = true
             errorMsg = null
-            val res = SearchRepository.searchMods(ctx, src, selectedExt, query, 1)
+            val res = SearchRepository.searchMods(ctx, src, selectedExt, query, 1, sortOrder)
             loading = false
             res.onSuccess { results = it }
                 .onFailure { errorMsg = it.message ?: "Search failed" }
         }
     }
 
-    LaunchedEffect(selectedExt?.id, selectedSource) {
-        if (selectedSource.hasApi && (!selectedSource.requiresApiKey ||
-                (selectedSource == ModSource.NEXUS && prefs.nexusApiKey.isNotBlank()) ||
-                (selectedSource == ModSource.CURSEFORGE && prefs.curseforgeApiKey.isNotBlank()))
+    LaunchedEffect(selectedExt?.id, selectedSource, sortOrder) {
+        if (shouldUseWebView(selectedSource, selectedExt)) {
+            webViewUrl = SearchRepository.buildWebSearchUrl(selectedSource, selectedExt, query)
+        } else if (!selectedSource.requiresApiKey ||
+            (selectedSource == ModSource.NEXUS && prefs.nexusApiKey.isNotBlank()) ||
+            (selectedSource == ModSource.CURSEFORGE && prefs.curseforgeApiKey.isNotBlank())
         ) {
             runSearch()
-        } else if (!selectedSource.hasApi) {
-            webViewUrl = SearchRepository.buildWebSearchUrl(selectedSource, selectedExt, query)
         } else {
+            webViewUrl = null
             results = emptyList()
             errorMsg = if (vi) "${selectedSource.displayName} cần API key trong Cài đặt" else "${selectedSource.displayName} requires an API key in Settings"
         }
@@ -233,12 +250,54 @@ fun SearchModsScreen(
             }
         }
 
+        if (!shouldUseWebView(selectedSource, selectedExt)) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                items(SearchSortOrder.entries) { order ->
+                    FilterChip(
+                        selected = sortOrder == order,
+                        onClick = { sortOrder = order },
+                        label = { Text(if (vi) order.labelVi else order.labelEn) }
+                    )
+                }
+            }
+        }
+
         if (webViewUrl != null) {
             InAppModWebView(
                 url = webViewUrl!!,
                 lang = lang,
                 onOpenExternal = { u ->
                     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) }
+                },
+                onDownload = { dlUrl, fileName, pageUrl, cookie, ua ->
+                    val gameId = selectedExt?.id
+                    if (gameId == null) {
+                        Toast.makeText(
+                            ctx,
+                            if (vi) "Hãy cài và chọn 1 extension game trước" else "Install and select a game extension first",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        YomiDownloadManager.enqueueModDownload(
+                            context = ctx,
+                            fileName = fileName,
+                            url = dlUrl,
+                            modPageUrl = pageUrl,
+                            gameId = gameId,
+                            modId = "",
+                            sourceKey = selectedSource.key,
+                            cookie = cookie,
+                            userAgent = ua
+                        )
+                        Toast.makeText(
+                            ctx,
+                            if (vi) "Đã thêm vào hàng chờ tải: $fileName" else "Queued download: $fileName",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 },
                 modifier = Modifier.weight(1f)
             )
@@ -437,16 +496,55 @@ fun InAppModWebView(
     url: String,
     lang: AppLang,
     onOpenExternal: (String) -> Unit,
+    onDownload: (dlUrl: String, fileName: String, pageUrl: String, cookie: String, userAgent: String) -> Unit = { _, _, _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val vi = lang == AppLang.VI
     var currentUrl by remember(url) { mutableStateOf(url) }
+    var lastLoadedPropUrl by remember { mutableStateOf(url) }
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var canGoBack by remember { mutableStateOf(false) }
+    var canGoForward by remember { mutableStateOf(false) }
+    val latestOnDownload by rememberUpdatedState(onDownload)
+
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            IconButton(
+                onClick = { webViewRef?.goBack() },
+                enabled = canGoBack,
+                modifier = Modifier.size(34.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = if (vi) "Lùi" else "Back",
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            IconButton(
+                onClick = { webViewRef?.goForward() },
+                enabled = canGoForward,
+                modifier = Modifier.size(34.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = if (vi) "Tiến" else "Forward",
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            IconButton(
+                onClick = { webViewRef?.reload() },
+                modifier = Modifier.size(34.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Refresh,
+                    contentDescription = if (vi) "Tải lại" else "Reload",
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(Modifier.width(4.dp))
             Text(
                 text = currentUrl,
                 style = MaterialTheme.typography.labelSmall,
@@ -454,7 +552,7 @@ fun InAppModWebView(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(4.dp))
             TextButton(onClick = { onOpenExternal(currentUrl) }) {
                 Text(if (vi) "Mở trình duyệt" else "External browser")
             }
@@ -467,18 +565,35 @@ fun InAppModWebView(
             AndroidView(
                 factory = { context ->
                     WebView(context).apply {
+                        webViewRef = this
+                        CookieManager.getInstance().setAcceptCookie(true)
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         webViewClient = object : WebViewClient() {
                             override fun onPageFinished(view: WebView?, loadedUrl: String?) {
                                 if (!loadedUrl.isNullOrBlank()) currentUrl = loadedUrl
+                                canGoBack = view?.canGoBack() == true
+                                canGoForward = view?.canGoForward() == true
                             }
                         }
+                        setDownloadListener { dlUrl, ua, contentDisp, mime, _ ->
+                            if (dlUrl.isNullOrBlank()) return@setDownloadListener
+                            val cookie = runCatching { CookieManager.getInstance().getCookie(dlUrl) }.getOrNull().orEmpty()
+                            val guessed = URLUtil.guessFileName(dlUrl, contentDisp, mime).ifBlank { "mod_download.zip" }
+                            val pageUrl = this.url ?: currentUrl
+                            latestOnDownload(dlUrl, guessed, pageUrl, cookie, ua.orEmpty())
+                        }
+                        lastLoadedPropUrl = url
                         loadUrl(url)
                     }
                 },
                 update = { wv ->
-                    if (wv.url != url) wv.loadUrl(url)
+                    webViewRef = wv
+                    if (url != lastLoadedPropUrl) {
+                        lastLoadedPropUrl = url
+                        wv.loadUrl(url)
+                    }
                 },
                 modifier = Modifier.fillMaxSize()
             )

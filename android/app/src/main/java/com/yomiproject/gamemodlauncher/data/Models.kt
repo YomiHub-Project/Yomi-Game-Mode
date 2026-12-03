@@ -35,6 +35,39 @@ data class ExtensionSearchConfig(
     val webSources: List<String> = emptyList()
 )
 
+data class ExtFileDef(
+    val path: String,
+    val sha256: String,
+    val url: String,
+    val role: String = "data",
+    val size: Long = 0L
+)
+
+data class ExtStoreStats(
+    val objects: Int = 0,
+    val references: Int = 0,
+    val shared: Int = 0,
+    val bytes: Long = 0L,
+    val savedBytes: Long = 0L
+)
+
+data class ExtToolLink(
+    val name: String,
+    val url: String
+)
+
+data class ExtHashFix(
+    val oldHash: String,
+    val newHash: String,
+    val note: String = ""
+)
+
+enum class SearchSortOrder(val key: String, val labelVi: String, val labelEn: String) {
+    UPDATED("updated", "Mới cập nhật", "Recently updated"),
+    NEWEST("newest", "Mới nhất", "Newest"),
+    BEST_MATCH("best_match", "Phù hợp nhất", "Best match")
+}
+
 data class ExtensionDef(
     val id: String,
     val version: String,
@@ -55,6 +88,10 @@ data class ExtensionDef(
     val singlePlayerOnly: Boolean = false,
     val fomod: Boolean = false,
     val nsfw: Boolean = false,
+    val schema: Int = 1,
+    val files: List<ExtFileDef> = emptyList(),
+    val toolLinks: List<ExtToolLink> = emptyList(),
+    val hashFixes: List<ExtHashFix> = emptyList(),
     val search: ExtensionSearchConfig = ExtensionSearchConfig()
 )
 
@@ -88,7 +125,9 @@ data class ModItem(
     val downloadPageUrl: String = "",
     val sourceModId: String = "",
     val previewPath: String? = null,
-    val hasUpdate: Boolean = false
+    val hasUpdate: Boolean = false,
+    val character: String = "",
+    val modTypeTag: String = ""
 )
 
 data class ModSearchItem(
@@ -143,7 +182,9 @@ data class DownloadTask(
     val status: DownloadStatus = DownloadStatus.QUEUED,
     val error: String? = null,
     val installToModLibrary: Boolean = true,
-    val localDestPath: String = ""
+    val localDestPath: String = "",
+    val cookie: String = "",
+    val userAgent: String = ""
 )
 
 data class PresetItem(

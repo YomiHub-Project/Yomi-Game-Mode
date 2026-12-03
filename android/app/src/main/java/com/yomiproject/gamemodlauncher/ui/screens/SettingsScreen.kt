@@ -53,6 +53,8 @@ import com.yomiproject.gamemodlauncher.core.AppLang
 import com.yomiproject.gamemodlauncher.core.AppLogger
 import com.yomiproject.gamemodlauncher.core.AppPrefs
 import com.yomiproject.gamemodlauncher.core.ThemeMode
+import com.yomiproject.gamemodlauncher.data.CatalogOrigin
+import com.yomiproject.gamemodlauncher.data.CatalogRepository
 import com.yomiproject.gamemodlauncher.data.CreditsRepository
 import com.yomiproject.gamemodlauncher.data.ModSource
 import com.yomiproject.gamemodlauncher.data.ReleaseInfo
@@ -71,6 +73,7 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val vi = lang == AppLang.VI
     val prefs by AppPrefs.state.collectAsState()
+    val catalogSnap by CatalogRepository.snapshot.collectAsState()
 
     var openGroup by remember { mutableIntStateOf(0) } // Accordion: only 1 group expanded
     var showNsfwConfirm by remember { mutableStateOf(false) }
@@ -79,6 +82,7 @@ fun SettingsScreen(
     var showGuideDialog by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<Pair<ReleaseInfo, Boolean>?>(null) }
     var checkingUpdate by remember { mutableStateOf(false) }
+    var refreshingCatalogs by remember { mutableStateOf(false) }
 
     val safFolderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -243,12 +247,86 @@ fun SettingsScreen(
             }
         }
 
-        // Group 2: About (8 required items)
+        // Group 2: Online Catalogs
+        item {
+            AccordionGroup(
+                title = if (vi) "Danh mục trực tuyến (FPS / Tìm kiếm / Công cụ)" else "Online Catalogs",
+                expanded = openGroup == 2,
+                onToggle = { openGroup = if (openGroup == 2) -1 else 2 }
+            ) {
+                fun originLabel(orig: CatalogOrigin): String = when (orig) {
+                    CatalogOrigin.ONLINE -> if (vi) "online (trực tuyến)" else "online"
+                    CatalogOrigin.CACHE -> if (vi) "cache (bộ nhớ đệm)" else "cache"
+                    CatalogOrigin.BUNDLED -> if (vi) "bundled (gói sẵn)" else "bundled"
+                }
+
+                Text(
+                    text = if (vi) "Trạng thái chung: ${originLabel(catalogSnap.origin)}" else "Overall status: ${originLabel(catalogSnap.origin)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(6.dp))
+                CatalogStatusRow(
+                    fileName = "fps.json",
+                    count = catalogSnap.fpsUnlockers.size,
+                    origin = originLabel(catalogSnap.fpsOrigin),
+                    vi = vi
+                )
+                CatalogStatusRow(
+                    fileName = "sources.json",
+                    count = catalogSnap.sources.size,
+                    origin = originLabel(catalogSnap.sourcesOrigin),
+                    vi = vi
+                )
+                CatalogStatusRow(
+                    fileName = "tools.json",
+                    count = catalogSnap.tools.size,
+                    origin = originLabel(catalogSnap.toolsOrigin),
+                    vi = vi
+                )
+                CatalogStatusRow(
+                    fileName = "importers.json",
+                    count = catalogSnap.importers.size,
+                    origin = originLabel(catalogSnap.importersOrigin),
+                    vi = vi
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        if (!refreshingCatalogs) {
+                            scope.launch {
+                                refreshingCatalogs = true
+                                CatalogRepository.refreshAll(ctx)
+                                refreshingCatalogs = false
+                                val st = CatalogRepository.snapshot.value.origin.key
+                                Toast.makeText(
+                                    ctx,
+                                    if (vi) "Đã làm mới danh mục ($st)" else "Catalogs refreshed ($st)",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    },
+                    enabled = !refreshingCatalogs,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (refreshingCatalogs) "..."
+                        else if (vi) "Làm mới danh mục"
+                        else "Refresh catalogs"
+                    )
+                }
+            }
+        }
+
+        // Group 3: About (8 required items)
         item {
             AccordionGroup(
                 title = if (vi) "Giới thiệu ứng dụng" else "About",
-                expanded = openGroup == 2,
-                onToggle = { openGroup = if (openGroup == 2) -1 else 2 }
+                expanded = openGroup == 3,
+                onToggle = { openGroup = if (openGroup == 3) -1 else 3 }
             ) {
                 // 1. Version
                 SettingRow(
@@ -481,6 +559,33 @@ fun SettingsScreen(
                     }) { Text(if (vi) "Mở Releases" else "Open Releases") }
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun CatalogStatusRow(
+    fileName: String,
+    count: Int,
+    origin: String,
+    vi: Boolean
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "$fileName ($count ${if (vi) "mục" else "items"})",
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium
+        )
+        Text(
+            text = origin,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

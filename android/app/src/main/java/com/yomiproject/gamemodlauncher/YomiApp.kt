@@ -6,8 +6,12 @@ import android.app.NotificationManager
 import android.os.Build
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import coil.decode.GifDecoder
+import coil.decode.ImageDecoderDecoder
 import com.yomiproject.gamemodlauncher.core.AppLogger
 import com.yomiproject.gamemodlauncher.core.AppPrefs
+import com.yomiproject.gamemodlauncher.data.CatalogRepository
+import com.yomiproject.gamemodlauncher.data.ExtensionStore
 import com.yomiproject.gamemodlauncher.data.HttpClientProvider
 import org.conscrypt.Conscrypt
 import java.security.Security
@@ -22,6 +26,8 @@ class YomiApp : Application(), ImageLoaderFactory {
         AppPrefs.init(this)
         AppLogger.init(this)
         HttpClientProvider.init(this)
+        ExtensionStore.init(this)
+        CatalogRepository.init(this)
         installCrashHandler()
         createDownloadChannel()
         AppLogger.info("YomiApp started: version=${BuildConfig.VERSION_NAME}, abi=${Build.SUPPORTED_ABIS.firstOrNull()}, sdk=${Build.VERSION.SDK_INT}")
@@ -29,6 +35,13 @@ class YomiApp : Application(), ImageLoaderFactory {
 
     override fun newImageLoader(): ImageLoader {
         return ImageLoader.Builder(this)
+            .components {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    add(ImageDecoderDecoder.Factory())
+                } else {
+                    add(GifDecoder.Factory())
+                }
+            }
             .okHttpClient { HttpClientProvider.client }
             .build()
     }
