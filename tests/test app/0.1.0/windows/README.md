@@ -12,3 +12,5 @@ Bản Portable x64 0.1.0, máy Windows 11 của chủ dự án. Phần thông ti
 | `11 sau sua QA6 …` | Build cuối: RuneForge (SPA) thanh trạng thái hiện URL (không còn kẹt "Đang khởi tạo trình duyệt…") |
 
 Selftest build cuối: `SELFTEST RESULT: ALL PASSED (0 failures)`.
+
+`install_log_010.txt` — cài/gỡ thật trên máy (04/12/2026 06:42): Setup.exe, MSI x64, appxbundle — tất cả ĐẠT.

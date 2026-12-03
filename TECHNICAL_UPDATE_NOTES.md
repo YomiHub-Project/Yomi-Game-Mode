@@ -944,6 +944,7 @@ Claude (điều phối, Windows/extension/QA, môi trường cloud + máy chủ 
 - Build Windows lần cuối 04/12 00:02: exit 0, `SELFTEST RESULT: ALL PASSED (0 failures)` (gồm 14 kiểm tra ExtStore, SelftestV10, SelftestWebView); MSI x64/x86/arm64 ký Valid; appxbundle 8,26 MB; Setup 5,28 MB; Portable x86/x64/arm64.
 - QA Portable x64 (có video): cài 14 extension → 15 đối tượng / 13 lần dùng lại, kho 132 KB, SHA-256 khớp; Tìm mod GameBanana; ModDB qua Cloudflare trong app; RuneForge tải `.fantome` → cài `AssetMods\lol` + `.yomi_source.json`; Cài đặt thu gọn; FPS 14 game; Giới thiệu 8 chức năng. QA lại sau sửa: #1 #3 #4 ĐẠT; #6 sửa trong build cuối.
 - Android (Antigravity): 12/12 unit test, lint 0 NewApi, apksigner OK, Note 9 + emulator API 23 không crash.
+- Cài/gỡ trên máy thật 04/12 06:42 (`QA\64_KIEM_THU_CAI_DAT_010_ADMIN.bat`, log `tests/test app/0.1.0/windows/install_log_010.txt`): Setup.exe /S → 0.1.0, chữ ký Valid, WebView2Loader.dll có, selftest exit 0 → gỡ: registry + exe đã xoá; MSI x64 /qn → selftest exit 0 → gỡ sạch; appxbundle 0.1.0.0 X64 Status Ok, mở app được. QA #6 đạt trên Portable build cuối.
 - Linux: `.tar.gz` tạo từ Portable x64 (AppImage bỏ qua).
 - `SHA256SUMS_v0.1.0.txt`: 12/12 tệp khớp sau khi chuyển lên cloud.
 

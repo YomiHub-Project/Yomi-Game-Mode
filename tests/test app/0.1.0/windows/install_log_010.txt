@@ -1,0 +1,48 @@
+=== START 04/12/2026  6:41:55,76 
+ERROR: The process "YomiGameModLauncher.exe" not found.
+--- [1] Setup.exe /S 
+setup_exit=0 
+INSTALLED_SETUP OK
+0.1.0
+Valid
+True
+selftest_setup_exit=0 
+uninstall_setup_exit=0 
+SETUP_REG_REMOVED 
+SETUP_EXE_REMOVED 
+--- [2] MSI x64 
+msi_install_exit=0 
+INSTALLED_MSI OK
+0.1.0
+Valid
+selftest_msi_exit=0 
+msi_uninstall_exit=0 
+MSI_EXE_REMOVED 
+--- [3] appxbundle 
+TrustedPeople "Trusted People"
+Signature matches Public Key
+Related Certificates:
+
+Exact match:
+Element 0:
+Serial Number: 4b0bcfeed6cac19147dd669319dd7f1c
+Issuer: CN=Yomi-Project
+ NotBefore: 28/11/2026 12:52 CH
+ NotAfter: 28/11/2036 1:02 CH
+Subject: CN=Yomi-Project
+Signature matches Public Key
+Root Certificate: Subject matches Issuer
+Cert Hash(sha1): e330883b1ec6ceb57078ec2ac444e044d2e3081e
+
+Certificate "Yomi-Project" already in store.
+CertUtil: -addstore command completed successfully.
+
+
+Name         : YomiHub.YomiGameModLauncher
+Version      : 0.1.0.0
+Architecture : X64
+Status       : Ok
+
+
+
+=== DONE 04/12/2026  6:42:44,51 

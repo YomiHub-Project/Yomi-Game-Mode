@@ -83,7 +83,7 @@ Select the game and extension, read its warning, choose the game or tool path, t
 
 Windows: `YomiGameModLauncher.exe --selftest --exit`. Kết quả 0.1.0 (04/12/2026):
 
-- **Windows (MSVC v143):** selftest đạt (ALL PASSED, gồm kho SHA-256 và WebView2); MSI x64/x86/arm64 ký CN=Yomi-Project, chữ ký Valid. Portable x64 (có video): cài 14 extension (15 đối tượng, 13 lần dùng lại), tìm mod GameBanana, ModDB qua Cloudflare trong app, tải `.fantome` từ RuneForge và tự cài vào League of Legends.
+- **Windows (MSVC v143):** selftest đạt (ALL PASSED, gồm kho SHA-256 và WebView2); MSI x64/x86/arm64 ký CN=Yomi-Project, chữ ký Valid. Cài trên máy thật (04/12): Setup.exe im lặng cài → selftest đạt → gỡ sạch (registry + tệp); MSI x64 cài → selftest đạt → gỡ sạch; appxbundle 0.1.0 cài OK (Status Ok) và mở được. Portable x64 (có video): cài 14 extension (15 đối tượng, 13 lần dùng lại), tìm mod GameBanana, ModDB qua Cloudflare trong app, tải `.fantome` từ RuneForge và tự cài vào League of Legends.
 - **Android:** 12/12 unit test, lint không lỗi NewApi, ký APK hợp lệ; chạy trên Galaxy Note 9 và emulator Android 6.0 (API 23) không crash.
 - **Linux:** gói tar.gz (chạy bản Windows qua Wine/Proton); không có AppImage ở bản này.
 
