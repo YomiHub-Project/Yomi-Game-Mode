@@ -18,3 +18,6 @@
 
 - 0.0.5: Antigravity hết credit lần 2 (23:15) → chủ dự án đăng nhập lại (màn hình đăng nhập phủ toàn màn hình: KHÔNG nhấp, hỏi chủ dự án). Hẹn giờ tiếp tục bằng `send_later` (03:10) theo yêu cầu.
 - Clipboard bị chặn khi app hạng "click" (Explorer, PowerShell do Antigravity mở) đang trên cùng → dán ra nội dung cũ: luôn `zoom` kiểm tra ô chat trước khi Enter; nếu sai thì Ctrl+A, Delete.
+
+## Danh sách quyền chuẩn (0.1.0)
+- Xem bài học 113 trong 04_. Xin toàn bộ trong MỘT lượt ngay sau khi đọc Brain: computer use (10 app + process app đang test), clipboard đọc/ghi, phím hệ thống, xoá tệp 6 thư mục, add_repo push cho 20 repo, script tạo Release, chạy/cài/gỡ bản build + emulator/adb.

@@ -152,6 +152,19 @@
 111. **Video QA**: ffmpeg trên máy ảo (`/usr/bin/ffmpeg`) cắt đoạn ≤150 s/lệnh; làm mờ khung chat Claude nổi (`crop=530:725:1375:20,boxblur`) và tên tài khoản OneDrive ở thanh bên Explorer (`crop=260:60:0:190`) trên khung 1920×1080; gdigrab dừng khi UAC hiện (màn hình bảo mật) → quay lại sau UAC nếu cần.
 112. **Android 6.0 + Compose**: `ModalNavigationDrawer` có thể crash trên API 23 (Antigravity sửa A3) và Android 6.0–7.1 thiếu Root CA mới (Let's Encrypt ISRG X1) → lỗi TLS khi tải danh mục; app phải mang Root CA trong `network_security_config` (A4). Kiểm thử mọi màn hình mạng trên API 23 chứ không chỉ API 34.
 
+
+## Bài học 113 (0.1.0, 03/12/2026 — chủ dự án yêu cầu): XIN ĐỦ QUYỀN NGAY TỪ ĐẦU
+- Tác nhân A.I phải **xác định trước mọi quyền cần cho cả phiên** (build, kiểm thử, phát hành, dọn máy). Khi chủ dự án yêu cầu "cấp quyền hàng loạt", đưa ra **toàn bộ danh sách trong một lần**, không xin rải rác giữa chừng.
+- Danh sách chuẩn cho dự án này (xem chi tiết 08_ mục "Danh sách quyền chuẩn"):
+  1. Điều khiển máy tính (computer use): Antigravity, ChatGPT (Codex), GitHub Desktop, File Explorer, Android Studio, Visual Studio Code, Visual Studio Installer, Windows PowerShell, Task Manager, Settings; khi chạy app thì xin thêm theo tên process: YomiGameModLauncher.exe, Setup/msiexec, cửa sổ emulator (qemu-system-x86_64.exe), scrcpy nếu dùng, Windows Sandbox.
+  2. Clipboard đọc + ghi, tổ hợp phím hệ thống.
+  3. Quyền xoá tệp cho cả 6 thư mục kết nối (git cần xoá lock file; cuối phiên dọn bản cũ + dữ liệu kiểm thử).
+  4. Quyền ghi GitHub (add_repo push) cho **mọi** repo sẽ sửa: Yomi-Game-Mode, 14 repo *-Mod-Tool-Yomi, Yomi-Game-Mod-FPS, Yomi-Game-Mode-Search, Yomi-Game-Mod-Fix, Yomi-Game-Mod-Model-Importer, Yomi-Website.
+  5. Tạo Release: script PowerShell trên máy (git credential đã lưu) — xác nhận trước.
+  6. Phần mềm dùng thử / test ứng dụng: chạy bản build, cài/gỡ Setup/MSI/appx (UAC chủ dự án bấm), emulator + thiết bị adb.
+- Thứ tự: đọc Brain → liệt kê quyền → xin một lượt → mới giao việc tác nhân khác.
+- Bổ sung bài học 113 (chủ dự án 03/12 23:28): xin quyền **chính ứng dụng đang kiểm thử ngay từ đầu phiên**, cùng đợt với các quyền khác — computer use cấp theo đường dẫn exe nên phải xin trước cho: bản Portable mới build (`Output\QA\portable-<ver>-x64\YomiGameModLauncher.exe`, giải nén trước bằng QA\50_PORTABLE_<ver>_MOI.bat rồi resolve theo tên process `YomiGameModLauncher.exe`), bản cài Setup/MSI (`C:\Program Files\Yomi-Game Mod Launcher\YomiGameModLauncher.exe`), bản appx ("Yomi-Game Mod Launcher"), `msedgewebview2.exe` (nội dung trình duyệt trong app WebView2), `cmd.exe`/Command Prompt (cửa sổ build), và emulator/scrcpy nếu dùng. Không chờ tới lúc app hiện ra mới xin.
+
 ### 0.1.0 — Claude (điều phối, kho extension, WebView2 QA, phát hành)
 - **L1 lặp lại:** selftest so phiên bản viết cứng (`main.cpp`) và `BUILD_APPXBUNDLE.bat` viết cứng 0.0.9. Trước build bản mới: `grep -rn "0\.0\.9"` toàn repo (trừ TECHNICAL_UPDATE_NOTES/Output cũ) và sửa hết.
 - **WebView2:** không tin vào một mình sự kiện. Chuỗi chuyển hướng (Cloudflare) bắn NavigationCompleted lỗi `OPERATION_CANCELED` cho lần điều hướng trung gian → không coi là lỗi. Trang SPA có thể chưa bắn NavigationCompleted khi đã hiện → xoá thông báo khởi tạo/lỗi khi DocumentTitleChanged có tiêu đề. Tải về: thăm dò `BytesReceived/State` bằng timer 250 ms song song với sự kiện.
