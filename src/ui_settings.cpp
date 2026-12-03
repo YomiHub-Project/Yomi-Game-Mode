@@ -3267,7 +3267,17 @@ static void RefreshExtensionsTheme(HWND hwnd, ExtensionsState* st) {
     }
     if (st->lblStatus) {
         SetFont(st->lblStatus, Th().fontSmall);
-        SetWindowTextW(st->lblStatus, st->statusText.empty() ? T("app.ready") : st->statusText.c_str());
+        // 0.1.0 QA fix #2 (Claude): idle status line = content-store statistics (dedup is visible to the user)
+        std::wstring idle = T("app.ready");
+        ExtStoreStats ss = ExtStoreGetStats();
+        if (ss.objects) {
+            wchar_t b[256];
+            swprintf_s(b, TT("ext.store_stats", L"Kho tệp SHA-256: %zu tệp · %zu tham chiếu · %zu dùng chung · %.1f KB (tiết kiệm %.1f KB)",
+                                                L"SHA-256 file store: %zu files · %zu references · %zu shared · %.1f KB (saved %.1f KB)"),
+                       ss.objects, ss.references, ss.shared, ss.bytes / 1024.0, ss.savedBytes / 1024.0);
+            idle = b;
+        }
+        SetWindowTextW(st->lblStatus, st->statusText.empty() ? idle.c_str() : st->statusText.c_str());
     }
     StyleExtProgressBar(st->progress);
 

@@ -26,6 +26,7 @@ struct CatSnap {
     std::vector<FpsUnlockerInfo> fps;
     std::vector<SearchSourceInfo> sources;
     std::wstring updated, origin;   // origin: "online" | "cache" | "fallback"
+    std::map<std::wstring, std::pair<std::wstring, std::wstring>> gameState;   // 0.1.0 fps.json "games": id -> (state, note)
 };
 
 std::mutex g_mx;
@@ -67,6 +68,16 @@ bool ParseFps(const std::string& text, CatSnap& out, std::wstring& err) {
         out.fps.push_back(std::move(f));
     }
     if (out.fps.empty()) { err = L"fps.json: empty"; return false; }
+    // 0.1.0: "games": {"<id>": {"state": "unlocker|ingame|unsupported", "vi": "...", "en": "..."}} - status for every game (0.0.9 ignores it)
+    if (auto g = root.get("games"); g && g->type == JVal::Obj) {
+        for (auto& kv : g->obj) {
+            std::wstring id = Utf8ToW(kv.first);
+            if (!KeyOk(id, 24) || kv.second.type != JVal::Obj || out.gameState.size() >= 64) continue;
+            std::wstring st = kv.second.wstr("state");
+            if (st != L"unlocker" && st != L"ingame" && st != L"unsupported") continue;
+            out.gameState[id] = { st, Clip(kv.second.wstr(Cfg().lang == 1 ? "en" : "vi"), 300) };
+        }
+    }
     return true;
 }
 
@@ -175,18 +186,29 @@ std::wstring SearchCatalogGameKey(const wchar_t* sourceId, const wchar_t* gameId
 
 std::wstring FpsCatalogSummary() {
     auto s = Get(0);
+    // 0.1.0 QA fix #5 (Claude): the Settings label is one line -> per-game status first (all games), unlocker repos after.
+    std::wstring unl, ing, uns;
+    auto add = [](std::wstring& t, std::wstring id) { for (auto& c : id) c = (wchar_t)towupper(c); t += (t.empty() ? L"" : L"/") + id; };
+    for (const auto& kv : s->gameState) {
+        if (kv.second.first == L"unlocker") add(unl, kv.first);
+        else if (kv.second.first == L"ingame") add(ing, kv.first);
+        else if (kv.second.first == L"unsupported") add(uns, kv.first);
+    }
     std::wstring o;
+    if (!s->gameState.empty()) {
+        o = std::to_wstring(s->gameState.size()) + TT("cat.fps_games", L" game — Bộ mở khoá: ", L" games — Unlocker: ") + unl;
+        if (!ing.empty()) o += TT("cat.fps_ingame2", L" · Tuỳ chọn trong game: ", L" · In-game setting: ") + ing;
+        if (!uns.empty()) o += TT("cat.fps_unsupported2", L" · Không hỗ trợ (anti-cheat): ", L" · Not supported (anti-cheat): ") + uns;
+        o += L" · ";
+    }
     for (const auto& f : s->fps) {
         std::wstring games = f.games;
         for (auto& c : games) c = (c == L',') ? L'/' : (wchar_t)towupper(c);
-        if (!o.empty()) o += L" · ";
-        o += games + L": " + f.repo + L" (" + f.method + L", " + f.license + L")";
+        o += games + L": " + f.repo + L" (" + f.method + L", " + f.license + L"); ";
     }
     const wchar_t* org = s->origin == L"online" ? TT("cat.online", L"trực tuyến", L"online")
                        : s->origin == L"cache" ? TT("cat.cache", L"bộ nhớ đệm", L"cache") : TT("cat.fallback", L"tích hợp sẵn", L"built-in");
-    // 0.0.9 QA fix #3 (Claude): source first - the Settings label is one line and the tail was cut off
-    return std::wstring(TT("cat.fps_repo_short", L"Danh mục Yomi-Game-Mod-FPS", L"Catalog Yomi-Game-Mod-FPS")) +
-           L" [" + org + (s->updated.empty() ? L"" : L", " + s->updated) + L"]: " + o;
+    return std::wstring(L"[") + org + (s->updated.empty() ? L"" : L", " + s->updated) + L"] " + o;
 }
 
 void StartupCatalogRefresh() {

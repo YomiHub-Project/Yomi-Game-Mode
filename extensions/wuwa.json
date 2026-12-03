@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "wuwa",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "name": {
     "vi": "Wuthering Waves",
     "en": "Wuthering Waves"
@@ -42,5 +42,27 @@
   "steamAppIds": [
     "3513350"
   ],
-  "epicAppNames": []
+  "epicAppNames": [],
+  "files": [
+    {
+      "path": "data/hashfix.csv",
+      "sha256": "074f23b752fc0a9539d5c9c53beffd3fcc01040fc1127d20117c77862e436d2a",
+      "size": 418,
+      "role": "hashfix",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Wuthering-Waves-Mod-Tool-Yomi/f1356566a7bbca2920f0bad9f58139d2089f62f6/data/hashfix.csv"
+    },
+    {
+      "path": "data/menu_mods.json",
+      "sha256": "d7a21d0e29c1b18fb935e2ec42207823d98a6cc25921f842f5fb5bf79454bba9",
+      "size": 2520,
+      "role": "menu",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Wuthering-Waves-Mod-Tool-Yomi/f1356566a7bbca2920f0bad9f58139d2089f62f6/data/menu_mods.json"
+    }
+  ],
+  "code": {
+    "repo": "YomiHub-Project/Wuthering-Waves-Mod-Tool-Yomi",
+    "commit": "f1356566a7bbca2920f0bad9f58139d2089f62f6",
+    "windows": "src/windows",
+    "android": "src/android"
+  }
 }

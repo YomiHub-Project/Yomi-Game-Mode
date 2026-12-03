@@ -39,6 +39,8 @@ struct Manifest {
     bool singlePlayerOnly = false, fomod = false;   // 0.0.5
     int steamAppId = 0, workshop = 0;               // 0.0.5
     std::vector<HashFix> hashFixes;                 // 0.0.5
+    std::vector<ExtFile> files;                     // 0.1.0 schema 2 "files" (content store)
+    std::wstring codeRepo, codeCommit;              // 0.1.0 schema 2 "code" (source of the game-specific code)
     std::string raw;  // original JSON text (saved to disk as-is)
 };
 
@@ -79,7 +81,7 @@ static COLORREF ParseColor(const std::wstring& s, COLORREF def) {
 static bool ParseManifest(const std::string& text, Manifest& m, std::wstring& err) {
     JVal root;
     if (!ParseJson(text, root) || root.type != JVal::Obj) { err = L"extension.json: invalid JSON"; return false; }
-    if (auto s = root.get("schema"); s && s->type == JVal::Num && s->num > 1) { err = L"extension.json: unsupported schema"; return false; }
+    if (auto s = root.get("schema"); s && s->type == JVal::Num && s->num > 2) { err = L"extension.json: unsupported schema"; return false; }   // 0.1.0: schema 2
     m.raw = text;
     m.id = root.wstr("id");
     m.version = root.wstr("version");
@@ -183,6 +185,23 @@ static bool ParseManifest(const std::string& text, Manifest& m, std::wstring& er
             m.toolLinks += nm + L"\t" + url;
         }
     }
+    // 0.1.0 schema 2: "files": [{path, sha256, size, url, role}] -> content store (extstore.cpp); "code": {repo, commit}
+    if (auto a = root.get("files"); a && a->type == JVal::Arr) {
+        for (auto& v : a->arr) {
+            if (v.type != JVal::Obj) continue;
+            ExtFile f; f.path = v.wstr("path"); f.sha256 = v.wstr("sha256"); f.url = v.wstr("url"); f.role = v.wstr("role");
+            if (auto z = v.get("size"); z && z->type == JVal::Num && z->num >= 0) f.size = (ULONGLONG)z->num;
+            for (auto& c : f.sha256) c = (wchar_t)towlower(c);
+            bool hexOk = f.sha256.size() == 64 && f.sha256.find_first_not_of(L"0123456789abcdef") == std::wstring::npos;
+            bool pathOk = !f.path.empty() && f.path.size() <= 200 && f.path.find(L"..") == std::wstring::npos && f.path.find(L':') == std::wstring::npos &&
+                          f.path[0] != L'/' && f.path[0] != L'\\' && f.path.find_first_of(L"*?\"<>|") == std::wstring::npos;
+            if (!hexOk || !pathOk || !IStartsWith(f.url, L"https://") || f.role.size() > 16 || m.files.size() >= 512) {
+                err = L"extension.json: invalid files[] entry " + f.path; return false;
+            }
+            m.files.push_back(f);
+        }
+    }
+    if (auto c = root.get("code"); c && c->type == JVal::Obj) { m.codeRepo = c->wstr("repo"); m.codeCommit = c->wstr("commit"); }
     if (m.assetRootUp < 0 || m.assetRootUp > 3) { err = L"extension.json: assetRootUp must be 0..3"; return false; }
     if (m.modType == ModType::Migoto && m.inject == InjectMode::None) { err = L"extension.json: inject \"none\" needs modType \"asset\""; return false; }
     if (!m.minApp.empty() && CompareVersions(m.minApp, YOMI_VERSION) > 0) {
@@ -751,8 +770,17 @@ bool InstallExtension(const std::wstring& repoOrUrl, std::function<void(int, con
         }
         if (!FetchManifest(repo, m, fe)) { err = fe; LOGE(L"Install extension %ls failed: %ls", repo.c_str(), fe.c_str()); return false; }
     }
+    if (progress) progress(40, m.nameEn);
+    // 0.1.0: package files go through the content store first (dedup by SHA-256); manifest is stored only when all files are ok
+    if (!m.files.empty()) {
+        auto sub = [&](int pct, const std::wstring& name) { if (progress) progress(40 + pct / 5, name); };
+        if (!ExtInstallFiles(m.id, m.files, sub, err)) { LOGE(L"Install extension %ls files: %ls", m.id.c_str(), err.c_str()); return false; }
+    } else {
+        DeleteFileW(JoinPath(ExtensionsDir(), m.id + L".files").c_str());   // downgrade to schema 1: drop the old index
+    }
     if (progress) progress(60, m.nameEn);
     if (!StoreManifest(m, repo, err)) return false;
+    ExtStoreGc();   // objects only used by the previous version of this extension
     if (iconUrl.empty()) iconUrl = m.icon;
     if (progress) progress(80, m.nameEn);
     DownloadExtensionIcon(m.id, iconUrl);
@@ -788,6 +816,8 @@ bool UninstallExtension(const std::wstring& id, std::wstring& err) {
     if (!PathExists(ManifestPath(id))) { err = TT("ext.not_installed", L"Extension chưa được cài.", L"Extension is not installed."); return false; }
     if (!DeleteFileW(ManifestPath(id).c_str())) { err = L"Cannot delete " + ManifestPath(id); LOGE(L"%ls", err.c_str()); return false; }
     WriteFileBytes(RemovedMarker(id), "removed by user\n");   // "Install all" will not bring it back
+    DeleteFileW(JoinPath(ExtensionsDir(), id + L".files").c_str());   // 0.1.0: drop the file index, then free unshared store objects
+    ExtStoreGc();
     auto& d = Cfg().extDisabled;
     d.erase(std::remove(d.begin(), d.end(), id), d.end());
     SaveConfig();
@@ -916,6 +946,39 @@ int SelftestV9(std::vector<std::wstring>& lines) {
     (void)prevW; (void)prevL;
     Cfg().games.erase(gw.id); Cfg().games.erase(gl.id);   // selftest ids must not reach config.ini
     DeleteDirRecursive(root);
+    return fails;
+}
+
+// 0.1.0: schema 2 manifests (files[] + code{}) and the content store
+int SelftestV10(std::vector<std::wstring>& lines) {
+    int fails = 0;
+    auto check = [&](bool ok, const wchar_t* what) {
+        lines.push_back(std::wstring(ok ? L"[PASS] v10 " : L"[FAIL] v10 ") + what);
+        if (!ok) ++fails;
+    };
+    check(CompareVersions(YOMI_VERSION, L"0.1.0") >= 0, L"YOMI_VERSION >= 0.1.0");
+    const std::string base = R"J({"schema":2,"id":"zz","version":"1.1.0","name":"Test","minAppVersion":"0.1.0","importer":"GIMI",
+        "exe":["Test.exe"],"process":"Test.exe","folderHints":["Test"],"inject":"hook",
+        "code":{"repo":"YomiHub-Project/Genshin-Impact-Mod-Tool-Yomi","commit":"0123456789abcdef0123456789abcdef01234567"},
+        "files":[)J";
+    const std::string good = base + R"J({"path":"data/hashdb.json","sha256":"AB0000000000000000000000000000000000000000000000000000000000000c","size":12,
+        "url":"https://raw.githubusercontent.com/YomiHub-Project/x/main/data/hashdb.json","role":"hashdb"}]})J";
+    Manifest m; std::wstring err;
+    bool ok = ParseManifest(good, m, err);
+    check(ok && m.files.size() == 1 && m.files[0].sha256.substr(0, 2) == L"ab" && m.files[0].role == L"hashdb" && m.files[0].size == 12,
+          L"schema 2 files[] parsed (sha256 lower-cased)");
+    check(ok && m.codeRepo == L"YomiHub-Project/Genshin-Impact-Mod-Tool-Yomi" && m.codeCommit.size() == 40, L"schema 2 code{} parsed");
+    auto rejects = [&](const std::string& entry) { Manifest b; std::wstring e; return !ParseManifest(base + entry + "]}", b, e); };
+    check(rejects(R"J({"path":"../x.dll","sha256":"0000000000000000000000000000000000000000000000000000000000000000","url":"https://a.b/c"})J"),
+          L"files[]: ../ path rejected");
+    check(rejects(R"J({"path":"x.json","sha256":"1234","url":"https://a.b/c"})J"), L"files[]: bad sha256 rejected");
+    check(rejects(R"J({"path":"x.json","sha256":"0000000000000000000000000000000000000000000000000000000000000000","url":"http://a.b/c"})J"),
+          L"files[]: http url rejected");
+    check(rejects(R"J({"path":"C:/x.json","sha256":"0000000000000000000000000000000000000000000000000000000000000000","url":"https://a.b/c"})J"),
+          L"files[]: drive path rejected");
+    Manifest s3; std::wstring e3;
+    check(!ParseManifest(R"J({"schema":3,"id":"zz","version":"1"})J", s3, e3), L"schema 3 rejected");
+    fails += SelftestExtStore(lines);
     return fails;
 }
 

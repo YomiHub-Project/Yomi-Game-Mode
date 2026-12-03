@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "gi",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "name": {
     "vi": "Genshin Impact",
     "en": "Genshin Impact"
@@ -40,5 +40,48 @@
     "curseforge": 0
   },
   "steamAppIds": [],
-  "epicAppNames": []
+  "epicAppNames": [],
+  "files": [
+    {
+      "path": "data/fix_gi41.json",
+      "sha256": "16fe48ff3e381fd7936464dde176e9d90d643c6627da257d9bdc95e3937a8079",
+      "size": 13308,
+      "role": "fixtable",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Genshin-Impact-Mod-Tool-Yomi/234c3c99d6172e4421d56954ebfd8146c9ab3144/data/fix_gi41.json"
+    },
+    {
+      "path": "data/fix_gi72.json",
+      "sha256": "11f20b7df2e95034431154a30b6a9a67c37407ef634799ae4f86afc2e7c54e51",
+      "size": 19649,
+      "role": "fixtable",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Genshin-Impact-Mod-Tool-Yomi/234c3c99d6172e4421d56954ebfd8146c9ab3144/data/fix_gi72.json"
+    },
+    {
+      "path": "data/hashdb.tsv",
+      "sha256": "b126a170a2f93ba068025afe9f7d90984911955876971c4d3445718e8ac809f3",
+      "size": 36582,
+      "role": "hashdb",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Genshin-Impact-Mod-Tool-Yomi/234c3c99d6172e4421d56954ebfd8146c9ab3144/data/hashdb.tsv"
+    },
+    {
+      "path": "data/hashfix.csv",
+      "sha256": "3ba833af63b445ea2718d9a32781475e491928af6246fdb1676ca34af53c501d",
+      "size": 414,
+      "role": "hashfix",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Genshin-Impact-Mod-Tool-Yomi/234c3c99d6172e4421d56954ebfd8146c9ab3144/data/hashfix.csv"
+    },
+    {
+      "path": "data/menu_mods.json",
+      "sha256": "d7a21d0e29c1b18fb935e2ec42207823d98a6cc25921f842f5fb5bf79454bba9",
+      "size": 2520,
+      "role": "menu",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Genshin-Impact-Mod-Tool-Yomi/234c3c99d6172e4421d56954ebfd8146c9ab3144/data/menu_mods.json"
+    }
+  ],
+  "code": {
+    "repo": "YomiHub-Project/Genshin-Impact-Mod-Tool-Yomi",
+    "commit": "234c3c99d6172e4421d56954ebfd8146c9ab3144",
+    "windows": "src/windows",
+    "android": "src/android"
+  }
 }

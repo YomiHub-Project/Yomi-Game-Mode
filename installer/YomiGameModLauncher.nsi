@@ -1,4 +1,4 @@
-; Yomi-Game Mod Launcher 0.0.9 - NSIS installer (owner: Claude)
+﻿; Yomi-Game Mod Launcher 0.1.0 - NSIS installer (owner: Claude)
 ; One setup.exe for x86 / x64 / ARM64: picks the native build at install time. Works on Windows 7 SP1+.
 Unicode true
 SetCompressor /SOLID lzma
@@ -7,7 +7,7 @@ ManifestSupportedOS all
 
 !define APPNAME   "Yomi-Game Mod Launcher"
 !define APPEXE    "YomiGameModLauncher.exe"
-!define VERSION   "0.0.9"
+!define VERSION   "0.1.0"
 !define PUBLISHER "Yomi-Project"
 !define URL       "https://github.com/YomiHub-Project/Yomi-Game-Mode"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\YomiGameModLauncher"
@@ -28,7 +28,7 @@ InstallDir "$PROGRAMFILES\${APPNAME}"
 InstallDirRegKey HKLM "${UNINSTKEY}" "InstallLocation"
 RequestExecutionLevel admin
 BrandingText "${APPNAME} ${VERSION} - ${PUBLISHER}"
-VIProductVersion "0.0.9.0"
+VIProductVersion "0.1.0.0"
 VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "FileDescription" "${APPNAME} Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
@@ -95,16 +95,19 @@ Section "!$(SecApp)" SEC_APP
   nsExec::Exec 'taskkill /IM "${APPEXE}" /F'
   ${If} ${IsNativeARM64}
     File "/oname=${APPEXE}" "${BUILD}\YomiGameModLauncher-arm64.exe"
+    File "..\third_party\webview2\arm64\WebView2Loader.dll"   ; 0.1.0 in-app mod browser (BSD-3-Clause, Microsoft)
     SetOutPath "$INSTDIR\7z"
     File "..\third_party\7zip\bin\arm64\7zz.exe"
     StrCpy $0 "ARM64"
   ${ElseIf} ${RunningX64}
     File "/oname=${APPEXE}" "${BUILD}\YomiGameModLauncher-x64.exe"
+    File "..\third_party\webview2\x64\WebView2Loader.dll"   ; 0.1.0 in-app mod browser (BSD-3-Clause, Microsoft)
     SetOutPath "$INSTDIR\7z"
     File "..\third_party\7zip\bin\x64\7zz.exe"
     StrCpy $0 "x64"
   ${Else}
     File "/oname=${APPEXE}" "${BUILD}\YomiGameModLauncher-x86.exe"
+    File "..\third_party\webview2\x86\WebView2Loader.dll"   ; 0.1.0 in-app mod browser (BSD-3-Clause, Microsoft)
     SetOutPath "$INSTDIR\7z"
     File "..\third_party\7zip\bin\x86\7zz.exe"
     StrCpy $0 "x86"
@@ -160,6 +163,7 @@ Section "un.!$(SecApp)" UNSEC_APP
   nsExec::Exec 'taskkill /IM "${APPEXE}" /F'
   Delete "$INSTDIR\${APPEXE}"
   Delete "$INSTDIR\YomiLoader64.exe"
+  Delete "$INSTDIR\WebView2Loader.dll"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\7z\7zz.exe"
   Delete "$INSTDIR\7z\License.txt"

@@ -813,7 +813,7 @@ static int RunSelfTest() {
         DeleteFileW(a.c_str()); DeleteDirRecursive(d);
     }
     check(!StorageDir().empty() && IsDir(StorageDir()), L"StorageDir available");
-    check(std::wstring(YOMI_VERSION) == L"0.0.9", L"version 0.0.9");   // current-version check: update with YOMI_VERSION
+    check(std::wstring(YOMI_VERSION) == L"0.1.0", L"version 0.1.0");   // current-version check: update with YOMI_VERSION (0.1.0 L1 again: this line must change with every release)
     // ---- 0.0.3 selftests (SPEC §4.3)
     {
         std::wstring modDir = JoinPath(TempDir(), L"selftest_modmenu");
@@ -1397,6 +1397,8 @@ static int RunSelfTest() {
         fails += SelftestV9(lines);   // 0.0.9
         fails += SelftestCatalogs(lines);   // 0.0.9
         fails += SelftestExternalTools(lines);   // 0.0.9
+        fails += SelftestV10(lines);   // 0.1.0 schema 2 + content store
+        fails += SelftestWebView(lines);   // 0.1.0 WebView2 (Antigravity)
         for (const auto& line : lines) LOGI(L"SELFTEST %ls", line.c_str());
     }
     LOGI(L"SELFTEST RESULT: %ls (%d failures)", fails ? L"FAILED" : L"ALL PASSED", fails);

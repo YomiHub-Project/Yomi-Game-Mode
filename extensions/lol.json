@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "lol",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": {
     "vi": "League of Legends",
     "en": "League of Legends"
@@ -66,8 +66,8 @@
     },
     {
       "name": {
-        "vi": "Repo extension LoL (công cụ đi kèm)",
-        "en": "LoL extension repo (bundled tools)"
+        "vi": "Repo extension LoL (dữ liệu + hướng dẫn)",
+        "en": "LoL extension repo (data + guide)"
       },
       "url": "https://github.com/YomiHub-Project/League-Of-Legend-Mod-Tool-Yomi"
     }
@@ -85,5 +85,20 @@
   },
   "steamAppIds": [],
   "epicAppNames": [],
-  "hashFixes": []
+  "hashFixes": [],
+  "files": [
+    {
+      "path": "data/menu_mods.json",
+      "sha256": "d7a21d0e29c1b18fb935e2ec42207823d98a6cc25921f842f5fb5bf79454bba9",
+      "size": 2520,
+      "role": "menu",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/League-Of-Legend-Mod-Tool-Yomi/fadf07558550739eb8726942e35b5acd396a6178/data/menu_mods.json"
+    }
+  ],
+  "code": {
+    "repo": "YomiHub-Project/League-Of-Legend-Mod-Tool-Yomi",
+    "commit": "fadf07558550739eb8726942e35b5acd396a6178",
+    "windows": "src/windows",
+    "android": "src/android"
+  }
 }

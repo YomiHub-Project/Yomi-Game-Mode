@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "pgr",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "name": {
     "vi": "Punishing: Gray Raven",
     "en": "Punishing: Gray Raven"
@@ -42,5 +42,20 @@
   },
   "steamAppIds": [],
   "epicAppNames": [],
-  "source": "exe/folder data: TwintailTeam/game-manifests (GPL-3.0)"
+  "source": "exe/folder data: TwintailTeam/game-manifests (GPL-3.0)",
+  "files": [
+    {
+      "path": "data/menu_mods.json",
+      "sha256": "d7a21d0e29c1b18fb935e2ec42207823d98a6cc25921f842f5fb5bf79454bba9",
+      "size": 2520,
+      "role": "menu",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Punishing-Gray-Raven-Mod-Tool-Yomi/3f4e92bbc7a3e3dbe86723a239bca61e8d9aab2c/data/menu_mods.json"
+    }
+  ],
+  "code": {
+    "repo": "YomiHub-Project/Punishing-Gray-Raven-Mod-Tool-Yomi",
+    "commit": "3f4e92bbc7a3e3dbe86723a239bca61e8d9aab2c",
+    "windows": "src/windows",
+    "android": "src/android"
+  }
 }

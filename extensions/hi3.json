@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "hi3",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "name": {
     "vi": "Honkai Impact 3rd",
     "en": "Honkai Impact 3rd"
@@ -41,5 +41,34 @@
   "steamAppIds": [
     "1671200"
   ],
-  "epicAppNames": []
+  "epicAppNames": [],
+  "files": [
+    {
+      "path": "data/hashdb.tsv",
+      "sha256": "6af5028ea3374fd6981ac2154cec54851b2956250d894f9d11ed43f442f5cb31",
+      "size": 2087,
+      "role": "hashdb",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Honkai-Impact-Mod-Tool-Yomi/4792ef9347470f35d0a7aa059f90f239fd1b27fa/data/hashdb.tsv"
+    },
+    {
+      "path": "data/hashfix.csv",
+      "sha256": "96a79d75a213c7b8b4a93e822420a2aff221231056bc99b02016696f13580da5",
+      "size": 416,
+      "role": "hashfix",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Honkai-Impact-Mod-Tool-Yomi/4792ef9347470f35d0a7aa059f90f239fd1b27fa/data/hashfix.csv"
+    },
+    {
+      "path": "data/menu_mods.json",
+      "sha256": "d7a21d0e29c1b18fb935e2ec42207823d98a6cc25921f842f5fb5bf79454bba9",
+      "size": 2520,
+      "role": "menu",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Honkai-Impact-Mod-Tool-Yomi/4792ef9347470f35d0a7aa059f90f239fd1b27fa/data/menu_mods.json"
+    }
+  ],
+  "code": {
+    "repo": "YomiHub-Project/Honkai-Impact-Mod-Tool-Yomi",
+    "commit": "4792ef9347470f35d0a7aa059f90f239fd1b27fa",
+    "windows": "src/windows",
+    "android": "src/android"
+  }
 }

@@ -23,7 +23,8 @@
 #include <map>
 #include <functional>
 
-#define YOMI_VERSION      L"0.0.9"     // 0.0.9 (01/12/2026): Android app (3 APK), MSI installers, The Witcher 3 + League of Legends extensions (assetRootUp/assetWrap), FPS + Search catalogs (repos Yomi-Game-Mod-FPS / Yomi-Game-Mode-Search)
+#define YOMI_VERSION      L"0.1.0"     // 0.1.0 (03/12/2026): extension packages (code + data in each *-Mod-Tool-Yomi repo, SHA-256 content store, no duplicate downloads), WebView2 in-app mod browser (Win10+), Android parity, upstream review of 237 repos
+//#define YOMI_VERSION_PREV L"0.0.9"     // 0.0.9 (01/12/2026): Android app (3 APK), MSI installers, The Witcher 3 + League of Legends extensions (assetRootUp/assetWrap), FPS + Search catalogs (repos Yomi-Game-Mod-FPS / Yomi-Game-Mode-Search)
 //#define YOMI_VERSION_PREV L"0.0.8"     // 0.0.8 (30/11/2026): Model Importer catalog (repo Yomi-Game-Mod-Model-Importer), unified Menu Mods, credits (authors+licenses), Win7..11 x86/x64/ARM64 + Linux audit
 //#define YOMI_VERSION_PREV L"0.0.7"     // 0.0.7 (29/11/2026): native GI FPS unlocker, character hash db, Genshin tools, ReShade, GB 16433/23016, mod
                                        // detail from web, suggested mods, CurseForge direct download. 0.0.6: 0.0.6 (29/11/2026): HoyoModManagerGo parity (space saver, exclusions, playlists, alt textures, remote
@@ -858,5 +859,43 @@ std::vector<ExternalToolInfo> ExternalToolsFor(const GameDef& g);
 // Downloads/verifies the tool, backs modDir up, starts it (cwd = modDir). On success err = backup folder.
 bool RunExternalTool(const ExternalToolInfo& t, const std::wstring& modDir, std::function<void(int, const std::wstring&)> progress, std::wstring& err);
 int  SelftestExternalTools(std::vector<std::wstring>& lines);
+
+// ---------------------------------------------------------------- 0.1.0 extension packages + content store (extstore.cpp, owner: Claude)
+// extension.json schema 2 adds "files": [{ "path": "data/hashdb.json", "sha256": "<64 hex>", "size": N, "url": "https://...",
+// "role": "hashdb|fixtable|ini|tool|doc|script|code" }] and "code": { "repo": "owner/name", "commit": "<40 hex>", "windows": "src/windows",
+// "android": "src/android" }. Files are kept ONCE in DataDir()\Extensions\store\<aa>\<sha256> (content-addressed): a file already in
+// the store (same SHA-256, from any extension or any source) is never downloaded again; each extension keeps only an index
+// DataDir()\Extensions\<id>.files (UTF-8 lines "sha256\tsize\trole\tpath"). Uninstall drops the index; ExtStoreGc() deletes store
+// objects that no index references. Integrity: SHA-256 checked after download and on every ExtFilePath() open (size + lazy hash).
+struct ExtFile { std::wstring path, sha256, url, role; ULONGLONG size = 0; };
+struct ExtStoreStats { size_t objects = 0, references = 0, shared = 0 /* objects used by >1 extension */; ULONGLONG bytes = 0, savedBytes = 0; };
+std::wstring ExtStoreDir();                                                     // DataDir()\Extensions\store
+// Returns true and the local store path; downloads only when the object is missing or corrupt. progress may be null.
+bool ExtStoreFetch(const ExtFile& f, std::wstring& localPath, std::function<void(int, const std::wstring&)> progress, std::wstring& err);
+bool ExtInstallFiles(const std::wstring& extId, const std::vector<ExtFile>& files, std::function<void(int, const std::wstring&)> progress, std::wstring& err);
+std::vector<ExtFile> ExtFilesOf(const std::wstring& extId);                     // from <id>.files
+std::wstring ExtFilePath(const std::wstring& extId, const std::wstring& relPath);   // "" when not installed / hash mismatch
+std::wstring ExtFileByRole(const std::wstring& extId, const std::wstring& role);    // first file with that role
+bool ExtReadText(const std::wstring& extId, const std::wstring& relPath, std::string& utf8);
+ExtStoreStats ExtStoreGetStats();
+size_t ExtStoreGc();                                                            // returns number of objects deleted
+int  SelftestExtStore(std::vector<std::wstring>& lines);
+
+// ---------------------------------------------------------------- 0.1.0 WebView2 in-app mod browser (webview.cpp, owner: Antigravity)
+// Windows 10+ with the Evergreen WebView2 Runtime: real Chromium engine in the app (Cloudflare/JS pages work like in a browser, no
+// bypass tricks). Windows 7/8.x or missing runtime -> WebViewAvailable() false -> callers keep opening ModSearchWebUrl() externally.
+// WebView2Loader is loaded dynamically (LoadLibrary "WebView2Loader.dll" shipped next to the exe) so the exe still starts on Win7.
+bool WebViewAvailable();                       // cached; runtime version string -> WebViewRuntimeVersion()
+std::wstring WebViewRuntimeVersion();          // "" if none
+// Modeless window: address bar, back/forward/reload, "Mở trong trình duyệt" button. Every download started in the page
+// (ICoreWebView2_4 DownloadStarting) is saved to TempDir()\web\, shown on the Download bar (dlbar.cpp), then installed with
+// ImportModArchive / ImportPakMod / ImportAssetMod for game g; the mod folder gets .yomi_source.json {source, pageUrl, downloadUrl,
+// fileName, time} + source_url.txt. g may be null (site-wide browsing) -> the user picks the game after the download.
+void OpenModBrowser(HWND owner, const GameDef* g, ModSource src, const std::wstring& url);
+// Writes .yomi_source.json + source_url.txt (shared by API downloads and WebView downloads). ui_search.cpp keeps its old writer for GB.
+bool WriteModSourceInfo(const std::wstring& modDir, const wchar_t* sourceKey, const std::wstring& pageUrl,
+                        const std::wstring& downloadUrl, const std::wstring& fileName, std::wstring& err);
+int  SelftestWebView(std::vector<std::wstring>& lines);
+int  SelftestV10(std::vector<std::wstring>& lines);     // 0.1.0 (extensions.cpp, Claude): schema 2 manifests, store, upstream catalog
 
 } // namespace yomi

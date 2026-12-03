@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "tof",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "name": {
     "vi": "Tower of Fantasy",
     "en": "Tower of Fantasy"
@@ -42,5 +42,27 @@
   "steamAppIds": [
     "2064650"
   ],
-  "epicAppNames": []
+  "epicAppNames": [],
+  "files": [
+    {
+      "path": "data/hashfix.csv",
+      "sha256": "5e1e348305b9c789fe9d5c4977c56dcfb3628dcf3646aa5719443882e942a38b",
+      "size": 416,
+      "role": "hashfix",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Tower-Of-Fantasy-Mod-Tool-Yomi/330f7a691420f6f9fe8e03ba3a0efe6cfca14371/data/hashfix.csv"
+    },
+    {
+      "path": "data/menu_mods.json",
+      "sha256": "d7a21d0e29c1b18fb935e2ec42207823d98a6cc25921f842f5fb5bf79454bba9",
+      "size": 2520,
+      "role": "menu",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Tower-Of-Fantasy-Mod-Tool-Yomi/330f7a691420f6f9fe8e03ba3a0efe6cfca14371/data/menu_mods.json"
+    }
+  ],
+  "code": {
+    "repo": "YomiHub-Project/Tower-Of-Fantasy-Mod-Tool-Yomi",
+    "commit": "330f7a691420f6f9fe8e03ba3a0efe6cfca14371",
+    "windows": "src/windows",
+    "android": "src/android"
+  }
 }

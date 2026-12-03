@@ -3,7 +3,7 @@
 Danh sách tác giả, giấy phép và mức sử dụng của các dự án GitHub và phần mềm liên quan tới **Yomi-Game Mod Launcher**.
 Authors, licences and how each GitHub project / software is used by **Yomi-Game Mod Launcher**.
 
-- Nguồn: Google Sheet "Project GitHub" (mục XXV, Rar/Zip Unpack Project, Aniyomi/Mangayomi/Nekoyomi). Giấy phép đọc từ tệp LICENSE của từng repo ngày 2026-11-30.
+- Nguồn: Google Sheet "Project GitHub" (mục XXV, Rar/Zip Unpack Project, Aniyomi/Mangayomi/Nekoyomi). Giấy phép đọc từ tệp LICENSE của từng repo ngày 2026-12-03.
 - **Đã tích hợp** = tính năng được viết lại/dùng trong app; **Tham khảo** = chỉ học ý tưởng/định dạng, không chép mã; **Không tích hợp** = loại vì an toàn (cheat, bot, tiêm DLL, can thiệp anti-cheat, bẻ khoá) hoặc không liên quan; **Đi kèm** = phát hành cùng app.
 - Tên, logo và nhãn hiệu game thuộc về chủ sở hữu tương ứng; dự án không liên kết với các nhà phát hành game.
 
@@ -17,8 +17,8 @@ Authors, licences and how each GitHub project / software is used by **Yomi-Game 
 
 | Dự án / Project | Tác giả / Author | Giấy phép / License | Trạng thái / Status | Ghi chú / Notes |
 |---|---|---|---|---|
-| [kodjodevf/mangayomi](https://github.com/kodjodevf/mangayomi) | kodjodevf | Apache-2.0 | Đã tích hợp / Integrated | mô hình kho extension, Cài đặt ứng dụng, Giới thiệu / extension repo model, app settings, About |
-| [kodjodevf/M-Extension-Server](https://github.com/kodjodevf/M-Extension-Server) | kodjodevf | MPL-2.0 | Tham khảo / Reference | mô hình máy chủ/kho extension / extension server model |
+| [kodjodevf/mangayomi](https://github.com/kodjodevf/mangayomi) | kodjodevf | Apache-2.0 | Đã tích hợp / Integrated | mô hình kho extension, Cài đặt ứng dụng, Giới thiệu (03/12/2026: git không truy cập được, trang web vẫn hiện — chưa xác minh) / extension repo model, app settings, About (2026-12-03: git unreachable, web page still shown — unverified) |
+| [kodjodevf/M-Extension-Server](https://github.com/kodjodevf/M-Extension-Server) | kodjodevf | MPL-2.0 | Tham khảo / Reference | mô hình máy chủ/kho extension (03/12/2026: git không truy cập được, trang web vẫn hiện — chưa xác minh) / extension server model (2026-12-03: git unreachable, web page still shown — unverified) |
 | [Schnitzel5/ApkBridge](https://github.com/Schnitzel5/ApkBridge) | Schnitzel5 | Apache-2.0 | Tham khảo / Reference | tham khảo cầu nối extension (Android) / extension bridge reference (Android) |
 | [Schnitzel5/mangayomi-custom-buttons](https://github.com/Schnitzel5/mangayomi-custom-buttons) | Schnitzel5 | MIT | Tham khảo / Reference | tham khảo nút tuỳ biến / custom buttons reference |
 | [Schnitzel5/mangayomi-server](https://github.com/Schnitzel5/mangayomi-server) | Schnitzel5 | MIT | Tham khảo / Reference | tham khảo máy chủ đồng bộ / sync server reference |
@@ -92,6 +92,8 @@ Authors, licences and how each GitHub project / software is used by **Yomi-Game 
 | [ReZeroE/StarRail](https://github.com/ReZeroE/StarRail) | ReZeroE | MIT | Tham khảo / Reference |  |
 | [Sycamore0/SRStudio](https://github.com/Sycamore0/SRStudio) | Sycamore0 | MIT | Tham khảo / Reference |  |
 | [SpectrumQT/SRMI-Package](https://github.com/SpectrumQT/SRMI-Package) | SpectrumQT | GPL-3.0 | Đã tích hợp / Integrated |  |
+| [agungmubarak1453/honkai-star-rail-modding-utility](https://github.com/agungmubarak1453/honkai-star-rail-modding-utility) | agungmubarak1453 | Không có LICENSE | Tham khảo / Reference | tham khảo tiện ích mod HSR / reference HSR modding utility |
+| [yyIntsuki/IniAnchor](https://github.com/yyIntsuki/IniAnchor) | yyIntsuki | MIT | Tham khảo / Reference | tham khảo sửa INI mod HSR / reference: HSR mod INI fixing |
 
 ## Wuthering Waves Project
 
@@ -109,6 +111,18 @@ Authors, licences and how each GitHub project / software is used by **Yomi-Game 
 | [htoopuae-blip/zenless-zone-zero-mod-menu](https://github.com/htoopuae-blip/zenless-zone-zero-mod-menu) | htoopuae-blip | 404 (repo không còn) | Không còn tồn tại / Unavailable | repo đã bị xoá, 404 / repo deleted, 404 |
 | [Tian-W001/PeakyModManager_v3](https://github.com/Tian-W001/PeakyModManager_v3) | Tian-W001 | MIT | Đã tích hợp / Integrated | preset / preset |
 | [leotorrez/ZZ-Model-Importer-Assets](https://github.com/leotorrez/ZZ-Model-Importer-Assets) | leotorrez | GPL-3.0 | Tham khảo / Reference |  |
+| [Alexxxik1/ZenlessZoneZero-Toolkit](https://github.com/Alexxxik1/ZenlessZoneZero-Toolkit) | Alexxxik1 | Không có LICENSE | Không tích hợp / Not integrated | bộ công cụ can thiệp gameplay / gameplay modification toolkit |
+| [Aloy-Lockness11/ZenlessZoneZeroCharactersaAPI](https://github.com/Aloy-Lockness11/ZenlessZoneZeroCharactersaAPI) | Aloy-Lockness11 | Không có LICENSE | Tham khảo / Reference | dữ liệu nhân vật ZZZ / ZZZ character data |
+| [Amer302/zenless-zone-zero-mod-suite](https://github.com/Amer302/zenless-zone-zero-mod-suite) | Amer302 | Không có LICENSE | Không tích hợp / Not integrated | bộ công cụ can thiệp gameplay / gameplay modification suite |
+| [DrHaZe1888/Zenless-Zone-Zero-Hack](https://github.com/DrHaZe1888/Zenless-Zone-Zero-Hack) | DrHaZe1888 | Không có LICENSE | Không tích hợp / Not integrated | hack/cheat / hack/cheat |
+| [OneDragon-Anything/ZenlessZoneZero-OneDragon](https://github.com/OneDragon-Anything/ZenlessZoneZero-OneDragon) | OneDragon-Anything | GPL-3.0 | Không tích hợp / Not integrated | tự động hoá gameplay (bot) / gameplay automation (bot) |
+| [Robensp4b/ZenlessZoneZero-EnhanceMenu](https://github.com/Robensp4b/ZenlessZoneZero-EnhanceMenu) | Robensp4b | Không có LICENSE | Không tích hợp / Not integrated | menu can thiệp gameplay / gameplay menu |
+| [Saktumi/My-Unity-Project-ZenlessZeroZone](https://github.com/Saktumi/My-Unity-Project-ZenlessZeroZone) | Saktumi | Không có LICENSE | Không tích hợp / Not integrated | dự án Unity cá nhân, không liên quan / personal Unity project, unrelated |
+| [Vonksdesu/ZZZ-Mod-Fixer](https://github.com/Vonksdesu/ZZZ-Mod-Fixer) | Vonksdesu | MIT | Tham khảo / Reference | tham khảo sửa hash mod ZZZ (dùng chung cơ chế Sửa skin sau cập nhật game) / reference for ZZZ mod hash fixes (same mechanism as Fix skin after update) |
+| [gabi358/zenless-zone-zero-nsfw-patchworks](https://github.com/gabi358/zenless-zone-zero-nsfw-patchworks) | gabi358 | Không có LICENSE | Không tích hợp / Not integrated | (18+) nội dung 18+ can thiệp game / 18+ game patch |
+| [hamidbram81-maker/zenless-zone-zero-mod-menu](https://github.com/hamidbram81-maker/zenless-zone-zero-mod-menu) | hamidbram81-maker | Không có LICENSE | Không tích hợp / Not integrated | mod menu can thiệp gameplay / gameplay mod menu |
+| [natanarcosta/zzz-mm](https://github.com/natanarcosta/zzz-mm) | natanarcosta | MIT | Tham khảo / Reference | tham khảo trình quản lý mod ZZZ / reference ZZZ mod manager |
+| [zemcius/zenless-zone-zero-nsfw-enhancer](https://github.com/zemcius/zenless-zone-zero-nsfw-enhancer) | zemcius | Không có LICENSE | Không tích hợp / Not integrated | (18+) nội dung 18+ can thiệp game / 18+ game patch |
 
 ## Arknight: Endfield Project
 
@@ -130,6 +144,20 @@ Authors, licences and how each GitHub project / software is used by **Yomi-Game 
 | [tadeoabbruzzese/TowerOfFantasy-Project](https://github.com/tadeoabbruzzese/TowerOfFantasy-Project) | tadeoabbruzzese | Không có LICENSE | Đã tích hợp / Integrated | .pak / .pak |
 | [Julienraptor01/OLD-ToF-Input-Patcher](https://github.com/Julienraptor01/OLD-ToF-Input-Patcher) | Julienraptor01 | Không có LICENSE | Không tích hợp / Not integrated | sửa input/gameplay / modifies input/gameplay |
 | [smmeneze/tower-of-fantasy-adult-enhancements](https://github.com/smmeneze/tower-of-fantasy-adult-enhancements) | smmeneze | Không có LICENSE | Tham khảo / Reference | (18+) chỉ hiện khi NSFW / shown only when NSFW |
+| [Hollow288/hotta-data-builder](https://github.com/Hollow288/hotta-data-builder) | Hollow288 | Không có LICENSE | Tham khảo / Reference | dữ liệu/công cụ ToF, không liên quan cài mod / ToF data/tool, not about installing mods |
+| [Koko-boya/TowerOfFantasy](https://github.com/Koko-boya/TowerOfFantasy) | Koko-boya | GPL-3.0 | Tham khảo / Reference | dữ liệu/công cụ ToF, không liên quan cài mod / ToF data/tool, not about installing mods |
+| [Kramar1337/Tower-of-Fantasy-AHK-flex](https://github.com/Kramar1337/Tower-of-Fantasy-AHK-flex) | Kramar1337 | Không có LICENSE | Không tích hợp / Not integrated | macro AHK tự động hoá gameplay / AHK gameplay macro |
+| [Leoquinity/TowerOfFantasy-BypassDebuggerDetection](https://github.com/Leoquinity/TowerOfFantasy-BypassDebuggerDetection) | Leoquinity | AGPL-3.0 | Không tích hợp / Not integrated | vượt chống gỡ lỗi/anti-cheat / anti-debug/anti-cheat bypass |
+| [MrKkyle/React-Project](https://github.com/MrKkyle/React-Project) | MrKkyle | Không có LICENSE | Tham khảo / Reference | dữ liệu/công cụ ToF, không liên quan cài mod / ToF data/tool, not about installing mods |
+| [Riunia/ToFData](https://github.com/Riunia/ToFData) | Riunia | Không có LICENSE | Tham khảo / Reference | dữ liệu/công cụ ToF, không liên quan cài mod / ToF data/tool, not about installing mods |
+| [Tower-of-Fantasy-Cheats/.github](https://github.com/Tower-of-Fantasy-Cheats/.github) | Tower-of-Fantasy-Cheats | MIT | Không tích hợp / Not integrated | cheat / cheat |
+| [apache1123/tof-tools](https://github.com/apache1123/tof-tools) | apache1123 | MIT | Tham khảo / Reference | dữ liệu/công cụ ToF, không liên quan cài mod / ToF data/tool, not about installing mods |
+| [biellSilva/toweroffantasy.api](https://github.com/biellSilva/toweroffantasy.api) | biellSilva | Khác (xem LICENSE) | Tham khảo / Reference | dữ liệu/công cụ ToF, không liên quan cài mod / ToF data/tool, not about installing mods |
+| [ceribe/tower-of-fantasy-assistant](https://github.com/ceribe/tower-of-fantasy-assistant) | ceribe | Không có LICENSE | Tham khảo / Reference | dữ liệu/công cụ ToF, không liên quan cài mod / ToF data/tool, not about installing mods |
+| [faberuser/tof-autopak](https://github.com/faberuser/tof-autopak) | faberuser | MIT | Tham khảo / Reference | tham khảo đóng gói .pak / reference: .pak packaging |
+| [nandakho/tools-of-fantasy](https://github.com/nandakho/tools-of-fantasy) | nandakho | MIT | Tham khảo / Reference | dữ liệu/công cụ ToF, không liên quan cài mod / ToF data/tool, not about installing mods |
+| [smilekritik/tof-datamine-site](https://github.com/smilekritik/tof-datamine-site) | smilekritik | Không có LICENSE | Tham khảo / Reference | dữ liệu/công cụ ToF, không liên quan cài mod / ToF data/tool, not about installing mods |
+| [xDelph/tower-of-fantasy-app](https://github.com/xDelph/tower-of-fantasy-app) | xDelph | MIT | Tham khảo / Reference | dữ liệu/công cụ ToF, không liên quan cài mod / ToF data/tool, not about installing mods |
 
 ## Integrated Mod Manager
 
@@ -167,6 +195,7 @@ Authors, licences and how each GitHub project / software is used by **Yomi-Game 
 | Dự án / Project | Tác giả / Author | Giấy phép / License | Trạng thái / Status | Ghi chú / Notes |
 |---|---|---|---|---|
 | [SilvVF/HoyoModManagerGo](https://github.com/SilvVF/HoyoModManagerGo) | SilvVF | MIT | Đã tích hợp / Integrated |  |
+| [SilvVF/mod_dini](https://github.com/SilvVF/mod_dini) | SilvVF | Unlicense | Tham khảo / Reference | thư viện INI của HoyoModManagerGo / INI library of HoyoModManagerGo |
 
 ## 3Dmigoto
 
@@ -212,6 +241,12 @@ Authors, licences and how each GitHub project / software is used by **Yomi-Game 
 | [lihaohong6/BlueArchiveModels](https://github.com/lihaohong6/BlueArchiveModels) | lihaohong6 | Không có LICENSE | Tham khảo / Reference |  |
 | [Agent-0808/BA-Modding-Toolkit](https://github.com/Agent-0808/BA-Modding-Toolkit) | Agent-0808 | GPL-3.0 | Đã tích hợp / Integrated |  |
 | [dungdinhmanh/blue-archive-data](https://github.com/dungdinhmanh/blue-archive-data) | dungdinhmanh | Không có LICENSE | Tham khảo / Reference |  |
+| [Agent-0808/BA-Favorites](https://github.com/Agent-0808/BA-Favorites) | Agent-0808 | MIT | Tham khảo / Reference | tiện ích/dữ liệu BA (thay font/thuật ngữ, ID nhân vật) / BA utility/data (font/term replacement, character ids) |
+| [Agent-0808/BA-Font-Replacer](https://github.com/Agent-0808/BA-Font-Replacer) | Agent-0808 | GPL-3.0 | Tham khảo / Reference | tiện ích/dữ liệu BA (thay font/thuật ngữ, ID nhân vật) / BA utility/data (font/term replacement, character ids) |
+| [Agent-0808/BA-Term-Replacer](https://github.com/Agent-0808/BA-Term-Replacer) | Agent-0808 | GPL-3.0 | Tham khảo / Reference | tiện ích/dữ liệu BA (thay font/thuật ngữ, ID nhân vật) / BA utility/data (font/term replacement, character ids) |
+| [Agent-0808/BA-characters-internal-id](https://github.com/Agent-0808/BA-characters-internal-id) | Agent-0808 | MIT | Tham khảo / Reference | tiện ích/dữ liệu BA (thay font/thuật ngữ, ID nhân vật) / BA utility/data (font/term replacement, character ids) |
+| [Agent-0808/Blue-Archive-Mod-Loader](https://github.com/Agent-0808/Blue-Archive-Mod-Loader) | Agent-0808 | Không có LICENSE | Tham khảo / Reference | tham khảo nạp mod BA (app dùng cách chép asset) / reference BA mod loading (the app copies assets) |
+| [Agent-0808/bluearchive-api-kivowiki](https://github.com/Agent-0808/bluearchive-api-kivowiki) | Agent-0808 | Không có LICENSE | Tham khảo / Reference | tiện ích/dữ liệu BA (thay font/thuật ngữ, ID nhân vật) / BA utility/data (font/term replacement, character ids) |
 
 ## Twintail Project
 
@@ -271,6 +306,14 @@ Authors, licences and how each GitHub project / software is used by **Yomi-Game 
 |---|---|---|---|---|
 | [YomiHub-Project/Yomi-Game-Mod-Fix](https://github.com/YomiHub-Project/Yomi-Game-Mod-Fix) | YomiHub-Project | GPL-3.0 | Đã tích hợp / Integrated | công cụ sửa mod (gbtools.cpp) — repo của dự án / mod fix tools (gbtools.cpp) — project repo |
 | [leotorrez/LeoTools](https://github.com/leotorrez/LeoTools) | leotorrez | MPL-2.0 | Đã tích hợp / Integrated | ORFix.ini đi kèm (tools\ORFix) / bundled ORFix.ini (tools\ORFix) |
+| [EndlesslyFlowering/ReShade_HDR_shaders](https://github.com/EndlesslyFlowering/ReShade_HDR_shaders) | EndlesslyFlowering | GPL-3.0 | Tham khảo / Reference | shader ReShade HDR (không đóng gói) / ReShade HDR shaders (not bundled) |
+| [QianMo/Unity-Shader-From-Scratch](https://github.com/QianMo/Unity-Shader-From-Scratch) | QianMo | Không có LICENSE | Tham khảo / Reference | tài liệu shader/render tham khảo / shader/rendering reference |
+| [Xiexe/Xiexes-Unity-Shaders](https://github.com/Xiexe/Xiexes-Unity-Shaders) | Xiexe | MIT | Tham khảo / Reference | tài liệu shader/render tham khảo / shader/rendering reference |
+| [crosire/reshade-shaders](https://github.com/crosire/reshade-shaders) | crosire | Không có LICENSE | Tham khảo / Reference | shader ReShade người dùng tự cài qua ReShade (không đóng gói) / ReShade shaders the user installs via ReShade (not bundled) |
+| [loyal37/loyaltools](https://github.com/loyal37/loyaltools) | loyal37 | GPL-3.0 | Tham khảo / Reference | tài liệu shader/render tham khảo / shader/rendering reference |
+| [prod80/prod80-ReShade-Repository](https://github.com/prod80/prod80-ReShade-Repository) | prod80 | MIT | Tham khảo / Reference | shader ReShade (không đóng gói) / ReShade shaders (not bundled) |
+| [taecg/ShaderReference](https://github.com/taecg/ShaderReference) | taecg | MIT | Tham khảo / Reference | tài liệu shader/render tham khảo / shader/rendering reference |
+| [zauonlok/renderer](https://github.com/zauonlok/renderer) | zauonlok | MIT | Tham khảo / Reference | tài liệu shader/render tham khảo / shader/rendering reference |
 
 ## Universal Gaming Hub
 
@@ -296,6 +339,7 @@ Authors, licences and how each GitHub project / software is used by **Yomi-Game 
 | [XXMI Libs (3dmloader.dll, d3d11.dll)](https://github.com/SpectrumQT/XXMI-Libs-Package) | SpectrumQT (dựa trên 3Dmigoto của bo3b) | GPL-3.0 | Đi kèm / Bundled | tải lúc chạy từ Releases gốc / downloaded at runtime from upstream Releases |
 | [Gói importer GIMI/HIMI/SRMI/WWMI/ZZMI/EFMI](https://github.com/YomiHub-Project/Yomi-Game-Mod-Model-Importer) | SilentNightSound, leotorrez, SpectrumQT | GPL-3.0 (HIMI/SRMI: không có LICENSE) | Đi kèm / Bundled | tải lúc chạy từ Releases gốc (danh mục Yomi-Game-Mod-Model-Importer) / downloaded at runtime from upstream Releases (Yomi-Game-Mod-Model-Importer catalog) |
 | [Dữ liệu Genshin](https://github.com/tokafew420/genshin-impact-tools) | tokafew420 | MIT | Đi kèm / Bundled | dữ liệu Công cụ Genshin trên Yomi-Website / Genshin tools data hosted on Yomi-Website |
+| [Microsoft.Web.WebView2 1.0.4370.26 (WebView2Loader.dll)](https://www.nuget.org/packages/Microsoft.Web.WebView2) | Microsoft | BSD-3-Clause | Đi kèm / Bundled | WebView2Loader.dll cạnh exe, nạp động (Win10+); Win7/8 mở trình duyệt ngoài / WebView2Loader.dll next to the exe, loaded dynamically (Win10+); Win7/8 open the system browser |
 
 ## Công cụ xây dựng / Build tools
 
@@ -308,6 +352,123 @@ Authors, licences and how each GitHub project / software is used by **Yomi-Game 
 | [Git for Windows, GitHub Desktop](https://github.com/desktop/desktop) | Git / GitHub | GPL-2.0 / MIT | Tham khảo / Reference | đồng bộ, phát hành / sync, release |
 | [FFmpeg](https://ffmpeg.org/) | FFmpeg team | LGPL-2.1+/GPL | Tham khảo / Reference | quay video kiểm thử (không đóng gói) / QA screen recording (not bundled) |
 | [Wine / Proton](https://gitlab.winehq.org/wine/wine) | WineHQ / Valve | LGPL-2.1+ / BSD | Tham khảo / Reference | chạy bản Windows trên Linux (không đóng gói) / runs the Windows build on Linux (not bundled) |
+
+## Android Game Mod Project
+
+| Dự án / Project | Tác giả / Author | Giấy phép / License | Trạng thái / Status | Ghi chú / Notes |
+|---|---|---|---|---|
+| [Absotively/Android](https://github.com/Absotively/Android) | Absotively | Không có LICENSE | Tham khảo / Reference | tham khảo mô-đun/công cụ game Android; không tích hợp mã / reference Android game module/tool; no code integrated |
+| [AltairEaglewolf/GameAndroid3Module](https://github.com/AltairEaglewolf/GameAndroid3Module) | AltairEaglewolf | Không có LICENSE | Tham khảo / Reference | tham khảo mô-đun/công cụ game Android; không tích hợp mã / reference Android game module/tool; no code integrated |
+| [AmpedGems/Auto_ModMenu_Updator_Tool](https://github.com/AmpedGems/Auto_ModMenu_Updator_Tool) | AmpedGems | Không có LICENSE | Không tích hợp / Not integrated | công cụ cập nhật mod menu / mod menu updater |
+| [Araib-Shafiq/play-games-module](https://github.com/Araib-Shafiq/play-games-module) | Araib-Shafiq | Không có LICENSE | Tham khảo / Reference | tham khảo mô-đun/công cụ game Android; không tích hợp mã / reference Android game module/tool; no code integrated |
+| [DarkSlim/Play-Game-Services-Android-Module-for-Godot](https://github.com/DarkSlim/Play-Game-Services-Android-Module-for-Godot) | DarkSlim | MIT | Tham khảo / Reference | tham khảo mô-đun/công cụ game Android; không tích hợp mã / reference Android game module/tool; no code integrated |
+| [GamerX3560/GamerX-Performance-Magisk-Module](https://github.com/GamerX3560/GamerX-Performance-Magisk-Module) | GamerX3560 | MIT | Không tích hợp / Not integrated | module Magisk cần root / Magisk root module |
+| [LeadRDRK/UmaPatcher](https://github.com/LeadRDRK/UmaPatcher) | LeadRDRK | Apache-2.0 | Tham khảo / Reference | tham khảo mô-đun/công cụ game Android; không tích hợp mã / reference Android game module/tool; no code integrated |
+| [PixelXPro/Android-gaming-modules](https://github.com/PixelXPro/Android-gaming-modules) | PixelXPro | Không có LICENSE | Tham khảo / Reference | tham khảo mô-đun/công cụ game Android; không tích hợp mã / reference Android game module/tool; no code integrated |
+| [RusJJ/AndroidModLoader](https://github.com/RusJJ/AndroidModLoader) | RusJJ | MIT | Tham khảo / Reference | tham khảo mô-đun/công cụ game Android; không tích hợp mã / reference Android game module/tool; no code integrated |
+| [Shuu-Maiko/GameSync](https://github.com/Shuu-Maiko/GameSync) | Shuu-Maiko | MIT | Tham khảo / Reference | tham khảo mô-đun/công cụ game Android; không tích hợp mã / reference Android game module/tool; no code integrated |
+| [TheRealJunior/Modded-Android-Games](https://github.com/TheRealJunior/Modded-Android-Games) | TheRealJunior | Không có LICENSE | Không tích hợp / Not integrated | APK game đã bị sửa / modded game APKs |
+| [afnanrashid110-wq/GameMode](https://github.com/afnanrashid110-wq/GameMode) | afnanrashid110-wq | Không có LICENSE | Tham khảo / Reference | tham khảo mô-đun/công cụ game Android; không tích hợp mã / reference Android game module/tool; no code integrated |
+| [aremis1984/AndroidAppMod](https://github.com/aremis1984/AndroidAppMod) | aremis1984 | Không có LICENSE | Không tích hợp / Not integrated | sửa APK ứng dụng / APK patching |
+| [castle-engine/castle-model-viewer-mobile](https://github.com/castle-engine/castle-model-viewer-mobile) | castle-engine | GPL-2.0 | Tham khảo / Reference | tham khảo mô-đun/công cụ game Android; không tích hợp mã / reference Android game module/tool; no code integrated |
+| [engi26718-sketch/Tool-injector-Mod-Menu](https://github.com/engi26718-sketch/Tool-injector-Mod-Menu) | engi26718-sketch | Không có LICENSE | Không tích hợp / Not integrated | công cụ tiêm mod menu / mod menu injector |
+| [havenow/AndroidGameModify](https://github.com/havenow/AndroidGameModify) | havenow | Không có LICENSE | Không tích hợp / Not integrated | sửa bộ nhớ game Android / Android game memory editing |
+| [huytu36/website-mod-game-android](https://github.com/huytu36/website-mod-game-android) | huytu36 | Không có LICENSE | Tham khảo / Reference | tham khảo mô-đun/công cụ game Android; không tích hợp mã / reference Android game module/tool; no code integrated |
+| [mostafa4444/GameModularization](https://github.com/mostafa4444/GameModularization) | mostafa4444 | Không có LICENSE | Tham khảo / Reference | tham khảo mô-đun/công cụ game Android; không tích hợp mã / reference Android game module/tool; no code integrated |
+| [oobbb/Android-Mod-Menu-BNM](https://github.com/oobbb/Android-Mod-Menu-BNM) | oobbb | Không có LICENSE | Không tích hợp / Not integrated | mod menu tiêm vào game Android / injected Android mod menu |
+| [realistis/App-Inventor-Extension-to-Godot-Android-Module](https://github.com/realistis/App-Inventor-Extension-to-Godot-Android-Module) | realistis | MIT | Tham khảo / Reference | tham khảo mô-đun/công cụ game Android; không tích hợp mã / reference Android game module/tool; no code integrated |
+| [thiagoperea/game_mode_android](https://github.com/thiagoperea/game_mode_android) | thiagoperea | Không có LICENSE | Tham khảo / Reference | tham khảo mô-đun/công cụ game Android; không tích hợp mã / reference Android game module/tool; no code integrated |
+| [tomluko/modules-for-android-games](https://github.com/tomluko/modules-for-android-games) | tomluko | Apache-2.0 | Tham khảo / Reference | tham khảo mô-đun/công cụ game Android; không tích hợp mã / reference Android game module/tool; no code integrated |
+
+## The Witcher 3 Project
+
+| Dự án / Project | Tác giả / Author | Giấy phép / License | Trạng thái / Status | Ghi chú / Notes |
+|---|---|---|---|---|
+| [Aelto/tw3-modlist-manager](https://github.com/Aelto/tw3-modlist-manager) | Aelto | Không có LICENSE | Tham khảo / Reference | tham khảo thứ tự nạp mod (mods.settings) / reference: load order (mods.settings) |
+| [AnotherSymbiote/WitcherScriptMerger](https://github.com/AnotherSymbiote/WitcherScriptMerger) | AnotherSymbiote | GPL-2.0 | Đã tích hợp / Integrated | liên kết trong Công cụ (game tương ứng) của w3 (toolLinks) / linked from w3 Tools menu (toolLinks) |
+| [CDPR-Modding-Documentation/REDkit-bugtracker](https://github.com/CDPR-Modding-Documentation/REDkit-bugtracker) | CDPR-Modding-Documentation | Không có LICENSE | Tham khảo / Reference | tài liệu REDkit / REDkit documentation |
+| [Ferroxius/Smooth-GUI-for-Witcher-3-Complete-Edition](https://github.com/Ferroxius/Smooth-GUI-for-Witcher-3-Complete-Edition) | Ferroxius | Không có LICENSE | Tham khảo / Reference | mod mẫu để thử cài đặt / sample mod for install tests |
+| [Systemcluster/The-Witcher-3-Mod-manager](https://github.com/Systemcluster/The-Witcher-3-Mod-manager) | Systemcluster | BSD-2-Clause | Tham khảo / Reference | tham khảo trình quản lý mod W3 / reference W3 mod manager |
+| [Systemcluster/w3modmanager](https://github.com/Systemcluster/w3modmanager) | Systemcluster | BSD-2-Clause | Tham khảo / Reference | tham khảo bố cục mods\ / dlc\ (assetWrap của w3) / reference for the mods\ / dlc\ layout (w3 assetWrap) |
+| [TorrentFlamingo/The-Witcher-3-Mod-Manager](https://github.com/TorrentFlamingo/The-Witcher-3-Mod-Manager) | TorrentFlamingo | MIT | Tham khảo / Reference | tham khảo trình quản lý mod W3 / reference W3 mod manager |
+| [YomiHub-Project/The-Witcher-3-Mod-Tool-Yomi](https://github.com/YomiHub-Project/The-Witcher-3-Mod-Tool-Yomi) | YomiHub-Project | GPL-3.0 | Đã tích hợp / Integrated | repo extension w3 của dự án / project w3 extension repo |
+| [diwashrestha/WitcherAPI](https://github.com/diwashrestha/WitcherAPI) | diwashrestha | Không có LICENSE | Không tích hợp / Not integrated | API dữ liệu cốt truyện, không liên quan mod / lore data API, unrelated |
+| [djkovrik/W3ModMerger](https://github.com/djkovrik/W3ModMerger) | djkovrik | Không có LICENSE | Tham khảo / Reference | tham khảo gộp script / reference: script merging |
+| [exscape/SmoothUIRemastered](https://github.com/exscape/SmoothUIRemastered) | exscape | MIT | Tham khảo / Reference | mod mẫu để thử cài đặt / sample mod for install tests |
+| [glaze81/the-witcher-3-wild-hunt-remastered-mod-menu](https://github.com/glaze81/the-witcher-3-wild-hunt-remastered-mod-menu) | glaze81 | MIT | Không tích hợp / Not integrated | mod menu can thiệp gameplay (quy tắc dự án: không cheat/mod menu) / gameplay mod menu (project rule: no cheats/mod menus) |
+| [rejuvenate7/WitcherNativeBridge](https://github.com/rejuvenate7/WitcherNativeBridge) | rejuvenate7 | MIT | Tham khảo / Reference | tham khảo / reference |
+| [slackhideo/w3-modding](https://github.com/slackhideo/w3-modding) | slackhideo | MIT | Tham khảo / Reference | tài liệu mod W3 / W3 modding notes |
+| [stefan3372/The-WItcher-3-Mod-manager](https://github.com/stefan3372/The-WItcher-3-Mod-manager) | stefan3372 | Không có LICENSE | Tham khảo / Reference | tham khảo trình quản lý mod W3 / reference W3 mod manager |
+
+## League Of Legend Project
+
+| Dự án / Project | Tác giả / Author | Giấy phép / License | Trạng thái / Status | Ghi chú / Notes |
+|---|---|---|---|---|
+| [Alban1911/LeagueSkins](https://github.com/Alban1911/LeagueSkins) | Alban1911 | Không có LICENSE | Không tích hợp / Not integrated | công cụ tiêm skin vào client đang chạy; dự án chỉ cài mod qua cslol-manager / injects skins into the running client; the project installs mods only via cslol-manager |
+| [Dcatna/LoLModManager](https://github.com/Dcatna/LoLModManager) | Dcatna | Không có LICENSE | Tham khảo / Reference | tham khảo trình quản lý mod LoL / reference: LoL mod manager |
+| [LeagueToolkit/LeagueToolkit](https://github.com/LeagueToolkit/LeagueToolkit) | LeagueToolkit | GPL-3.0 | Tham khảo / Reference | tham khảo định dạng WAD/.fantome / reference: WAD/.fantome formats |
+| [LeagueToolkit/cslol-manager](https://github.com/LeagueToolkit/cslol-manager) | LeagueToolkit | GPL-3.0 | Đã tích hợp / Integrated | trình cài mod LoL mà extension lol dùng làm "tệp game"; mod .fantome/.zip vào installed\<mod>\META,WAD / LoL mod installer used by the lol extension as its "game file"; mods go to installed\<mod>\META,WAD |
+| [LeagueToolkit/league-mod](https://github.com/LeagueToolkit/league-mod) | LeagueToolkit | Apache-2.0 | Tham khảo / Reference | tham khảo cấu trúc gói mod LoL / reference: LoL mod package layout |
+| [LeagueToolkit/ltk-manager](https://github.com/LeagueToolkit/ltk-manager) | LeagueToolkit | GPL-3.0 | Tham khảo / Reference | tham khảo định dạng mod và quản lý profile / reference: mod format and profiles |
+| [Pupix/rift-explorer](https://github.com/Pupix/rift-explorer) | Pupix | MIT | Tham khảo / Reference | công cụ xem LCU API, không dùng / LCU API explorer, not used |
+| [SilvVF/LoLModManager](https://github.com/SilvVF/LoLModManager) | SilvVF | Không có LICENSE | Tham khảo / Reference | tham khảo trình quản lý mod LoL / reference: LoL mod manager |
+| [Skinz3/Legends](https://github.com/Skinz3/Legends) | Skinz3 | AGPL-3.0 | Không tích hợp / Not integrated | máy chủ giả lập LoL (không liên quan mod skin) / LoL server emulator (not skin modding) |
+| [YomiHub-Project/League-Of-Legend-Mod-Tool-Yomi](https://github.com/YomiHub-Project/League-Of-Legend-Mod-Tool-Yomi) | YomiHub-Project | GPL-3.0 | Đã tích hợp / Integrated | repo extension lol của dự án / project lol extension repo |
+| [arronf2e/Vue2.0LOL](https://github.com/arronf2e/Vue2.0LOL) | arronf2e | Không có LICENSE | Không tích hợp / Not integrated | trang web demo, không liên quan / web demo, unrelated |
+| [claudiowilson/LeagueJS](https://github.com/claudiowilson/LeagueJS) | claudiowilson | MIT | Tham khảo / Reference | thư viện Riot API, không dùng cho mod / Riot API wrapper, not used for mods |
+| [darkseal-org/lol-skins](https://github.com/darkseal-org/lol-skins) | darkseal-org | Không có LICENSE | Tham khảo / Reference | kho skin tham khảo; không đóng gói (tài sản Riot) / skin collection, not bundled (Riot assets) |
+
+## GIF Viewer
+
+| Dự án / Project | Tác giả / Author | Giấy phép / License | Trạng thái / Status | Ghi chú / Notes |
+|---|---|---|---|---|
+| [CaptainCodeman/gif-player](https://github.com/CaptainCodeman/gif-player) | CaptainCodeman | MIT | Tham khảo / Reference | tham khảo xem trước ảnh GIF động (Windows: GDI+, Android: coil-gif) / reference for animated GIF previews (Windows GDI+, Android coil-gif) |
+| [Cutta/GifView](https://github.com/Cutta/GifView) | Cutta | Apache-2.0 | Tham khảo / Reference | tham khảo xem trước ảnh GIF động (Windows: GDI+, Android: coil-gif) / reference for animated GIF previews (Windows GDI+, Android coil-gif) |
+| [ata4/gifiddle](https://github.com/ata4/gifiddle) | ata4 | MIT | Tham khảo / Reference | tham khảo xem trước ảnh GIF động (Windows: GDI+, Android: coil-gif) / reference for animated GIF previews (Windows GDI+, Android coil-gif) |
+| [egeDevelops/GifViewer-Modern](https://github.com/egeDevelops/GifViewer-Modern) | egeDevelops | GPL-3.0 | Tham khảo / Reference | tham khảo xem trước ảnh GIF động (Windows: GDI+, Android: coil-gif) / reference for animated GIF previews (Windows GDI+, Android coil-gif) |
+| [morrow/gif-viewer](https://github.com/morrow/gif-viewer) | morrow | MIT | Tham khảo / Reference | tham khảo xem trước ảnh GIF động (Windows: GDI+, Android: coil-gif) / reference for animated GIF previews (Windows GDI+, Android coil-gif) |
+| [valentinpi/gif-viewer](https://github.com/valentinpi/gif-viewer) | valentinpi | MIT | Tham khảo / Reference | tham khảo xem trước ảnh GIF động (Windows: GDI+, Android: coil-gif) / reference for animated GIF previews (Windows GDI+, Android coil-gif) |
+| [voidtools/voidImageViewer](https://github.com/voidtools/voidImageViewer) | voidtools | MIT | Tham khảo / Reference | tham khảo xem trước ảnh GIF động (Windows: GDI+, Android: coil-gif) / reference for animated GIF previews (Windows GDI+, Android coil-gif) |
+
+## CloakBrowser
+
+| Dự án / Project | Tác giả / Author | Giấy phép / License | Trạng thái / Status | Ghi chú / Notes |
+|---|---|---|---|---|
+| [CloakHQ/CloakBrowser](https://github.com/CloakHQ/CloakBrowser) | CloakHQ | MIT | Không tích hợp / Not integrated | trình duyệt né phát hiện bot — không dùng (WebView2 thật) / bot-detection evasion browser — not used (real WebView2) |
+
+## SpaceDock
+
+| Dự án / Project | Tác giả / Author | Giấy phép / License | Trạng thái / Status | Ghi chú / Notes |
+|---|---|---|---|---|
+| [KSP-SpaceDock/SpaceDock](https://github.com/KSP-SpaceDock/SpaceDock) | KSP-SpaceDock | MIT | Đã tích hợp / Integrated | nguồn Tìm mod SpaceDock (API spacedock.info) / SpaceDock search source (spacedock.info API) |
+
+## CloudScraper
+
+| Dự án / Project | Tác giả / Author | Giấy phép / License | Trạng thái / Status | Ghi chú / Notes |
+|---|---|---|---|---|
+| [VeNoMouS/cloudscraper](https://github.com/VeNoMouS/cloudscraper) | VeNoMouS | MIT | Không tích hợp / Not integrated | vượt bảo vệ Cloudflare — không làm; 0.1.0 dùng WebView2 (trình duyệt thật), người dùng tự qua bước kiểm tra / Cloudflare bypass — not done; 0.1.0 uses WebView2 (real browser), the user passes any check |
+
+## Browser Fingerprint
+
+| Dự án / Project | Tác giả / Author | Giấy phép / License | Trạng thái / Status | Ghi chú / Notes |
+|---|---|---|---|---|
+| [abrahamjuliot/creepjs](https://github.com/abrahamjuliot/creepjs) | abrahamjuliot | MIT | Không tích hợp / Not integrated | kiểm tra dấu vân tay — không dùng / fingerprint testing — not used |
+| [eisman/fingerprintjs2](https://github.com/eisman/fingerprintjs2) | eisman | Không có LICENSE | Không tích hợp / Not integrated | nhận dạng dấu vân tay trình duyệt — không dùng / browser fingerprinting — not used |
+| [fingerprintjs/fingerprintjs](https://github.com/fingerprintjs/fingerprintjs) | fingerprintjs | MIT | Không tích hợp / Not integrated | nhận dạng/giả dấu vân tay trình duyệt — không dùng / browser fingerprinting — not used |
+| [niespodd/browser-fingerprinting](https://github.com/niespodd/browser-fingerprinting) | niespodd | Không có LICENSE | Không tích hợp / Not integrated | tài liệu né phát hiện bot — không dùng / bot-detection evasion notes — not used |
+| [zhaotoday/fingerprint-browser](https://github.com/zhaotoday/fingerprint-browser) | zhaotoday | Không có LICENSE | Không tích hợp / Not integrated | trình duyệt giả dấu vân tay — không dùng / fingerprint-spoofing browser — not used |
+
+## SiteCheck
+
+| Dự án / Project | Tác giả / Author | Giấy phép / License | Trạng thái / Status | Ghi chú / Notes |
+|---|---|---|---|---|
+| [cixtor/sitecheck](https://github.com/cixtor/sitecheck) | cixtor | MIT | Tham khảo / Reference | quét website, không tích hợp / website scanner, not integrated |
+
+## Chromium
+
+| Dự án / Project | Tác giả / Author | Giấy phép / License | Trạng thái / Status | Ghi chú / Notes |
+|---|---|---|---|---|
+| [chromium/chromium](https://github.com/chromium/chromium) | The Chromium Authors | BSD-3-Clause | Tham khảo / Reference | trình duyệt trong app 0.1.0 dùng Microsoft Edge WebView2 (nền Chromium) của Windows, không đóng gói Chromium / the 0.1.0 in-app browser uses Windows Microsoft Edge WebView2 (Chromium-based); Chromium itself is not bundled |
 
 ---
 *Sinh tự động bởi `tools_src/gen_credits.py` từ `docs/credits.json` (Yomi-Game-Mode).*

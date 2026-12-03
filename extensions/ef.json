@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "ef",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "name": {
     "vi": "Arknights: Endfield",
     "en": "Arknights: Endfield"
@@ -39,5 +39,27 @@
     "curseforge": 0
   },
   "steamAppIds": [],
-  "epicAppNames": []
+  "epicAppNames": [],
+  "files": [
+    {
+      "path": "data/hashfix.csv",
+      "sha256": "ef7c7fa12a85726671c172e4b7fcf7be755a505baf68952c858dd27bc1f8f9c4",
+      "size": 414,
+      "role": "hashfix",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Arknight-Endfield-Mod-Tool-Yomi/af7b87a2b5c3ee42be438188214112b311a769be/data/hashfix.csv"
+    },
+    {
+      "path": "data/menu_mods.json",
+      "sha256": "d7a21d0e29c1b18fb935e2ec42207823d98a6cc25921f842f5fb5bf79454bba9",
+      "size": 2520,
+      "role": "menu",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Arknight-Endfield-Mod-Tool-Yomi/af7b87a2b5c3ee42be438188214112b311a769be/data/menu_mods.json"
+    }
+  ],
+  "code": {
+    "repo": "YomiHub-Project/Arknight-Endfield-Mod-Tool-Yomi",
+    "commit": "af7b87a2b5c3ee42be438188214112b311a769be",
+    "windows": "src/windows",
+    "android": "src/android"
+  }
 }

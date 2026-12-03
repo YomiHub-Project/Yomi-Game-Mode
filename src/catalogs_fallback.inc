@@ -1,13 +1,15 @@
-// Generated 01/12/2026 from YomiHub-Project/Yomi-Game-Mod-FPS/fps.json and YomiHub-Project/Yomi-Game-Mode-Search/sources.json
+// Generated 03/12/2026 (fps) / 01/12/2026 (sources) from YomiHub-Project/Yomi-Game-Mod-FPS/fps.json and YomiHub-Project/Yomi-Game-Mode-Search/sources.json
 // (compiled-in fallback; the app downloads the live catalogs at startup, catalogs.cpp). Regenerate when the repos change.
 static const char kFpsCatalogFallback[] = R"YJ({
   "schema": 1,
-  "updated": "2026-12-01",
+  "updated": "2026-12-03",
   "repo": "YomiHub-Project/Yomi-Game-Mod-FPS",
   "unlockers": [
     {
       "id": "gi-native",
-      "games": ["gi"],
+      "games": [
+        "gi"
+      ],
       "name": "Genshin FPS Unlocker (native)",
       "author": "xiaonian233",
       "repo": "xiaonian233/genshin-fps-unlock",
@@ -18,7 +20,9 @@ static const char kFpsCatalogFallback[] = R"YJ({
     },
     {
       "id": "gi-dotnet",
-      "games": ["gi"],
+      "games": [
+        "gi"
+      ],
       "name": "Genshin FPS Unlocker (.NET)",
       "author": "34736384; package by SpectrumQT",
       "repo": "SpectrumQT/GI-FPS-Unlocker-Package",
@@ -30,7 +34,10 @@ static const char kFpsCatalogFallback[] = R"YJ({
     },
     {
       "id": "honkai-registry",
-      "games": ["hsr", "hi3"],
+      "games": [
+        "hsr",
+        "hi3"
+      ],
       "name": "Honkai FPS graphics setting",
       "author": "TwintailTeam / KeqingUnlock",
       "repo": "TwintailTeam/KeqingUnlock",
@@ -45,9 +52,83 @@ static const char kFpsCatalogFallback[] = R"YJ({
       "repo": "EightySixK/Arknights-Endfield-FPS-Unlocker",
       "reason": "Uses ace_inject; excluded because anti-cheat bypass or injection is outside project policy."
     }
-  ]
-}
-)YJ";
+  ],
+  "games": {
+    "gi": {
+      "state": "unlocker",
+      "vi": "Tích hợp sẵn: FPS Unlocker native (unlockfps.exe đi kèm) hoặc gói .NET của SpectrumQT (tải khi chọn).",
+      "en": "Built in: native FPS Unlocker (bundled unlockfps.exe) or the SpectrumQT .NET package (downloaded on demand).",
+      "unlocker": "gi-native,gi-dotnet"
+    },
+    "hsr": {
+      "state": "unlocker",
+      "vi": "Tích hợp sẵn: chỉnh giá trị đồ hoạ trong Registry (KeqingUnlock), có sao lưu.",
+      "en": "Built in: registry graphics value (KeqingUnlock approach), backed up.",
+      "unlocker": "honkai-registry"
+    },
+    "hi3": {
+      "state": "unlocker",
+      "vi": "Tích hợp sẵn: chỉnh giá trị đồ hoạ trong Registry (KeqingUnlock), có sao lưu.",
+      "en": "Built in: registry graphics value (KeqingUnlock approach), backed up.",
+      "unlocker": "honkai-registry"
+    },
+    "ef": {
+      "state": "unsupported",
+      "vi": "Không hỗ trợ: công cụ mở khoá hiện có phải tiêm vào tiến trình có anti-cheat ACE (ngoài chính sách dự án).",
+      "en": "Not supported: the existing unlocker injects into an ACE anti-cheat protected process (outside project policy)."
+    },
+    "wuwa": {
+      "state": "ingame",
+      "vi": "Dùng tuỳ chọn khung hình trong cài đặt game; Yomi chưa tích hợp bộ mở khoá riêng.",
+      "en": "Use the frame-rate option in the game settings; no separate unlocker integrated."
+    },
+    "zzz": {
+      "state": "ingame",
+      "vi": "Dùng tuỳ chọn khung hình trong cài đặt game; Yomi chưa tích hợp bộ mở khoá riêng.",
+      "en": "Use the frame-rate option in the game settings; no separate unlocker integrated."
+    },
+    "tof": {
+      "state": "ingame",
+      "vi": "Dùng tuỳ chọn khung hình trong cài đặt game.",
+      "en": "Use the frame-rate option in the game settings."
+    },
+    "ba": {
+      "state": "ingame",
+      "vi": "Dùng tuỳ chọn khung hình trong cài đặt game.",
+      "en": "Use the frame-rate option in the game settings."
+    },
+    "pgr": {
+      "state": "ingame",
+      "vi": "Dùng tuỳ chọn khung hình trong cài đặt game.",
+      "en": "Use the frame-rate option in the game settings."
+    },
+    "ag": {
+      "state": "ingame",
+      "vi": "Dùng tuỳ chọn khung hình trong cài đặt game.",
+      "en": "Use the frame-rate option in the game settings."
+    },
+    "sds": {
+      "state": "ingame",
+      "vi": "Dùng tuỳ chọn khung hình trong cài đặt game.",
+      "en": "Use the frame-rate option in the game settings."
+    },
+    "gta5": {
+      "state": "ingame",
+      "vi": "Không cần: dùng cài đặt đồ hoạ/V-Sync của game.",
+      "en": "Not needed: use the game graphics / V-Sync settings."
+    },
+    "w3": {
+      "state": "ingame",
+      "vi": "Không cần: dùng cài đặt giới hạn khung hình của game.",
+      "en": "Not needed: use the game frame-rate limit setting."
+    },
+    "lol": {
+      "state": "ingame",
+      "vi": "Không cần: dùng cài đặt giới hạn khung hình của client.",
+      "en": "Not needed: use the client frame-rate cap setting."
+    }
+  }
+})YJ";
 static const char kSearchCatalogFallback[] = R"YJ({
   "schema": 1,
   "updated": "2026-12-01",

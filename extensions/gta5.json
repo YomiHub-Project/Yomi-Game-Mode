@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "gta5",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": {
     "vi": "Grand Theft Auto V",
     "en": "Grand Theft Auto V"
@@ -60,5 +60,20 @@
     3240220
   ],
   "epicAppNames": [],
-  "hashFixes": []
+  "hashFixes": [],
+  "files": [
+    {
+      "path": "data/menu_mods.json",
+      "sha256": "d7a21d0e29c1b18fb935e2ec42207823d98a6cc25921f842f5fb5bf79454bba9",
+      "size": 2520,
+      "role": "menu",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Grand-Theft-Auto-V-Mod-Tool-Yomi/840a26e4fc05fcd6b50455eabb2cf69fb3aa870d/data/menu_mods.json"
+    }
+  ],
+  "code": {
+    "repo": "YomiHub-Project/Grand-Theft-Auto-V-Mod-Tool-Yomi",
+    "commit": "840a26e4fc05fcd6b50455eabb2cf69fb3aa870d",
+    "windows": "src/windows",
+    "android": "src/android"
+  }
 }

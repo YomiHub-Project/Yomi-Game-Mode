@@ -1,4 +1,4 @@
-﻿param([string]$Root = '', [string]$Version = '0.0.9')
+﻿param([string]$Root = '', [string]$Version = '0.1.0')
 # 0.0.9 (Claude): MSI step, callable from build_win_impl.ps1 or alone (tools_src\BUILD_MSI_0.0.9.bat).
 # Payload = the signed Portable zips in Output\ (top folder YomiGameModLauncher-<ver>-<arch>\) -> Output\portable-<arch>\ (temporary)
 # -> tools_src\build_msi.ps1 (GitHub Copilot, WiX 3.14) -> Output\YomiGameModLauncher-<ver>-<arch>.msi (signed).

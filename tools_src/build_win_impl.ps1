@@ -5,8 +5,9 @@
     [string]$Objdump = ''
 )
 $ErrorActionPreference = 'Stop'
+$V = '0.1.0'   # 0.1.0: version in one place
 
-Write-Output '==== Yomi-Game Mod Launcher 0.0.9 Windows Build ===='
+Write-Output ('==== Yomi-Game Mod Launcher ' + $V + ' Windows Build ====')
 Write-Output ("Date: " + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
 Write-Output ("Mode: " + $Mode)
 Write-Output ("Toolchain: MSVC Build Tools ($VsBuild) with static CRT (/MT)")
@@ -22,9 +23,14 @@ function Invoke-BuildTarget([string]$arch, [string]$vcvarsName, [string]$subVer)
     Write-Output "== [$arch] Initializing $vcvars =="
 
     $lzmaList = @('7zAlloc','7zArcIn','7zBuf','7zCrc','7zCrcOpt','7zDec','7zStream','Bcj2','Bra','Bra86','BraIA64','CpuArch','Delta','Lzma2Dec','LzmaDec','Ppmd7','Ppmd7Dec')
-    $cppList = @('main','ui','games','config','util','log','net','i18n','mods','packages','ui_game','ui_settings','extensions','archive','platforms','fps','search','ui_search','pakmods','modmenu','assetmods','fomod','gbtools','hmm','dlbar','hashdb','gitools','reshade','selftest_v7','ui_gitools','importers','credits','catalogs')
+    $cppList = @('main','ui','games','config','util','log','net','i18n','mods','packages','ui_game','ui_settings','extensions','archive','platforms','fps','search','ui_search','pakmods','modmenu','assetmods','fomod','gbtools','hmm','dlbar','hashdb','reshade','selftest_v7','importers','credits','catalogs','extstore','webview')
     $lzmaCmds = ($lzmaList | ForEach-Object { "cl %CFLAGS_LZMA% /Fo`"$obj\lz_$_.obj`" `"$Root\third_party\lzma\$_.c`" || exit /b 1" }) -join "`r`n"
     $cppFiles = ($cppList | ForEach-Object { "`"$Root\src\$_.cpp`"" }) -join ' '
+    # 0.1.0: game-specific code from the extension repos (tools_src\fetch_ext_src.ps1 -> build\ext-src\<id>\src\windows)
+    $extDirs = @(Get-ChildItem (Join-Path $Root 'build\ext-src') -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne '_store' } |
+                 ForEach-Object { Join-Path $_.FullName 'src\windows' } | Where-Object { Test-Path $_ })
+    $extCpp = @($extDirs | ForEach-Object { Get-ChildItem $_ -Filter *.cpp } | ForEach-Object { "`"$($_.FullName)`"" }) -join ' '
+    $extInc = @($extDirs | ForEach-Object { "/I`"$_`"" }) -join ' '
 
     $tmpBat = Join-Path $env:TEMP "yomi_build_$arch.bat"
     $script = @"
@@ -32,10 +38,10 @@ function Invoke-BuildTarget([string]$arch, [string]$vcvarsName, [string]$subVer)
 call "$vcvars" || exit /b 1
 set CFLAGS_MINIZ=/nologo /c /TC /O1 /Os /Gy /GF /GL /MT /DNDEBUG /DMINIZ_NO_STDIO /DMINIZ_NO_TIME /DMINIZ_NO_ZLIB_COMPATIBLE_NAMES
 set CFLAGS_LZMA=/nologo /c /TC /O1 /Os /Gy /GF /GL /MT /DNDEBUG /D_7ZIP_ST /D_WIN32_WINNT=0x0601
-set CXXFLAGS=/nologo /c /std:c++17 /utf-8 /W3 /O1 /Os /Gy /GF /GL /MT /EHsc /DNDEBUG /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0601 /DWINVER=0x0601 /DNOMINMAX /I"$Root\src" /I"$Root\third_party\miniz" /I"$Root\third_party\lzma" /I"$Root\third_party\qrcodegen"
+set CXXFLAGS=/nologo /c /std:c++17 /utf-8 /W3 /O1 /Os /Gy /GF /GL /MT /EHsc /DNDEBUG /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0601 /DWINVER=0x0601 /DNOMINMAX /I"$Root\src" /I"$Root\third_party\miniz" /I"$Root\third_party\lzma" /I"$Root\third_party\qrcodegen" /I"$Root\third_party\webview2\include" $extInc
 cl %CFLAGS_MINIZ% /Fo"$obj\miniz.obj" "$Root\third_party\miniz\miniz_all.c" || exit /b 1
 $lzmaCmds
-cl %CXXFLAGS% /Fo"$obj\\" $cppFiles || exit /b 1
+cl %CXXFLAGS% /Fo"$obj\\" $cppFiles $extCpp || exit /b 1
 cl %CXXFLAGS% /Fo"$obj\qrcodegen.obj" "$Root\third_party\qrcodegen\qrcodegen.cpp" || exit /b 1
 pushd "$Root\res"
 rc /nologo /fo "$obj\app.res" app.rc || (popd & exit /b 1)
@@ -111,6 +117,7 @@ link /nologo /LTCG /OPT:REF /OPT:ICF /SUBSYSTEM:CONSOLE,6.01 /MANIFEST:EMBED /MA
 }
 
 if ($Mode -ne 'package') {
+    & (Join-Path $Root 'tools_src\fetch_ext_src.ps1') -Root $Root
     Invoke-BuildTarget 'x86' 'vcvarsamd64_x86.bat' ',6.01'
     Invoke-BuildTarget 'x64' 'vcvars64.bat' ',6.01'
     Invoke-BuildTarget 'arm64' 'vcvarsamd64_arm64.bat' ''
@@ -148,6 +155,13 @@ if ($Mode -ne 'package') {
     Copy-Item -Force (Join-Path $Root 'third_party\7zip\bin\x64\7zz.exe') (Join-Path $build7z '7zz.exe')
     Copy-Item -Force (Join-Path $Root 'third_party\7zip\License.txt') (Join-Path $build7z 'License.txt')
 
+    # 0.1.0: WebView2Loader.dll (Microsoft.Web.WebView2, BSD-3-Clause) next to each exe; loaded dynamically (Win7 still starts)
+    foreach ($wa in @('x86','x64','arm64')) {
+        $wsrc = Join-Path $Root "third_party\webview2\$wa\WebView2Loader.dll"
+        if (Test-Path $wsrc) { $wdst = Join-Path $Root "build\webview2\$wa"; New-Item -ItemType Directory -Force -Path $wdst | Out-Null; Copy-Item -Force $wsrc $wdst }
+        else { Write-Output "[WARN] missing $wsrc (in-app browser falls back to the system browser)" }
+    }
+
     $buildOrfix = Join-Path $Root 'build\tools\ORFix'
     New-Item -ItemType Directory -Force -Path $buildOrfix | Out-Null
     Copy-Item -Force (Join-Path $Root 'tools\ORFix\*') $buildOrfix
@@ -169,8 +183,8 @@ if ($Mode -ne 'package') {
 
 if ($Mode -ne 'build') {
     Write-Output ''
-    Write-Output '== Packaging 0.0.9 =='
-    foreach ($oldV in @('0.0.1','0.0.2','0.0.3','0.0.4','0.0.5','0.0.5.1','0.0.6')) {
+    Write-Output "== Packaging $V =="
+    foreach ($oldV in @('0.0.1','0.0.2','0.0.3','0.0.4','0.0.5','0.0.5.1','0.0.6','0.0.7','0.0.8','0.0.9')) {
         $oldDir = Join-Path $Root "Output\old_$oldV"
         New-Item -ItemType Directory -Force -Path $oldDir | Out-Null
         Get-ChildItem (Join-Path $Root 'Output') -File | Where-Object {
@@ -201,7 +215,7 @@ if ($Mode -ne 'build') {
     $nsisRc = $LASTEXITCODE
     Pop-Location
     if ($nsisRc -ne 0) { throw "NSIS failed ($nsisRc)" }
-    $setupInfo = Get-Item (Join-Path $Root 'Output\YomiGameModLauncher-0.0.9-Setup.exe')
+    $setupInfo = Get-Item (Join-Path $Root "Output\YomiGameModLauncher-$V-Setup.exe")
     Write-Output "[nsis] Built $($setupInfo.Name) ($($setupInfo.Length) bytes)"
 
     & (Join-Path $Root 'tools_src\package_win.ps1') -Root $Root
@@ -221,19 +235,21 @@ if ($Mode -ne 'build') {
         Copy-Item -Force (Join-Path $Root 'tools\ORFix\ORFix.ini') (Join-Path $stageOrfix 'ORFix.ini')
         Copy-Item -Force (Join-Path $Root 'tools\ORFix\LICENSE') (Join-Path $stageOrfix 'LICENSE')
         Copy-Item -Force (Join-Path $Root 'tools\ORFix\README.txt') (Join-Path $stageOrfix 'README.txt')
+        $wv = Join-Path $Root "third_party\webview2\$a\WebView2Loader.dll"
+        if (Test-Path $wv) { Copy-Item -Force $wv (Join-Path $Root "appx\stage\$a\WebView2Loader.dll") }
         $stageFps = Join-Path $Root "appx\stage\$a\tools\FpsUnlock"
         New-Item -ItemType Directory -Force -Path $stageFps | Out-Null
         Copy-Item -Force (Join-Path $Root 'build\tools\FpsUnlock\*') $stageFps
     }
     & cmd.exe /c "`"$Root\appx\BUILD_APPXBUNDLE.bat`"" 2>&1 | ForEach-Object { "$_" }
     Get-Content (Join-Path $Root 'appx\build_appx_log.txt') | ForEach-Object { $_ }
-    $bundlePath = Join-Path $Root 'Output\YomiGameModLauncher-0.0.9.appxbundle'
+    $bundlePath = Join-Path $Root "Output\YomiGameModLauncher-$V.appxbundle"
     if (-not (Test-Path $bundlePath)) { throw 'Missing .appxbundle' }
     # 0.0.9: MSI (WiX 3.14, GitHub Copilot installer\wix + tools_src\build_msi.ps1) via tools_src\make_msi_0.0.9.ps1 (also runnable alone: BUILD_MSI_0.0.9.bat)
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Root 'tools_src\make_msi_0.0.9.ps1') -Root $Root -Version '0.0.9' 2>&1 | ForEach-Object { "$_" }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Root 'tools_src\make_msi_0.0.9.ps1') -Root $Root -Version $V 2>&1 | ForEach-Object { "$_" }
 
     Write-Output ''
-    Write-Output '== Output 0.0.9 Checksums =='
+    Write-Output "== Output $V Checksums =="
     Get-ChildItem (Join-Path $Root 'Output') -File | Sort-Object Name | ForEach-Object {
         $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
         Write-Output ("{0} | {1} bytes | {2}" -f $_.Name, $_.Length, $h)
@@ -241,4 +257,4 @@ if ($Mode -ne 'build') {
 }
 
 Write-Output ''
-Write-Output '==== BUILD_WIN_0.0.9 COMPLETED SUCCESSFULLY ===='
+Write-Output "==== BUILD_WIN_$V COMPLETED SUCCESSFULLY ===="

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "ag",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "name": {
     "vi": "Aether Gazer",
     "en": "Aether Gazer"
@@ -40,5 +40,20 @@
   },
   "steamAppIds": [],
   "epicAppNames": [],
-  "source": "exe/folder data: TwintailTeam/game-manifests (GPL-3.0)"
+  "source": "exe/folder data: TwintailTeam/game-manifests (GPL-3.0)",
+  "files": [
+    {
+      "path": "data/menu_mods.json",
+      "sha256": "d7a21d0e29c1b18fb935e2ec42207823d98a6cc25921f842f5fb5bf79454bba9",
+      "size": 2520,
+      "role": "menu",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Aether-Gazer-Mod-Tool-Yomi/fa8aff4a68ded003a6a083543e37c72eef2f7b57/data/menu_mods.json"
+    }
+  ],
+  "code": {
+    "repo": "YomiHub-Project/Aether-Gazer-Mod-Tool-Yomi",
+    "commit": "fa8aff4a68ded003a6a083543e37c72eef2f7b57",
+    "windows": "src/windows",
+    "android": "src/android"
+  }
 }

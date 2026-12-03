@@ -18,7 +18,7 @@ COMMON = ['Aniyomi', 'Mangayomi Project', 'Nekoyomi', 'Integrated Mod Manager', 
 GAME_GROUP = {'gi': 'Genshin Impact Project', 'hi3': 'Honkai Impact Project', 'hsr': 'Honkai Star Rail Project', 'wuwa': 'Wuthering Waves Project',
               'zzz': 'Zenless Zone Zero Project', 'ef': 'Arknight: Endfield Project', 'tof': 'Tower Of Fantasy Project', 'ba': 'Blue Archive Project',
               'pgr': 'Punishing Gray Raven Project', 'ag': 'Aether Gazer Project', 'sds': 'The Seven Deadly Sins Project',
-              'gta5': 'Grand Theft Auto V Project'}
+              'gta5': 'Grand Theft Auto V Project', 'lol': 'League Of Legend Project', 'w3': 'The Witcher 3 Project'}
 BUNDLED = 'Phần mềm đi kèm / Bundled software'
 TOOLS = 'Công cụ xây dựng / Build tools'
 ST_VI = {'Integrated': 'Đã tích hợp', 'Reference': 'Tham khảo', 'NotIntegrated': 'Không tích hợp', 'Unavailable': 'Không còn tồn tại', 'Bundled': 'Đi kèm'}
@@ -28,6 +28,8 @@ ST_EN = {'Integrated': 'Integrated', 'Reference': 'Reference', 'NotIntegrated': 
 def groups_for(scope):
     if scope in GAME_GROUP: return [GAME_GROUP[scope]] + COMMON + [BUNDLED]
     if scope == 'importer': return [g for g in GAME_GROUP.values()][:7] + ['XXMI Launcher', 'XXMI Installer', '3Dmigoto', 'Twintail Project', BUNDLED]
+    if scope == 'fps': return ['Genshin Impact Project', 'Honkai Impact Project', 'Honkai Star Rail Project', 'Arknight: Endfield Project', 'Twintail Project', 'XXMI Launcher', BUNDLED]
+    if scope == 'search': return ['GameBanana', 'CurseForge', 'ModDB', 'The Nexus Mods app', 'Thunderstore Mod Manager Project', 'SpaceDock', 'Chromium', 'Browser Fingerprint', 'CloudScraper', 'CloakBrowser', 'GIF Viewer', 'SiteCheck', BUNDLED]
     if scope == 'modfix': return ['Yomi-Game-Mod-Fix', 'Genshin Impact Project', 'GameBanana', 'Rar/Zip Unpack Project', BUNDLED]
     return None  # everything
 

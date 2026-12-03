@@ -14,6 +14,8 @@
 - [8. Kho Extension trên website (0.0.5)](#8-kho-extension-trên-website-005--extension-catalog-websites)
 - [9. Ví dụ GTA V (0.0.5)](#9-ví-dụ-gta-v-005--gta-v-example)
 - [10. Công cụ mod tích hợp & cách extension kết nối](#10-công-cụ-mod-tích-hợp--cách-extension-kết-nối--built-in-mod-tools)
+- [11. Tính năng 0.0.7 cho tác giả extension](#11-tính-năng-007-cho-tác-giả-extension--007-features-for-extension-authors)
+- [12. Gói extension 0.1.0 (dữ liệu + mã, chống trùng lặp)](#12-gói-extension-010-dữ-liệu--mã-chống-trùng-lặp--010-extension-packages)
 
 ## 1. Extension là gì? / What is an extension?
 Mỗi game trong Yomi-Game Mod Launcher là một **extension**, theo mô hình kho extension của Aniyomi / Mangayomi / Nekoyomi.
@@ -235,3 +237,48 @@ Extension không cần khai báo gì thêm; đảm bảo `exe`/`folderHints` đ�
 
 ### 11.4 FPS Unlocker (Genshin)
 `fpsUnlock: true` (chỉ `gi`) dùng `tools\FpsUnlock\unlockfps.exe` đi kèm (xiaonian233/genshin-fps-unlock, MIT, không cần .NET). Game khác: FPS theo cài đặt của game (HSR/HI3 qua registry, KeqingUnlock).
+
+## 12. Gói extension 0.1.0 (dữ liệu + mã, chống trùng lặp) / 0.1.0 extension packages
+
+Từ 0.1.0 mỗi repo `*-Mod-Tool-Yomi` chứa **toàn bộ phần riêng của game**, không chỉ `extension.json`:
+
+| Thư mục | Nội dung |
+|---|---|
+| `data/` | dữ liệu riêng game: `hashdb.tsv` (bảng nhân vật), `hashfix.csv` (cặp hash sửa skin), bảng sửa mod (`fix_*.json`), `menu_mods.json` (chuẩn Menu Mods 51 mục, **giống hệt** ở mọi extension) |
+| `src/windows/` | mã C++ riêng game (ví dụ Genshin: Công cụ Genshin, bảng 4.1/7.2). Repo app lấy về lúc build theo `extensions.lock` (repo + commit + SHA-256) |
+| `src/android/` | phần Kotlin riêng game cho app Android |
+
+### 12.1 `files[]` và `code{}` trong extension.json
+
+```json
+"files": [
+  { "path": "data/hashdb.tsv", "sha256": "<64 hex>", "size": 36582, "role": "hashdb",
+    "url": "https://raw.githubusercontent.com/YomiHub-Project/<Repo>/<commit>/data/hashdb.tsv" }
+],
+"code": { "repo": "YomiHub-Project/<Repo>", "commit": "<40 hex>", "windows": "src/windows", "android": "src/android" }
+```
+
+- `path`: đường dẫn tương đối an toàn (không `..`, không ổ đĩa, không ký tự `*?"<>|`), tối đa 200 ký tự, tối đa 512 tệp.
+- `sha256` bắt buộc (64 hex); `url` bắt buộc `https://` và nên **ghim theo commit** (không dùng `main`) để nội dung không đổi sau khi phát hành.
+- `role`: `hashdb`, `hashfix`, `fixtable`, `menu`, `data`, `doc`… App 0.1.0 dùng `hashdb` (Cập nhật bảng nhân vật — không cần mạng) và `hashfix` (Sửa skin sau cập nhật game).
+- Giữ `"schema": 1`: launcher 0.0.9 bỏ qua `files[]`/`code{}` nên vẫn cài được; launcher ≥ 0.1.0 dùng kho nội dung. (0.1.0 cũng chấp nhận `"schema": 2`.)
+
+### 12.2 Chống trùng lặp khi tải / No duplicate downloads
+
+- App lưu mỗi tệp **một lần** trong kho theo SHA-256: Windows `Data\Extensions\store\<aa>\<sha256>`, Android `filesDir/extensions/store/<aa>/<sha256>`. Mỗi extension chỉ giữ chỉ mục `<id>.files` (`sha256 \t size \t role \t path`).
+- Tệp đã có trong kho (cùng SHA-256 — từ extension khác hoặc bản cũ) **không tải lại**. Cập nhật extension chỉ tải tệp đã đổi.
+- Gỡ extension → xoá chỉ mục → `ExtStoreGc()` xoá đối tượng không còn extension nào tham chiếu.
+- SHA-256 kiểm khi tải và khi mở lần đầu trong phiên; sai hash → không dùng, tải lại.
+- Ví dụ 0.1.0: 14 extension khai báo 28 tệp nhưng kho chỉ cần 15 đối tượng vì `data/menu_mods.json` giống hệt nhau ở 14 repo.
+
+### 12.3 Phát hành bản extension mới / Releasing
+
+1. Sửa `data/` hoặc `src/` trong repo extension → commit → push.
+2. Trong repo app: `python3 tools_src/make_ext_packages.py manifest --root <thư mục chứa các repo> --app <Yomi-Game-Mode> --website <Yomi-Website>` → ghi `files[]` theo commit mới, tăng `version`, cập nhật `extensions.lock` + `game-mod/extensions.json`.
+3. `python3 tools_src/gen_ext_readme.py <repo> <Tên-Repo>` → README theo mẫu Standard.
+4. Push repo extension + Yomi-Website (+ repo app nếu `code{}` đổi).
+
+### 12.4 FPS Unlocker và Tìm mod cho extension ngoài
+
+- FPS: thêm game vào `Yomi-Game-Mod-FPS/fps.json` → `games{}` (`unlocker` / `ingame` / `unsupported`); bộ mở khoá thật cần backend trong app (xem `INTEGRATION_GUIDE.md` của repo FPS).
+- Tìm mod: khai báo `search` trong extension.json (`gamebanana`, `nexus`, `curseforge`, `modrinth`, `thunderstore`, `steamWorkshop`, `web[]`). Nguồn không có API mở trong **trình duyệt trong app** (WebView2 trên Windows 10+, WebView trên Android): tải mod ngay trong app, app tự lưu link trang mod + link tải (`.yomi_source.json`, `source_url.txt`). Xem `EXTENSION_SEARCH_GUIDE.md` của repo Yomi-Game-Mode-Search.

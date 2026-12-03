@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "ba",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "name": {
     "vi": "Blue Archive",
     "en": "Blue Archive"
@@ -41,5 +41,20 @@
   },
   "steamAppIds": [],
   "epicAppNames": [],
-  "source": "exe/folder data: Blue Archive Steam/Nexon PC client"
+  "source": "exe/folder data: Blue Archive Steam/Nexon PC client",
+  "files": [
+    {
+      "path": "data/menu_mods.json",
+      "sha256": "d7a21d0e29c1b18fb935e2ec42207823d98a6cc25921f842f5fb5bf79454bba9",
+      "size": 2520,
+      "role": "menu",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Blue-Archive-Mod-Tool-Yomi/63dcc951fc045f8a771e833dff2d7b3def19a0f5/data/menu_mods.json"
+    }
+  ],
+  "code": {
+    "repo": "YomiHub-Project/Blue-Archive-Mod-Tool-Yomi",
+    "commit": "63dcc951fc045f8a771e833dff2d7b3def19a0f5",
+    "windows": "src/windows",
+    "android": "src/android"
+  }
 }

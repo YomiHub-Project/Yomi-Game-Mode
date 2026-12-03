@@ -1,0 +1,265 @@
+[
+ {
+  "repo": "Genshin-Impact-Mod-Tool-Yomi",
+  "description": "Genshin Impact extension 1.1.0 for Yomi-Game Mod Launcher (3Dmigoto/GIMI): data + code package, SHA-256 content store. Mods: GameBanana, Nexus Mods.",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "game-mods",
+   "mod-manager",
+   "extension",
+   "gi",
+   "gamebanana",
+   "nexus-mods"
+  ]
+ },
+ {
+  "repo": "Honkai-Impact-Mod-Tool-Yomi",
+  "description": "Honkai Impact 3rd extension 1.1.0 for Yomi-Game Mod Launcher (3Dmigoto/HIMI): data + code package, SHA-256 content store. Mods: GameBanana.",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "game-mods",
+   "mod-manager",
+   "extension",
+   "hi3",
+   "gamebanana"
+  ]
+ },
+ {
+  "repo": "Honkai-Star-Rail-Mod-Tool-Yomi",
+  "description": "Honkai: Star Rail extension 1.1.0 for Yomi-Game Mod Launcher (3Dmigoto/SRMI): data + code package, SHA-256 content store. Mods: GameBanana, Nexus Mods.",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "game-mods",
+   "mod-manager",
+   "extension",
+   "hsr",
+   "gamebanana",
+   "nexus-mods"
+  ]
+ },
+ {
+  "repo": "Wuthering-Waves-Mod-Tool-Yomi",
+  "description": "Wuthering Waves extension 1.1.0 for Yomi-Game Mod Launcher (3Dmigoto/WWMI): data + code package, SHA-256 content store. Mods: GameBanana, Nexus Mods.",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "game-mods",
+   "mod-manager",
+   "extension",
+   "wuwa",
+   "gamebanana",
+   "nexus-mods"
+  ]
+ },
+ {
+  "repo": "Zenless-Zone-Zero-Mod-Tool-Yomi",
+  "description": "Zenless Zone Zero extension 1.1.0 for Yomi-Game Mod Launcher (3Dmigoto/ZZMI): data + code package, SHA-256 content store. Mods: GameBanana, Nexus Mods.",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "game-mods",
+   "mod-manager",
+   "extension",
+   "zzz",
+   "gamebanana",
+   "nexus-mods"
+  ]
+ },
+ {
+  "repo": "Arknight-Endfield-Mod-Tool-Yomi",
+  "description": "Arknights: Endfield extension 1.1.0 for Yomi-Game Mod Launcher (3Dmigoto/EFMI): data + code package, SHA-256 content store. Mods: GameBanana.",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "game-mods",
+   "mod-manager",
+   "extension",
+   "ef",
+   "gamebanana"
+  ]
+ },
+ {
+  "repo": "Tower-Of-Fantasy-Mod-Tool-Yomi",
+  "description": "Tower of Fantasy extension 1.1.0 for Yomi-Game Mod Launcher (3Dmigoto/3DMIGOTO): data + code package, SHA-256 content store. Mods: Nexus Mods.",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "game-mods",
+   "mod-manager",
+   "extension",
+   "tof",
+   "nexus-mods"
+  ]
+ },
+ {
+  "repo": "Blue-Archive-Mod-Tool-Yomi",
+  "description": "Blue Archive extension 1.1.0 for Yomi-Game Mod Launcher (asset mods): data + code package, SHA-256 content store. Mods: GameBanana.",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "game-mods",
+   "mod-manager",
+   "extension",
+   "ba",
+   "gamebanana"
+  ]
+ },
+ {
+  "repo": "Punishing-Gray-Raven-Mod-Tool-Yomi",
+  "description": "Punishing: Gray Raven extension 1.1.0 for Yomi-Game Mod Launcher (asset mods): data + code package, SHA-256 content store. Mods: GameBanana.",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "game-mods",
+   "mod-manager",
+   "extension",
+   "pgr",
+   "gamebanana"
+  ]
+ },
+ {
+  "repo": "Aether-Gazer-Mod-Tool-Yomi",
+  "description": "Aether Gazer extension 1.1.0 for Yomi-Game Mod Launcher (asset mods): data + code package, SHA-256 content store. Mods: GameBanana.",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "game-mods",
+   "mod-manager",
+   "extension",
+   "ag",
+   "gamebanana"
+  ]
+ },
+ {
+  "repo": "The-Seven-Deadly-Sins-Mod-Tool-Yomi",
+  "description": "The Seven Deadly Sins extension 1.1.0 for Yomi-Game Mod Launcher (asset mods): data + code package, SHA-256 content store. Mods: GameBanana.",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "game-mods",
+   "mod-manager",
+   "extension",
+   "sds",
+   "gamebanana"
+  ]
+ },
+ {
+  "repo": "Grand-Theft-Auto-V-Mod-Tool-Yomi",
+  "description": "Grand Theft Auto V extension 1.1.0 for Yomi-Game Mod Launcher (asset mods): data + code package, SHA-256 content store. Mods: GameBanana, Nexus Mods, GTA5-Mods.",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "game-mods",
+   "mod-manager",
+   "extension",
+   "gta5",
+   "gamebanana",
+   "nexus-mods",
+   "gta5-mods"
+  ]
+ },
+ {
+  "repo": "League-Of-Legend-Mod-Tool-Yomi",
+  "description": "League of Legends extension 1.1.0 for Yomi-Game Mod Launcher (asset mods): data + code package, SHA-256 content store. Mods: Nexus Mods, RuneForge.",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "game-mods",
+   "mod-manager",
+   "extension",
+   "lol",
+   "nexus-mods",
+   "runeforge"
+  ]
+ },
+ {
+  "repo": "The-Witcher-3-Mod-Tool-Yomi",
+  "description": "The Witcher 3: Wild Hunt extension 1.1.0 for Yomi-Game Mod Launcher (asset mods): data + code package, SHA-256 content store. Mods: Nexus Mods, ModDB, ModWorkshop.",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "game-mods",
+   "mod-manager",
+   "extension",
+   "w3",
+   "nexus-mods",
+   "moddb",
+   "modworkshop"
+  ]
+ },
+ {
+  "repo": "Yomi-Game-Mode",
+  "description": "Yomi-Game Mod Launcher 0.1.0 — native mod launcher & manager for 14 games (Windows 7+ x86/x64/ARM64, Android 6.0+, Linux via Wine). Extensions, in-app mod search: GameBanana, Nexus Mods, ModDB, CurseForge, Modrinth, Thunderstore, Steam Workshop, GTA5-Mods, SpaceDock, ModWorkshop, RuneForge…",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "mod-manager",
+   "3dmigoto",
+   "gamebanana",
+   "nexusmods",
+   "android",
+   "windows",
+   "linux"
+  ]
+ },
+ {
+  "repo": "Yomi-Game-Mod-FPS",
+  "description": "FPS unlocker catalog for Yomi-Game Mod Launcher: built-in unlockers (Genshin native/.NET, HSR/HI3 registry) + status for all 14 games. Upstream: 34736384/xiaonian233 genshin-fps-unlock, SpectrumQT GI-FPS-Unlocker-Package, TwintailTeam KeqingUnlock.",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "fps-unlocker",
+   "game-mods"
+  ]
+ },
+ {
+  "repo": "Yomi-Game-Mode-Search",
+  "description": "Mod search source catalog for Yomi-Game Mod Launcher (15 sites): GameBanana, Nexus Mods, ModDB, CurseForge, AyakaMods, Modrinth, Thunderstore, Steam Workshop, GTA5-Mods, ModTheSims, Planet Minecraft, Flightsim.to, SpaceDock, ModWorkshop, RuneForge. In-app browser from 0.1.0.",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "mod-search",
+   "gamebanana",
+   "nexusmods",
+   "moddb",
+   "curseforge",
+   "modrinth",
+   "thunderstore"
+  ]
+ },
+ {
+  "repo": "Yomi-Game-Mod-Fix",
+  "description": "Mod fix tools for Yomi-Game Mod Launcher (run inside the mod folder): GamingFix, 4.1/7.2 Fix, ORFix, HSR 2.0 Fix — sources GameBanana tools, leotorrez/LeoTools; tools.json + Release external-tools (SHA-256).",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "3dmigoto",
+   "gamebanana",
+   "mod-fix"
+  ]
+ },
+ {
+  "repo": "Yomi-Game-Mod-Model-Importer",
+  "description": "Model Importer catalog for Yomi-Game Mod Launcher: GIMI, SRMI, HIMI, WWMI, ZZMI, EFMI, 3Dmigoto (XXMI packages by SilentNightSound, SpectrumQT, leotorrez).",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/game-mod/",
+  "topics": [
+   "yomi-game-mod-launcher",
+   "3dmigoto",
+   "xxmi",
+   "model-importer"
+  ]
+ },
+ {
+  "repo": "Yomi-Website",
+  "description": "Yomi-Project websites: Yomi-Game Mod Launcher (home, download, guide, privacy, extension catalog, credits) and other Yomi apps.",
+  "homepage": "https://yomihub-project.github.io/Yomi-Website/",
+  "topics": [
+   "yomi-project",
+   "website",
+   "yomi-game-mod-launcher"
+  ]
+ }
+]

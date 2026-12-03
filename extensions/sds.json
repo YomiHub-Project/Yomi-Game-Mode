@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "sds",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "name": {
     "vi": "The Seven Deadly Sins",
     "en": "The Seven Deadly Sins"
@@ -44,5 +44,27 @@
   },
   "steamAppIds": [],
   "epicAppNames": [],
-  "source": "exe/folder data: TwintailTeam/game-manifests (GPL-3.0)"
+  "source": "exe/folder data: TwintailTeam/game-manifests (GPL-3.0)",
+  "files": [
+    {
+      "path": "data/hashdb.tsv",
+      "sha256": "7fa2a475314d50101dd4abddb35853875208e5df6f8dba07d76af5a3eb5f62e3",
+      "size": 2517,
+      "role": "hashdb",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/The-Seven-Deadly-Sins-Mod-Tool-Yomi/6f34055fc7b2b357e91e4335dbc4737c0ff83dc7/data/hashdb.tsv"
+    },
+    {
+      "path": "data/menu_mods.json",
+      "sha256": "d7a21d0e29c1b18fb935e2ec42207823d98a6cc25921f842f5fb5bf79454bba9",
+      "size": 2520,
+      "role": "menu",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/The-Seven-Deadly-Sins-Mod-Tool-Yomi/6f34055fc7b2b357e91e4335dbc4737c0ff83dc7/data/menu_mods.json"
+    }
+  ],
+  "code": {
+    "repo": "YomiHub-Project/The-Seven-Deadly-Sins-Mod-Tool-Yomi",
+    "commit": "6f34055fc7b2b357e91e4335dbc4737c0ff83dc7",
+    "windows": "src/windows",
+    "android": "src/android"
+  }
 }

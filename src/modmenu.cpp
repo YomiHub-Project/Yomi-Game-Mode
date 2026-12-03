@@ -1,5 +1,6 @@
 // Yomi-Game Mod Launcher - 0.0.3 Mod Menu (skin-only), F10 reload, conflicts, integrity (owner: Antigravity).
 #include "core.h"
+#include <set>
 #include "json.h"
 
 #include <tlhelp32.h>
@@ -1076,7 +1077,7 @@ bool DirHasDirectIniFile(const std::wstring& dir) {
 
 } // namespace
 
-std::vector<HashFix> ManifestHashFixes(const GameDef& g) {
+static std::vector<HashFix> ManifestJsonHashFixes(const GameDef& g) {
     std::vector<HashFix> result;
     if (!g.id || !*g.id) return result;
 
@@ -1097,6 +1098,22 @@ std::vector<HashFix> ManifestHashFixes(const GameDef& g) {
         std::wstring note = TrimW(item.wstr("note"));
         if (!IsValidHashToken(oldH) || !IsValidHashToken(newH)) continue;
         result.push_back(HashFix{std::move(oldH), std::move(newH), std::move(note)});
+    }
+    return result;
+}
+
+std::vector<HashFix> ManifestHashFixes(const GameDef& g) {
+    std::vector<HashFix> result = ManifestJsonHashFixes(g);
+    if (!g.id || !*g.id) return result;
+    // 0.1.0: hash pairs shipped in the extension package (data/hashfix.csv, content store) are merged after the manifest's own list
+    std::wstring pkg = ExtFileByRole(g.id, L"hashfix");
+    if (!pkg.empty()) {
+        std::vector<HashFix> extra; std::wstring perr;
+        if (LoadHashFixFile(pkg, extra, perr)) {
+            std::set<std::wstring> seen;
+            for (auto& f : result) seen.insert(f.oldHash + L">" + f.newHash);
+            for (auto& f : extra) if (seen.insert(f.oldHash + L">" + f.newHash).second) result.push_back(std::move(f));
+        }
     }
     return result;
 }

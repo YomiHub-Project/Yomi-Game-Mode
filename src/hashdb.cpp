@@ -100,12 +100,23 @@ bool RefreshHashDb(const GameDef& g, bool force, std::wstring& err) {
         if (FtU(now) > FtU(ft) && FtU(now) - FtU(ft) < 7ULL * 24 * 3600 * 10000000ULL) return true;
     }
     std::string body;
+    // 0.1.0: the extension package ships data/hashdb.tsv (content store, SHA-256 verified). Without "force" it is used directly
+    // (no network); "Cập nhật bảng nhân vật" (force) still asks the website for the newest table and falls back to the package.
+    std::string pkgBody;
+    std::wstring pkg = ExtFileByRole(g.id, L"hashdb");
+    bool havePkg = !pkg.empty() && ReadFileBytes(pkg, pkgBody) && !pkgBody.empty();
     std::wstring url = std::wstring(YOMI_HASHDB_BASE) + g.id + L".tsv";
-    if (!HttpGetString(url, body, err) || body.empty() || body.size() > (16u << 20) || body.find("<html") != std::string::npos ||
-        body.find("<!DOCTYPE") != std::string::npos) {
-        if (err.empty()) err = TT("hashdb.none", L"Chưa có bảng nhân vật cho game này.", L"No character table for this game yet.");
-        LOGW(L"Hash db %ls: %ls", g.id, err.c_str());
-        return PathExists(file);   // an older cache is still usable
+    bool online = false;
+    if (havePkg && !force) body = pkgBody;
+    else online = HttpGetString(url, body, err) && !body.empty() && body.size() <= (16u << 20) && body.find("<html") == std::string::npos &&
+                  body.find("<!DOCTYPE") == std::string::npos;
+    if (!online && body != pkgBody) {
+        if (havePkg) { body = pkgBody; err.clear(); LOGI(L"Hash db %ls: using extension package table", g.id); }
+        else {
+            if (err.empty()) err = TT("hashdb.none", L"Chưa có bảng nhân vật cho game này.", L"No character table for this game yet.");
+            LOGW(L"Hash db %ls: %ls", g.id, err.c_str());
+            return PathExists(file);   // an older cache is still usable
+        }
     }
     std::vector<HashDbEntry> test;
     ParseTsv(body, test);

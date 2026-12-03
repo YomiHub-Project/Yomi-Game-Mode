@@ -4805,6 +4805,10 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             bool prevConfEmpty = st->conflicts.empty();
             st->allMods = std::move(res->mods);
             st->characterNames = std::move(res->characters);
+            // 0.1.0 (IMM v4.8.9 idea): character filter sorted A-Z by displayed name (locale-aware, case-insensitive)
+            std::sort(st->characterNames.begin(), st->characterNames.end(), [](const std::wstring& a, const std::wstring& b) {
+                return CompareStringW(LOCALE_USER_DEFAULT, NORM_IGNORECASE, a.c_str(), -1, b.c_str(), -1) == CSTR_LESS_THAN;
+            });
             st->modMetas = std::move(res->metas);
             if (st->modMetas.size() != st->allMods.size()) {
                 st->modMetas.resize(st->allMods.size());

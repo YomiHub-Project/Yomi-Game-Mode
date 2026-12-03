@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "zzz",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "name": {
     "vi": "Zenless Zone Zero",
     "en": "Zenless Zone Zero"
@@ -40,5 +40,34 @@
     "curseforge": 0
   },
   "steamAppIds": [],
-  "epicAppNames": []
+  "epicAppNames": [],
+  "files": [
+    {
+      "path": "data/hashdb.tsv",
+      "sha256": "7e2e1191a608049c5b17d675cb75d1786f879922b0e09f76ab1c5b051e3bebbb",
+      "size": 30986,
+      "role": "hashdb",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Zenless-Zone-Zero-Mod-Tool-Yomi/aed6ca6dfe0563aefc875bb19dd10914a51f33b5/data/hashdb.tsv"
+    },
+    {
+      "path": "data/hashfix.csv",
+      "sha256": "232f71ebc4bf230888b14854109f03ca4efe4205eb90198670c8ffb870b071c6",
+      "size": 416,
+      "role": "hashfix",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Zenless-Zone-Zero-Mod-Tool-Yomi/aed6ca6dfe0563aefc875bb19dd10914a51f33b5/data/hashfix.csv"
+    },
+    {
+      "path": "data/menu_mods.json",
+      "sha256": "d7a21d0e29c1b18fb935e2ec42207823d98a6cc25921f842f5fb5bf79454bba9",
+      "size": 2520,
+      "role": "menu",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/Zenless-Zone-Zero-Mod-Tool-Yomi/aed6ca6dfe0563aefc875bb19dd10914a51f33b5/data/menu_mods.json"
+    }
+  ],
+  "code": {
+    "repo": "YomiHub-Project/Zenless-Zone-Zero-Mod-Tool-Yomi",
+    "commit": "aed6ca6dfe0563aefc875bb19dd10914a51f33b5",
+    "windows": "src/windows",
+    "android": "src/android"
+  }
 }

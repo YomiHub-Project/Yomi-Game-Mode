@@ -8,11 +8,30 @@ LLVM_MINGW="${LLVM_MINGW:-/home/claude/deps/llvm-mingw}"
 OUT=build
 mkdir -p "$OUT"
 
+# 0.1.0: game-specific code of the extensions (extensions.lock) -> build/ext-src/<id>/src/windows, cached by SHA-256
+fetch_ext_src() {
+  python3 - <<'PY'
+import json, hashlib, os, urllib.request, shutil
+lock = json.load(open('extensions.lock', encoding='utf-8'))
+store = 'build/ext-src/_store'; os.makedirs(store, exist_ok=True)
+for e in lock['extensions']:
+    for f in e['files']:
+        obj = os.path.join(store, f['sha256'])
+        if not (os.path.isfile(obj) and hashlib.sha256(open(obj, 'rb').read()).hexdigest() == f['sha256']):
+            b = urllib.request.urlopen(f"https://raw.githubusercontent.com/{e['repo']}/{e['commit']}/{f['path']}", timeout=60).read()
+            assert hashlib.sha256(b).hexdigest() == f['sha256'], f['path']
+            open(obj, 'wb').write(b)
+        dst = os.path.join('build/ext-src', e['id'], f['path']); os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copy(obj, dst)
+PY
+}
+fetch_ext_src || exit 1
+EXT_SRC=$(ls build/ext-src/*/src/windows/*.cpp 2>/dev/null | tr '\n' ' ')
+EXT_INC=$(for d in build/ext-src/*/src/windows; do printf -- '-I%s ' "$d"; done)
 SRC="src/main.cpp src/ui.cpp src/games.cpp src/config.cpp src/util.cpp src/log.cpp src/net.cpp
      src/i18n.cpp src/mods.cpp src/packages.cpp src/ui_game.cpp src/ui_settings.cpp
-     src/extensions.cpp src/archive.cpp src/platforms.cpp src/fps.cpp src/search.cpp src/ui_search.cpp src/pakmods.cpp src/modmenu.cpp src/assetmods.cpp src/fomod.cpp src/gbtools.cpp src/hmm.cpp src/dlbar.cpp src/hashdb.cpp src/gitools.cpp src/reshade.cpp src/selftest_v7.cpp src/ui_gitools.cpp src/importers.cpp src/credits.cpp src/catalogs.cpp third_party/qrcodegen/qrcodegen.cpp"
+     src/extensions.cpp src/archive.cpp src/platforms.cpp src/fps.cpp src/search.cpp src/ui_search.cpp src/pakmods.cpp src/modmenu.cpp src/assetmods.cpp src/fomod.cpp src/gbtools.cpp src/hmm.cpp src/dlbar.cpp src/hashdb.cpp src/reshade.cpp src/selftest_v7.cpp src/importers.cpp src/credits.cpp src/catalogs.cpp src/extstore.cpp src/webview.cpp third_party/qrcodegen/qrcodegen.cpp $EXT_SRC"
 LZMA="7zAlloc 7zArcIn 7zBuf 7zCrc 7zCrcOpt 7zDec 7zStream Bcj2 Bra Bra86 BraIA64 CpuArch Delta Lzma2Dec LzmaDec Ppmd7 Ppmd7Dec"
-CXXFLAGS="-std=c++17 -Os -DNDEBUG -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -finput-charset=UTF-8
+CXXFLAGS="$EXT_INC -std=c++17 -Os -DNDEBUG -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -finput-charset=UTF-8
           -ffunction-sections -fdata-sections -fno-ident -Wall -Wno-unused-function -Wno-missing-field-initializers -Wno-cast-function-type -Ithird_party/qrcodegen"
 CFLAGS="-Os -DNDEBUG -DMINIZ_NO_STDIO -DMINIZ_NO_TIME -DMINIZ_NO_ZLIB_COMPATIBLE_NAMES -ffunction-sections -fdata-sections"
 LDFLAGS="-municode -mwindows -static -s -Wl,--gc-sections"

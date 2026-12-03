@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "w3",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": {
     "vi": "The Witcher 3: Wild Hunt",
     "en": "The Witcher 3: Wild Hunt"
@@ -93,5 +93,20 @@
     292030
   ],
   "epicAppNames": [],
-  "hashFixes": []
+  "hashFixes": [],
+  "files": [
+    {
+      "path": "data/menu_mods.json",
+      "sha256": "d7a21d0e29c1b18fb935e2ec42207823d98a6cc25921f842f5fb5bf79454bba9",
+      "size": 2520,
+      "role": "menu",
+      "url": "https://raw.githubusercontent.com/YomiHub-Project/The-Witcher-3-Mod-Tool-Yomi/1c8a4d55c9dde83c99e6a0c7d11c2670df1fc44d/data/menu_mods.json"
+    }
+  ],
+  "code": {
+    "repo": "YomiHub-Project/The-Witcher-3-Mod-Tool-Yomi",
+    "commit": "1c8a4d55c9dde83c99e6a0c7d11c2670df1fc44d",
+    "windows": "src/windows",
+    "android": "src/android"
+  }
 }
