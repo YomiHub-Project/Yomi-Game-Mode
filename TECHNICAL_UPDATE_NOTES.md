@@ -948,7 +948,9 @@ Claude (điều phối, Windows/extension/QA, môi trường cloud + máy chủ 
 - Linux: `.tar.gz` tạo từ Portable x64 (AppImage bỏ qua).
 - `SHA256SUMS_v0.1.0.txt`: 12/12 tệp khớp sau khi chuyển lên cloud.
 
+- Phát hành 04/12/2026 07:26 (chủ dự án giao Antigravity chạy `QA\40_TAO_RELEASE_010.bat`): Release `v0.1.0` (không nháp, mới nhất), 14 tệp trạng thái uploaded; Claude đối chiếu digest GitHub với `SHA256SUMS_v0.1.0.txt`: 12/12 gói khớp, tệp SHA256SUMS khớp; 12 link tải trong README trả 302 tới kho tệp Release; About 20 repo khớp `docs/GITHUB_ABOUT_0.1.0.md`.
+
 ### 6. Ngày thực hiện
-03/12/2026 22:01 → 04/12/2026 (Claude + Google Antigravity).
+03/12/2026 22:01 → 04/12/2026 07:30 (Claude + Google Antigravity).
 
 ---
