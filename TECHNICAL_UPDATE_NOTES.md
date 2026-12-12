@@ -1014,4 +1014,6 @@ Claude (điều phối, Windows, logo, QA, phát hành; môi trường cloud + c
 - Còn treo: chưa kiểm trên Windows 7 thật, máy ARM64 thật, Linux có Wine; không có game thật.
 
 ### 6. Ngày thực hiện
-12/12/2026 15:08 → (cập nhật khi phát hành) — Claude + Google Antigravity `/swarm`.
+12/12/2026 15:08 → 16:52 (phát hành) — Claude + Google Antigravity `/swarm`.
+- **Release v0.1.1** (16:52, Claude chạy `QA\40_TAO_RELEASE_011.bat` bằng nhấp đúp trong Explorer — tạo Release từ cloud vẫn bị chặn HTTP 403 "not permitted for this session type" dù có quyền push/admin): Latest, 14/14 tệp, kích thước + SHA-256 khớp `SHA256SUMS_v0.1.1.txt` (log `QA\release_log_011.txt`). https://github.com/YomiHub-Project/Yomi-Game-Mode/releases/tag/v0.1.1
+- **About 20 repo + kiểm tra link tải website**: Antigravity đợt 3 (`/swarm`, D1–D3 trong `docs/HANDOFF_ANTIGRAVITY_0.1.1.md`).

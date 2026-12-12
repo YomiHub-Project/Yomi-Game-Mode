@@ -123,3 +123,30 @@ Codex ghi CODEX REVIEW 0.0.7, thực hiện sáu tệp giao diện/entry point �
 - QA Portable có video → 3 lỗi (#1 `.part`, #2 cover trước preview, #3 lọc 404) → sửa → build 3 FAIL môi trường (ReShade, game giả) → build 4 đạt → QA lại đạt; UAC lần 1 không chạy, lần 2 đạt (Setup/MSI/appx); khởi động 349 → 308 ms; Linux tar.gz.
 - Antigravity: 3 APK 0.1.1 (18/18 test), QA Note 9 + API 23, upstream 237 repo, 18 repo phụ README/CREDITS, website v0.1.1, đợt 2 CREDITS + ROADMAP.
 - Phát hành: commit repo chính; Release v0.1.1 + About do chủ dự án chạy `QA\40_TAO_RELEASE_011.bat` / `QA\42_CAP_NHAT_ABOUT_011.bat`.
+
+### 12/12/2026 15:15 → 16:51+ — Phần Google Antigravity (`/swarm`) phiên bản 0.1.1
+- **Đợt 1 (15:15–15:48):**
+  - **Android (`A1–A6`, `w-android-core` & `w-android-qa`):**
+    - `A1`: nâng `versionCode = 11`, `versionName = "0.1.1"`, `baseCode = 11` trong `android/app/build.gradle.kts` (giữ `minSdk = 23`, `targetSdk = 35`, R8 `isMinifyEnabled = true`, `isShrinkResources = true`); kiểm tra `0` chuỗi `"0.1.0"` còn sót; cập nhật `assets/catalogs/fps.json` (`2026-12-12`, ghi nhận `genshin-fps-unlock v3.6.0` HDR persistence).
+    - `A2`: `Models.kt` (`previewPaths`, `previewUrls`), `ModRepository.kt` (`isLikelyTextureImage`, `collectPreviewPaths`, `checkGameBananaUpdatesBatch` dùng `Semaphore(4)` + `async`/`awaitAll` + cache 60s), `SearchRepository.kt` (lọc & gom `previewUrls`), `ModIniTools.kt` (`detectHashConflicts` giảm xung đột giả 3Dmigoto, `checkEndfieldCompatibility` chỉ đọc, `isUnity6BundleHashName`/`classifyBlueArchiveBundleHash` nhận diện hex 32 ký tự Unity 6, `optimizeModInis` giữ BOM/CRLF/LF + `.yomi.bak`), `GameModsScreen.kt` & `SearchModsScreen.kt` (chuyển nhiều ảnh `<`/`>` `1/N`, nối UI dọn/kiểm tra/khôi phục `.yomi.bak`).
+    - `A3`: cắt viền trong suốt `Yomi-Logo/Yomi-Game Mode.png` (`500×500 → 402×402`), xuất 15 PNG `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}` (`ic_launcher` & `ic_launcher_round` 48–192 px chiếm 91,7%–92,2%; `ic_launcher_foreground` 108–432 px chiếm 59,3%–60,0% ≤ 61% vùng an toàn `66/108 dp`).
+    - `A4`: `YomiUnitTest` **18/18 PASS** (sửa assertion `linesRemoved = 1` ở `YomiUnitTest.kt:714`), `:app:lintRelease` **0 errors / 0 `NewApi`** (55 warnings), `apksigner verify` **v1+v2 Verified** (`CN=Yomi-Project`); xuất 3 APK ra `Output/` (`arm64-v8a` `4,627,962` B, `armeabi-v7a` `3,808,410` B, `x86_64` `5,029,895` B).
+    - `A5–A6`: QA thực tế trên Galaxy Note 9 (`281038ac31217ece`, Android 10, `1440×2960`: `14` ảnh + `1` video `45s` che `drawbox h=88`, logcat `0` `FATAL EXCEPTION`/`NoSuchMethodError`) và Emulator `OOS_Android6_API23` (`emulator-5554`, Android 6.0 API 23: khởi động lạnh `2074 ms`, TLS `v1.1.0`, `6` ảnh + `1` video `20s` che `h=66`, logcat `0` `FATAL`/`NSME`), lưu tại `QA\0.1.1\android\`; viết & đồng bộ `docs/NOTES_ANDROID_0.1.1.md`.
+  - **Upstream, repo phụ & website (`C1–C3`, `w-upstream-repos` & `w-website`):**
+    - `C1`: quét `git ls-remote` + GitHub API toàn bộ **237 repo** (`195` không đổi, `33` cập nhật, `9` 404 gồm `3` repo mới mất truy cập), ghi `docs/UPSTREAM_CHECK_0.1.1.md` và mục `Yêu cầu gửi Claude` trong `docs/HANDOFF_ANTIGRAVITY_0.1.1.md`.
+    - `C2`: clone sạch **18 repo vệ tinh** (`14` `*-Mod-Tool-Yomi` + `Importer`, `Fix`, `FPS`, `Search`), chuẩn hoá `README.md` Standard, cập nhật `Yomi-Game-Mod-FPS` (`genshin-fps-unlock v3.6.0`), chạy `gen_credits.py`, commit & push `18/18` repo; tạo `docs/GITHUB_ABOUT_0.1.1.md` (20 repo), `QA/42_CAP_NHAT_ABOUT_011.{bat,ps1}`, `QA/about_011.json`.
+    - `C3`: cập nhật `Yomi-Website` (`game-mod/{index,download,guide,privacy}.html`, `assets/gm.js` lên v0.1.1 với 14 link tải + `SHA256SUMS_v0.1.1.txt`, kiểm tra `extensions.json` 14 game, `verify_website.py` 0 link hỏng), push `main` commit `1147c02`.
+- **Đợt 2 (16:13–16:16):**
+  - `C4` (`w-credits-sync`): đồng bộ `CREDITS.md` và `Yomi-Website/game-mod/credits.html` bằng `gen_credits.py` từ `docs/credits.json` (`2026-12-12`, chuyển 3 repo 404 mới sang `Unavailable`), commit & push **19/19 repo** (`Yomi-Website` commit `6be464b`).
+  - `C5` (`w-roadmap`): bổ sung 4 mục `#34–#37` vào `docs/ROADMAP.md` (đồng bộ 2 bản giống nhau từng byte, `6,790` B).
+- **Đợt 3 — Chốt 0.1.1 (16:50+):**
+  - `D1` (`w-about`): chạy trực tiếp `QA\42_cap_nhat_about_011.ps1` (không chạy `.bat` có `pause`), đối chiếu About/Homepage/Topics 20 repo qua GitHub API và ghi `## Kết quả 12/12` vào `docs/GITHUB_ABOUT_0.1.1.md`.
+  - `D2` (`w-links`): theo dõi `[Claude] RELEASE 0.1.1 DONE` trong `PROGRESS_TIEN_DO.md`, kiểm tra HTTP 200/302 toàn bộ 14 link tải v0.1.1 trên `Yomi-Website/game-mod/download.html` và `README.md` khớp `SHA256SUMS_v0.1.1.txt`.
+  - `D3` (`w-brain`): bổ sung nhật ký phiên và bài học kỹ thuật `0.1.1 — Antigravity` vào `A.I Brain - Second Brain/` (`12_...` & `04_...`).
+
+### 12/12/2026 16:41 → 17:00 — Chốt 0.1.1 (Claude điều phối + Google Antigravity `/swarm` đợt 3)
+- 16:41–16:47: đọc 3 sheet đính kèm + A.I Brain + PROGRESS + HANDOFF + notes_011 + tóm tắt Antigravity (đợt 2 xong). Xin quyền một lượt: push GitHub `Yomi-Game-Mode`, 10 app (Cốc Cốc, Antigravity, cmd, PowerShell, Cài đặt, Explorer, GitHub Desktop, VS Code, Notepad, Git) + clipboard + phím hệ thống.
+- Chủ dự án chọn **"Chỉ chốt 0.1.1"** + cho chạy Release và About.
+- 16:50 giao `/swarm` đợt 3 (D1 About 20 repo, D2 kiểm link tải, D3 Brain). 16:49–16:52 Claude chạy `QA\40_TAO_RELEASE_011.bat`: **Release v0.1.1 Latest, 14/14 tệp, SHA-256 khớp**.
+- 16:53 Antigravity `CHOT DONE`: About 20/20 OK, 14/14 link website 302/200. Claude kiểm lại: API About 3 repo mẫu, link Setup 302, trang Tải về 14 link v0.1.1 (WebFetch).
+- TECHNICAL_UPDATE_NOTES 0.1.1 mục 6 ghi giờ phát hành (3 bản); A.I Brain đồng bộ 3 bản; push `main`.

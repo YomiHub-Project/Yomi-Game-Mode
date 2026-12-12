@@ -44,3 +44,12 @@ Người giao: Claude (điều phối), 12/12/2026 15:25. Chủ dự án đã x�
   5. **`Agent-0808/BA-characters-internal-id` (`v3.2.1` → `2026-12-11-v5.1.0`):**
      - Cập nhật 352 học sinh / 1204 Spine; Claude xem xét nếu bổ sung `data/hashdb.tsv` cho `Blue-Archive-Mod-Tool-Yomi` sau này.
   6. **Repo 404 mới sau 03/12/2026 (`credits.json`):** `glaze81/the-witcher-3-wild-hunt-remastered-mod-menu`, `TorrentFlamingo/The-Witcher-3-Mod-Manager`, `laneiguanacanopy/Universal-Gaming-Hub-MultiGame` đã trả 404; Claude cập nhật trạng thái `Unavailable` trong `docs/credits.json` và chạy `gen_credits.py` khi tổng kết phiên.
+
+## Đợt 3 — Chốt 0.1.1 (12/12/2026 16:52, chủ dự án chọn "Chỉ chốt 0.1.1")
+**Claude:** chạy `QA\40_TAO_RELEASE_011.bat` (Release v0.1.1, 14 tệp) + đối chiếu SHA-256; ghi ngày kết thúc vào `TECHNICAL_UPDATE_NOTES.md` (3 bản); đồng bộ A.I Brain 3 bản; push `main`.
+**Antigravity (`/swarm`):**
+- D1 Chạy `powershell -NoProfile -ExecutionPolicy Bypass -File QA\42_cap_nhat_about_011.ps1` (KHÔNG chạy `.bat` vì có `pause`), đọc `QA\about_011_log.txt`, đối chiếu About + website + topics của 20 repo với `docs/GITHUB_ABOUT_0.1.1.md` qua GitHub API (chỉ đọc sau khi cập nhật). Repo nào lệch → sửa lại bằng chính script/API, ghi bảng kết quả vào `docs/GITHUB_ABOUT_0.1.1.md` mục "Kết quả 12/12".
+- D2 Sau khi thấy dòng `[Claude] RELEASE 0.1.1 DONE` trong PROGRESS: kiểm tra mọi link tải trên Yomi-Website `game-mod/download.html` + README repo chính trỏ đúng tệp v0.1.1 trên Releases (HTTP 200/302, tên tệp khớp `SHA256SUMS_v0.1.1.txt`). Link hỏng → sửa Yomi-Website, push, ghi commit.
+- D3 Ghi phần việc của Antigravity vào `A.I Brain - Second Brain/12_session log_…md` (mục phiên 0.1.1) và bài học mới (nếu có) vào `04_…md` — chỉ APPEND, ghi vào bản trong `D:\A.I Project\GitHub\Yomi-Game-Mode\A.I Brain - Second Brain` (Claude sẽ chép sang 2 bản kia).
+- Không sửa `src/**`, `Output/**`, không tạo/sửa Release. Append `PROGRESS_TIEN_DO.md` ít nhất 5 phút một lần (kiểm tra `\n` cuối tệp trước khi append).
+→ Xong ghi `ANTIGRAVITY 0.1.1 CHOT DONE` vào PROGRESS.

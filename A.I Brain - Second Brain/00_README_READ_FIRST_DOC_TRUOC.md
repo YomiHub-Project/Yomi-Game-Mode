@@ -55,7 +55,7 @@ Mọi phiên làm việc (Claude, Antigravity, Copilot, Codex…) **phải đọ
 - Linux: chạy bản Windows qua Wine/Proton (AppImage/tar.gz đóng gói sẵn) — chưa có bản native.
 
 ## Cập nhật 0.1.1 (12/12/2026) — ĐỌC TRƯỚC
-- Phiên bản hiện tại: **0.1.1**. Mới: bộ logo theo sheet kích thước (`tools_src/gen_logo_assets.py`, Appx + `makepri`), xem trước nhiều ảnh + GIF, sắp xếp mod, xung đột giả ít hơn, kiểm tra Endfield (chỉ đọc), GameBanana 4 luồng. Chi tiết `docs/SPEC_0.1.1.md`, `TECHNICAL_UPDATE_NOTES.md` mục 0.1.1.
+- Phiên bản hiện tại: **0.1.1** — Release `v0.1.1` (Latest, 14 tệp, 12/12/2026 16:52), About 20 repo đã cập nhật. Mới: bộ logo theo sheet kích thước (`tools_src/gen_logo_assets.py`, Appx + `makepri`), xem trước nhiều ảnh + GIF, sắp xếp mod, xung đột giả ít hơn, kiểm tra Endfield (chỉ đọc), GameBanana 4 luồng. Chi tiết `docs/SPEC_0.1.1.md`, `TECHNICAL_UPDATE_NOTES.md` mục 0.1.1.
 - **A.I Brain có 3 bản** — đọc bản mới nhất (repo `GitHub\Yomi-Game-Mode\A.I Brain - Second Brain`), cuối phiên chép đè cả 3 (bài học 0.1.1 trong `04_…`).
 - Kiểm tra "extension có update": so `extensions.lock` với HEAD từng repo `*-Mod-Tool-Yomi`, và tag gói importer (xem `docs/UPSTREAM_CHECK_0.1.1.md` mục bổ sung).
 - Trước build: đóng game giả (selftest ReShade từ chối khi game chạy).

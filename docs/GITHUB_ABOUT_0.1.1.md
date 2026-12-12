@@ -24,3 +24,30 @@ Chủ dự án (hoặc tác nhân trên máy) chạy `QA\42_CAP_NHAT_ABOUT_011.b
 | Yomi-Game-Mod-Fix | Mod fix tools for Yomi-Game Mod Launcher 0.1.1+ (run inside the mod folder): GamingFix, 4.1/7.2 Fix, ORFix, HSR 2.0 Fix, safe INI optimizer, Endfield read-only compat check — sources GameBanana tools, leotorrez/LeoTools; tools.json + Release external-tools (SHA-256). | https://yomihub-project.github.io/Yomi-Website/game-mod/ | yomi-game-mod-launcher, 3dmigoto, gamebanana, mod-fix |
 | Yomi-Game-Mod-Model-Importer | Model Importer catalog for Yomi-Game Mod Launcher 0.1.1+: GIMI, SRMI, HIMI, WWMI, ZZMI, EFMI, 3Dmigoto (XXMI packages by SilentNightSound, SpectrumQT, leotorrez). | https://yomihub-project.github.io/Yomi-Website/game-mod/ | yomi-game-mod-launcher, 3dmigoto, xxmi, model-importer |
 | Yomi-Website | Yomi-Project websites: Yomi-Game Mod Launcher 0.1.1 (home, download, guide, privacy, extension catalog, credits) and other Yomi apps. | https://yomihub-project.github.io/Yomi-Website/ | yomi-project, website, yomi-game-mod-launcher |
+
+## Kết quả 12/12
+
+Đã chạy `QA\42_cap_nhat_about_011.ps1` (`QA\about_011_log.txt`: 20/20 `[OK]`, `DONE`) và đối chiếu qua GitHub API (`GET /repos/YomiHub-Project/<repo>`): **20/20** repo khớp `description`, `homepage` và `topics` với `QA\about_011.json` và bảng trên (GitHub API trả về `topics` theo thứ tự chữ cái).
+
+| Repo | About | Homepage | Topics | Trạng thái |
+|---|---|---|---|---|
+| Genshin-Impact-Mod-Tool-Yomi | Khớp (155 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (7: extension, game-mods, gamebanana, gi, mod-manager, nexus-mods, yomi-game-mod-launcher) | Đạt |
+| Honkai-Impact-Mod-Tool-Yomi | Khớp (146 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (6: extension, game-mods, gamebanana, hi3, mod-manager, yomi-game-mod-launcher) | Đạt |
+| Honkai-Star-Rail-Mod-Tool-Yomi | Khớp (158 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (7: extension, game-mods, gamebanana, hsr, mod-manager, nexus-mods, yomi-game-mod-launcher) | Đạt |
+| Wuthering-Waves-Mod-Tool-Yomi | Khớp (156 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (7: extension, game-mods, gamebanana, mod-manager, nexus-mods, wuwa, yomi-game-mod-launcher) | Đạt |
+| Zenless-Zone-Zero-Mod-Tool-Yomi | Khớp (158 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (7: extension, game-mods, gamebanana, mod-manager, nexus-mods, yomi-game-mod-launcher, zzz) | Đạt |
+| Arknight-Endfield-Mod-Tool-Yomi | Khớp (172 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (6: ef, extension, game-mods, gamebanana, mod-manager, yomi-game-mod-launcher) | Đạt |
+| Tower-Of-Fantasy-Mod-Tool-Yomi | Khớp (149 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (6: extension, game-mods, mod-manager, nexus-mods, tof, yomi-game-mod-launcher) | Đạt |
+| Blue-Archive-Mod-Tool-Yomi | Khớp (167 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (6: ba, extension, game-mods, gamebanana, mod-manager, yomi-game-mod-launcher) | Đạt |
+| Punishing-Gray-Raven-Mod-Tool-Yomi | Khớp (147 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (6: extension, game-mods, gamebanana, mod-manager, pgr, yomi-game-mod-launcher) | Đạt |
+| Aether-Gazer-Mod-Tool-Yomi | Khớp (138 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (6: ag, extension, game-mods, gamebanana, mod-manager, yomi-game-mod-launcher) | Đạt |
+| The-Seven-Deadly-Sins-Mod-Tool-Yomi | Khớp (147 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (6: extension, game-mods, gamebanana, mod-manager, sds, yomi-game-mod-launcher) | Đạt |
+| Grand-Theft-Auto-V-Mod-Tool-Yomi | Khớp (167 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (8: extension, game-mods, gamebanana, gta5, gta5-mods, mod-manager, nexus-mods, yomi-game-mod-launcher) | Đạt |
+| League-Of-Legend-Mod-Tool-Yomi | Khớp (154 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (7: extension, game-mods, lol, mod-manager, nexus-mods, runeforge, yomi-game-mod-launcher) | Đạt |
+| The-Witcher-3-Mod-Tool-Yomi | Khớp (170 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (8: extension, game-mods, mod-manager, moddb, modworkshop, nexus-mods, w3, yomi-game-mod-launcher) | Đạt |
+| Yomi-Game-Mode | Khớp (282 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (8: 3dmigoto, android, gamebanana, linux, mod-manager, nexusmods, windows, yomi-game-mod-launcher) | Đạt |
+| Yomi-Game-Mod-FPS | Khớp (257 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (3: fps-unlocker, game-mods, yomi-game-mod-launcher) | Đạt |
+| Yomi-Game-Mode-Search | Khớp (287 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (8: curseforge, gamebanana, mod-search, moddb, modrinth, nexusmods, thunderstore, yomi-game-mod-launcher) | Đạt |
+| Yomi-Game-Mod-Fix | Khớp (267 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (4: 3dmigoto, gamebanana, mod-fix, yomi-game-mod-launcher) | Đạt |
+| Yomi-Game-Mod-Model-Importer | Khớp (162 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/game-mod/) | Khớp (4: 3dmigoto, model-importer, xxmi, yomi-game-mod-launcher) | Đạt |
+| Yomi-Website | Khớp (133 ký tự) | Khớp (https://yomihub-project.github.io/Yomi-Website/) | Khớp (3: website, yomi-game-mod-launcher, yomi-project) | Đạt |
