@@ -5,7 +5,7 @@
     [string]$Objdump = ''
 )
 $ErrorActionPreference = 'Stop'
-$V = '0.1.0'   # 0.1.0: version in one place
+$V = '0.1.1'   # 0.1.0: version in one place
 
 Write-Output ('==== Yomi-Game Mod Launcher ' + $V + ' Windows Build ====')
 Write-Output ("Date: " + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))

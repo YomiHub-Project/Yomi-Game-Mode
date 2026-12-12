@@ -8,17 +8,134 @@ import com.yomiproject.gamemodlauncher.core.AppPrefs
 import com.yomiproject.gamemodlauncher.core.ArchiveExtractor
 import com.yomiproject.gamemodlauncher.core.ModIniTools
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.net.URLEncoder
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 object ModRepository {
     private const val DISABLED_PREFIX = "DISABLED_"
+    private const val UPDATE_CACHE_TTL_MS = 60_000L
+    private val PREVIEW_IMAGE_EXTS = setOf("png", "jpg", "jpeg", "webp", "gif")
+    private val TEXTURE_IMAGE_SUBSTRINGS = listOf(
+        "diffuse", "normalmap", "lightmap", "metalmap",
+        "shadowramp", "shadow_ramp", "texcoord", "position", "blend",
+        "_ib", "_vb"
+    )
+
+    internal data class ModUpdateCandidate(
+        val mod: ModItem,
+        val modId: String,
+        val installedTime: Long,
+        val installedFile: String
+    )
+
+    private data class CachedGbFiles(
+        val fetchedAtMs: Long,
+        val files: List<Pair<Long, ModSearchFile>>
+    )
+
+    private val gbUpdateCache = ConcurrentHashMap<String, CachedGbFiles>()
+
+    fun clearUpdateCache() {
+        gbUpdateCache.clear()
+    }
+
+    fun isLikelyTextureImage(fileName: String): Boolean {
+        val base = fileName.substringAfterLast('/').substringAfterLast('\\').trim()
+        if (base.isEmpty()) return false
+        val low = base.lowercase(Locale.ROOT)
+        if (low.endsWith(".dds")) return true
+        for (sub in TEXTURE_IMAGE_SUBSTRINGS) {
+            if (low.contains(sub)) return true
+        }
+        val stemNoExt = base.substringBeforeLast('.', base)
+        if (stemNoExt.equals("lut", ignoreCase = true)) return true
+        return splitTokenWords(stemNoExt).any { it == "lut" }
+    }
+
+    private fun splitTokenWords(s: String): List<String> {
+        val out = mutableListOf<String>()
+        val cur = StringBuilder()
+        fun flush() {
+            if (cur.isNotEmpty()) {
+                out.add(cur.toString().lowercase(Locale.ROOT))
+                cur.clear()
+            }
+        }
+        for (i in s.indices) {
+            val c = s[i]
+            if (!c.isLetterOrDigit()) {
+                flush()
+                continue
+            }
+            if (cur.isNotEmpty()) {
+                val prev = cur[cur.length - 1]
+                val nextIsLower = i + 1 < s.length && s[i + 1].isLowerCase()
+                val split = (c.isUpperCase() && prev.isLowerCase()) ||
+                    (c.isDigit() != prev.isDigit()) ||
+                    (c.isUpperCase() && prev.isUpperCase() && nextIsLower)
+                if (split) flush()
+            }
+            cur.append(c)
+        }
+        flush()
+        return out
+    }
+
+    fun collectPreviewPaths(modDir: File): List<String> {
+        if (!modDir.isDirectory) return emptyList()
+        data class PreviewCandidate(
+            val priority: Int,
+            val depth: Int,
+            val relLower: String,
+            val absPath: String
+        )
+        val found = mutableListOf<PreviewCandidate>()
+        fun walk(dir: File, depth: Int) {
+            if (depth > 4) return
+            val children = dir.listFiles() ?: return
+            for (f in children) {
+                val n = f.name
+                if (f.isDirectory) {
+                    if (!n.startsWith(".") &&
+                        !n.equals("__MACOSX", ignoreCase = true) &&
+                        !n.equals("_yomi_fix_backup", ignoreCase = true)
+                    ) {
+                        walk(f, depth + 1)
+                    }
+                } else if (f.isFile && !n.startsWith(".")) {
+                    val ext = f.extension.lowercase(Locale.ROOT)
+                    if (ext in PREVIEW_IMAGE_EXTS && !isLikelyTextureImage(n)) {
+                        val stem = f.nameWithoutExtension.lowercase(Locale.ROOT)
+                        val priority = when {
+                            stem == "preview" -> 0
+                            stem == "thumb" || stem == "thumbnail" -> 1
+                            stem == "cover" -> 2
+                            stem.startsWith("preview") || stem.startsWith("thumb") || stem.startsWith("cover") -> 3
+                            else -> 4
+                        }
+                        val rel = f.relativeTo(modDir).path.replace('\\', '/')
+                        found.add(PreviewCandidate(priority, depth, rel.lowercase(Locale.ROOT), f.absolutePath))
+                    }
+                }
+            }
+        }
+        walk(modDir, 0)
+        found.sortWith(compareBy({ it.priority }, { it.depth }, { it.relLower }))
+        return found.map { it.absPath }
+    }
 
     fun getGameModsDir(context: Context, gameId: String): File {
         val root = File(context.filesDir, "YomiMods")
@@ -54,7 +171,6 @@ object ModRepository {
             var iniCount = 0
             var fileCount = 0
             var sizeBytes = 0L
-            var previewPath: String? = null
             var hasPak = false
             val keys = LinkedHashSet<String>()
             var groupName = ""
@@ -83,11 +199,10 @@ object ModRepository {
                             }
                         }
                     }
-                    if (previewPath == null && (lname.startsWith("preview.") || lname.endsWith(".png") || lname.endsWith(".jpg") || lname.endsWith(".webp") || lname.endsWith(".gif"))) {
-                        previewPath = f.absolutePath
-                    }
                 }
             }
+            val previewPaths = collectPreviewPaths(dir)
+            val previewPath = previewPaths.firstOrNull()
 
             var sourceUrl = ""
             var downloadPageUrl = ""
@@ -133,6 +248,7 @@ object ModRepository {
                 downloadPageUrl = downloadPageUrl,
                 sourceModId = sourceModId,
                 previewPath = previewPath,
+                previewPaths = previewPaths,
                 character = character,
                 modTypeTag = modTypeTag
             )
@@ -252,6 +368,7 @@ object ModRepository {
             val iniCount = targetDir.walkTopDown().count {
                 it.isFile && it.name.lowercase().endsWith(".ini") && !it.name.lowercase().endsWith(".yomi.bak")
             }
+            val previewPaths = collectPreviewPaths(targetDir)
             AppLogger.info("Imported mod '${targetDir.name}' into $gameId")
             return ModItem(
                 folderName = targetDir.name,
@@ -265,6 +382,8 @@ object ModRepository {
                 sourceUrl = sourceUrl,
                 downloadPageUrl = downloadPageUrl,
                 sourceModId = modId,
+                previewPath = previewPaths.firstOrNull(),
+                previewPaths = previewPaths,
                 character = character
             )
         } finally {
@@ -478,58 +597,117 @@ object ModRepository {
             changed to missing
         }
 
+    suspend fun checkAllModUpdates(context: Context, gameId: String): List<Pair<ModItem, ModSearchFile>> =
+        checkGameBananaUpdates(context, gameId)
+
     suspend fun checkGameBananaUpdates(context: Context, gameId: String): List<Pair<ModItem, ModSearchFile>> =
         withContext(Dispatchers.IO) {
             val mods = scanMods(context, gameId)
-            val updates = mutableListOf<Pair<ModItem, ModSearchFile>>()
+            val candidates = mutableListOf<ModUpdateCandidate>()
             for (m in mods) {
                 val metaFile = File(m.path, ".yomi_source.json")
                 if (!metaFile.isFile) continue
                 val meta = runCatching { JSONObject(metaFile.readText(Charsets.UTF_8)) }.getOrNull() ?: continue
                 val sourceKey = meta.optString("source")
-                val modId = meta.optString("modId").ifBlank { m.sourceModId }
+                val modId = meta.optString("modId").ifBlank { m.sourceModId }.trim()
                 if (!sourceKey.equals("gamebanana", ignoreCase = true) || modId.isBlank()) continue
                 val installedTime = meta.optLong("time", meta.optLong("installedAt", 0L))
                 val installedFile = meta.optString("fileName")
+                candidates.add(ModUpdateCandidate(m, modId, installedTime, installedFile))
+            }
+            checkGameBananaUpdatesBatch(candidates, useCache = true) { modId ->
+                val encodedId = URLEncoder.encode(modId, "UTF-8")
+                HttpClientProvider.getText("https://gamebanana.com/apiv11/Mod/$encodedId/ProfilePage")
+            }
+        }
 
-                runCatching {
-                    val encodedId = URLEncoder.encode(modId, "UTF-8")
-                    val root = JSONObject(HttpClientProvider.getText("https://gamebanana.com/apiv11/Mod/$encodedId/ProfilePage"))
-                    val filesRaw = root.opt("_aFiles")
-                    val candidates = mutableListOf<Pair<Long, ModSearchFile>>()
-                    fun collectFile(fObj: JSONObject) {
-                        val name = fObj.optString("_sFile")
-                        val dlUrl = fObj.optString("_sDownloadUrl")
-                        if (name.isNotBlank() && dlUrl.isNotBlank()) {
-                            val tsMs = fObj.optLong("_tsDateAdded", 0L) * 1000L
-                            val size = fObj.optLong("_nFilesize", 0L)
-                            candidates.add(tsMs to ModSearchFile(name, dlUrl, size))
+    internal fun parseGameBananaFilesJson(rawJson: String): List<Pair<Long, ModSearchFile>> {
+        val root = JSONObject(rawJson)
+        val filesRaw = root.opt("_aFiles")
+        val candidates = mutableListOf<Pair<Long, ModSearchFile>>()
+        fun collectFile(fObj: JSONObject) {
+            val name = fObj.optString("_sFile")
+            val dlUrl = fObj.optString("_sDownloadUrl")
+            if (name.isNotBlank() && dlUrl.isNotBlank()) {
+                val tsMs = fObj.optLong("_tsDateAdded", 0L) * 1000L
+                val size = fObj.optLong("_nFilesize", 0L)
+                candidates.add(tsMs to ModSearchFile(name, dlUrl, size))
+            }
+        }
+        if (filesRaw is JSONArray) {
+            for (i in 0 until filesRaw.length()) filesRaw.optJSONObject(i)?.let(::collectFile)
+        } else if (filesRaw is JSONObject) {
+            filesRaw.keys().forEach { k -> filesRaw.optJSONObject(k)?.let(::collectFile) }
+        }
+        return candidates
+    }
+
+    internal suspend fun checkGameBananaUpdatesBatch(
+        candidates: List<ModUpdateCandidate>,
+        useCache: Boolean = true,
+        fetchProfilePage: suspend (String) -> String
+    ): List<Pair<ModItem, ModSearchFile>> {
+        if (candidates.isEmpty()) return emptyList()
+        val uniqueModIds = candidates.map { it.modId }.distinct()
+        val now = System.currentTimeMillis()
+        val batchMap = HashMap<String, List<Pair<Long, ModSearchFile>>>()
+        val toFetch = mutableListOf<String>()
+
+        for (id in uniqueModIds) {
+            val cached = if (useCache) gbUpdateCache[id] else null
+            if (cached != null && (now - cached.fetchedAtMs) in 0L until UPDATE_CACHE_TTL_MS) {
+                batchMap[id] = cached.files
+            } else {
+                toFetch.add(id)
+            }
+        }
+
+        if (toFetch.isNotEmpty()) {
+            val sem = Semaphore(4)
+            val fetchedPairs = coroutineScope {
+                toFetch.map { modId ->
+                    async {
+                        sem.withPermit {
+                            val parsed = runCatching {
+                                parseGameBananaFilesJson(fetchProfilePage(modId))
+                            }.onFailure {
+                                AppLogger.warn("checkGameBananaUpdates($modId) failed: ${it.message}")
+                            }.getOrNull()
+                            modId to parsed
                         }
                     }
-                    if (filesRaw is JSONArray) {
-                        for (i in 0 until filesRaw.length()) filesRaw.optJSONObject(i)?.let(::collectFile)
-                    } else if (filesRaw is JSONObject) {
-                        filesRaw.keys().forEach { k -> filesRaw.optJSONObject(k)?.let(::collectFile) }
+                }.awaitAll()
+            }
+            val fetchedAt = System.currentTimeMillis()
+            for ((modId, parsed) in fetchedPairs) {
+                if (parsed != null) {
+                    batchMap[modId] = parsed
+                    if (useCache) {
+                        gbUpdateCache[modId] = CachedGbFiles(fetchedAt, parsed)
                     }
-                    if (candidates.isEmpty()) return@runCatching
-                    val best = candidates.maxByOrNull { it.first } ?: candidates.first()
-                    val bestTs = best.first
-                    val bestFile = best.second
-                    val isNewer = when {
-                        installedTime > 0L && bestTs > 0L ->
-                            bestTs > installedTime || (installedFile.isNotBlank() && bestFile.name != installedFile && bestTs >= installedTime)
-                        installedFile.isNotBlank() -> bestFile.name != installedFile
-                        else -> true
-                    }
-                    if (isNewer) {
-                        updates.add(m.copy(hasUpdate = true, sourceModId = modId) to bestFile)
-                    }
-                }.onFailure {
-                    AppLogger.warn("checkGameBananaUpdates(${m.displayName}/$modId) failed: ${it.message}")
                 }
             }
-            updates
         }
+
+        val updates = mutableListOf<Pair<ModItem, ModSearchFile>>()
+        for (c in candidates) {
+            val files = batchMap[c.modId]
+            if (files == null || files.isEmpty()) continue
+            val best = files.maxByOrNull { it.first } ?: files.first()
+            val bestTs = best.first
+            val bestFile = best.second
+            val isNewer = when {
+                c.installedTime > 0L && bestTs > 0L ->
+                    bestTs > c.installedTime || (c.installedFile.isNotBlank() && bestFile.name != c.installedFile && bestTs >= c.installedTime)
+                c.installedFile.isNotBlank() -> bestFile.name != c.installedFile
+                else -> true
+            }
+            if (isNewer) {
+                updates.add(c.mod.copy(hasUpdate = true, sourceModId = c.modId) to bestFile)
+            }
+        }
+        return updates
+    }
 
     suspend fun reapplyAll(context: Context, gameId: String): Int = withContext(Dispatchers.IO) {
         val mods = scanMods(context, gameId)

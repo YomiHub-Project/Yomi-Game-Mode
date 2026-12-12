@@ -175,4 +175,118 @@ Ghi sau mỗi bước (nhịp ≤ 5 phút). Giờ Việt Nam (UTC+7).
 - Android L3 (putIfAbsent API 23) + L4 (lint) sửa, APK build lại; Note 9 + emulator API 23 ĐẠT. Kiểm thử cài trên máy thật ĐẠT (MSI↔Setup chặn chéo, gỡ giữ Data, appx). Sandbox bị Smart App Control chặn (ghi README).
 - Gói Linux xong. README/RELEASE_NOTES điền SHA-256; TECHNICAL_UPDATE_NOTES 0.0.9 (3 bản); A.I Brain 89–112 (3 bản); tests/test app/0.0.9/windows (7 ảnh + video đã làm mờ + log).
 - Tiếp: commit + push (GitHub Desktop) → 40_TAO_RELEASE_009.bat → kiểm tra → dọn máy.
-- 07:29 [Claude] Kiem tra Release v0.1.0: 14 tep uploaded, 12/12 SHA-256 khop + SHA256SUMS khop, 12 link README 302 -> asset, About 20 repo khop. Ghi TECHNICAL_UPDATE_NOTES, day bang GitHub Desktop.
+
+## 2026-12-02 07:55 (Claude) — v0.0.9 ĐÃ PHÁT HÀNH
+- Release v0.0.9: 15/15 tệp, latest, digest SHA-256 khớp. Commit 36dc8eb + f98c70c. Website Tải về v0.0.9 (4a76e1a). Mod-Fix cd258ea + Release external-tools-2026.12.02.
+- Đã dọn: Output 0.0.1–0.0.8 + Output\QA (thư mục build), yh\modfix_x, qa_apk009, qa_video009, adb_*; log QA tạm. Giữ: các bản cũ đang được git theo dõi trong GitHub\Yomi-Game-Mode\Output (xoá sẽ thành commit xoá trên GitHub).
+
+## 2026-12-02 07:55 (Claude) — quyết định chủ dự án
+- Không xoá các bản cũ trong Output/ trên GitHub (giữ nguyên).
+- GamingFix: đã được phép phân phối lại → cập nhật INFO.md, tools.json, CREDITS (Yomi-Game-Mod-Fix 701b159).
+- Để sau: chứng chỉ code-signing (Smart App Control), chạy thử Linux qua Wine.
+
+## 2026-12-03 22:40 (Claude) — rà soát thiếu sót 0.0.9 trước khi làm 0.1.0
+- Kết quả: docs/AUDIT_0.0.9_THIEU_SOT.md + docs/UPSTREAM_STATUS_2026-12-03.md (237 repo; 0.0.9 chỉ ghi 52, chưa so sánh; 110 repo chưa có trong credits.json; 6 repo có bản mới).
+- Chờ chủ dự án chốt phạm vi 0.1.0.
+
+## 2026-12-03 22:26 (Claude) — BẮT ĐẦU 0.1.0
+- Quyền: computer use (Antigravity, GitHub Desktop, Explorer, Android Studio, VS Code, PowerShell, Task Manager, VS Installer, Settings) + clipboard + xoá tệp 6 thư mục + GitHub push (Yomi-Game-Mode). Nhắc tiến độ 02:51.
+- 22:25 chủ dự án: bỏ Codex (hết token) → chia Claude + Antigravity. SPEC_0.1.0 + HANDOFF_ANTIGRAVITY_0.1.0 (A Android, B WebView2) + core.h 0.1.0 đã ghi.
+- Tiếp: gửi /swarm cho Antigravity; Claude làm extstore.cpp + repo extension + upstream.
+- 22:29 (Antigravity) Bat dau 0.1.0: doc SPEC/HANDOFF/core.h, cap nhat hop dong Android Models/Gradle/YomiApp
+- 22:30 (Claude) extstore.cpp (kho SHA-256) + extensions.cpp schema 2 + SelftestV10 + script build/NSIS/appx/rc/Linux lên 0.1.0 (WebView2Loader.dll đóng gói kèm). Tiếp: kiểm tra MSVC + tách mã extension.
+- 22:32 (Antigravity) B1 xong: tai Microsoft.Web.WebView2 1.0.4370.26 SDK vao third_party\webview2\; dang doi 3 worker Android
+- 22:36 (Claude) A.I Brain: thêm bài học 113 (xin đủ quyền một lượt) vào 04/08/02 (3 bản). Đang: tách mã extension (14 repo), hashdb/hashfix từ gói, sắp xếp nhân vật A–Z.
+- 22:40 (Antigravity) Dang kiem tra tien do swarm (w-a1-a2, w-a3-a4, w-a5, w-b2-webview, w-b3-b4-search)
+- 22:44 (Claude) 14 repo extension: data/ + src/ + manifest files[] (28 tệp, 15 đối tượng — menu_mods dùng chung) + README Standard + CREDITS; credits.json +111 mục (253); LoL bỏ siu_434-lite; mã Genshin (gitools/ui_gitools/gi41/gi72) chuyển sang repo gi, build lấy theo extensions.lock (fetch_ext_src.ps1). hashdb/hashfix đọc từ gói; nhân vật sắp A–Z (IMM 4.8.9).
+- 22:47 (Antigravity) MSVC /c x86+x64 webview.cpp+search.cpp+ui_search.cpp DAT (0 loi); Android compileDebug/Release DAT, dang sua 1 unit test ExtensionStore
+- 22:47 (Claude) UPSTREAM_CHECK_0.1.0 (237 repo: 45 không đổi, 180 baseline mới, 6 có cập nhật, 6 không truy cập); fps.json games{} 14 game; 5 repo vệ tinh + website đã push. About repo: proxy chặn ghi cài đặt → chuẩn bị script cho chủ dự án. Đang: build Windows 0.1.0 lần 1.
+- 22:51 (Antigravity) Tat ca worker A1-A5 va B1-B4 da hoan tat, YomiUnitTest 9/9 PASS; dang chay lintRelease + assembleRelease
+- 22:58 (Claude) Build 0.1.0 lần 1: ext-src 4 tệp tải + SHA-256 OK; x86 link OK (2 390 016 B, gồm extstore/webview/gitools từ repo gi); đang x64/ARM64. EXTENSION_GUIDE mục 12, GITHUB_ABOUT_0.1.0 + QA\42 (About 20 repo), QA\40_TAO_RELEASE_010, QA\50_PORTABLE_010_MOI.
+- 23:00 (Claude) [nhịp 5 phút] Build Windows 0.1.0 lần 1 đang chạy (x86 xong, x64/ARM64 tiếp); Antigravity đang lintRelease + assembleRelease. Chủ dự án nhắc 22:59: ghi tiến độ ≤ 5 phút/lần.
+- 23:01 (Claude) [nhịp 5 phút] Build x64 đang chạy; viết RELEASE_NOTES_v0.1.0 (nháp). Antigravity: worker w-a5 lỗi Verification Required (lệnh Gradle dài) → chủ dự án cho tiếp tục.
+- 23:03 (Antigravity) Gradle testDebugUnitTest + lintRelease + assembleRelease BUILD SUCCESSFUL; kiem tra apksigner va copy 3 APK ra Output
+- 23:06 (Antigravity) 3 APK 0.1.0 dat apksigner (v1+v2), lintRelease 0 NewApi; dang QA tren Galaxy Note 9 va emulator API 23
+- 23:07 (Claude) [nhịp 5 phút] Build x64 gần xong (đã qua selftest_v7.cpp), tiếp ARM64 + selftest.
+- 23:09 (Claude) [nhịp 5 phút] Build x64 OK (3 137 024 B); đang ARM64. Antigravity: QA Android trên Note 9 + emulator API 23.
+- 23:11 (Claude) [nhịp 5 phút] Build ARM64 đang chạy/selftest.
+- 23:13 (Antigravity) HOAN TAT A1-A7 va B1-B5: QA Note 9 + Emulator API 23 dat (0 crash, 3 APK ky Output\), MSVC /Zs+/c x86+x64 dat, da ghi ANTIGRAVITY 0.1.0 ANDROID DONE & WEBVIEW DONE vao HANDOFF
+- 23:14 (Claude) Build 1: x86/x64/ARM64 OK; selftest 1 FAIL 'version 0.0.9' (main.cpp:816 so chuỗi cứng — lặp bài học L1) → sửa; mọi mục v10/ExtStore/WebView PASS. Chạy build 2 (all: build+package).
+- 23:15 (Claude) Antigravity xong Phần A + B (ANDROID DONE, WEBVIEW DONE; Note 9 + API 23: 0 crash, Menu Mods 35/51). Giao đợt 2 (C1 GameBanana sort IMM 4.8.9 + ZZZ nhóm nhân vật; C2 Android sửa skin GI từ gói; C3 mã Android riêng game; C4 build lại APK). Build Windows 2 (all) đang chạy.
+- 23:17 (Claude) [nhịp 5 phút] Build 2 đang chạy; credits ghi Microsoft.Web.WebView2 1.0.4370.26 (theo yêu cầu Antigravity).
+- 23:18 (Claude) [nhịp 5 phút] Build 2: x64 đang chạy. Linux: appimagetool tải về bị chặn chạy (tệp thực thi chưa tin cậy) → 0.1.0 chỉ phát hành tar.gz Linux, báo chủ dự án.
+- 23:21 (Antigravity) Bat dau Dot 2: giao w-c1-win (C1 IMM 4.8.9 sort + ZZZ categories) va w-c2-c3-and (C2/C3 GI 4.1/7.2 ExtensionStore + extension-src/gi)
+- 23:21 (Claude) [nhịp 5 phút] Build 2: x86 + x64 OK, đang ARM64.
+- 23:24 (Claude) Build 2: selftest ALL PASSED x64+x86; Setup 5 254 600 B; Portable x86/x64/arm64 OK; appxbundle LỖI (appx\BUILD_APPXBUNDLE.bat ghi cứng 0.0.9 → tạo nhầm tệp 0.0.9) → sửa script, xoá tệp sai, chạy lại package (QA\72).
+- 23:26 (Antigravity) [nhip 5 phut] w-c1-win bao xong C1; dang kiem tra tien do w-c2-c3-and
+- 23:26 (Claude) Package OK: Setup 5 254 600, appxbundle 8 222 204, MSI x64/x86/arm64 (Valid), Portable 3 kiến trúc. Bắt đầu QA giao diện Portable x64 có quay video (ffmpeg).
+- 23:28 (Claude) A.I Brain: bổ sung bài học 113 — xin quyền app đang kiểm thử (Portable/Setup/appx exe, msedgewebview2, cmd) ngay từ đầu. QA: cài tất cả extension đang chạy; lỗi QA #1 thanh tải hiện tên <sha256>.part thay vì tên tệp.
+- 23:29 (Antigravity) C1 MSVC /Zs+/c x86+x64 DAT; C2/C3 GiModFixer + extension-src/gi da viet, dang chay testDebugUnitTest + lintRelease + assembleRelease
+- 23:33 (Claude) QA Portable x64: cài 14 extension (15 stored / 13 reuse, kho 132 KB) ĐẠT; Tìm mod GameBanana (Mới cập nhật, chi tiết) ĐẠT; ModDB WebView2 qua Cloudflare tự động ĐẠT; RuneForge tải .fantome trong app → cài AssetMods\lol + .yomi_source.json ĐẠT. Lỗi: #1 thanh tải hiện tên <sha256>.part (Claude), #2 chưa có thống kê kho/Dọn kho trong Cài đặt (Claude), #3 WebView thanh trạng thái 'Không tải được trang' còn sót (Antigravity), #4 WebView thanh tải đứng 0% (Antigravity).
+- 23:33 (Claude) Sửa QA #1 (extstore: tải về Temp\ext\<sha12>\<tên tệp>) + #2 (Cài đặt → Extension: thống kê kho SHA-256). Ghi #3/#4 vào HANDOFF cho Antigravity.
+- 23:38 (Antigravity) [nhip 5 phut] Dang cho Gradle testDebugUnitTest + lintRelease + assembleRelease Dot 2 hoan tat
+- 23:38 (Claude) QA tiếp: Cài đặt thu gọn ĐẠT, FPS đọc danh mục trực tuyến ĐẠT (lỗi #5 dòng bị cắt mất trạng thái 14 game → sửa: trạng thái lên đầu), Giới thiệu đủ 8 chức năng + Dự án GitHub đã sử dụng ĐẠT. Đồng bộ sửa #1 #2 #5 + credits WebView2 1.0.4370.26. Chờ Antigravity đợt 2 rồi giao #3 #4, build cuối.
+- 23:39 (Antigravity) Gradle Dot 2 BUILD SUCCESSFUL; dang kiem tra lint, apksigner, copy 3 APK va QA Note 9 + emulator API 23 (-no-window)
+- 2026-12-03 23:42 [Claude] Mat ket noi may ~23:39, da backup code 0.1.0 len nhanh wip/0.1.0 (526a180). Ket noi lai, kiem tra Antigravity dot 2.
+- 23:43 [Claude] Nhan QA #3 #4 (webview.cpp) thay Antigravity (dang QA APK): bo qua dieu huong bi huy (Cloudflare), co navFailed xoa khi co tieu de; FinishWebDownload + PollWebDownload 250ms. Tiep: build cuoi 71_BUILD_ALL_010.
+- 23:49 [Claude] Dang build cuoi 71_BUILD_ALL_010 (x64 xong compile, dang link); dong bo webview.cpp vao repo cloud.
+- 23:50 (Antigravity) Hoàn tất đợt 2 (C1-C4): IMM 4.8.9 + ZZZ categories (Win), GI 4.1/7.2 + hashfix.csv từ ExtensionStore + android/extension-src/gi, 3 APK 0.1.0 (12/12 unit test, 0 NewApi), QA Note 9 + API 23 (0 crash), ghi ANTIGRAVITY 0.1.0 ĐỢT 2 DONE.
+- 23:52 [Claude] Build cuoi DAT: exit=0, SELFTEST ALL PASSED (0 failures), Setup 5 279 680, appxbundle 8 255 973, MSI x64/x86/arm64 ky Valid, Portable x3; 3 APK Antigravity co san. Tiep: QA lai #3 #4 tren Portable moi.
+- 23:58 [Claude] QA lai Portable moi: #1 DAT (ten tep that), #3 DAT (ModDB trang thai = URL), #4 DAT (RuneForge 'Da tai xong 1,0 MB' + cai OK). Phat hien #6: RuneForge (SPA) trang thai ket 'Dang khoi tao trinh duyet' -> sua (statusStale xoa khi co tieu de). Build lai.
+- 00:06 [Claude] Dong bo Android (Antigravity dot 2) + search/ui_search vao repo cloud; GiModFixer.kt -> Genshin repo src/android (b05ed33), bo android/extension-src trung lap. Cho build lan 2 (#6).
+- 05:56 [Claude] Build lan 2 (#6) DAT: SELFTEST ALL PASSED, COMPLETED SUCCESSFULLY. Quyen dieu khien may het han -> xin lai (cho duyet ~3 gio). Giao Antigravity dot 3 (D1-D4: bo android/extension-src, anh/video Android an thong tin, NOTES_ANDROID, SHA-256 APK).
+- 06:00 (Antigravity) Bat dau dot 3 (D1-D4): xoa android\extension-src, gom + che QA Android vao tests\test app\0.1.0\android, viet docs\NOTES_ANDROID_0.1.0.md + SHA-256 3 APK.
+- 06:02 (Antigravity) ANTIGRAVITY 0.1.0 ĐỢT 3 DONE — D1 xoa android\extension-src, D2 gom + che 21 anh + 4 video + 4 log QA Android vao tests\test app\0.1.0\android\ + README.md, D3+D4 viet docs\NOTES_ANDROID_0.1.0.md kem SHA-256 3 APK.
+- 06:10 [Claude] QA #6 DAT tren Portable build cuoi. Linux tar.gz + SHA256SUMS 12 tep. Day main 7a02bb0 + 488145f (src, android, Output 0.1.0, tests/test app/0.1.0 windows+android da che thong tin, README, TECHNICAL_UPDATE_NOTES, A.I Brain). Release: phien cloud bi 403 -> cho chu du an chay QA\40_TAO_RELEASE_010.bat (da bo AppImage khoi danh sach).
+- 06:41 [Claude] Viet QA\64_KIEM_THU_CAI_DAT_010_ADMIN.bat (Setup /S -> kiem tra + selftest -> go; MSI x64 -> kiem tra -> go; appxbundle). Chay, cho chu du an bam UAC.
+- 06:44 [Claude] Cai/go may that DAT: Setup /S (0.1.0, Valid, selftest 0, go sach), MSI x64 (selftest 0, go sach), appxbundle 0.1.0.0 Ok + mo app duoc. Day faf87f6. Con: Release (40_TAO_RELEASE_010.bat) + About (42) do chu du an chay.
+- 07:18 [Claude] Ban sao D:\GitHub\Yomi-Game-Mode dua ve khop GitHub faf87f6 (git bundle + reset), them vao GitHub Desktop, Fetch: khop. Don cuc bo: Output\old_0.0.1-0.0.9, Output\QA (video tho, portable test), _sync, QA\0.1.0 (anh/video Android chua che), log cai dat (da len tests/).
+- 07:20 [Claude] Day 5df078a (bai hoc A.I Brain) bang GitHub Desktop tren may: DAT. Con: chu du an chay QA\40_TAO_RELEASE_010.bat + QA\42_CAP_NHAT_ABOUT_010.bat.
+- 07:28 (Antigravity) Release v0.1.0 DA TAO (id=468527946, Latest, 14/14 asset dung size & khop SHA-256) + cap nhat About 20/20 repo [OK] qua QA\40_TAO_RELEASE_010.bat & QA\42_CAP_NHAT_ABOUT_010.bat.
+- 07:30 [Claude] Kiem tra Release v0.1.0: 14 tep, 12/12 SHA-256 khop, link README OK, About 20 repo khop. Phien 0.1.0 HOAN TAT.
+- 07:44 [Claude] Don not ban cu tren may: build\BUILD_LOG_0.0.x, build\linux 0.0.5.1, QA\*009*, TAO_RELEASE_v0.0.1.bat, anh QA 0.0.9 trong Claude outputs.
+
+## Phien 0.1.1 — 12/12/2026 (Claude dieu phoi + Google Antigravity `/swarm`)
+- 15:10 [Claude] Bat dau 0.1.1. Da doc 2 sheet (Feature Check / Update Apps 25 dong / Update Extensions 16 dong / Website Update / Website Game Mod 15 nguon / Menu Mods 51 muc), sheet kich thuoc logo, 13 tep A.I Brain, TECHNICAL_UPDATE_NOTES (0.1.0), PROGRESS, NOTES_ANDROID_0.1.0 (tom tat Antigravity dot 1-3).
+- 15:10 [Claude] Hien trang: 0.1.0 HOAN TAT 04/12 07:30 (Release v0.1.0 14 tep, About 20 repo). Repo D:\GitHub\Yomi-Game-Mode = 107264f. Khong co viec 0.1.1 nao bat dau tu truoc. Con treo tu 0.1.0: Win7/ARM64/Linux that chua kiem; AppImage bi chan (chi tar.gz).
+- 15:10 [Claude] Tiep: xin quyen (GitHub, dieu khien may, clipboard, Coc Coc, Antigravity, cmd/PowerShell, VS/VS Code/Android Studio, Cai dat), chia viec /swarm cho Antigravity.
+- 15:25 [Claude] Quyen: dieu khien may 15 ung dung (Antigravity, Coc Coc, cmd, PowerShell, Cai dat, Explorer, GitHub Desktop, VS Code, Android Studio, VS Installer, Notepad, Task Manager, ChatGPT, Snipping Tool, Git) + clipboard doc/ghi + phim he thong: DA CAP. GitHub: repo Yomi-Game-Mode gan vao phien (push), clone cloud 107264f.
+- 15:25 [Claude] Antigravity da tu lap ke hoach 0.1.1 (dang cho xac nhan). Viet docs/HANDOFF_ANTIGRAVITY_0.1.1.md: Antigravity = Android (A1-A6) + upstream/repo phu/website (C1-C3); Claude = Windows + build + QA + Release.
+- 15:15 (Antigravity) Khoi dong /swarm 0.1.1: chia 3 worker song song (w-android-core A1-A4, w-upstream-repos C1-C2, w-website C3).
+- 15:18 (Antigravity) [w-upstream-repos] Doc xong 13 tep A.I Brain + TECHNICAL_UPDATE_NOTES + UPSTREAM_CHECK_0.1.0 (237 repo) + github_full_sheets; bat dau quet git ls-remote 237 repo (C1).
+- 15:18 [Claude] Doi chieu sheet: 15 nguon web, Gioi thieu 8 muc, Menu Mods du; sua nhan 'Tai lieu MMT/MIMITools' theo sheet. Glacier: chi exe + anti-ban.json -> giu khong tich hop. Phien ban 0.1.1 (core.h, main.cpp selftest, app/loader.rc, NSIS, appx bat+3 manifest, Linux, build/package/msi ps1, BUILD_WIN_0.1.1.bat). Logo: tools_src/gen_logo_assets.py tu Yomi-Logo 2048px -> app.ico 10 co (132 KB, truoc 166 KB), appx 72 anh (scale/targetsize, Square71/310, SplashScreen) + makepri, res/brand, linux/icons.
+- 15:20 (Antigravity) [w-upstream-repos] Da quet xong 237/237 repo (195 khong doi, 33 co commit/release moi, 9 loi/khong truy cap), lay xong chi tiet GitHub API va clone sach 18/18 repo ve tinh.
+- 15:20 (Antigravity) [w-website] C3 Yomi-Website 0.1.1 HOAN TAT: cap nhat game-mod/{index,download,guide,privacy}.html + assets/gm.js len v0.1.1 (14 link tai ve + SHA256SUMS_v0.1.1.txt, khoi Moi trong 0.1.1, kiem tra extensions.json 14 game); chay verify_website.py DAT (0 link hong, HTML/JSON hop le); push main Yomi-Website commit 1147c02.
+- 15:24 (Antigravity) [w-upstream-repos] Hoan tat C1: ghi docs/UPSTREAM_CHECK_0.1.1.md (237 repo: 195 khong doi, 33 cap nhat, 9 404) sang ca 2 thu muc va cap nhat muc Yeu cau gui Claude trong HANDOFF_ANTIGRAVITY_0.1.1.md.
+- 15:20 (Antigravity) [w-android-core] Hoan tat A1 (versionCode 11 / 0.1.1) + A2 (loc texture, multi-preview UI, batch GameBanana Semaphore(4), giam xung dot 3Dmigoto, Endfield check, BA Unity6 hex32, optimizeModInis + tests).
+- 15:20 [Claude] Windows: FindPreviewImages (loc texture rac, preview/screenshots, GIF), anh GIF dong (GDI+ FrameDimensionTime, timer theo do tre khung), bam anh = anh xem truoc ke tiep (huy hieu i/n), o Sap xep (Ten A-Z / Moi cap nhat / Phu hop nhat / Dang bat truoc, luu config sortMode), quet thu muc FindExInfoBasic + LARGE_FETCH (mods.cpp, util.cpp).
+- 15:26 (Antigravity) [w-upstream-repos] Hoan tat C2: kiem tra README Standard + sinh lai CREDITS.md va push 18/18 repo ve tinh (Yomi-Game-Mod-FPS ghi nhan genshin-fps-unlock v3.6.0 HDR persistence); viet docs/GITHUB_ABOUT_0.1.1.md (20 repo) + QA/42_CAP_NHAT_ABOUT_011.* + about_011.json (dong bo ca 2 thu muc).
+- 15:23 [Claude] Them selftest 0.1.1 (danh sach anh xem truoc). Kiem cu phap MinGW (mods/ui_game/main/util/config) DAT. Chuan bi build: QA\71_BUILD_ALL_011.bat.
+- 15:23 (Antigravity) [w-android-core] Hoan tat A3 (15 PNG mipmap + foreground 59.3-60.0% <= 61%), dang chay Gradle testDebugUnitTest + lintRelease + assembleRelease (0.1.1).
+- 15:24 [Claude] Bat dau build 0.1.1 (nhap dup QA\71_BUILD_ALL_011.bat trong Explorer). Log build\BUILD_LOG_0.1.1.txt.
+- 15:26 (Antigravity) [w-android-core] Sua assertion linesRemoved (3 dong trong -> con 2 = xoa 1) trong YomiUnitTest.kt:714 (17/18 test da pass), chay lai testDebugUnitTest + lintRelease + assembleRelease.
+- 15:27 [Claude] Xu ly yeu cau Antigravity (ban sao cloud, cho build xong moi chep): #174 xung dot gia (chi tinh section co lenh override, bo qua allow_duplicate_hash) + selftest; #183 tu khoa loc texture IMM + thumb/cover; #184 kiem tra cap nhat GameBanana 4 luong; #173 kiem tra tuong thich Endfield chi doc trong Don & kiem tra mod; credits.json 3 repo 404 -> Unavailable. Khong ap dung: Endfield d3dcompiler (Yomi khong xoa tep game), FPS HDR (ban .NET; Yomi dung ban native). BA Unity6 hex32 -> ROADMAP (doi ten khong du, can dong goi lai bundle).
+- 15:31 (Antigravity) [w-android-core] Hoan tat A1-A4: 18/18 unit test PASS, lintRelease 0 loi (0 NewApi), apksigner v1+v2 Verified (CN=Yomi-Project) cho ca 3 APK 0.1.1, da chep sang Output\.
+
+- 15:36 (Antigravity) [w-android-qa] Khoi dong emulator OOS_Android6_API23 (boot xong), tao thu muc QA\0.1.1\android\{note9,api23,logs}, cai dat 0.1.1-arm64-v8a.apk len Note 9 (281038ac31217ece) va bat dau kiem thu UI + chup/che thanh trang thai.
+- 15:36 [Claude] BUILD 1 0.1.1 DAT (exit=0, selftest x64/x86 exit=0, Setup 5.32 MB, MSI x3, Portable x3, appxbundle 13.65 MB vi bo anh Appx). Rut bo anh Appx 3.5 -> 1.3 MB/kien truc. Chep dot 2 vao src, sinh lai credits_data.inc. Build 2.
+- 15:37 [Claude] Script QA 0.1.1: 50_PORTABLE_011_MOI, 54 do khoi dong 0.1.0 vs 0.1.1 (tai 0.1.0 tu Releases), 64_KIEM_THU_CAI_DAT_011_ADMIN; mod thu Output\QA\testmods_011 (nhieu anh + GIF + texture rac, xung dot that/gia, Endfield loi).
+
+- 15:40 (Antigravity) [w-android-qa] Note 9: xac minh Kho Extension SHA-256 + GC (8 tep 73,6 KB, 1 dung chung, tiet kiem 4,9 KB), nhap mod thu Endfield, loc texture diffuse.png + multi-preview 1/2 -> 2/2. API 23: xac minh TLS Kho Extension v1.1.0 + dedup GI/HI3 (7 tep 73,2 KB).
+
+- 15:44 (Antigravity) [w-android-qa] Note 9: kiem tra optimizeModInis (tiet kiem 8 B, giu .yomi.bak), kiem tra xung dot (0 loi gia), Endfield compat check (phat hien missing.dds chi doc), Search IMM + multi-preview 1/6 -> 2/6. API 23: kiem tra Search IMM, Danh muc truc tuyen, Gioi thieu 0.1.1 va quay video 20s.
+- 15:45 [Claude] Chu du an bao extension co update -> kiem tra 14 repo: deu moi hon extensions.lock (schema2 manifest 03/12 + CREDITS 12/12, GI them GiModFixer.kt Android), src/windows KHONG doi, files[] ghim theo commit -> SHA van khop. Importer: ZZMI-Package v1.5.3, XXMI-Libs v1.4.6 (app tai ban moi nhat luc cai). Ghi vao UPSTREAM_CHECK_0.1.1.md.
+
+- 15:48 (Antigravity) [w-android-qa] Hoan tat A5 & A6: Note 9 (14 anh + 1 video 45s che thanh trang thai h=88 + logcat 0 FATAL/NSME), API 23 (6 anh + 1 video 20s che thanh trang thai h=66 + logcat 0 FATAL/NSME, da tat emulator), luu QA\0.1.1\android\; viet & dong bo docs\NOTES_ANDROID_0.1.1.md sang ca 2 thu muc.
+- 15:48 (Antigravity) ANTIGRAVITY 0.1.1 ANDROID DONE (A1-A6: 18/18 unit test, lintRelease 0 loi, apksigner v1+v2 Verified, 3 APK 0.1.1 tai Output\, QA Note 9 + API 23 dat, NOTES_ANDROID_0.1.1.md)
+- 15:48 (Antigravity) ANTIGRAVITY 0.1.1 REPOS DONE (C1-C3: UPSTREAM_CHECK_0.1.1.md, 18 repo ve tinh Standard README + CREDITS, GITHUB_ABOUT_0.1.1.md + QA/42_*011*, Yomi-Website 1147c02)
+- 15:52 [Claude] QA Portable x64 build 2 (video phan 1): cai 14 extension, GIMI 8.94 + XXMI v1.4.6 (moi nhat), nhap 3 mod, xung dot 1 (deadbeef, cafebabe khong bao) DAT, anh xem truoc 1/3..3/3 + GIF dong DAT, sap xep 4 kieu DAT, Endfield kiem tra 3 loi DAT, giao dien toi DAT, Gioi thieu 8 muc + kiem tra cap nhat DAT, Tim mod GameBanana + tai/cai DAT, kiem tra cap nhat mod (4 luong) DAT. Loi: #1 thanh tai hien 'lol.png.part', #2 cover.jpg dung truoc preview.png, #3 bo loc Du an GitHub thieu 'Khong con'.
+- 15:53 [Claude] Sua QA #1 (net.cpp: thanh tai hien ten that, bo .part/.tmp), #2 (mods.cpp: preview > thumb > cover > con lai; selftest them cover.jpg), #3 (ui_settings.cpp: bo loc 'Khong con ton tai'). Cu phap DAT. Build 3.
+- 16:09 [Claude] Build 3 FAIL selftest v7 ReShade do game gia GenshinImpact.exe (QA) con chay -> QA\8b_DONG_GAME_GIA_VA_BUILD_011.bat dong game gia + build 4: selftest x64 exit=0. Video QA phan 1 da che (chat Claude, tai khoan OneDrive, ten dien thoai) -> qa011_windows_part1.mp4 (4.2 MB).
+- 16:13 (Antigravity) Bat dau Dot 2 (C4 dong bo CREDITS.md/credits.html tu credits.json moi + C5 cap nhat ROADMAP.md): giao w-credits-sync & w-roadmap.
+- 16:14 (Antigravity) [w-roadmap] Hoan tat C5: bo sung 4 muc (#34-#37) vao docs/ROADMAP.md (dong bo ca 2 ban giong het nhau tung byte, 6790 bytes, UTF-8 khong BOM, SHA-256 A2DB2692040D861F8F2F8BEAD46A817C483480B01E73D8CB270E4610EDF85E14).
+- 16:16 (Antigravity) [w-credits-sync] Hoan tat C4 (Dot 2): pull 19/19 repo sach, chay gen_credits.py tu docs/credits.json (2026-12-12) cho 18 repo ve tinh (--scope) va Yomi-Website/game-mod/credits.html (--html), xac nhan 3 repo 404 (Universal-Gaming-Hub-MultiGame, The-Witcher-3-Mod-Manager, the-witcher-3-wild-hunt-remastered-mod-menu) chuyen Unavailable + giu nguyen cau truc HTML; commit & push origin main ca 19/19 repo (0 repo khong doi).
+- 16:16 (Antigravity) ANTIGRAVITY 0.1.1 DOT 2 DONE (C4: gen_credits.py + push 18 repo ve tinh & Yomi-Website 6be464b; C5: ROADMAP.md #34-#37 dong bo ca 2 thu muc).
+- 16:19 [Claude] QA build 4 (video phan 2): QA#1 (hi3.png/ba.png, khong con .part) DAT, QA#2 (preview.png 1/3) DAT, QA#3 (loc 'Khong con ton tai' 6 repo) DAT. UAC cai dat lan 1 khong chay (khong co log) -> cho chu du an. Khoi dong 349 -> 308 ms. Linux tar.gz 3.23 MB + install/uninstall trong VM DAT. SHA256SUMS_v0.1.1 (14 tep).
+- 16:23 [Claude] Kiem thu cai dat may that (chu du an bam UAC lan 2) DAT: Setup /S 0.1.1 Valid selftest 0 go sach; MSI x64 Valid selftest 0 go sach; appxbundle 0.1.1.0 X64 Ok + mo app (nang cap tu appx 0.1.0 giu du lieu, icon thanh tac vu moi). Video phan 2 + 3.
+- 16:27 [Claude] Dong bo vao D:\GitHub\Yomi-Game-Mode: src/res/appx/installer/linux/tools_src/docs, Output 0.1.1 (13 tep + notes + SHA256SUMS), tests/test app/0.1.1 (windows 48 tep da che, android, data, QA_scripts, README). README chi giu 0.1.1 + bang tai v0.1.1 + SHA. TECHNICAL_UPDATE_NOTES muc 0.1.1 (6 muc) ghi vao 3 ban.

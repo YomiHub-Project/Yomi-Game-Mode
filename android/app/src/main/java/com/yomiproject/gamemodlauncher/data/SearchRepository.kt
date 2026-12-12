@@ -480,7 +480,23 @@ object SearchRepository {
         }
     }
 
+    internal fun filterPreviewUrls(urls: List<String>, fallbackUrl: String = ""): List<String> {
+        val out = LinkedHashSet<String>()
+        fun addIfClean(rawUrl: String) {
+            val trimmed = rawUrl.trim()
+            if (trimmed.isEmpty()) return
+            val pathPart = trimmed.substringBefore('?').substringBefore('#')
+            val fileName = pathPart.substringAfterLast('/')
+            if (fileName.isNotEmpty() && ModRepository.isLikelyTextureImage(fileName)) return
+            out.add(trimmed)
+        }
+        for (u in urls) addIfClean(u)
+        if (out.isEmpty() && fallbackUrl.isNotBlank()) addIfClean(fallbackUrl)
+        return out.toList()
+    }
+
     private fun fallbackDetail(item: ModSearchItem): ModDetail {
+        val clean = filterPreviewUrls(listOf(item.thumbUrl))
         return ModDetail(
             item = item,
             title = item.name,
@@ -488,23 +504,24 @@ object SearchRepository {
             description = item.summary,
             category = item.category,
             url = item.url,
-            images = if (item.thumbUrl.isNotBlank()) listOf(item.thumbUrl) else emptyList()
+            images = clean,
+            previewUrls = clean
         )
     }
 
     private fun detailGameBanana(item: ModSearchItem): ModDetail {
         val root = JSONObject(HttpClientProvider.getText("https://gamebanana.com/apiv11/Mod/${enc(item.id)}/ProfilePage"))
-        val images = mutableListOf<String>()
+        val rawImages = mutableListOf<String>()
         val imgs = root.optJSONObject("_aPreviewMedia")?.optJSONArray("_aImages")
         if (imgs != null) {
             for (i in 0 until imgs.length()) {
                 val im = imgs.optJSONObject(i) ?: continue
                 val b = im.optString("_sBaseUrl").trimEnd('/')
                 val f = im.optString("_sFile").ifBlank { im.optString("_sFile530") }.ifBlank { im.optString("_sFile220") }
-                if (b.isNotBlank() && f.isNotBlank()) images.add("$b/$f")
+                if (b.isNotBlank() && f.isNotBlank()) rawImages.add("$b/$f")
             }
         }
-        if (images.isEmpty() && item.thumbUrl.isNotBlank()) images.add(item.thumbUrl)
+        val cleanImages = filterPreviewUrls(rawImages, item.thumbUrl)
 
         val files = mutableListOf<ModSearchFile>()
         val filesRaw = root.opt("_aFiles")
@@ -529,22 +546,24 @@ object SearchRepository {
             license = license,
             category = root.optJSONObject("_aCategory")?.optString("_sName")?.ifBlank { item.category } ?: item.category,
             url = root.optString("_sProfileUrl").ifBlank { item.url },
-            images = images,
+            images = cleanImages,
+            previewUrls = cleanImages,
             files = files
         )
     }
 
     private fun detailModrinth(item: ModSearchItem): ModDetail {
         val proj = JSONObject(HttpClientProvider.getText("https://api.modrinth.com/v2/project/${enc(item.id)}"))
-        val images = mutableListOf<String>()
+        val rawImages = mutableListOf<String>()
         val gal = proj.optJSONArray("gallery")
         if (gal != null) {
             for (i in 0 until gal.length()) {
                 val u = gal.optJSONObject(i)?.optString("url").orEmpty()
-                if (u.isNotBlank()) images.add(u)
+                if (u.isNotBlank()) rawImages.add(u)
             }
         }
-        if (images.isEmpty() && item.thumbUrl.isNotBlank()) images.add(item.thumbUrl)
+        val iconUrl = proj.optString("icon_url")
+        val cleanImages = filterPreviewUrls(rawImages, iconUrl.ifBlank { item.thumbUrl })
 
         val vers = JSONArray(HttpClientProvider.getText("https://api.modrinth.com/v2/project/${enc(item.id)}/version"))
         val files = mutableListOf<ModSearchFile>()
@@ -566,7 +585,8 @@ object SearchRepository {
             updated = proj.optString("updated").take(10),
             category = item.category,
             url = item.url,
-            images = images,
+            images = cleanImages,
+            previewUrls = cleanImages,
             files = files
         )
     }
@@ -607,9 +627,14 @@ object SearchRepository {
             val fn = "${item.name.ifBlank { "mod_${item.id}" }}-${fv.ifBlank { "latest" }}.zip"
             files.add(ModSearchFile(fn, u, v.optLong("file_size", 0L)))
         }
+        val bgRaw = root.optString("background")
+        val bgUrl = if (bgRaw.startsWith("/")) "https://spacedock.info$bgRaw" else bgRaw
+        val cleanImages = filterPreviewUrls(listOf(bgUrl), item.thumbUrl)
         return fallbackDetail(item).copy(
             description = stripHtml(root.optString("description")).ifBlank { item.summary },
             license = root.optString("license"),
+            images = cleanImages,
+            previewUrls = cleanImages,
             files = files
         )
     }
@@ -655,7 +680,21 @@ object SearchRepository {
             val dlUrl = if (dlJson != null) JSONArray(dlJson).optJSONObject(0)?.optString("URI").orEmpty() else ""
             if (dlUrl.isNotBlank()) files.add(ModSearchFile(n, dlUrl, f.optLong("size_kb", 0L) * 1024L))
         }
-        return fallbackDetail(item).copy(files = files)
+        val extraImages = mutableListOf<String>()
+        runCatching {
+            val infoRaw = HttpClientProvider.getText(
+                "https://api.nexusmods.com/v1/games/${enc(dom)}/mods/${enc(modId)}.json",
+                mapOf("apikey" to apiKey)
+            )
+            val picUrl = JSONObject(infoRaw).optString("picture_url")
+            if (picUrl.isNotBlank()) extraImages.add(picUrl)
+        }
+        val cleanImages = filterPreviewUrls(extraImages, item.thumbUrl)
+        return fallbackDetail(item).copy(
+            images = cleanImages,
+            previewUrls = cleanImages,
+            files = files
+        )
     }
 
     private fun detailCurseForge(item: ModSearchItem): ModDetail {

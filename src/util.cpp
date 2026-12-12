@@ -127,7 +127,7 @@ bool IStartsWith(const std::wstring& s, const std::wstring& prefix) {
 ULONGLONG DirSize(const std::wstring& dir) {
     ULONGLONG total = 0;
     WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW(JoinPath(dir, L"*").c_str(), &fd);
+    HANDLE h = FindFirstFileExW(JoinPath(dir, L"*").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);   // 0.1.1 perf
     if (h == INVALID_HANDLE_VALUE) return 0;
     do {
         if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;

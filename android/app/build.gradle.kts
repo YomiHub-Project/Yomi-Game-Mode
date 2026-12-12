@@ -31,8 +31,8 @@ android {
         applicationId = "com.yomiproject.gamemodlauncher"
         minSdk = 23
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.1.0"
+        versionCode = 11
+        versionName = "0.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -115,7 +115,7 @@ androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
             val abi = output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
-            val baseCode = 10
+            val baseCode = 11
             if (abi != null) {
                 output.versionCode.set(baseCode + (abiCodes[abi] ?: 0))
             }

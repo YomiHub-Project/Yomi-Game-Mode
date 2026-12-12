@@ -50,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -406,6 +407,9 @@ fun SearchModsScreen(
     }
 
     activeDetail?.let { d ->
+        val previewUrls = remember(d) { d.previewUrls.ifEmpty { d.images } }
+        var previewIdx by remember(d) { mutableIntStateOf(0) }
+        val safePreviewIdx = if (previewUrls.isEmpty()) 0 else previewIdx.coerceIn(0, previewUrls.lastIndex)
         AlertDialog(
             onDismissRequest = { activeDetail = null },
             title = { Text(d.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
@@ -414,17 +418,39 @@ fun SearchModsScreen(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (d.images.isNotEmpty()) {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(d.images.take(5)) { imgUrl ->
-                                AsyncImage(
-                                    model = imgUrl,
-                                    contentDescription = d.title,
-                                    modifier = Modifier
-                                        .size(width = 180.dp, height = 110.dp)
-                                        .clip(RoundedCornerShape(12.dp)),
-                                    contentScale = ContentScale.Crop
+                    if (previewUrls.isNotEmpty()) {
+                        AsyncImage(
+                            model = previewUrls[safePreviewIdx],
+                            contentDescription = d.title,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(180.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                        if (previewUrls.size > 1) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        previewIdx = if (safePreviewIdx > 0) safePreviewIdx - 1 else previewUrls.lastIndex
+                                    },
+                                    shape = RoundedCornerShape(8.dp)
+                                ) { Text("<") }
+                                Text(
+                                    text = "${safePreviewIdx + 1}/${previewUrls.size}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold
                                 )
+                                OutlinedButton(
+                                    onClick = {
+                                        previewIdx = if (safePreviewIdx < previewUrls.lastIndex) safePreviewIdx + 1 else 0
+                                    },
+                                    shape = RoundedCornerShape(8.dp)
+                                ) { Text(">") }
                             }
                         }
                     }

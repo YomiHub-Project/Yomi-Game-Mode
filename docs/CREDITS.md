@@ -3,7 +3,7 @@
 Danh sách tác giả, giấy phép và mức sử dụng của các dự án GitHub và phần mềm liên quan tới **Yomi-Game Mod Launcher**.
 Authors, licences and how each GitHub project / software is used by **Yomi-Game Mod Launcher**.
 
-- Nguồn: Google Sheet "Project GitHub" (mục XXV, Rar/Zip Unpack Project, Aniyomi/Mangayomi/Nekoyomi). Giấy phép đọc từ tệp LICENSE của từng repo ngày 2026-12-03.
+- Nguồn: Google Sheet "Project GitHub" (mục XXV, Rar/Zip Unpack Project, Aniyomi/Mangayomi/Nekoyomi). Giấy phép đọc từ tệp LICENSE của từng repo ngày 2026-12-12.
 - **Đã tích hợp** = tính năng được viết lại/dùng trong app; **Tham khảo** = chỉ học ý tưởng/định dạng, không chép mã; **Không tích hợp** = loại vì an toàn (cheat, bot, tiêm DLL, can thiệp anti-cheat, bẻ khoá) hoặc không liên quan; **Đi kèm** = phát hành cùng app.
 - Tên, logo và nhãn hiệu game thuộc về chủ sở hữu tương ứng; dự án không liên kết với các nhà phát hành game.
 
@@ -319,7 +319,7 @@ Authors, licences and how each GitHub project / software is used by **Yomi-Game 
 
 | Dự án / Project | Tác giả / Author | Giấy phép / License | Trạng thái / Status | Ghi chú / Notes |
 |---|---|---|---|---|
-| [laneiguanacanopy/Universal-Gaming-Hub-MultiGame](https://github.com/laneiguanacanopy/Universal-Gaming-Hub-MultiGame) | laneiguanacanopy | Không có LICENSE | Tham khảo / Reference | chỉ có README (ý tưởng hub đa game) / README only (multi-game hub idea) |
+| [laneiguanacanopy/Universal-Gaming-Hub-MultiGame](https://github.com/laneiguanacanopy/Universal-Gaming-Hub-MultiGame) | laneiguanacanopy | 404 (repo không còn) | Không còn tồn tại / Unavailable | repo đã bị xoá, 404 (kiểm tra 12/12/2026) / repo deleted, 404 (checked 2026-12-12) |
 
 ## Genshin Utility
 
@@ -390,12 +390,12 @@ Authors, licences and how each GitHub project / software is used by **Yomi-Game 
 | [Ferroxius/Smooth-GUI-for-Witcher-3-Complete-Edition](https://github.com/Ferroxius/Smooth-GUI-for-Witcher-3-Complete-Edition) | Ferroxius | Không có LICENSE | Tham khảo / Reference | mod mẫu để thử cài đặt / sample mod for install tests |
 | [Systemcluster/The-Witcher-3-Mod-manager](https://github.com/Systemcluster/The-Witcher-3-Mod-manager) | Systemcluster | BSD-2-Clause | Tham khảo / Reference | tham khảo trình quản lý mod W3 / reference W3 mod manager |
 | [Systemcluster/w3modmanager](https://github.com/Systemcluster/w3modmanager) | Systemcluster | BSD-2-Clause | Tham khảo / Reference | tham khảo bố cục mods\ / dlc\ (assetWrap của w3) / reference for the mods\ / dlc\ layout (w3 assetWrap) |
-| [TorrentFlamingo/The-Witcher-3-Mod-Manager](https://github.com/TorrentFlamingo/The-Witcher-3-Mod-Manager) | TorrentFlamingo | MIT | Tham khảo / Reference | tham khảo trình quản lý mod W3 / reference W3 mod manager |
+| [TorrentFlamingo/The-Witcher-3-Mod-Manager](https://github.com/TorrentFlamingo/The-Witcher-3-Mod-Manager) | TorrentFlamingo | 404 (repo không còn) | Không còn tồn tại / Unavailable | repo đã bị xoá, 404 (kiểm tra 12/12/2026) / repo deleted, 404 (checked 2026-12-12) |
 | [YomiHub-Project/The-Witcher-3-Mod-Tool-Yomi](https://github.com/YomiHub-Project/The-Witcher-3-Mod-Tool-Yomi) | YomiHub-Project | GPL-3.0 | Đã tích hợp / Integrated | repo extension w3 của dự án / project w3 extension repo |
 | [diwashrestha/WitcherAPI](https://github.com/diwashrestha/WitcherAPI) | diwashrestha | Không có LICENSE | Không tích hợp / Not integrated | API dữ liệu cốt truyện, không liên quan mod / lore data API, unrelated |
 | [djkovrik/W3ModMerger](https://github.com/djkovrik/W3ModMerger) | djkovrik | Không có LICENSE | Tham khảo / Reference | tham khảo gộp script / reference: script merging |
 | [exscape/SmoothUIRemastered](https://github.com/exscape/SmoothUIRemastered) | exscape | MIT | Tham khảo / Reference | mod mẫu để thử cài đặt / sample mod for install tests |
-| [glaze81/the-witcher-3-wild-hunt-remastered-mod-menu](https://github.com/glaze81/the-witcher-3-wild-hunt-remastered-mod-menu) | glaze81 | MIT | Không tích hợp / Not integrated | mod menu can thiệp gameplay (quy tắc dự án: không cheat/mod menu) / gameplay mod menu (project rule: no cheats/mod menus) |
+| [glaze81/the-witcher-3-wild-hunt-remastered-mod-menu](https://github.com/glaze81/the-witcher-3-wild-hunt-remastered-mod-menu) | glaze81 | 404 (repo không còn) | Không còn tồn tại / Unavailable | repo đã bị xoá, 404 (kiểm tra 12/12/2026) / repo deleted, 404 (checked 2026-12-12) |
 | [rejuvenate7/WitcherNativeBridge](https://github.com/rejuvenate7/WitcherNativeBridge) | rejuvenate7 | MIT | Tham khảo / Reference | tham khảo / reference |
 | [slackhideo/w3-modding](https://github.com/slackhideo/w3-modding) | slackhideo | MIT | Tham khảo / Reference | tài liệu mod W3 / W3 modding notes |
 | [stefan3372/The-WItcher-3-Mod-manager](https://github.com/stefan3372/The-WItcher-3-Mod-manager) | stefan3372 | Không có LICENSE | Tham khảo / Reference | tham khảo trình quản lý mod W3 / reference W3 mod manager |

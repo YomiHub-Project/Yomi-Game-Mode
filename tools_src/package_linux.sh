@@ -4,7 +4,7 @@
 #   Output/YomiGameModLauncher-<ver>-x86_64.AppImage        (when appimagetool is available: APPIMAGETOOL=/path)
 # The app itself is the signed Windows x64 build; on Linux it runs through Wine/Proton (see docs/LINUX.md).
 set -euo pipefail
-VER="${1:-0.1.0}"
+VER="${1:-0.1.1}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ZIP="$ROOT/Output/YomiGameModLauncher-$VER-Portable-x64.zip"
 WORK="$ROOT/build/linux"
@@ -20,6 +20,7 @@ cp -rf "$SRC"/* "$WORK/$NAME/app/"   # 0.0.5: + 7z/ (7zz.exe) and docs/ subfolde
 for f in yomi-game-mod-launcher.sh install.sh yomi-game-mod-launcher.desktop yomi-game-mod-launcher.png; do
     cp -f "$ROOT/linux/$f" "$WORK/$NAME/"
 done
+mkdir -p "$WORK/$NAME/icons" && cp -f "$ROOT/linux/icons/"*.png "$WORK/$NAME/icons/"   # 0.1.1 logo sizes
 cp -f "$ROOT/docs/LINUX.md" "$WORK/$NAME/README-LINUX.md"
 cp -f "$ROOT/LICENSE" "$WORK/$NAME/"
 chmod -R u=rwX,go=rX "$WORK/$NAME"                     # files copied from Windows/NTFS can be 0700

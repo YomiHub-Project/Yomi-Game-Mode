@@ -204,6 +204,7 @@ void LoadConfig() {
             else if (f == L"elevated") st.elevatedShortcut = v == L"1";
             else if (f == L"fpsNative") st.fpsNative = v != L"0";                     // 0.0.7
             else if (f == L"charFilter") st.charFilter = v;                           // 0.0.7
+            else if (f == L"sortMode") st.sortMode = std::max(0, std::min(3, _wtoi(v.c_str())));   // 0.1.1
         }
     }
     // 0.0.5: the official catalog website is always the first extension index (it cannot be removed)
@@ -323,6 +324,7 @@ void SaveConfig() {
         if (kv.second.elevatedShortcut) o += L"game." + kv.first + L".elevated=1\n";
         if (!kv.second.fpsNative) o += L"game." + kv.first + L".fpsNative=0\n";
         if (!kv.second.charFilter.empty()) o += L"game." + kv.first + L".charFilter=" + Escape(kv.second.charFilter) + L"\n";
+        if (kv.second.sortMode) o += L"game." + kv.first + L".sortMode=" + std::to_wstring(kv.second.sortMode) + L"\n";   // 0.1.1
     }
     std::wstring tmp = ConfigPath() + L".tmp";
     if (WriteFileBytes(tmp, WToUtf8(o))) {

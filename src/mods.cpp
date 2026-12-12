@@ -102,7 +102,8 @@ bool EnumDirEntries(const std::wstring& dir, std::vector<WIN32_FIND_DATAW>& out,
     out.clear();
     std::wstring pattern = JoinPath(dir, L"*");
     WIN32_FIND_DATAW fd{};
-    HANDLE h = FindFirstFileW(pattern.c_str(), &fd);
+    // 0.1.1 perf (Claude): FindExInfoBasic (no 8.3 short names) + FIND_FIRST_EX_LARGE_FETCH, both Windows 7+
+    HANDLE h = FindFirstFileExW(pattern.c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
     if (h == INVALID_HANDLE_VALUE) {
         DWORD gle = GetLastError();
         if (gle != ERROR_FILE_NOT_FOUND && gle != ERROR_NO_MORE_FILES) {
@@ -220,42 +221,58 @@ void CollectIniFiles(const std::wstring& dir, int maxSubdirDepth, std::vector<st
     }
 }
 
-std::wstring FindPreviewImage(const std::wstring& modDir) {
+// 0.1.1 (Claude, IMM v4.8.11 idea): previews = images meant for people, not game textures that some mods keep as .png
+static bool IsPreviewExt(const std::wstring& fn) {
+    return EndsWithI(fn, L".png") || EndsWithI(fn, L".jpg") || EndsWithI(fn, L".jpeg") || EndsWithI(fn, L".bmp") || EndsWithI(fn, L".gif");
+}
+static bool IsJunkTextureName(const std::wstring& fn) {
+    std::wstring low = fn;
+    for (auto& c : low) c = (wchar_t)towlower(c);
+    // keyword list aligned with IMM v4.8.11 PR #183 (+ Yomi extras for _d/_n suffix textures)
+    static const wchar_t* const kJunk[] = { L"diffuse", L"lightmap", L"normalmap", L"materialmap", L"metalmap", L"texcoord",
+        L"shadowramp", L"shadow_ramp", L"position", L"blend", L"_ib", L"_vb", L"lut",
+        L"_d.", L"_n.", L"_lm.", L"_mm.", L"_sm.", L"-d.", L"-n.", L"normal.", L"mask." };
+    for (const wchar_t* k : kJunk) if (low.find(k) != std::wstring::npos) return true;
+    size_t dot = low.rfind(L'.');
+    std::wstring base = low.substr(0, dot);
+    if (base.size() >= 8 && base.find_first_not_of(L"0123456789abcdef-_") == std::wstring::npos) return true;   // hash-named texture
+    return false;
+}
+static void AddPreviewFiles(const std::wstring& dir, std::vector<std::wstring>& out, bool preferNamed) {
     std::vector<WIN32_FIND_DATAW> entries;
-    EnumDirEntries(modDir, entries, true);
-
+    EnumDirEntries(dir, entries, true);
     std::vector<std::wstring> files;
-    files.reserve(entries.size());
     for (const auto& fd : entries) {
-        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
-            files.emplace_back(fd.cFileName);
-        }
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        if (!IsPreviewExt(fd.cFileName) || IsJunkTextureName(fd.cFileName)) continue;
+        if (fd.nFileSizeHigh == 0 && fd.nFileSizeLow < 1024) continue;   // icons/dummies
+        files.emplace_back(fd.cFileName);
     }
-    std::sort(files.begin(), files.end(), [](const std::wstring& a, const std::wstring& b) {
+    std::sort(files.begin(), files.end(), [preferNamed](const std::wstring& a, const std::wstring& b) {
+        if (preferNamed) {
+            // 0.1.1 QA #2 (Claude): preview.* first, then thumb.*, then cover.*, then the rest (was: all three tied -> cover.jpg first)
+            auto rank = [](const std::wstring& f) { return IStartsWith(f, L"preview") ? 0 : IStartsWith(f, L"thumb") ? 1 : IStartsWith(f, L"cover") ? 2 : 3; };
+            int ra = rank(a), rb = rank(b);
+            if (ra != rb) return ra < rb;
+        }
         return ICompareW(a, b) < 0;
     });
+    for (auto& f : files) if (out.size() < 12) out.push_back(JoinPath(dir, f));
+}
 
-    static const wchar_t* const kPreferred[] = {
-        L"preview.png",
-        L"preview.jpg",
-        L"preview.jpeg",
-        L"preview.bmp"
-    };
-    for (const wchar_t* pref : kPreferred) {
-        for (const auto& fn : files) {
-            if (IEquals(fn, pref)) {
-                return JoinPath(modDir, fn);
-            }
-        }
+std::vector<std::wstring> FindPreviewImagesImpl(const std::wstring& modDir) {
+    std::vector<std::wstring> out;
+    AddPreviewFiles(modDir, out, true);
+    for (const wchar_t* sub : { L"preview", L"previews", L"screenshots", L"images" }) {
+        std::wstring d = JoinPath(modDir, sub);
+        if (out.size() < 12 && IsDir(d)) AddPreviewFiles(d, out, false);
     }
+    return out;
+}
 
-    for (const auto& fn : files) {
-        if (EndsWithI(fn, L".png") || EndsWithI(fn, L".jpg") ||
-            EndsWithI(fn, L".jpeg") || EndsWithI(fn, L".bmp")) {
-            return JoinPath(modDir, fn);
-        }
-    }
-    return L"";
+std::wstring FindPreviewImage(const std::wstring& modDir) {
+    auto all = FindPreviewImagesImpl(modDir);
+    return all.empty() ? std::wstring() : all.front();
 }
 
 std::wstring NormalizeKeyRhs(const std::wstring& rhs) {
@@ -336,7 +353,13 @@ ModInfo BuildModInfo(const GameDef& g, const std::wstring& modPath, const std::w
     m.displayName = m.enabled ? folderName : MakeDisplayName(folderName);
     m.path = modPath;
     m.category = category;
-    m.preview = FindPreviewImage(modPath);
+    m.previews = FindPreviewImagesImpl(modPath);   // 0.1.1
+    m.preview = m.previews.empty() ? std::wstring() : m.previews.front();
+    {
+        WIN32_FILE_ATTRIBUTE_DATA fa{};
+        if (GetFileAttributesExW(modPath.c_str(), GetFileExInfoStandard, &fa))
+            m.mtime = ((ULONGLONG)fa.ftLastWriteTime.dwHighDateTime << 32) | fa.ftLastWriteTime.dwLowDateTime;
+    }
     m.excluded = IsModExcluded(g, folderName);
 
     std::vector<std::wstring> iniFiles;
@@ -516,7 +539,8 @@ bool SetModEnabled(const GameDef& g, ModInfo& m, bool enable, std::wstring& err)
         m.packed = false;
         m.path = JoinPath(ModsDir(g), m.folderName);
         m.size = DirSize(m.path);
-        m.preview = FindPreviewImage(m.path);
+        m.previews = FindPreviewImagesImpl(m.path);
+        m.preview = m.previews.empty() ? std::wstring() : m.previews.front();
     }
 
     std::wstring newName;
@@ -568,6 +592,10 @@ bool SetModEnabled(const GameDef& g, ModInfo& m, bool enable, std::wstring& err)
                 (m.preview[oldPath.size()] == L'\\' || m.preview[oldPath.size()] == L'/')) {
                 m.preview = newPath + m.preview.substr(oldPath.size());
             }
+        }
+        for (auto& pv : m.previews) {   // 0.1.1: keep every preview path valid after the rename
+            if (pv.size() > oldPath.size() && IStartsWith(pv, oldPath) && (pv[oldPath.size()] == L'\\' || pv[oldPath.size()] == L'/'))
+                pv = newPath + pv.substr(oldPath.size());
         }
         toggled = true;
     } else {
@@ -960,5 +988,8 @@ bool DeletePreset(const GameDef& g, const std::wstring& name, std::wstring& err)
     }
     return true;
 }
+
+// 0.1.1 public wrapper (core.h); the implementation lives in the file-local namespace with FindPreviewImage
+std::vector<std::wstring> FindPreviewImages(const std::wstring& modDir) { return FindPreviewImagesImpl(modDir); }
 
 } // namespace yomi

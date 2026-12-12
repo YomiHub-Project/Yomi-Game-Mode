@@ -4,12 +4,12 @@
          xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
          IgnorableNamespaces="uap uap5 rescap">
-  <Identity Name="YomiHub.YomiGameModLauncher" Publisher="CN=Yomi-Project" Version="0.1.0.0" ProcessorArchitecture="x64"/>
+  <Identity Name="YomiHub.YomiGameModLauncher" Publisher="CN=Yomi-Project" Version="0.1.1.0" ProcessorArchitecture="x64"/>
   <Properties>
     <DisplayName>Yomi-Game Mod Launcher</DisplayName>
     <PublisherDisplayName>Yomi-Project</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <Description>Native mod launcher for Genshin Impact, Honkai Impact 3rd, Honkai: Star Rail, Wuthering Waves, Zenless Zone Zero, Arknights: Endfield, Tower of Fantasy, Blue Archive, Punishing: Gray Raven, Aether Gazer, The Seven Deadly Sins, Grand Theft Auto V.</Description>
+    <Description>Native mod launcher for Genshin Impact, Honkai Impact 3rd, Honkai: Star Rail, Wuthering Waves, Zenless Zone Zero, Arknights: Endfield, Tower of Fantasy, Blue Archive, Punishing: Gray Raven, Aether Gazer, The Seven Deadly Sins, Grand Theft Auto V, The Witcher 3, League of Legends.</Description>
   </Properties>
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.36100.0"/>
@@ -21,7 +21,8 @@
     <Application Id="YomiGameModLauncher" Executable="YomiGameModLauncher.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="Yomi-Game Mod Launcher" Description="Yomi-Game Mod Launcher"
           BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
-        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" ShortName="Yomi-Game"/>
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" Square71x71Logo="Assets\Square71x71Logo.png" Square310x310Logo="Assets\Square310x310Logo.png" ShortName="Yomi-Game"/>
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#0E1428"/>
       </uap:VisualElements>
       <Extensions>
         <uap5:Extension Category="windows.appExecutionAlias" Executable="YomiGameModLauncher.exe" EntryPoint="Windows.FullTrustApplication">

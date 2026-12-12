@@ -23,7 +23,7 @@
 #include <map>
 #include <functional>
 
-#define YOMI_VERSION      L"0.1.0"     // 0.1.0 (03/12/2026): extension packages (code + data in each *-Mod-Tool-Yomi repo, SHA-256 content store, no duplicate downloads), WebView2 in-app mod browser (Win10+), Android parity, upstream review of 237 repos
+#define YOMI_VERSION      L"0.1.1"     // 0.1.1 (12/12/2026): logo set (ICO 10 sizes, Appx scale/targetsize), GIF/multi preview, sort, upstream sync. 0.1.0 (03/12/2026): extension packages (code + data in each *-Mod-Tool-Yomi repo, SHA-256 content store, no duplicate downloads), WebView2 in-app mod browser (Win10+), Android parity, upstream review of 237 repos
 //#define YOMI_VERSION_PREV L"0.0.9"     // 0.0.9 (01/12/2026): Android app (3 APK), MSI installers, The Witcher 3 + League of Legends extensions (assetRootUp/assetWrap), FPS + Search catalogs (repos Yomi-Game-Mod-FPS / Yomi-Game-Mode-Search)
 //#define YOMI_VERSION_PREV L"0.0.8"     // 0.0.8 (30/11/2026): Model Importer catalog (repo Yomi-Game-Mod-Model-Importer), unified Menu Mods, credits (authors+licenses), Win7..11 x86/x64/ARM64 + Linux audit
 //#define YOMI_VERSION_PREV L"0.0.7"     // 0.0.7 (29/11/2026): native GI FPS unlocker, character hash db, Genshin tools, ReShade, GB 16433/23016, mod
@@ -144,6 +144,7 @@ struct GameState {
     // ---- 0.0.7
     bool fpsNative = true;                  // GI: use bundled tools\FpsUnlock\unlockfps.exe (xiaonian233, no .NET); false = SpectrumQT package
     std::wstring charFilter;                // game page: show only mods of this character ("" = all)
+    int sortMode = 0;                       // 0.1.1 game page sort: 0 = name A-Z, 1 = recently updated, 2 = best match (search), 3 = enabled first
 };
 struct AppConfig {
     int  lang = 0;                  // 0 = Tieng Viet, 1 = English
@@ -393,7 +394,11 @@ struct ModInfo {
     bool noIni = false;        // ROADMAP #26: image/texture-only mod without .ini -> UI shows "Không có INI" (not an error)
     // ---- 0.0.7
     std::wstring character;    // DetectModCharacter() result ("" = unknown). Filled by ScanMods when the game's hashdb is cached
+    // ---- 0.1.1 (Claude)
+    std::vector<std::wstring> previews;  // every preview image (preview.* first, junk textures filtered, <= 12); previews[0] == preview
+    ULONGLONG mtime = 0;       // last write time of the mod folder (FILETIME as 64-bit), for the "Mới cập nhật" sort
 };
+std::vector<std::wstring> FindPreviewImages(const std::wstring& modDir);   // 0.1.1: png/jpg/jpeg/bmp/gif in the mod root + preview(s)/screenshots/images
 std::vector<ModInfo> ScanMods(const GameDef& g);   // never throws; logs problems with LOGW/LOGE
 bool SetModEnabled(const GameDef& g, ModInfo& m, bool enable, std::wstring& err); // rename with/without "DISABLED " prefix
 bool ImportModArchive(const GameDef& g, const std::wstring& archivePath, std::wstring& err); // 0.0.2: .zip/.7z/.rar via ExtractArchive

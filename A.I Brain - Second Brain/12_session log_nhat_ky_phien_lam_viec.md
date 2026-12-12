@@ -116,3 +116,10 @@ Codex ghi CODEX REVIEW 0.0.7, thực hiện sáu tệp giao diện/entry point �
 - 00:08–05:56: chờ chủ dự án duyệt lại quyền điều khiển máy (~3 giờ) → lỡ mốc nhắc 02:51.
 - 05:58–06:15: Antigravity đợt 3 (ảnh/video Android đã che, NOTES_ANDROID, SHA-256 APK); QA #6 ĐẠT; Linux tar.gz; SHA256SUMS 12 tệp; README/RELEASE_NOTES/TECHNICAL_UPDATE_NOTES; tests/test app/0.1.0; đẩy `main` + Release.
 - **Còn treo:** test cài/gỡ Setup.exe, MSI, appxbundle trên máy thật (cần chủ dự án bấm UAC); cập nhật About 20 repo (`QA\42_CAP_NHAT_ABOUT_010.bat`).
+
+### 12/12/2026 15:08 → ~16:45 — Phiên bản 0.1.1 (Claude điều phối + Google Antigravity `/swarm`)
+- 15:08 xác nhận tóm tắt; 15:10–15:25 đọc sheet/Brain/notes, xin quyền (15 app + clipboard + phím hệ thống, add_repo push, quyền xoá 2 thư mục), giao `/swarm`.
+- Claude: đối chiếu sheet, phiên bản 0.1.1, bộ logo (`gen_logo_assets.py`), xem trước nhiều ảnh/GIF, sắp xếp, xung đột giả, Endfield, GameBanana 4 luồng, quét nhanh; build 1/2 đạt. 15:40 chủ dự án: "extension có update" → kiểm tra 14 repo + importer (ZZMI 1.5.3, XXMI-Libs 1.4.6).
+- QA Portable có video → 3 lỗi (#1 `.part`, #2 cover trước preview, #3 lọc 404) → sửa → build 3 FAIL môi trường (ReShade, game giả) → build 4 đạt → QA lại đạt; UAC lần 1 không chạy, lần 2 đạt (Setup/MSI/appx); khởi động 349 → 308 ms; Linux tar.gz.
+- Antigravity: 3 APK 0.1.1 (18/18 test), QA Note 9 + API 23, upstream 237 repo, 18 repo phụ README/CREDITS, website v0.1.1, đợt 2 CREDITS + ROADMAP.
+- Phát hành: commit repo chính; Release v0.1.1 + About do chủ dự án chạy `QA\40_TAO_RELEASE_011.bat` / `QA\42_CAP_NHAT_ABOUT_011.bat`.

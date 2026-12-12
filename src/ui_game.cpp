@@ -13,6 +13,7 @@
 #include <cwctype>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <set>
 #include <string>
 #include <thread>
@@ -56,7 +57,7 @@ namespace {
 
 constexpr int kModsGroupCount = 7;
 constexpr int kModsGroupFirstId = 6200;
-enum { ID_V7_GI_TOOLS = 6100, ID_V7_CHARACTER, ID_V7_HASH, ID_V7_RESHADE, ID_V7_ARGS, ID_V7_PRESET };
+enum { ID_V7_GI_TOOLS = 6100, ID_V7_CHARACTER, ID_V7_HASH, ID_V7_RESHADE, ID_V7_ARGS, ID_V7_PRESET, ID_V11_SORT };   // 0.1.1 sort
 
 constexpr wchar_t kGamePageClass[]        = L"YomiGamePage";
 constexpr wchar_t kSkinMenuPanelClass[]   = L"YomiSkinMenuPanel";
@@ -70,6 +71,7 @@ constexpr wchar_t kModFixDialogClass[]    = L"YomiModFixDialog";
 constexpr wchar_t kAddedPedsDialogClass[] = L"YomiAddedPedsDialog";
 
 constexpr UINT_PTR TIMER_GAME_RUNNING = 1;
+constexpr UINT_PTR TIMER_PREVIEW_GIF = 7;   // 0.1.1: animated GIF preview
 
 enum ControlId {
     ID_LBL_SUBTITLE = 1001,
@@ -328,6 +330,13 @@ struct GamePageState {
 
     Gdiplus::Image* previewImg = nullptr;
     std::wstring previewPath;
+    // ---- 0.1.1 (Claude): several previews per mod (click to switch) + animated GIF (GDI+ FrameDimensionTime, Win7 OK)
+    std::vector<std::wstring> previewList;
+    int previewIndex = 0;
+    UINT gifFrames = 0, gifFrame = 0;
+    std::vector<UINT> gifDelays;   // ms per frame
+    RECT previewImgRect{};
+    HWND cmbSort = nullptr;
 
     RECT headerRect{};
     RECT previewRect{};
@@ -1355,6 +1364,9 @@ void PostProgressMsg(const std::shared_ptr<std::atomic<bool>>& alive, HWND hwnd,
 }
 
 void FreePreviewImage(GamePageState* st) {
+    if (st->gifFrames > 1 && st->hwnd) KillTimer(st->hwnd, TIMER_PREVIEW_GIF);   // 0.1.1
+    st->gifFrames = st->gifFrame = 0;
+    st->gifDelays.clear();
     if (st->previewImg) {
         delete st->previewImg;
         st->previewImg = nullptr;
@@ -1393,22 +1405,62 @@ Gdiplus::Image* LoadImageNoLock(const std::wstring& path) {
     return img;
 }
 
+// 0.1.1: GIF frames + delays (PropertyTagFrameDelay, 1/100 s); timer only while the GIF is shown
+void StartPreviewAnimation(GamePageState* st) {
+    st->gifFrames = st->gifFrame = 0;
+    st->gifDelays.clear();
+    if (!st->previewImg) return;
+    UINT dims = st->previewImg->GetFrameDimensionsCount();
+    if (dims == 0) return;
+    std::vector<GUID> ids(dims);
+    st->previewImg->GetFrameDimensionsList(ids.data(), dims);
+    UINT frames = st->previewImg->GetFrameCount(&ids[0]);
+    if (frames < 2 || frames > 2000) return;
+    st->gifFrames = frames;
+    st->gifDelays.assign(frames, 100);
+    UINT sz = st->previewImg->GetPropertyItemSize(PropertyTagFrameDelay);
+    if (sz > sizeof(Gdiplus::PropertyItem)) {
+        std::vector<BYTE> buf(sz);
+        auto* pi = reinterpret_cast<Gdiplus::PropertyItem*>(buf.data());
+        if (st->previewImg->GetPropertyItem(PropertyTagFrameDelay, sz, pi) == Gdiplus::Ok && pi->value) {
+            const UINT* d = static_cast<const UINT*>(pi->value);
+            UINT n = std::min<UINT>(frames, pi->length / sizeof(UINT));
+            for (UINT i = 0; i < n; ++i) st->gifDelays[i] = std::max<UINT>(20, d[i] * 10);
+        }
+    }
+    SetTimer(st->hwnd, TIMER_PREVIEW_GIF, st->gifDelays[0], nullptr);
+}
+
+void ShowPreviewAt(GamePageState* st, int index) {
+    if (st->previewList.empty()) { FreePreviewImage(st); return; }
+    int n = (int)st->previewList.size();
+    st->previewIndex = ((index % n) + n) % n;
+    const std::wstring& path = st->previewList[st->previewIndex];
+    if (path == st->previewPath && st->previewImg) return;
+    FreePreviewImage(st);
+    st->previewImg = LoadImageNoLock(path);
+    st->previewPath = path;
+    StartPreviewAnimation(st);
+}
+
 void UpdatePreviewForSelection(GamePageState* st) {
-    std::wstring desiredPath;
+    std::vector<std::wstring> list;
     const GameDef* gp = CurrentGamePtr(st);
     if (IsAssetGame(gp)) {
         if (st->selectedAssetIdx >= 0 && st->selectedAssetIdx < (int)st->assetMods.size()) {
-            desiredPath = st->assetMods[st->selectedAssetIdx].preview;
+            const auto& pv = st->assetMods[st->selectedAssetIdx].preview;
+            if (!pv.empty()) list.push_back(pv);
         }
     } else if (st->selectedAllIdx >= 0 && st->selectedAllIdx < (int)st->allMods.size()) {
-        desiredPath = st->allMods[st->selectedAllIdx].preview;
+        const ModInfo& m = st->allMods[st->selectedAllIdx];
+        list = m.previews;
+        if (list.empty() && !m.preview.empty()) list.push_back(m.preview);
     }
-    if (desiredPath != st->previewPath) {
-        FreePreviewImage(st);
-        if (!desiredPath.empty()) {
-            st->previewImg = LoadImageNoLock(desiredPath);
-            st->previewPath = desiredPath;
-        }
+    if (list != st->previewList) {
+        st->previewList = std::move(list);
+        st->previewIndex = 0;
+        if (st->previewList.empty()) FreePreviewImage(st);
+        else ShowPreviewAt(st, 0);
     }
     InvalidateRect(st->hwnd, &st->previewRect, FALSE);
 }
@@ -1826,6 +1878,13 @@ void PopulateModsListView(GamePageState* st) {
         if (IEquals(st->characterNames[i], stored)) selected = static_cast<int>(i + 1);
     }
     SendMessageW(st->charFilter, CB_SETCURSEL, selected, 0);
+    const int sortMode = current ? StateOf(*current).sortMode : 0;   // 0.1.1
+    SendMessageW(st->cmbSort, CB_RESETCONTENT, 0, 0);
+    SendMessageW(st->cmbSort, CB_ADDSTRING, 0, (LPARAM)TT("sort.name", L"Sắp xếp: Tên A–Z", L"Sort: Name A–Z"));
+    SendMessageW(st->cmbSort, CB_ADDSTRING, 0, (LPARAM)TT("sort.updated", L"Sắp xếp: Mới cập nhật", L"Sort: Recently updated"));
+    SendMessageW(st->cmbSort, CB_ADDSTRING, 0, (LPARAM)TT("sort.match", L"Sắp xếp: Phù hợp nhất", L"Sort: Best match"));
+    SendMessageW(st->cmbSort, CB_ADDSTRING, 0, (LPARAM)TT("sort.enabled", L"Sắp xếp: Đang bật trước", L"Sort: Enabled first"));
+    SendMessageW(st->cmbSort, CB_SETCURSEL, sortMode, 0);
     st->filteredIdx.clear();
     for (int i = 0; i < (int)st->allMods.size(); ++i) {
         const ModInfo& m = st->allMods[i];
@@ -1839,6 +1898,27 @@ void PopulateModsListView(GamePageState* st) {
             }
         }
         st->filteredIdx.push_back(i);
+    }
+    // 0.1.1: sort the visible rows (stable: ties keep the scan order, which is name A-Z)
+    {
+        auto nameLess = [st](int a, int b) {
+            return CompareStringW(LOCALE_USER_DEFAULT, NORM_IGNORECASE, st->allMods[a].displayName.c_str(), -1,
+                                  st->allMods[b].displayName.c_str(), -1) == CSTR_LESS_THAN;
+        };
+        auto score = [st](int i) {   // best match: exact > prefix > word in name > category/keys
+            const ModInfo& m = st->allMods[i];
+            const std::wstring& q = st->searchQuery;
+            if (q.empty()) return 0;
+            if (IEquals(m.displayName, q)) return 4;
+            if (IStartsWith(m.displayName, q)) return 3;
+            if (ContainsCaseInsensitive(m.displayName, q)) return 2;
+            return 1;
+        };
+        auto& v = st->filteredIdx;
+        if (sortMode == 1) std::stable_sort(v.begin(), v.end(), [st](int a, int b) { return st->allMods[a].mtime > st->allMods[b].mtime; });
+        else if (sortMode == 2) std::stable_sort(v.begin(), v.end(), [&](int a, int b) { int sa = score(a), sb = score(b); return sa != sb ? sa > sb : nameLess(a, b); });
+        else if (sortMode == 3) std::stable_sort(v.begin(), v.end(), [&](int a, int b) { const auto& ma = st->allMods[a]; const auto& mb = st->allMods[b]; return ma.enabled != mb.enabled ? ma.enabled : nameLess(a, b); });
+        else std::stable_sort(v.begin(), v.end(), nameLess);
     }
 
     int prevSelected = st->selectedAllIdx;
@@ -2338,6 +2418,7 @@ void LayoutPage(GamePageState* st) {
         }, {
             {view3d ? st->editSearch : st->unavailableSearch, view3d,
                 view3d ? st->unavailableSearch : st->editSearch, view3d},
+            {st->cmbSort, view3d},   // 0.1.1 sort (IMM v4.8.11): name / recently updated / best match / enabled first
             {isAsset ? st->btnAssetImport : viewPak ? st->btnPakImport : st->btnImportZip, gp != nullptr,
                 isAsset ? st->btnImportZip : st->btnAssetImport, false, L"", viewPak ? nullptr : st->btnPakImport},
             {st->btnAssetReapply, isAsset}, {st->btnImportFolder, view3d}, {st->btnLocal, view3d},
@@ -3405,32 +3486,41 @@ void OnCheckModUpdates(GamePageState* st) {
         res->gameIndex = idx;
         res->gen = gen;
         int total = (int)ids.size();
-        for (int i = 0; i < total; ++i) {
-            if (!*alive) {
-                delete res;
-                return;
-            }
-            ULONGLONG modId = ids[i];
-            std::wstring url = L"https://gamebanana.com/apiv11/Mod/" + std::to_wstring(modId) + L"/ProfilePage";
-            std::string body;
-            std::wstring err;
-            if (HttpGetString(url, body, err)) {
+        // 0.1.1 (IMM v4.8.11 PR #184 idea): unique GameBanana ids checked by up to 4 workers instead of one by one
+        std::atomic<int> next{0}, done{0};
+        std::mutex mu;
+        auto worker = [&]() {
+            for (;;) {
+                int i = next.fetch_add(1);
+                if (i >= total || !*alive) return;
+                ULONGLONG modId = ids[i];
+                std::wstring url = L"https://gamebanana.com/apiv11/Mod/" + std::to_wstring(modId) + L"/ProfilePage";
+                std::string body;
+                std::wstring err;
+                bool ok = HttpGetString(url, body, err);
                 JVal root;
-                if (ParseJson(body, root) && root.type == JVal::Obj) {
-                    ULONGLONG ts = JsonU64Val(&root, "_tsDateUpdated");
-                    if (ts == 0) ts = JsonU64Val(&root, "_tsDateAdded");
-                    std::wstring name = root.wstr("_sName");
-                    res->remoteInfo[modId] = { ts, name };
-                    ++res->checkedCount;
-                } else {
-                    ++res->errCount;
+                bool parsed = ok && ParseJson(body, root) && root.type == JVal::Obj;
+                {
+                    std::lock_guard<std::mutex> lk(mu);
+                    if (parsed) {
+                        ULONGLONG ts = JsonU64Val(&root, "_tsDateUpdated");
+                        if (ts == 0) ts = JsonU64Val(&root, "_tsDateAdded");
+                        res->remoteInfo[modId] = { ts, root.wstr("_sName") };
+                        ++res->checkedCount;
+                    } else {
+                        if (!ok) LOGW(L"GameBanana update check failed for mod %llu: %ls", modId, err.c_str());
+                        ++res->errCount;
+                    }
                 }
-            } else {
-                LOGW(L"GameBanana update check failed for mod %llu: %ls", modId, err.c_str());
-                ++res->errCount;
+                int d = ++done;
+                PostProgressMsg(alive, hwnd, (d * 100) / std::max(1, total),
+                                TT("game.mod_checking_updates", L"Đang kiểm tra cập nhật mod GameBanana…", L"Checking GameBanana mod updates…"));
             }
-            PostProgressMsg(alive, hwnd, ((i + 1) * 100) / std::max(1, total),
-                            TT("game.mod_checking_updates", L"Đang kiểm tra cập nhật mod GameBanana…", L"Checking GameBanana mod updates…"));
+        };
+        {
+            std::vector<std::thread> pool;
+            for (int k = 0; k < std::min(4, total); ++k) pool.emplace_back(worker);
+            for (auto& t : pool) t.join();
         }
         if (!*alive) {
             delete res;
@@ -4096,6 +4186,7 @@ void ApplyThemeAndTexts(GamePageState* st) {
     SetFont(st->lblSpWarn, Th().fontBold ? Th().fontBold : Th().font);
     SetFont(st->lblScriptHook, Th().fontSmall);
     SetFont(st->charFilter, Th().font);
+    SetFont(st->cmbSort, Th().font);   // 0.1.1
     SetFont(st->reshadePreset, Th().font);
     SetRowTitle(st->giTools, TT("gi.tools", L"Công cụ Genshin", L"Genshin tools"));
     SetRowTitle(st->giArgs, TT("gi.args", L"Mẫu khởi chạy", L"Launch presets"));
@@ -4138,7 +4229,7 @@ void ApplyThemeAndTexts(GamePageState* st) {
 
     SetWindowTextW(st->lblMimiHeader,   TT("mimitools.header", L"Công cụ tạo mod (MIMITools)", L"Mod Creator Tools (MIMITools)"));
     SetRowTitle(st->btnOpenFA,          TT("mimitools.open_fa", L"Mở FrameAnalysis", L"Open FrameAnalysis"));
-    SetRowTitle(st->btnMimiDocs,        TT("mimitools.docs", L"Tài liệu MMT/MIMIBlender", L"MMT/MIMIBlender Docs"));
+    SetRowTitle(st->btnMimiDocs,        TT("mimitools.docs", L"Tài liệu MMT/MIMITools", L"MMT/MIMITools Docs"));
     SetWindowTextW(st->lblMimiNote,     TT("mimitools.note", L"Dành cho người tạo mod: F8 trích khung hình để MMT/MIMIBlender xuất model. Tắt khi chơi bình thường.", L"For mod creators: F8 dumps frame data for MMT/MIMIBlender model export. Turn off for normal play."));
 
     SetRowTitle(st->btnTab3dActive,     T("game.tab_3dmigoto"));
@@ -4333,6 +4424,27 @@ void PaintPage(GamePageState* st, HDC hdc, const RECT& rc) {
                         int dy = imgRc.top + (imgBoxH - dh) / 2;
                         gfx.DrawImage(st->previewImg, (INT)dx, (INT)dy, (INT)dw, (INT)dh);
                     }
+                    st->previewImgRect = imgRc;   // 0.1.1: click here = next preview
+                    if (st->previewList.size() > 1) {
+                        std::wstring badge = L"\u2039 " + std::to_wstring(st->previewIndex + 1) + L" / " +
+                                             std::to_wstring(st->previewList.size()) + L" \u203A";
+                        HFONT oldBf = (HFONT)SelectObject(drawDC, Th().fontSmall);
+                        SIZE bs{};
+                        GetTextExtentPoint32W(drawDC, badge.c_str(), (int)badge.size(), &bs);
+                        RECT br = { imgRc.right - bs.cx - S(14), imgRc.bottom - bs.cy - S(10), imgRc.right - S(4), imgRc.bottom - S(4) };
+                        Gdiplus::SolidBrush badgeBrush(Gdiplus::Color(170, 0, 0, 0));
+                        Gdiplus::GraphicsPath bp;
+                        const int r = S(6);
+                        bp.AddArc((INT)br.left, (INT)br.top, r * 2, r * 2, 180, 90);
+                        bp.AddArc((INT)br.right - r * 2, (INT)br.top, r * 2, r * 2, 270, 90);
+                        bp.AddArc((INT)br.right - r * 2, (INT)br.bottom - r * 2, r * 2, r * 2, 0, 90);
+                        bp.AddArc((INT)br.left, (INT)br.bottom - r * 2, r * 2, r * 2, 90, 90);
+                        bp.CloseFigure();
+                        gfx.FillPath(&badgeBrush, &bp);
+                        SetTextColor(drawDC, RGB(255, 255, 255));
+                        DrawTextW(drawDC, badge.c_str(), -1, &br, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+                        SelectObject(drawDC, oldBf);
+                    }
                 } else {
                     SetTextColor(drawDC, Th().subtext);
                     HFONT oldF = (HFONT)SelectObject(drawDC, Th().fontSmall);
@@ -4479,7 +4591,9 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(ID_V7_CHARACTER), GetModuleHandleW(nullptr), nullptr);
         st->reshadePreset = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST,
             0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(ID_V7_PRESET), GetModuleHandleW(nullptr), nullptr);
-        for (HWND combo : {st->charFilter, st->reshadePreset}) {
+        st->cmbSort = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST,
+            0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(ID_V11_SORT), GetModuleHandleW(nullptr), nullptr);   // 0.1.1
+        for (HWND combo : {st->charFilter, st->reshadePreset, st->cmbSort}) {
             SetFont(combo, Th().font);
             MakeRoundedInput(combo);
         }
@@ -4496,7 +4610,7 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         SetFont(st->cmbHunting, Th().font);
         MakeRoundedInput(st->cmbHunting);
         st->btnOpenFA          = CreateRow(hwnd, ID_BTN_OPEN_FA,          RowKind::Action, TT("mimitools.open_fa", L"Mở FrameAnalysis", L"Open FrameAnalysis"));
-        st->btnMimiDocs        = CreateRow(hwnd, ID_BTN_MIMI_DOCS,        RowKind::Action, TT("mimitools.docs", L"Tài liệu MMT/MIMIBlender", L"MMT/MIMIBlender Docs"));
+        st->btnMimiDocs        = CreateRow(hwnd, ID_BTN_MIMI_DOCS,        RowKind::Action, TT("mimitools.docs", L"Tài liệu MMT/MIMITools", L"MMT/MIMITools Docs"));
         st->lblMimiNote        = CreateWindowExW(
             0, L"STATIC",
             TT("mimitools.note",
@@ -4645,13 +4759,36 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             if (wParam) {
                 RefreshGameRunningState(st);
                 SetTimer(hwnd, TIMER_GAME_RUNNING, 2000, nullptr);
+                if (st->gifFrames > 1) SetTimer(hwnd, TIMER_PREVIEW_GIF, 100, nullptr);   // 0.1.1
             } else {
                 KillTimer(hwnd, TIMER_GAME_RUNNING);
             }
         }
         return 0;
 
+    case WM_LBUTTONDOWN:   // 0.1.1: click the preview image = next preview of the selected mod
+        if (st && st->previewList.size() > 1) {
+            POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
+            if (PtInRect(&st->previewImgRect, pt)) {
+                ShowPreviewAt(st, st->previewIndex + 1);
+                InvalidateRect(hwnd, &st->previewRect, FALSE);
+                return 0;
+            }
+        }
+        break;
+
     case WM_TIMER:
+        if (wParam == TIMER_PREVIEW_GIF && st) {   // 0.1.1 animated GIF preview
+            KillTimer(hwnd, TIMER_PREVIEW_GIF);
+            if (st->previewImg && st->gifFrames > 1 && IsWindowVisible(hwnd)) {
+                st->gifFrame = (st->gifFrame + 1) % st->gifFrames;
+                static const GUID kFrameDimTime = {0x6aedbd6d, 0x3fb5, 0x418a, {0x83, 0xa6, 0x7f, 0x45, 0x22, 0x9d, 0xc8, 0x72}};   // FrameDimensionTime
+                st->previewImg->SelectActiveFrame(&kFrameDimTime, st->gifFrame);
+                InvalidateRect(hwnd, &st->previewImgRect, FALSE);
+                SetTimer(hwnd, TIMER_PREVIEW_GIF, st->gifDelays.empty() ? 100 : st->gifDelays[st->gifFrame], nullptr);
+            }
+            return 0;
+        }
         if (wParam == TIMER_GAME_RUNNING && st) {
             if (!IsWindowVisible(hwnd)) {
                 KillTimer(hwnd, TIMER_GAME_RUNNING);
@@ -5252,6 +5389,14 @@ LRESULT CALLBACK GamePageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 RunGameAction(st, [path = st->reshadeInfo.presets[row - 1]](const GameDef& g, std::wstring& err) {
                     return SetReShadePreset(g, path, err);
                 }, false, true);
+            }
+            return 0;
+        }
+        if (id == ID_V11_SORT && code == CBN_SELCHANGE) {   // 0.1.1
+            if (const auto* game = CurrentGamePtr(st)) {
+                StateOf(*game).sortMode = std::max(0, (int)SendMessageW(st->cmbSort, CB_GETCURSEL, 0, 0));
+                SaveConfig();
+                PopulateModsListView(st);
             }
             return 0;
         }

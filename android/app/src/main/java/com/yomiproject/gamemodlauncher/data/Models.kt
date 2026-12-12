@@ -125,6 +125,7 @@ data class ModItem(
     val downloadPageUrl: String = "",
     val sourceModId: String = "",
     val previewPath: String? = null,
+    val previewPaths: List<String> = emptyList(),
     val hasUpdate: Boolean = false,
     val character: String = "",
     val modTypeTag: String = ""
@@ -161,6 +162,7 @@ data class ModDetail(
     val category: String = "",
     val url: String = "",
     val images: List<String> = emptyList(),
+    val previewUrls: List<String> = emptyList(),
     val files: List<ModSearchFile> = emptyList()
 )
 

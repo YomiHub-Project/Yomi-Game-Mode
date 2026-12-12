@@ -114,7 +114,14 @@ bool HttpDownloadFile(const std::wstring& url, const std::wstring& dest, std::ws
     HANDLE f = CreateFileW(part.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE) { err = L"Cannot create " + part; LOGE(L"Download: %ls", err.c_str()); return false; }
     // 0.0.6: every download shows on the rounded Download bar (dlbar.cpp) with speed / time left / Cancel.
-    int barId = DownloadBarBegin(FileNameOf(dest), 0);
+    // 0.1.1 QA #1 (Claude): callers that download into "<name>.part"/"<name>.tmp" (extension icons, catalogs) showed that temp
+    // name on the Download bar ("lol.png.part"); show the real file name instead.
+    std::wstring shown = FileNameOf(dest);
+    for (const wchar_t* suf : { L".part", L".tmp" }) {
+        size_t n = wcslen(suf);
+        if (shown.size() > n && _wcsicmp(shown.c_str() + shown.size() - n, suf) == 0) { shown.resize(shown.size() - n); break; }
+    }
+    int barId = DownloadBarBegin(shown, 0);
     bool cancelled = false;
     DWORD st = HttpGet(url, err, [&](const char* d, DWORD n, ULONGLONG done, ULONGLONG total) {
         if (DownloadBarCancelled(barId)) { cancelled = true; return false; }

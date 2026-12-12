@@ -2794,8 +2794,7 @@ struct ProjectsState {
 
 static constexpr CreditStatus kCreditFilters[] = {
     CreditStatus::Integrated, CreditStatus::Reference, CreditStatus::NotIntegrated,
-    CreditStatus::Bundled
-};
+    CreditStatus::Bundled, CreditStatus::Unavailable };   // 0.1.1 QA #3: own filter for 404/deleted repos
 
 static void OpenSelectedProject(ProjectsState* st) {
     if (!st || !st->lv) return;
@@ -2849,7 +2848,7 @@ static void PopulateProjectsList(ProjectsState* st) {
         if (selected > 0) {
             const auto filter = kCreditFilters[selected - 1];
             const bool unavailable = entry.status == CreditStatus::Unavailable;
-            if (entry.status != filter && !(unavailable && filter == CreditStatus::NotIntegrated)) continue;
+            if (entry.status != filter && !(unavailable && filter == CreditStatus::NotIntegrated)) continue;   // 0.1.1: Unavailable also has its own filter
         }
         const wchar_t* cells[] = { entry.group, entry.project, entry.author, entry.license,
             CreditStatusText(entry.status), Cfg().lang == 0 ? entry.noteVi : entry.noteEn };

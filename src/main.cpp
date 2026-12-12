@@ -813,7 +813,26 @@ static int RunSelfTest() {
         DeleteFileW(a.c_str()); DeleteDirRecursive(d);
     }
     check(!StorageDir().empty() && IsDir(StorageDir()), L"StorageDir available");
-    check(std::wstring(YOMI_VERSION) == L"0.1.0", L"version 0.1.0");   // current-version check: update with YOMI_VERSION (0.1.0 L1 again: this line must change with every release)
+    check(std::wstring(YOMI_VERSION) == L"0.1.1", L"version 0.1.1");   // current-version check: update with YOMI_VERSION (0.1.0 L1 again: this line must change with every release)
+    // ---- 0.1.1 selftests: preview list (junk textures out, preview.* first, subfolder screenshots, GIF accepted)
+    {
+        std::wstring d = JoinPath(TempDir(), L"selftest_previews");
+        DeleteDirRecursive(d);
+        EnsureDir(JoinPath(d, L"screenshots"));
+        const std::string img(2048, 'x');
+        WriteFileBytes(JoinPath(d, L"a_shot.png"), img);
+        WriteFileBytes(JoinPath(d, L"preview.jpg"), img);
+        WriteFileBytes(JoinPath(d, L"cover.jpg"), img);   // QA #2: preview.* must stay before cover.*
+        WriteFileBytes(JoinPath(d, L"Body_Diffuse.png"), img);
+        WriteFileBytes(JoinPath(d, L"0a1b2c3d4e.png"), img);
+        WriteFileBytes(JoinPath(d, L"tiny.png"), std::string(100, 'x'));
+        WriteFileBytes(JoinPath(d, L"screenshots\\anim.gif"), img);
+        auto pv = FindPreviewImages(d);
+        auto ends = [](const std::wstring& a, const std::wstring& b) { return a.size() >= b.size() && _wcsicmp(a.c_str() + a.size() - b.size(), b.c_str()) == 0; };
+        check(pv.size() == 4 && ends(pv[0], L"preview.jpg") && ends(pv[1], L"cover.jpg") && ends(pv[2], L"a_shot.png") && ends(pv[3], L"anim.gif"),
+              L"0.1.1 preview list (junk filtered, preview first, gif)");
+        DeleteDirRecursive(d);
+    }
     // ---- 0.0.3 selftests (SPEC §4.3)
     {
         std::wstring modDir = JoinPath(TempDir(), L"selftest_modmenu");
@@ -866,18 +885,18 @@ static int RunSelfTest() {
         std::wstring m2 = JoinPath(ModsDir(*gi), L"__selftest_conflict_2");
         DeleteDirRecursive(m1); DeleteDirRecursive(m2);
         EnsureDir(m1); EnsureDir(m2);
-        WriteFileBytes(JoinPath(m1, L"a.ini"), "[TextureOverrideTest]\r\nhash = deadbeef\r\n");
-        WriteFileBytes(JoinPath(m2, L"b.ini"), "[TextureOverrideTest]\r\nhash = deadbeef\r\n");
+        // 0.1.1: only sections that override something conflict; hash-only sections (cafebabe) are not reported
+        WriteFileBytes(JoinPath(m1, L"a.ini"), "[TextureOverrideTest]\r\nhash = deadbeef\r\nps-t0 = ResourceA\r\n[TextureOverrideOnlyHash]\r\nhash = cafebabe\r\n");
+        WriteFileBytes(JoinPath(m2, L"b.ini"), "[TextureOverrideTest]\r\nhash = deadbeef\r\nps-t0 = ResourceB\r\n[TextureOverrideOnlyHash]\r\nhash = cafebabe\r\nmatch_first_index = 0\r\n");
         auto conflicts = FindModConflicts(*gi);
-        bool foundConflict = false;
+        bool foundConflict = false, falseConflict = false;
         for (const auto& c : conflicts) {
-            if (IEquals(c.hash, L"deadbeef") && c.mods.size() >= 2) {
-                foundConflict = true;
-                break;
-            }
+            if (IEquals(c.hash, L"deadbeef") && c.mods.size() >= 2) foundConflict = true;
+            if (IEquals(c.hash, L"cafebabe")) falseConflict = true;
         }
         DeleteDirRecursive(m1); DeleteDirRecursive(m2);
         check(foundConflict, L"FindModConflicts detects duplicate hash");
+        check(!falseConflict, L"0.1.1 FindModConflicts ignores hash-only sections");
 
         IntegrityReport rep = CheckImporterIntegrity(*gi);
         check(rep.ok == rep.missing.empty(), L"CheckImporterIntegrity returns valid report");

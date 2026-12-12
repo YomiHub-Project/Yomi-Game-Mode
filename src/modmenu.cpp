@@ -795,7 +795,21 @@ std::vector<ModConflict> FindModConflicts(const GameDef& g) {
             std::wstring text;
             if (!ReadTextFile(iniPath, text)) continue;
 
-            bool inOverrideSec = false;
+            // 0.1.1 (IMM PR #174 idea): a [TextureOverride*]/[ShaderOverride*] section only conflicts when it really overrides
+            // something (ps-t*, vb*, ib, draw, run, handling, ...). Sections with just hash/match_* lines, or with
+            // allow_duplicate_hash, are not reported (fewer false "conflicts").
+            bool inOverrideSec = false, secAction = false, secAllowDup = false;
+            std::wstring secHash;
+            auto commitSection = [&]() {
+                if (inOverrideSec && secAction && !secAllowDup && !secHash.empty()) {
+                    auto& modList = hashToMods[secHash];
+                    bool dup = false;
+                    for (const auto& existing : modList) if (IEquals(existing, m.displayName)) { dup = true; break; }
+                    if (!dup) modList.push_back(m.displayName);
+                }
+                inOverrideSec = secAction = secAllowDup = false;
+                secHash.clear();
+            };
             auto lines = SplitLinesPreserveEol(text);
             for (const auto& l : lines) {
                 std::wstring active = StripCommentAndTrim(l.text);
@@ -803,6 +817,7 @@ std::vector<ModConflict> FindModConflicts(const GameDef& g) {
 
                 std::wstring secName;
                 if (TryParseSectionHeader(active, secName)) {
+                    commitSection();
                     inOverrideSec = IStartsWith(secName, L"TextureOverride") ||
                                     IStartsWith(secName, L"ShaderOverride");
                     continue;
@@ -810,26 +825,15 @@ std::vector<ModConflict> FindModConflicts(const GameDef& g) {
 
                 if (!inOverrideSec) continue;
                 size_t eq = active.find(L'=');
-                if (eq == std::wstring::npos) continue;
-
-                std::wstring lhs = TrimW(active.substr(0, eq));
-                if (!IEquals(lhs, L"hash")) continue;
-
-                std::wstring hashVal = ToLowerW(TrimW(active.substr(eq + 1)));
-                if (hashVal.empty()) continue;
-
-                auto& modList = hashToMods[hashVal];
-                bool dup = false;
-                for (const auto& existing : modList) {
-                    if (IEquals(existing, m.displayName)) {
-                        dup = true;
-                        break;
-                    }
-                }
-                if (!dup) {
-                    modList.push_back(m.displayName);
-                }
+                std::wstring lhs = ToLowerW(TrimW(eq == std::wstring::npos ? active : active.substr(0, eq)));
+                std::wstring rhs = eq == std::wstring::npos ? L"" : ToLowerW(TrimW(active.substr(eq + 1)));
+                if (lhs == L"hash") { secHash = rhs; continue; }
+                if (lhs == L"allow_duplicate_hash") { secAllowDup = (rhs == L"true" || rhs == L"1" || rhs == L"overrule"); continue; }
+                if (lhs == L"match_first_index" || lhs == L"match_index_count" || lhs == L"match_priority" ||
+                    lhs == L"filter_index" || lhs == L"match_type" || lhs == L"format") continue;
+                secAction = true;   // any other statement (ps-t0 = ..., vb0 = ..., ib = ..., handling = skip, drawindexed, run = ...)
             }
+            commitSection();
         }
     }
 
@@ -1439,6 +1443,57 @@ std::vector<std::wstring> CleanupMods(const GameDef& g, bool fix, std::wstring& 
         }
     }
 
+
+    // 0.1.1 (IMM v4.8.11 PR #173 idea): Arknights: Endfield compatibility check, READ-ONLY (never edits a file).
+    // Reports: resource files that do not exist, match_first_index without match_index_count, override sections with no statement.
+    if (g.id && IEquals(g.id, L"ef")) {
+        const wchar_t* tag = TT("cleanup.ef", L"Endfield (chỉ báo cáo): ", L"Endfield (report only): ");
+        for (const auto& ini : iniFiles) {
+            std::wstring text;
+            if (!ReadTextFile(ini.fullPath, text)) continue;
+            const std::wstring iniDir = ParentOf(ini.fullPath);
+            std::wstring sec;
+            bool secIsOverride = false, secHasStmt = false, hasFirst = false, hasCount = false;
+            auto endSection = [&]() {
+                if (!sec.empty() && secIsOverride) {
+                    if (!secHasStmt)
+                        report.push_back(std::wstring(tag) + ini.relPath + L" -> [" + sec + L"] " +
+                                         TT("cleanup.ef_empty", L"không có lệnh nào", L"has no statement"));
+                    if (hasFirst && !hasCount)
+                        report.push_back(std::wstring(tag) + ini.relPath + L" -> [" + sec + L"] " +
+                                         TT("cleanup.ef_count", L"có match_first_index nhưng thiếu match_index_count",
+                                            L"has match_first_index without match_index_count"));
+                }
+                secIsOverride = secHasStmt = hasFirst = hasCount = false;
+            };
+            for (const auto& l : SplitLinesPreserveEol(text)) {
+                std::wstring a = StripCommentAndTrim(l.text);
+                if (a.empty()) continue;
+                std::wstring name;
+                if (TryParseSectionHeader(a, name)) {
+                    endSection();
+                    sec = name;
+                    secIsOverride = IStartsWith(name, L"TextureOverride") || IStartsWith(name, L"ShaderOverride");
+                    continue;
+                }
+                size_t eq = a.find(L'=');
+                std::wstring lhs = ToLowerW(TrimW(eq == std::wstring::npos ? a : a.substr(0, eq)));
+                std::wstring rhs = eq == std::wstring::npos ? L"" : TrimW(a.substr(eq + 1));
+                if (lhs == L"match_first_index") hasFirst = true;
+                else if (lhs == L"match_index_count") hasCount = true;
+                else if (lhs != L"hash") secHasStmt = true;
+                if (lhs == L"filename" && !rhs.empty() && IStartsWith(sec, L"Resource")) {
+                    std::wstring rel = rhs;
+                    if (rel.size() >= 2 && rel.front() == L'"' && rel.back() == L'"') rel = rel.substr(1, rel.size() - 2);
+                    std::wstring full = (rel.size() > 1 && rel[1] == L':') ? rel : JoinPath(iniDir, rel);
+                    if (!PathExists(full))
+                        report.push_back(std::wstring(tag) + ini.relPath + L" -> [" + sec + L"] " +
+                                         TT("cleanup.ef_missing", L"thiếu tệp ", L"missing file ") + rel);
+                }
+            }
+            endSection();
+        }
+    }
     return report;
 }
 

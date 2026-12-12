@@ -15,6 +15,51 @@ data class ModKeyBind(
     val filePath: String
 )
 
+data class ModHashConflictEntry(
+    val modName: String,
+    val fileRelPath: String,
+    val sectionName: String
+)
+
+data class ModHashConflict(
+    val hash: String,
+    val entries: List<ModHashConflictEntry>
+)
+
+data class EndfieldCompatReport(
+    val modName: String,
+    val iniFilesScanned: Int,
+    val referencedFilesChecked: Int,
+    val missingFiles: List<String>,
+    val emptySections: List<String>,
+    val invalidSections: List<String>,
+    val warnings: List<String>
+) {
+    val isCompatible: Boolean
+        get() = iniFilesScanned > 0 &&
+            missingFiles.isEmpty() &&
+            emptySections.isEmpty() &&
+            invalidSections.isEmpty()
+}
+
+enum class BaBundleHashKind {
+    DECIMAL_CRC,
+    UNITY6_HEX32,
+    UNKNOWN
+}
+
+data class BaBundleHashInfo(
+    val kind: BaBundleHashKind,
+    val token: String
+)
+
+data class IniOptimizeResult(
+    val filesScanned: Int,
+    val filesOptimized: Int,
+    val linesRemoved: Int,
+    val bytesSaved: Long
+)
+
 object ModIniTools {
     private const val BAK_SUFFIX = ".yomi.bak"
     private const val FIX_BACKUP_DIR = "_yomi_fix_backup"
@@ -26,7 +71,18 @@ object ModIniTools {
         "particle", "weaponfx", "effect", "eyebrow", "pupil", "glow", "fix"
     )
     private val SEMANTIC_KINDS = listOf("normalmap", "diffuse", "lightmap", "metalmap", "shadowramp")
-    private val DRAW_KEYS = setOf("draw", "drawindexed", "drawindexedinstanced", "drawinstanced")
+    private val DRAW_KEYS = setOf(
+        "draw", "drawindexed", "drawindexedinstanced", "drawinstanced",
+        "drawauto", "drawindexedinstancedindirect", "drawinstancedindirect"
+    )
+    private val ENDFIELD_REF_EXTS = listOf(".buf", ".ib", ".vb", ".dds")
+    private val UNITY6_BUNDLE_HEX32_REGEX = Regex(
+        "^(?:.*[_-])?([0-9a-fA-F]{32})(?:\\.(?:bundle|unity3d))?$",
+        RegexOption.IGNORE_CASE
+    )
+    private val LEGACY_BUNDLE_CRC_REGEX = Regex(
+        "^(?:.*[_-])?(\\d{6,12})(?:\\.(?:bundle|unity3d))?$"
+    )
 
     fun readKeyBinds(modDir: File): List<ModKeyBind> {
         if (!modDir.isDirectory) return emptyList()
@@ -510,6 +566,365 @@ object ModIniTools {
             }
         }
         return ""
+    }
+
+    fun detectHashConflicts(modsRootDir: File): List<ModHashConflict> {
+        if (!modsRootDir.isDirectory) return emptyList()
+        val enabledModDirs = modsRootDir.listFiles()
+            ?.filter { it.isDirectory && !shouldSkipDir(it.name) }
+            ?.sortedBy { it.name.lowercase(Locale.ROOT) }
+            ?: return emptyList()
+
+        val byHash = LinkedHashMap<String, MutableList<ModHashConflictEntry>>()
+
+        for (modDir in enabledModDirs) {
+            val iniFiles = collectActiveIniFiles(modDir, maxDepth = 5)
+            for (ini in iniFiles) {
+                val raw = runCatching { ini.readText(Charsets.UTF_8) }.getOrNull() ?: continue
+                val lines = splitLinesPreserveEmpty(stripBom(raw))
+                if (isLibraryIni(lines)) continue
+                val relPath = ini.relativeTo(modDir).path.replace('\\', '/')
+
+                var currentSec: String? = null
+                val sectionActiveLines = mutableListOf<String>()
+
+                fun flushSection() {
+                    val secName = currentSec ?: return
+                    if (sectionActiveLines.isEmpty()) return
+                    if (!hasRealOverrideDeclaration(sectionActiveLines)) return
+
+                    val seenInSection = HashSet<String>()
+                    for (code in sectionActiveLines) {
+                        val eq = code.indexOf('=')
+                        if (eq <= 0) continue
+                        val lhs = code.substring(0, eq).trim()
+                        if (!lhs.equals("hash", ignoreCase = true)) continue
+                        val rhs = code.substring(eq + 1).trim().lowercase(Locale.ROOT)
+                        if (!isValidHashToken(rhs)) continue
+                        if (seenInSection.add(rhs)) {
+                            val list = byHash.getOrPut(rhs) { mutableListOf() }
+                            list.add(ModHashConflictEntry(modDir.name, relPath, secName))
+                        }
+                    }
+                }
+
+                for (line in lines) {
+                    val active = stripCommentAndTrim(line)
+                    if (active.isEmpty()) continue
+                    val sec = parseSectionHeader(active)
+                    if (sec != null) {
+                        flushSection()
+                        currentSec = sec
+                        sectionActiveLines.clear()
+                    } else if (currentSec != null) {
+                        sectionActiveLines.add(active)
+                    }
+                }
+                flushSection()
+            }
+        }
+
+        val conflicts = mutableListOf<ModHashConflict>()
+        for ((hash, entries) in byHash) {
+            val distinctMods = entries.map { it.modName }.distinct()
+            if (distinctMods.size >= 2) {
+                conflicts.add(ModHashConflict(hash, entries))
+            }
+        }
+        conflicts.sortBy { it.hash }
+        return conflicts
+    }
+
+    private fun hasRealOverrideDeclaration(activeLines: List<String>): Boolean {
+        for (code in activeLines) {
+            if (isBranchKeyword(code)) continue
+            val eq = code.indexOf('=')
+            if (eq <= 0) {
+                val lowNoEq = code.lowercase(Locale.ROOT)
+                if (lowNoEq in DRAW_KEYS || lowNoEq.startsWith("checktextureoverride")) {
+                    return true
+                }
+                continue
+            }
+            val rawLhs = code.substring(0, eq).trim().lowercase(Locale.ROOT)
+            val lhs = rawLhs.removePrefix("pre ").removePrefix("post ").trim()
+            val rhs = code.substring(eq + 1).trim().lowercase(Locale.ROOT)
+            if (lhs == "hash" || lhs.startsWith("match_") || lhs == "allow_duplicate_hash") {
+                continue
+            }
+            if (lhs in DRAW_KEYS ||
+                lhs == "handling" ||
+                lhs == "run" ||
+                lhs == "checktextureoverride" ||
+                lhs == "filter_index" ||
+                lhs == "ib" ||
+                lhs == "this" ||
+                lhs.startsWith("vb") ||
+                lhs.startsWith("ps-") ||
+                lhs.startsWith("vs-") ||
+                lhs.startsWith("gs-") ||
+                lhs.startsWith("hs-") ||
+                lhs.startsWith("ds-") ||
+                lhs.startsWith("cs-") ||
+                lhs.startsWith("om-") ||
+                lhs.startsWith("so-") ||
+                lhs.startsWith("$") ||
+                lhs.startsWith("local ") ||
+                rhs.startsWith("resource") ||
+                rhs.startsWith("commandlist")
+            ) {
+                return true
+            }
+        }
+        return false
+    }
+
+    fun checkEndfieldCompatibility(modDir: File): EndfieldCompatReport {
+        if (!modDir.isDirectory) {
+            return EndfieldCompatReport(
+                modName = modDir.name,
+                iniFilesScanned = 0,
+                referencedFilesChecked = 0,
+                missingFiles = emptyList(),
+                emptySections = emptyList(),
+                invalidSections = emptyList(),
+                warnings = listOf("Mod folder not found")
+            )
+        }
+        val iniFiles = collectActiveIniFiles(modDir, maxDepth = 6)
+        if (iniFiles.isEmpty()) {
+            return EndfieldCompatReport(
+                modName = modDir.name,
+                iniFilesScanned = 0,
+                referencedFilesChecked = 0,
+                missingFiles = emptyList(),
+                emptySections = emptyList(),
+                invalidSections = emptyList(),
+                warnings = listOf("No active .ini files found")
+            )
+        }
+
+        var refsChecked = 0
+        val missingFiles = mutableListOf<String>()
+        val emptySections = mutableListOf<String>()
+        val invalidSections = mutableListOf<String>()
+        val warnings = mutableListOf<String>()
+
+        for (ini in iniFiles) {
+            val relIni = ini.relativeTo(modDir).path.replace('\\', '/')
+            val bytes = runCatching { ini.readBytes() }.getOrNull()
+            if (bytes == null) {
+                warnings.add("$relIni: unreadable file")
+                continue
+            }
+            if (isUtf16Bom(bytes)) {
+                warnings.add("$relIni: UTF-16 encoding skipped")
+                continue
+            }
+            val hasBom = isUtf8Bom(bytes)
+            val text = String(bytes, if (hasBom) 3 else 0, bytes.size - if (hasBom) 3 else 0, Charsets.UTF_8)
+            val lines = splitLinesPreserveEmpty(text)
+            val baseDir = ini.parentFile ?: modDir
+
+            var currentSec: String? = null
+            var secStartLine = 0
+            var secHasBody = false
+
+            fun flushSec() {
+                val s = currentSec ?: return
+                if (!secHasBody) {
+                    emptySections.add("$relIni [$s] (L$secStartLine)")
+                }
+            }
+
+            for (idx in lines.indices) {
+                val lineNum = idx + 1
+                val active = stripCommentAndTrim(lines[idx])
+                if (active.isEmpty()) continue
+
+                if (active.startsWith("[")) {
+                    flushSec()
+                    val parsed = parseSectionHeader(active)
+                    if (parsed.isNullOrBlank()) {
+                        invalidSections.add("$relIni L$lineNum: $active")
+                        currentSec = null
+                    } else {
+                        currentSec = parsed
+                        secStartLine = lineNum
+                        secHasBody = false
+                    }
+                    continue
+                }
+
+                if (currentSec != null) {
+                    secHasBody = true
+                }
+
+                val eq = active.indexOf('=')
+                if (eq > 0) {
+                    val lhs = active.substring(0, eq).trim().lowercase(Locale.ROOT)
+                    val rhsRaw = active.substring(eq + 1).trim().trim('"').trim('\'')
+                    val rhsLow = rhsRaw.lowercase(Locale.ROOT)
+                    val isRefExt = ENDFIELD_REF_EXTS.any { rhsLow.endsWith(it) }
+                    if ((lhs == "filename" || lhs == "file" || isRefExt) &&
+                        rhsRaw.isNotEmpty() &&
+                        !rhsLow.startsWith("http://") &&
+                        !rhsLow.startsWith("https://") &&
+                        !rhsRaw.contains('*') &&
+                        (isRefExt || rhsRaw.contains('/') || rhsRaw.contains('\\'))
+                    ) {
+                        refsChecked++
+                        val (exactExists, ciExists) = checkRelativeFileExists(baseDir, rhsRaw)
+                        if (!ciExists) {
+                            missingFiles.add("$relIni L$lineNum: $rhsRaw")
+                        } else if (!exactExists) {
+                            warnings.add("$relIni L$lineNum: case mismatch for $rhsRaw")
+                        }
+                    }
+                }
+            }
+            flushSec()
+        }
+
+        return EndfieldCompatReport(
+            modName = modDir.name,
+            iniFilesScanned = iniFiles.size,
+            referencedFilesChecked = refsChecked,
+            missingFiles = missingFiles,
+            emptySections = emptySections,
+            invalidSections = invalidSections,
+            warnings = warnings
+        )
+    }
+
+    private fun checkRelativeFileExists(baseDir: File, relPath: String): Pair<Boolean, Boolean> {
+        val norm = relPath.replace('\\', '/').trim().trimStart('/')
+        if (norm.isEmpty()) return false to false
+        val exact = File(baseDir, norm)
+        if (exact.isFile) return true to true
+
+        val parts = norm.split('/').filter { it.isNotEmpty() && it != "." }
+        var cur: File = baseDir
+        for (i in parts.indices) {
+            val seg = parts[i]
+            if (seg == "..") {
+                cur = cur.parentFile ?: return false to false
+                continue
+            }
+            val direct = File(cur, seg)
+            if (direct.exists()) {
+                cur = direct
+                continue
+            }
+            val match = cur.listFiles()?.firstOrNull { it.name.equals(seg, ignoreCase = true) }
+                ?: return false to false
+            cur = match
+        }
+        return false to cur.isFile
+    }
+
+    fun isUnity6BundleHashName(name: String): Boolean {
+        val fileName = name.substringAfterLast('/').substringAfterLast('\\').trim()
+        if (fileName.isEmpty()) return false
+        return UNITY6_BUNDLE_HEX32_REGEX.matches(fileName)
+    }
+
+    fun classifyBlueArchiveBundleHash(name: String): BaBundleHashInfo {
+        val fileName = name.substringAfterLast('/').substringAfterLast('\\').trim()
+        if (fileName.isEmpty()) return BaBundleHashInfo(BaBundleHashKind.UNKNOWN, "")
+        UNITY6_BUNDLE_HEX32_REGEX.matchEntire(fileName)?.let { m ->
+            return BaBundleHashInfo(BaBundleHashKind.UNITY6_HEX32, m.groupValues[1].lowercase(Locale.ROOT))
+        }
+        LEGACY_BUNDLE_CRC_REGEX.matchEntire(fileName)?.let { m ->
+            return BaBundleHashInfo(BaBundleHashKind.DECIMAL_CRC, m.groupValues[1])
+        }
+        return BaBundleHashInfo(BaBundleHashKind.UNKNOWN, "")
+    }
+
+    fun isBlueArchiveBundleName(name: String): Boolean {
+        return classifyBlueArchiveBundleHash(name).kind != BaBundleHashKind.UNKNOWN
+    }
+
+    fun optimizeModInis(modDir: File): IniOptimizeResult {
+        if (!modDir.isDirectory) return IniOptimizeResult(0, 0, 0, 0L)
+        val iniFiles = collectActiveIniFiles(modDir, maxDepth = 6)
+        if (iniFiles.isEmpty()) return IniOptimizeResult(0, 0, 0, 0L)
+
+        var filesOptimized = 0
+        var linesRemoved = 0
+        var bytesSaved = 0L
+
+        for (ini in iniFiles) {
+            val bytes = runCatching { ini.readBytes() }.getOrNull() ?: continue
+            if (isUtf16Bom(bytes)) continue
+            val hasBom = isUtf8Bom(bytes)
+            val bodyText = String(bytes, if (hasBom) 3 else 0, bytes.size - if (hasBom) 3 else 0, Charsets.UTF_8)
+            val eol = if (bodyText.contains("\r\n")) "\r\n" else "\n"
+            val lines = splitLinesPreserveEmpty(bodyText)
+
+            val outLines = ArrayList<String>(lines.size)
+            var blankRun = 0
+            var removedInFile = 0
+
+            for (i in lines.indices) {
+                val trimmed = lines[i].trimEnd { it == ' ' || it == '\t' }
+                val isLastTrailingEmpty = (i == lines.lastIndex) && trimmed.isEmpty() && bodyText.endsWith("\n")
+                if (trimmed.isEmpty() && !isLastTrailingEmpty) {
+                    blankRun++
+                    if (blankRun <= 2) {
+                        outLines.add("")
+                    } else {
+                        removedInFile++
+                    }
+                } else {
+                    if (!isLastTrailingEmpty) {
+                        blankRun = 0
+                    }
+                    outLines.add(trimmed)
+                }
+            }
+
+            val outBody = outLines.joinToString(eol)
+            val outBytes = if (hasBom) {
+                byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + outBody.toByteArray(Charsets.UTF_8)
+            } else {
+                outBody.toByteArray(Charsets.UTF_8)
+            }
+
+            if (outBytes.contentEquals(bytes)) continue
+
+            val bakFile = File(ini.absolutePath + BAK_SUFFIX)
+            if (!bakFile.exists()) {
+                if (runCatching { ini.copyTo(bakFile, overwrite = false) }.isFailure) continue
+            }
+            if (runCatching { ini.writeBytes(outBytes) }.isSuccess) {
+                filesOptimized++
+                linesRemoved += removedInFile
+                val delta = (bytes.size - outBytes.size).toLong()
+                if (delta > 0L) bytesSaved += delta
+            }
+        }
+
+        return IniOptimizeResult(
+            filesScanned = iniFiles.size,
+            filesOptimized = filesOptimized,
+            linesRemoved = linesRemoved,
+            bytesSaved = bytesSaved
+        )
+    }
+
+    private fun isUtf8Bom(bytes: ByteArray): Boolean {
+        return bytes.size >= 3 &&
+            bytes[0] == 0xEF.toByte() &&
+            bytes[1] == 0xBB.toByte() &&
+            bytes[2] == 0xBF.toByte()
+    }
+
+    private fun isUtf16Bom(bytes: ByteArray): Boolean {
+        if (bytes.size < 2) return false
+        val le = bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()
+        val be = bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()
+        return le || be
     }
 
     private fun collectActiveIniFiles(modDir: File, maxDepth: Int): List<File> {

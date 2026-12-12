@@ -53,3 +53,9 @@ Mọi phiên làm việc (Claude, Antigravity, Copilot, Codex…) **phải đọ
 - **Lưu tiến độ trên máy tối đa 5 phút một lần** vào `Game Mod Launcher\PROGRESS_TIEN_DO.md` (yêu cầu chủ dự án 30/11/2026), để phiên sau/tác nhân khác tiếp tục được khi bị ngắt.
 - Tác nhân 0.0.8: Claude (lõi, build, QA, phát hành) + **ChatGPT Desktop Codex** (app ChatGPT Desktop, chế độ Codex — KHÔNG dùng ChatGPT Classic) cho UI; bàn giao `docs/HANDOFF_CODEX_0.0.8.md`.
 - Linux: chạy bản Windows qua Wine/Proton (AppImage/tar.gz đóng gói sẵn) — chưa có bản native.
+
+## Cập nhật 0.1.1 (12/12/2026) — ĐỌC TRƯỚC
+- Phiên bản hiện tại: **0.1.1**. Mới: bộ logo theo sheet kích thước (`tools_src/gen_logo_assets.py`, Appx + `makepri`), xem trước nhiều ảnh + GIF, sắp xếp mod, xung đột giả ít hơn, kiểm tra Endfield (chỉ đọc), GameBanana 4 luồng. Chi tiết `docs/SPEC_0.1.1.md`, `TECHNICAL_UPDATE_NOTES.md` mục 0.1.1.
+- **A.I Brain có 3 bản** — đọc bản mới nhất (repo `GitHub\Yomi-Game-Mode\A.I Brain - Second Brain`), cuối phiên chép đè cả 3 (bài học 0.1.1 trong `04_…`).
+- Kiểm tra "extension có update": so `extensions.lock` với HEAD từng repo `*-Mod-Tool-Yomi`, và tag gói importer (xem `docs/UPSTREAM_CHECK_0.1.1.md` mục bổ sung).
+- Trước build: đóng game giả (selftest ReShade từ chối khi game chạy).

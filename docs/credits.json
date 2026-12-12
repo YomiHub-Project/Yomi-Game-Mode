@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "updated": "2026-12-03",
+ "updated": "2026-12-12",
  "entries": [
   {
    "group": "Aniyomi",
@@ -1382,10 +1382,10 @@
    "project": "laneiguanacanopy/Universal-Gaming-Hub-MultiGame",
    "author": "laneiguanacanopy",
    "url": "https://github.com/laneiguanacanopy/Universal-Gaming-Hub-MultiGame",
-   "license": "Không có LICENSE",
-   "status": "Reference",
-   "noteVi": "chỉ có README (ý tưởng hub đa game)",
-   "noteEn": "README only (multi-game hub idea)",
+   "license": "404 (repo không còn)",
+   "status": "Unavailable",
+   "noteVi": "repo đã bị xoá, 404 (kiểm tra 12/12/2026)",
+   "noteEn": "repo deleted, 404 (checked 2026-12-12)",
    "nsfw": false
   },
   {
@@ -2141,10 +2141,10 @@
    "project": "TorrentFlamingo/The-Witcher-3-Mod-Manager",
    "author": "TorrentFlamingo",
    "url": "https://github.com/TorrentFlamingo/The-Witcher-3-Mod-Manager",
-   "license": "MIT",
-   "status": "Reference",
-   "noteVi": "tham khảo trình quản lý mod W3",
-   "noteEn": "reference W3 mod manager",
+   "license": "404 (repo không còn)",
+   "status": "Unavailable",
+   "noteVi": "repo đã bị xoá, 404 (kiểm tra 12/12/2026)",
+   "noteEn": "repo deleted, 404 (checked 2026-12-12)",
    "nsfw": false
   },
   {
@@ -2471,10 +2471,10 @@
    "project": "glaze81/the-witcher-3-wild-hunt-remastered-mod-menu",
    "author": "glaze81",
    "url": "https://github.com/glaze81/the-witcher-3-wild-hunt-remastered-mod-menu",
-   "license": "MIT",
-   "status": "NotIntegrated",
-   "noteVi": "mod menu can thiệp gameplay (quy tắc dự án: không cheat/mod menu)",
-   "noteEn": "gameplay mod menu (project rule: no cheats/mod menus)",
+   "license": "404 (repo không còn)",
+   "status": "Unavailable",
+   "noteVi": "repo đã bị xoá, 404 (kiểm tra 12/12/2026)",
+   "noteEn": "repo deleted, 404 (checked 2026-12-12)",
    "nsfw": false
   },
   {

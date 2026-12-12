@@ -56,3 +56,7 @@
 | 31 | Kiểm thử FPS Unlocker native trên Genshin thật (cần UAC + game) | QA 0.0.7 | khi chủ dự án chơi |
 | 32 | Bổ sung nhân vật mới vào dữ liệu Công cụ Genshin (tokafew420 hiện 118 nhân vật) và bảng `hashdb` | 0.0.7 | liên tục (cập nhật trên Yomi-Website) |
 | 33 | Glacier (chỉ có exe, không có mã nguồn) và các repo bị loại ở sheet: không tích hợp | sheet 0.0.7 | — |
+| 34 | Blue Archive Unity 6 hash hex 32 cho Windows (cần đóng gói lại bundle, không chỉ đổi tên tệp) | Agent-0808/BA-Modding-Toolkit 2.14 | 0.1.x |
+| 35 | Lưu bền vững cài đặt HDR qua Registry cho FPS Unlocker | 34736384/genshin-fps-unlock 3.6.0 | 0.1.x |
+| 36 | Cấu hình proxy mạng và kiểm tra kết nối trong ứng dụng | uyujkk/Integrated_Mod_Manager 4.8.10 | 0.1.x |
+| 37 | Xem trước nhiều ảnh GameBanana trong trang Tìm mod Windows | uyujkk/Integrated_Mod_Manager 4.8.11 (PR #183) | 0.1.x |

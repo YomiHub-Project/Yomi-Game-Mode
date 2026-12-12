@@ -100,3 +100,8 @@
 - Android: `yh\qa_apk009\70_NOTE9_APK.bat` (cài + mở + ảnh + log crash trên Note 9 và emulator API 23), build lại `71_BUILD_APK.bat` (assembleRelease + lintRelease).
 - Cài đặt Windows: `QA\63_KIEM_THU_CAI_DAT_MAY_THAT_ADMIN.bat` (MSI cài/chạy/gỡ giữ Data, Setup đè MSI → exit 2, MSI đè Setup → 1603, appxbundle) → `QA\install_test_009.txt`. Sandbox `61_SANDBOX_MSI.wsb` chỉ dùng cho cài/gỡ MSI (app bị Smart App Control chặn).
 - Công cụ gốc: mod giả lập `Data\Importers\GIMI\Mods\QA Gaming Test\GamingQA.ini` (hash Gaming cũ) → Công cụ sửa mod → Công cụ gốc → GamingFix; kiểm tra `.ini`, `Data\Backups\ExternalTools`, log "External tool … started".
+
+## 0.1.1 (12/12/2026)
+- Script: `QA\50_PORTABLE_011_MOI.bat` (Portable sạch), `1_BAT_DAU_QUAY_VIDEO.bat`/`9_DUNG_QUAY_VIDEO.bat`, `10_GIA_LAP_GAME_GI.bat`, `54_DO_TOC_DO_KHOI_DONG.bat` (tự tải Portable bản trước từ Releases để so), `64_KIEM_THU_CAI_DAT_011_ADMIN.bat` (UAC), `8b_DONG_GAME_GIA_VA_BUILD_011.bat`.
+- Mod thử `Output\QA\testmods_011` (bản lưu: `tests/test app/0.1.1/data`): nhiều ảnh + GIF + texture rác; cặp xung đột thật `deadbeef` (ps-t0) / giả `cafebabe` (chỉ hash); Endfield 3 lỗi.
+- Thứ tự: cài 14 extension (xem tên tệp trên thanh tải) → chọn exe game giả → Cài/Cập nhật importer (đọc phiên bản XXMI trên dòng trạng thái) → nhập mod (hộp chọn nhiều tệp: dán đường dẫn thư mục + Enter, Ctrl+click) → băng xung đột → khung xem trước (bấm chuyển ảnh, GIF) → Sắp xếp 4 kiểu → Endfield: Sửa & bảo trì → Dọn & kiểm tra mod → Cài đặt: giao diện tối, Giới thiệu, Dự án GitHub (bộ lọc) → Tìm mod → Tải & cài → Kiểm tra cập nhật mod → đóng game giả → build lại → cài/gỡ thật (UAC) → đo khởi động.

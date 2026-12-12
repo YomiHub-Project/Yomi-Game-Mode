@@ -954,3 +954,64 @@ Claude (điều phối, Windows/extension/QA, môi trường cloud + máy chủ 
 03/12/2026 22:01 → 04/12/2026 07:30 (Claude + Google Antigravity).
 
 ---
+
+---
+
+## Phiên bản 0.1.1 — 12/12/2026 15:08 → (Claude điều phối + Google Antigravity `/swarm`)
+
+Yêu cầu: sheet "Project - Yomi-Game Mod Launcher" (Feature Check 4 dòng → Update Apps 25 dòng, Update Extensions 16 dòng, Website Update, Website Game Mod 15 nguồn, Menu Mods 51 mục), sheet "Project GitHub - Full", sheet kích thước logo (`1rX-YrCx…`). Chủ dự án xác nhận tóm tắt lúc 15:08; giữa phiên (15:40) báo "hầu như mọi extension game mod đều có update mới" → kiểm tra lại (mục 2, dòng E1).
+Chia việc (docs/HANDOFF_ANTIGRAVITY_0.1.1.md): Antigravity = Android (A1–A6) + upstream/repo phụ/website (C1–C3); Claude = Windows, logo, build, QA Windows, phát hành, A.I Brain.
+
+### 1. Hạng mục đã sửa / thêm
+| # | Hạng mục | Người làm | Nội dung |
+|---|---|---|---|
+| W1 | Đối chiếu sheet ↔ mã nguồn | Claude | grep 15 nguồn web, 51 mục Menu Mods, 8 mục Giới thiệu: đủ. Sửa nhãn "Tài liệu MMT/MIMIBlender" → "Tài liệu MMT/MIMITools" (đúng sheet). Glacier: chỉ exe + `anti-ban.json`, không mã nguồn → giữ không tích hợp. |
+| W2 | Logo theo sheet kích thước | Claude | `tools_src/gen_logo_assets.py` (từ Yomi-Logo 2048 px): `res/app.ico` 10 cỡ 16/20/24/32 BMP + 40/48/64/96/128/256 PNG (166 → 132 KB, thêm 96); Appx 36 ảnh (scale-100…400, targetsize-16/24/32/48/256 + unplated, Square71/310, SplashScreen #0E1428) + `makepri` → `resources.pri`; `res/brand/logo_{48,128,192,512,1024}`; Linux hicolor 48/64/128/256/512. |
+| W3 | Xem trước nhiều ảnh + GIF động | Claude | `FindPreviewImages` (preview > thumb > cover > còn lại, lọc texture rác theo IMM v4.8.11 PR #183, thư mục `preview(s)/screenshots/images`, ≤12); khung xem trước bấm = ảnh kế tiếp, huy hiệu `‹ i / n ›`; GIF động GDI+ (Win7 OK). |
+| W4 | Sắp xếp mod | Claude | Ô "Sắp xếp" cạnh ô tìm mod: Tên A–Z / Mới cập nhật / Phù hợp nhất / Đang bật trước; lưu `game.<id>.sortMode`. |
+| W5 | Xung đột giả 3Dmigoto | Claude | IMM PR #174: chỉ tính section override có lệnh thật; bỏ `hash`/`match_*`-only và `allow_duplicate_hash`. |
+| W6 | Kiểm tra tương thích Endfield | Claude | IMM PR #173: trong "Dọn & kiểm tra mod" (Endfield), chỉ đọc: thiếu tệp Resource, `match_first_index` thiếu `match_index_count`, section rỗng. |
+| W7 | Kiểm tra cập nhật mod GameBanana | Claude | IMM PR #184: ID duy nhất, 4 luồng song song (WinHTTP mỗi request một phiên). |
+| W8 | Tốc độ quét thư mục | Claude | `FindFirstFileExW(FindExInfoBasic, FIND_FIRST_EX_LARGE_FETCH)` (Win7+) trong `EnumDirEntries`, `DirSize`. |
+| W9 | Ghi công | Claude | `docs/credits.json`: 3 repo 404 mới → Unavailable; sinh lại `src/credits_data.inc`; bảng "Dự án GitHub đã sử dụng" thêm bộ lọc "Không còn tồn tại". |
+| W10 | Phiên bản 0.1.1 | Claude | core.h, selftest, app/loader.rc, NSIS, 3 AppxManifest (+ mô tả 14 game), BUILD_APPXBUNDLE.bat, build/package/msi ps1, Linux, `BUILD_WIN_0.1.1.bat`, script QA `_011`. |
+| A1–A6 | Android 0.1.1 | Antigravity | versionCode 11, R8 + shrinkResources, lọc texture + nhiều ảnh, IMM 4.8.11, GameBanana theo lô (Semaphore 4), xung đột giả, Endfield, BA Unity 6 hex32, optimizeModInis, logo mipmap 48–192 + adaptive (foreground ≤ 61 %), 3 APK; chi tiết `docs/NOTES_ANDROID_0.1.1.md`. |
+| C1–C3 | Upstream, repo phụ, website | Antigravity | `docs/UPSTREAM_CHECK_0.1.1.md` (237 repo: 195 không đổi, 33 có cập nhật, 9 lỗi/404); README Standard + CREDITS 18 repo; `docs/GITHUB_ABOUT_0.1.1.md` + `QA/42_CAP_NHAT_ABOUT_011.*`; Yomi-Website v0.1.1 (1147c02). |
+| E1 | Kiểm tra lại 14 extension (phản hồi chủ dự án) | Claude | 14 repo `*-Mod-Tool-Yomi` mới hơn `extensions.lock`: chỉ `extension.json` schema 2 (03/12), CREDITS.md (12/12), GI `src/android/GiModFixer.kt`; `src/windows` không đổi; `files[]` ghim theo commit → SHA-256 khớp. Importer: ZZMI-Package v1.5.3, XXMI-Libs v1.4.6 (app tải bản mới nhất — QA thấy "Thư viện XXMI: v1.4.6"). |
+
+### 2. Lỗi phát hiện (và đã sửa)
+| # | Lỗi | Cách sửa |
+|---|---|---|
+| B1 | `mods.cpp`: `FindPreviewImages` định nghĩa trong namespace ẩn danh → gọi mơ hồ với khai báo `yomi::` | tách `FindPreviewImagesImpl` + hàm bao công khai trong `namespace yomi` |
+| B2 | Selftest xung đột cũ dùng section chỉ có `hash` (sẽ sai với luật mới) | thêm `ps-t0` + ca `cafebabe` hash-only phải KHÔNG báo |
+| B3 | appxbundle 8,26 → 13,65 MB vì bộ ảnh Appx (3,5 MB × 3 kiến trúc) | rút còn 1,3 MB/kiến trúc (targetsize đúng sheet, bỏ lightunplated, 400 % chỉ cho ô nhỏ) → 11,85 MB |
+| QA #1 | Thanh Tải xuống hiện `lol.png.part` khi tải logo extension | `net.cpp HttpDownloadFile`: hiện tên thật (bỏ `.part`/`.tmp`) cho mọi lệnh tải |
+| QA #2 | Khung xem trước mở `cover.jpg` trước `preview.png` | thứ tự preview > thumb > cover > còn lại; selftest thêm `cover.jpg` |
+| QA #3 | Bảng "Dự án GitHub đã sử dụng" không lọc được repo 404 | thêm bộ lọc `CreditStatus::Unavailable` |
+| Môi trường | Build 3: selftest v7 ReShade FAIL vì game giả `GenshinImpact.exe` (QA) còn chạy (ReShade từ chối bật/tắt khi game chạy — đúng thiết kế) | `QA\8b_DONG_GAME_GIA_VA_BUILD_011.bat` đóng game giả rồi build lại |
+| Không áp dụng | EndfieldModController 1.7.5 (xoá nhầm d3dcompiler_47) | Yomi không ghi/xoá tệp trong thư mục game Endfield (chỉ ImporterDir) |
+| ROADMAP | BA Unity 6 hash hex 32 (Windows) | đổi tên tệp không đủ, cần đóng gói lại bundle (BA-Modding-Toolkit 2.14) |
+| ROADMAP | FPS HDR (34736384 v3.6.0, .NET) | Yomi dùng bản native xiaonian233; gói SpectrumQT vẫn 3.3.2 |
+
+### 3. Dòng lệnh / tệp đã sửa
+- Windows (Claude): `src/core.h` (ModInfo::previews/mtime, FindPreviewImages, GameState::sortMode, YOMI_VERSION), `src/mods.cpp` (FindPreviewImagesImpl, IsJunkTextureName, thứ tự preview/thumb/cover, mtime, EnumDirEntries FindExInfoBasic+LARGE_FETCH), `src/util.cpp` (DirSize), `src/ui_game.cpp` (ShowPreviewAt, StartPreviewAnimation, TIMER_PREVIEW_GIF, WM_LBUTTONDOWN khung ảnh, huy hiệu i/n, ô Sắp xếp ID_V11_SORT, OnCheckModUpdates 4 luồng, nhãn MIMITools), `src/modmenu.cpp` (FindModConflicts theo section có lệnh, CleanupMods + kiểm tra Endfield), `src/config.cpp` (sortMode), `src/net.cpp` (tên hiển thị thanh tải), `src/ui_settings.cpp` (bộ lọc Unavailable), `src/main.cpp` (selftest phiên bản 0.1.1, danh sách ảnh xem trước, xung đột hash-only), `src/credits_data.inc` (sinh lại).
+- Tài nguyên/đóng gói: `res/app.ico`, `res/app.rc`, `res/loader.rc`, `res/brand/*`, `appx/assets/*` (36), `appx/stage/{x86,x64,arm64}/{AppxManifest.xml,Assets/*}`, `appx/BUILD_APPXBUNDLE.bat` (makepri), `installer/YomiGameModLauncher.nsi`, `linux/{install.sh,yomi-game-mod-launcher.sh,yomi-game-mod-launcher.png,icons/*}`, `tools_src/{gen_logo_assets.py,BUILD_WIN_0.1.1.bat,build_win_impl.ps1,package_win.ps1,make_msi_0.0.9.ps1,package_linux.sh}`.
+- Tài liệu: `docs/SPEC_0.1.1.md`, `docs/HANDOFF_ANTIGRAVITY_0.1.1.md`, `docs/UPSTREAM_CHECK_0.1.1.md` (+ mục kiểm tra lại 14 extension), `docs/credits.json`, `docs/CREDITS.md`, `docs/ROADMAP.md` (#34–#37, Antigravity), `docs/NOTES_ANDROID_0.1.1.md`, `docs/GITHUB_ABOUT_0.1.1.md`.
+- QA (máy chủ dự án `QA\`, bản sao ở `tests/test app/0.1.1/QA_scripts`): `71_BUILD_ALL_011.bat`, `8b_DONG_GAME_GIA_VA_BUILD_011.bat`, `50_PORTABLE_011_MOI.bat`, `54_DO_TOC_DO_KHOI_DONG.bat` (+ tải 0.1.0 từ Releases để so), `64_KIEM_THU_CAI_DAT_011_ADMIN.bat`, `40_TAO_RELEASE_011.*`, `42_CAP_NHAT_ABOUT_011.*` (Antigravity).
+- Android (Antigravity): `android/**` — xem `docs/NOTES_ANDROID_0.1.1.md`.
+
+### 4. Công cụ đã dùng
+Claude (điều phối, Windows, logo, QA, phát hành; môi trường cloud + cầu nối thiết bị + điều khiển màn hình), Google Antigravity `/swarm` (Android, upstream 237 repo, 18 repo phụ, Yomi-Website, ROADMAP); MSVC v143 (VS 2022 Build Tools) x86/x64/ARM64 `/MT`, NSIS, WiX 3.14, MakeAppx/MakePri/SignTool (Windows SDK 10.0.26100), Gradle/AGP + Android SDK/Emulator API 23 + Galaxy Note 9 (adb), MinGW-w64 13 (kiểm tra cú pháp ở cloud), Python 3 + Pillow (logo, mod thử), PowerShell, Git (máy ảo Linux trên máy chủ dự án + GitHub Desktop), ffmpeg (quay `gdigrab`, che vùng riêng tư `boxblur`), File Explorer, Google Sheets connector (đọc sheet kích thước logo).
+
+### 5. Kết quả kiểm thử
+- Build Windows: build 1 ALL PASSED; build 2 ALL PASSED (đợt 2); build 3 FAIL môi trường (ReShade, game giả đang chạy); **build 4 (cuối) `BUILD_WIN_0.1.1 COMPLETED SUCCESSFULLY`, selftest x64/x86 exit=0** (gồm 2 selftest mới). Kiểm tra cú pháp MinGW trước mỗi build: đạt.
+- QA Portable x64 (video `qa011_windows_part1.mp4`, `part2.mp4`): cài 14 extension; GIMI 8.94 + XXMI v1.4.6; nhập 3 mod → "1 xung đột" (deadbeef), cafebabe không báo; xem trước 1/3→3/3, GIF chạy theo độ trễ khung; 4 kiểu sắp xếp; Endfield báo đúng 3 lỗi (chỉ đọc); giao diện tối; Giới thiệu 8 mục + "đang dùng bản mới nhất (0.1.1)"; Tìm mod GameBanana + Tải & cài; kiểm tra cập nhật mod (4 luồng). Sau sửa: QA #1/#2/#3 đạt.
+- Cài đặt máy thật (chủ dự án bấm UAC, `install_log_011.txt`): Setup /S 0.1.1 chữ ký Valid, selftest 0, gỡ sạch; MSI x64 Valid, selftest 0, gỡ sạch; appxbundle `0.1.1.0 X64 Status Ok`, mở app (nâng cấp từ 0.1.0 giữ dữ liệu) — video `part3_appx.mp4`.
+- Khởi động Portable x64 (3 lần): 0.1.0 trung bình 349 ms → 0.1.1 308 ms; RAM ~26 MB.
+- Linux: `.tar.gz` 3,23 MB; `install.sh` / `--uninstall` trong máy ảo Linux đạt (5 cỡ icon hicolor, lối tắt menu, giữ dữ liệu khi gỡ). Chưa chạy exe dưới Wine (máy ảo không có Wine).
+- Android (Antigravity): 18/18 unit test, lintRelease 0 lỗi (0 NewApi), apksigner v1+v2 Verified, Note 9 + emulator API 23: 0 FATAL.
+- Dung lượng: Setup 5,28 → 5,33 MB; appxbundle 8,26 → 11,85 MB (bộ logo Appx theo sheet); Portable x64 2,74 → 2,80 MB; app.ico 166 → 132 KB.
+- Còn treo: chưa kiểm trên Windows 7 thật, máy ARM64 thật, Linux có Wine; không có game thật.
+
+### 6. Ngày thực hiện
+12/12/2026 15:08 → (cập nhật khi phát hành) — Claude + Google Antigravity `/swarm`.
